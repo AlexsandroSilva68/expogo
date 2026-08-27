@@ -337,3 +337,146 @@ exibidos.
 - Próxima etapa (Módulo 2, quando solicitado explicitamente): SQLite local
   (persistir grafo, expositores, categorias), conforme ordem definida no
   `CLAUDE.md` (seção 23). Não iniciar sem confirmação explícita.
+
+---
+
+## Módulo 2 — Persistência local com SQLite — 2026-08-27
+
+### O que foi implementado
+
+Implementação completa do escopo do Módulo 2, conforme
+`docs/prompts/02_sqlite.md`:
+
+- **Dependências**: `sqflite` e `path` (dependencies); `sqflite_common_ffi`
+  (dev_dependency, para testes de banco sem dispositivo/emulador).
+- **Modelos de domínio novos** (Dart puro, sem Flutter), em
+  `lib/domain/catalog/`: `Expositor` (id, name, accessNodeId) e
+  `Categoria` (id, name).
+- **Schema SQLite** (`lib/data/db/app_database.dart`, classe
+  `AppDatabase`): tabelas `nodes`, `edges` (com `ativo` para bloqueio
+  temporário, nunca para "não navegável"), `categorias`, `expositores` e
+  `expositor_categorias` (associação N:N). `PRAGMA foreign_keys = ON`
+  aplicado via `onConfigure` (roda antes de `onCreate`/`onOpen`, inclusive
+  em reconexões).
+- **Repositórios** (`lib/data/repositories/`): `GraphRepository`
+  (insere/lê `GraphNode`/`GraphEdge`, reconstrói `NavigableGraph`,
+  filtrando arestas com `ativo = 0` na própria query) e
+  `ExpositorRepository` (insere/lê `Expositor`/`Categoria`, associação N:N,
+  busca por nome via `LIKE`).
+- **Seed idempotente** (`lib/data/db/corridor_seeder.dart`, classe
+  `CorridorSeeder`): reaproveita `SampleCorridorGraph` (Módulo 1) para
+  popular nós/arestas, mais 2 expositores de exemplo (associados aos nós
+  de acesso já existentes no grafo) e 1 categoria. Verifica `COUNT(*)` em
+  `nodes` antes de popular — só roda se o banco estiver vazio.
+- **`lib/main.dart`**: `main()` agora é assíncrono; abre o banco (via
+  `getDatabasesPath()` + `sqflite`), roda o seed, e injeta a `Database` no
+  `ExpoGoApp` (novo parâmetro obrigatório).
+- **`RoutePlannerScreen`**: recebe a `Database` por parâmetro; carrega o
+  `NavigableGraph` via `GraphRepository.loadGraph()` de forma assíncrona
+  (mostra `CircularProgressIndicator` enquanto carrega). Nenhuma outra
+  mudança visual — dropdowns, botão e exibição de rota idênticos ao
+  Módulo 1.
+- **Testes novos**:
+  - `test/data/repositories/graph_repository_test.dart` — round-trip
+    nó/aresta, exclusão de arestas `ativo = false` do grafo reconstruído
+    (com confirmação de que o A* não as usa), rejeição de aresta
+    apontando para nó inexistente (FK), e comparação da rota calculada a
+    partir do grafo do seed com o resultado esperado do Módulo 1 (mesmo
+    caminho, mesma distância total).
+  - `test/data/repositories/expositor_repository_test.dart` — round-trip
+    de expositor, busca por nome parcial (RF05), rejeição de
+    `node_acesso_id` inexistente (FK).
+  - `test/data/db/corridor_seeder_test.dart` — seed rodado duas vezes não
+    duplica linhas em nenhuma tabela.
+  - `test/widget_test.dart` — atualizado para abrir um banco em memória
+    (`sqflite_common_ffi`) e validar a tela ponta a ponta como no Módulo 1.
+  - Todos os testes de persistência usam banco em memória isolado por
+    teste (`setUp`/`tearDown` abrindo e fechando uma conexão nova), sem
+    depender de ordem de execução.
+
+### Decisões técnicas e por quê
+
+- **Arestas continuam não-direcionadas ao persistir**: o Módulo 1 já
+  define esse comportamento explicitamente (comentário em
+  `navigable_graph.dart`: "As arestas são não-direcionadas"). `node_a_id`/
+  `node_b_id` no schema são apenas armazenamento das duas pontas — sem
+  significado de direção — preservando o comportamento existente sem
+  decidir nada novo sobre isso.
+- **`id` de `edges` como `INTEGER PRIMARY KEY AUTOINCREMENT`**: o domínio
+  `GraphEdge` não tem (nem precisa ter) um id próprio — é só um par de nós
+  mais uma distância. O id da tabela existe só para a tabela ter uma chave
+  primária; o repositório não expõe esse id de volta ao domínio.
+- **Seed idempotente por contagem de linhas** (`COUNT(*) FROM nodes`),
+  em vez de `INSERT OR IGNORE`: mais simples de raciocinar (uma checagem
+  no início, tudo ou nada) e suficiente para o caso de uso (o seed só
+  roda uma vez, na primeira abertura do app).
+- **`GraphRepository.loadGraph()` filtra `ativo = 1` na própria query**
+  SQL, em vez de carregar tudo e filtrar em Dart: garante, por construção,
+  que uma aresta bloqueada nunca chega a existir no `NavigableGraph`
+  entregue ao A* — não depende de nenhum código externo lembrar de
+  filtrar.
+- **Dois expositores de exemplo no seed, associados aos nós
+  `acesso_expositor_12`/`acesso_expositor_45`** (já existentes no grafo do
+  Módulo 1): exercita a FK de `expositores.node_acesso_id` e a tabela de
+  associação `expositor_categorias` sem inventar dados desconexos do
+  grafo de exemplo.
+
+### Como testar
+
+```powershell
+flutter analyze
+flutter test
+flutter run -d <id-do-dispositivo>   # ex.: celular físico Android
+```
+
+Na tela do app: os dropdowns de Origem/Destino (agora carregados do
+SQLite) e o botão "Calcular rota" devem se comportar exatamente como no
+Módulo 1.
+
+### Resultados dos testes
+
+- `flutter analyze`: nenhum problema encontrado.
+- `flutter test`: **13 testes passaram** (4 do A* já existentes do Módulo
+  1, 4 do `GraphRepository`, 3 do `ExpositorRepository`, 1 do seed, 1
+  smoke test de widget).
+- `flutter run` no celular físico (`2409BRN2CA`, Android 16 / API 36):
+  app compilado, instalado e executado com sucesso, lendo o grafo do
+  SQLite. Validado manualmente pelo autor: dropdowns e cálculo de rota
+  continuam idênticos ao Módulo 1.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **`flutter test` travava indefinidamente** ao rodar o teste de widget
+   junto com os testes de repositório. Isolado com um script Dart mínimo
+   (`dart run`, fora do `flutter test`) que a versão do pacote `sqlite3`
+   resolvida neste projeto (3.5.2) usa o mecanismo novo de **native
+   assets/build hooks** do Dart (compila/obtém a biblioteca nativa do
+   SQLite automaticamente na primeira execução, via
+   `native_toolchain_c`/`code_assets`) em vez do antigo
+   `DynamicLibrary.open('sqlite3.dll')` manual — isso funcionou
+   normalmente via `dart run`. O travamento real acontecia só dentro de
+   `testWidgets` (`test/widget_test.dart`): `databaseFactoryFfi` (usado
+   nos testes de repositório) executa cada operação de banco numa
+   *isolate* separada, e essa comunicação entre isolates trava dentro da
+   zona de tempo "fake" que `pumpAndSettle` usa para simular o passar do
+   tempo. **Resolvido** usando `databaseFactoryFfiNoIsolate` (em vez de
+   `databaseFactoryFfi`) especificamente em `test/widget_test.dart` — os
+   testes de repositório continuam com `databaseFactoryFfi` normalmente,
+   já que rodam como `test()` puro, sem essa zona especial.
+   **Risco conhecido para o futuro**: qualquer novo teste que combine
+   `testWidgets`/`pumpAndSettle` com `sqflite_common_ffi` precisa usar
+   `databaseFactoryFfiNoIsolate`, não `databaseFactoryFfi`.
+2. **Conexão com o celular caiu durante a primeira validação manual**
+   (`Lost connection to device`, sem nenhum erro do app) — USB solto ou
+   tela bloqueada. **Resolvido** reconectando o cabo/desbloqueando a tela
+   e rodando `flutter run` de novo; não é um problema de código.
+
+### Pendências / próximos passos
+
+- Nenhuma pendência dentro do escopo do Módulo 2 — critério de aceite
+  cumprido integralmente (testes passando via `sqflite_common_ffi` sem
+  dispositivo, `flutter run` funcional no Android físico lendo do SQLite,
+  A* inalterado).
+- Próxima etapa (Módulo 3, quando solicitado explicitamente): câmera +
+  HUD direcional, conforme ordem definida no `CLAUDE.md` (seção 23). Não
+  iniciar sem confirmação explícita.

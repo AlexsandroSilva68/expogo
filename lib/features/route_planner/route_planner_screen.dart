@@ -1,70 +1,97 @@
 import 'package:flutter/material.dart';
+import 'package:sqflite/sqflite.dart';
 
-import '../../data/fixtures/sample_corridor_graph.dart';
+import '../../data/repositories/graph_repository.dart';
 import '../../domain/graph/graph_node.dart';
 import '../../domain/graph/navigable_graph.dart';
 import '../../domain/routing/astar.dart';
 import '../../domain/routing/route_result.dart';
 
 /// Tela mínima para validar o A* de ponta a ponta: escolher origem e
-/// destino entre os nós do grafo de exemplo e ver o caminho calculado.
+/// destino entre os nós do grafo persistido no SQLite e ver o caminho
+/// calculado.
 ///
-/// Não é a UI final do app — serve apenas para o Módulo 1.
+/// Não é a UI final do app — segue servindo apenas para validação manual.
 class RoutePlannerScreen extends StatefulWidget {
-  const RoutePlannerScreen({super.key});
+  final Database database;
+
+  const RoutePlannerScreen({required this.database, super.key});
 
   @override
   State<RoutePlannerScreen> createState() => _RoutePlannerScreenState();
 }
 
 class _RoutePlannerScreenState extends State<RoutePlannerScreen> {
-  final NavigableGraph _graph = SampleCorridorGraph.build();
   final AStarRouter _router = const AStarRouter();
 
-  late String _startId = _graph.nodes.first.id;
-  late String _goalId = _graph.nodes.last.id;
+  NavigableGraph? _graph;
+  String? _startId;
+  String? _goalId;
   RouteResult? _result;
 
-  void _calculateRoute() {
+  @override
+  void initState() {
+    super.initState();
+    _loadGraph();
+  }
+
+  Future<void> _loadGraph() async {
+    final graph = await GraphRepository(widget.database).loadGraph();
+    if (!mounted) return;
     setState(() {
-      _result = _router.findRoute(_graph, startId: _startId, goalId: _goalId);
+      _graph = graph;
+      _startId = graph.nodes.first.id;
+      _goalId = graph.nodes.last.id;
+    });
+  }
+
+  void _calculateRoute() {
+    final graph = _graph;
+    final startId = _startId;
+    final goalId = _goalId;
+    if (graph == null || startId == null || goalId == null) return;
+
+    setState(() {
+      _result = _router.findRoute(graph, startId: startId, goalId: goalId);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final nodes = _graph.nodes;
+    final graph = _graph;
 
     return Scaffold(
       appBar: AppBar(title: const Text('ExpoGo — Teste de rota (Módulo 1)')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _NodeDropdown(
-              label: 'Origem',
-              nodes: nodes,
-              value: _startId,
-              onChanged: (id) => setState(() => _startId = id),
+      body: graph == null
+          ? const Center(child: CircularProgressIndicator())
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _NodeDropdown(
+                    label: 'Origem',
+                    nodes: graph.nodes,
+                    value: _startId!,
+                    onChanged: (id) => setState(() => _startId = id),
+                  ),
+                  const SizedBox(height: 12),
+                  _NodeDropdown(
+                    label: 'Destino',
+                    nodes: graph.nodes,
+                    value: _goalId!,
+                    onChanged: (id) => setState(() => _goalId = id),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _calculateRoute,
+                    child: const Text('Calcular rota'),
+                  ),
+                  const SizedBox(height: 24),
+                  Expanded(child: _RouteResultView(result: _result)),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            _NodeDropdown(
-              label: 'Destino',
-              nodes: nodes,
-              value: _goalId,
-              onChanged: (id) => setState(() => _goalId = id),
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _calculateRoute,
-              child: const Text('Calcular rota'),
-            ),
-            const SizedBox(height: 24),
-            Expanded(child: _RouteResultView(result: _result)),
-          ],
-        ),
-      ),
     );
   }
 }
