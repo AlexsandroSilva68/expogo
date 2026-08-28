@@ -480,3 +480,165 @@ Módulo 1.
 - Próxima etapa (Módulo 3, quando solicitado explicitamente): câmera +
   HUD direcional, conforme ordem definida no `CLAUDE.md` (seção 23). Não
   iniciar sem confirmação explícita.
+
+---
+
+## Módulo 3 — Câmera + HUD direcional — 2026-08-28
+
+### O que foi implementado
+
+Implementação completa do escopo do Módulo 3, conforme
+`docs/prompts/03_camera_hud.md`:
+
+- **Dependência**: `camera: ^0.12.0+2` (via `flutter pub add camera`).
+- **Permissões Android** (`android/app/src/main/AndroidManifest.xml`):
+  `<uses-permission android:name="android.permission.CAMERA" />` e duas
+  `<uses-feature>` (câmera e autofoco) com `required="false"`, para não
+  impedir a instalação em um aparelho sem câmera — o app trata esse caso em
+  tempo de execução (ver item de tela abaixo) em vez de bloquear na loja.
+- **Convenção de coordenadas** (item 2 do prompt): não havia convenção
+  explícita anterior nos Módulos 1/2 além de "`x`/`y` em metros, plano
+  local" — nenhum conflito foi encontrado no código nem em
+  `docs/requisitos_v2.md`. Adotado plano cartesiano com `+x` para a direita
+  e `+y` para cima, documentado em comentário em
+  `lib/domain/navigation/navigation_instruction_deriver.dart`.
+- **Domínio novo** (Dart puro, sem Flutter), em `lib/domain/navigation/`:
+  - `navigation_instruction_type.dart` — enum `NavigationInstructionType`
+    (`start`, `straight`, `turnLeft`, `turnRight`, `arrived`), sem nenhum
+    texto associado.
+  - `navigation_instruction.dart` — `NavigationInstruction` (tipo + nó do
+    caminho em que ocorre).
+  - `navigation_constants.dart` — `NavigationConstants.turnAngleThresholdDegrees`
+    (30°), constante nomeada usada para decidir entre `straight` e
+    `turnLeft`/`turnRight` (RNF13).
+  - `navigation_instruction_deriver.dart` — `NavigationInstructionDeriver`,
+    deriva a lista de instruções a partir do caminho ordenado do A*,
+    calculando o rumo de cada trecho com `atan2(dy, dx)` e comparando o
+    ângulo de entrada com o de saída em cada nó intermediário.
+- **Tela de navegação** (`lib/features/navigation/navigation_screen.dart`):
+  `NavigationScreen`, câmera em tela cheia (preferindo
+  `CameraLensDirection.back`, com fallback para a primeira câmera
+  disponível) com HUD sobreposto (seta rotacionada + texto, derivados do
+  tipo de instrução só na camada de apresentação — nunca no domínio),
+  botão "Próximo" para avanço manual, e tela de "Você chegou ao destino"
+  com botão "Encerrar navegação". Erros de câmera (permissão negada,
+  câmera indisponível, falha de inicialização) são capturados
+  (`CameraException` e `catch` genérico) e exibidos como mensagem clara com
+  botão "Voltar", sem exceção não tratada.
+- **Integração com a tela existente**
+  (`lib/features/route_planner/route_planner_screen.dart`): botão "Iniciar
+  navegação" exibido após uma rota (`RouteFound`) ser calculada, que deriva
+  as instruções via `NavigationInstructionDeriver` e navega para
+  `NavigationScreen`.
+- **Testes automatizados** (`test/domain/navigation/navigation_instruction_deriver_test.dart`):
+  trecho reto (`straight`), curva à esquerda (`turnLeft`), curva à direita
+  (`turnRight`), rota mínima de dois nós (`[start, arrived]`, sem curva no
+  meio), rota de um único nó (origem igual ao destino) e caminho vazio —
+  os dois últimos como casos extras de robustez além do exigido pelo
+  prompt, para garantir que nenhum índice inexistente seja acessado.
+
+### Decisões técnicas e por quê
+
+- **`NavigationInstructionType` separado do texto exibido**: o tipo de
+  domínio não sabe nada sobre "Vire à direita" — essa tradução vive em uma
+  função privada (`_instructionText`) na camada de apresentação
+  (`navigation_screen.dart`), conforme exigido no item 3 do prompt.
+- **Limiar de curva como constante nomeada** (`NavigationConstants.turnAngleThresholdDegrees = 30`),
+  em vez de configurável em tempo de execução: o prompt (item 4) só exige
+  que não seja um número mágico espalhado pelo código, não que seja
+  ajustável pelo usuário ainda.
+- **Ângulo de curva via diferença de rumo (`atan2`) entre o trecho anterior
+  e o próximo**, normalizado para `(-180°, 180°]`: um aumento do ângulo
+  (sentido anti-horário) é tratado como curva à esquerda, na convenção
+  `+x` direita / `+y` cima adotada — fisicamente consistente (uma pessoa
+  andando no eixo `+x` que passa a andar no eixo `+y` girou para a
+  esquerda).
+- **Fallback para a primeira câmera disponível quando não há câmera
+  traseira**: o prompt pede preferência pela traseira, não exclusividade —
+  um aparelho só com câmera frontal ainda consegue abrir a tela em vez de
+  ficar bloqueado.
+- **`uses-feature` com `required="false"`** no manifesto Android: mantém a
+  instalabilidade do app em aparelhos sem câmera (o cenário já é tratado
+  com mensagem de erro em tempo de execução), em vez de excluir esses
+  aparelhos na Play Store — mais alinhado com "trata de forma segura" do
+  que com "exige hardware específico para instalar".
+
+### Como testar
+
+```powershell
+flutter analyze
+flutter test
+flutter run -d <id-do-dispositivo>   # ex.: celular físico Android
+```
+
+Na tela do Módulo 1/2: calcular uma rota e tocar em "Iniciar navegação";
+na tela de navegação, tocar em "Próximo" repetidamente até "Você chegou ao
+destino" e tocar em "Encerrar navegação".
+
+### Resultados dos testes
+
+- `flutter analyze`: nenhum problema encontrado.
+- `flutter test`: **19 testes passaram** (13 já existentes dos Módulos 1/2
+  + 6 novos de `NavigationInstructionDeriver`: trecho reto, curva à
+  esquerda, curva à direita, rota mínima de dois nós, rota de nó único,
+  caminho vazio).
+- **Validação manual no celular físico** (`2409BRN2CA`, Android 16 / API
+  36), feita pelo autor (a IA não conseguiu interagir diretamente com a
+  tela — ver "Problemas encontrados", item 2):
+  - Rota calculada (Porta Principal → Porta Fundos, 40 m, 5 nós) e botão
+    "Iniciar navegação" tocado com sucesso.
+  - Permissão de câmera **negada** de propósito (via Ajustes do Android,
+    já que o sistema só pergunta uma vez por padrão): confirmado que
+    aparece mensagem de erro clara na tela, sem travar o app.
+  - Permissão de câmera **aceita**: a câmera abre em tela cheia com o HUD
+    sobreposto (seta + texto).
+  - Botão "Próximo" tocado repetidamente: confirmado que a seta gira
+    corretamente conforme a instrução (reto/esquerda/direita) e o texto
+    muda junto.
+  - Ao alcançar a última instrução: confirmado que aparece "Você chegou ao
+    destino", e o botão de encerrar volta para a tela de rota.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **Botão "Iniciar navegação" ficava parcialmente coberto pela barra de
+   navegação do Android (botões de voltar/início/recentes)**, encontrado
+   pelo autor na primeira validação manual. Causa: a tela
+   `RoutePlannerScreen` (Módulo 1/2) nunca teve um `SafeArea` — isso não
+   era visível antes porque o conteúdo terminava em uma lista rolável
+   (`Expanded`) sem nada fixo abaixo dela; o novo botão "Iniciar
+   navegação", adicionado logo depois do `Expanded` neste módulo, passou a
+   ser o elemento mais baixo da tela e caiu exatamente sobre a área da
+   barra de navegação do sistema (aparelho Android 16 com navegação por
+   3 botões). **Resolvido** envolvendo o `Padding` do corpo da tela em um
+   `SafeArea`. Confirmado visualmente (screenshot via `adb screencap`)
+   antes e depois do fix, e depois confirmado pelo autor no aparelho. A
+   tela `NavigationScreen` (nova, deste módulo) já nasceu com `SafeArea`
+   corretamente e não apresentou esse problema.
+2. **Não foi possível a IA interagir diretamente com a tela do aparelho
+   físico** para validar de ponta a ponta sozinha: `adb shell input tap` e
+   `input keyevent` retornaram
+   `SecurityException: Injecting input events requires... INJECT_EVENTS
+   permission` — este aparelho bloqueia injeção de eventos de toque via
+   ADB por política de segurança do fabricante/Android. A IA conseguiu
+   usar `adb screencap` (leitura de tela) normalmente para diagnosticar o
+   problema acima, mas toda a interação (toques, aceitar/negar permissão)
+   precisou ser feita manualmente pelo autor, com a IA orientando os
+   passos e conferindo screenshots entre eles.
+3. **Conexão USB com o celular caiu algumas vezes durante a sessão**
+   (`Lost connection to device`), o mesmo problema transitório já
+   documentado no Módulo 2 — resolvido reconectando; não chegou a afetar o
+   app já instalado no aparelho, só a sessão de hot-reload do `flutter
+   run`.
+
+### Pendências / próximos passos
+
+- Nenhuma pendência dentro do escopo do Módulo 3 — critério de aceite
+  cumprido integralmente (testes automatizados passando, fluxo completo
+  validado manualmente no Android físico, incluindo os cenários de erro de
+  permissão).
+- O fix do `SafeArea` também beneficia a tela do Módulo 1/2 de forma geral
+  (não só o botão novo), mas não foi feita nenhuma outra alteração visual
+  nessa tela além do necessário para o botão "Iniciar navegação".
+- Próxima etapa (Módulo 4, quando solicitado explicitamente): sensores
+  (orientação relativa) + pedômetro, conforme ordem definida no
+  `CLAUDE.md` (seção 23). Não iniciar sem confirmação explícita.

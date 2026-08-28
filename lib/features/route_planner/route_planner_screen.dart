@@ -4,8 +4,10 @@ import 'package:sqflite/sqflite.dart';
 import '../../data/repositories/graph_repository.dart';
 import '../../domain/graph/graph_node.dart';
 import '../../domain/graph/navigable_graph.dart';
+import '../../domain/navigation/navigation_instruction_deriver.dart';
 import '../../domain/routing/astar.dart';
 import '../../domain/routing/route_result.dart';
+import '../navigation/navigation_screen.dart';
 
 /// Tela mínima para validar o A* de ponta a ponta: escolher origem e
 /// destino entre os nós do grafo persistido no SQLite e ver o caminho
@@ -45,6 +47,15 @@ class _RoutePlannerScreenState extends State<RoutePlannerScreen> {
     });
   }
 
+  void _startNavigation(List<GraphNode> path) {
+    final instructions = const NavigationInstructionDeriver().derive(path);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => NavigationScreen(instructions: instructions),
+      ),
+    );
+  }
+
   void _calculateRoute() {
     final graph = _graph;
     final startId = _startId;
@@ -64,32 +75,43 @@ class _RoutePlannerScreenState extends State<RoutePlannerScreen> {
       appBar: AppBar(title: const Text('ExpoGo — Teste de rota (Módulo 1)')),
       body: graph == null
           ? const Center(child: CircularProgressIndicator())
-          : Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _NodeDropdown(
-                    label: 'Origem',
-                    nodes: graph.nodes,
-                    value: _startId!,
-                    onChanged: (id) => setState(() => _startId = id),
-                  ),
-                  const SizedBox(height: 12),
-                  _NodeDropdown(
-                    label: 'Destino',
-                    nodes: graph.nodes,
-                    value: _goalId!,
-                    onChanged: (id) => setState(() => _goalId = id),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _calculateRoute,
-                    child: const Text('Calcular rota'),
-                  ),
-                  const SizedBox(height: 24),
-                  Expanded(child: _RouteResultView(result: _result)),
-                ],
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _NodeDropdown(
+                      label: 'Origem',
+                      nodes: graph.nodes,
+                      value: _startId!,
+                      onChanged: (id) => setState(() => _startId = id),
+                    ),
+                    const SizedBox(height: 12),
+                    _NodeDropdown(
+                      label: 'Destino',
+                      nodes: graph.nodes,
+                      value: _goalId!,
+                      onChanged: (id) => setState(() => _goalId = id),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _calculateRoute,
+                      child: const Text('Calcular rota'),
+                    ),
+                    const SizedBox(height: 24),
+                    Expanded(child: _RouteResultView(result: _result)),
+                    if (_result case RouteFound(:final path))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: ElevatedButton.icon(
+                          icon: const Icon(Icons.navigation),
+                          label: const Text('Iniciar navegação'),
+                          onPressed: () => _startNavigation(path),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
     );
