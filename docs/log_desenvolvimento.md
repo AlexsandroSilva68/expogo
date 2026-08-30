@@ -642,3 +642,232 @@ destino" e tocar em "Encerrar navegação".
 - Próxima etapa (Módulo 4, quando solicitado explicitamente): sensores
   (orientação relativa) + pedômetro, conforme ordem definida no
   `CLAUDE.md` (seção 23). Não iniciar sem confirmação explícita.
+
+---
+
+## Módulo 4 — Sensores (orientação relativa) + pedômetro — 2026-08-30
+
+### O que foi implementado
+
+Implementação completa do escopo do Módulo 4, conforme
+`docs/prompts/04_sensores_pedometro.md`:
+
+- **Dependências**: `sensors_plus`, `pedometer`, `permission_handler`.
+- **Sensor de rotação — Platform Channel nativo em Kotlin**
+  (`android/app/src/main/kotlin/com/expogo/expogo/MainActivity.kt`):
+  antes de escrever qualquer código, o código-fonte do pacote
+  `sensors_plus` (7.1.0) foi inspecionado diretamente — ele expõe apenas
+  acelerômetro, giroscópio, magnetômetro, acelerômetro sem gravidade e
+  barômetro; **não expõe rotation vector nem game rotation vector**. Por
+  isso foi implementado um `EventChannel` nativo (`expogo/orientation_sensor`)
+  que lê `Sensor.TYPE_GAME_ROTATION_VECTOR` diretamente via
+  `SensorManager` do Android (sem referência geomagnética, conforme
+  CLAUDE.md seção 5 e RN13) e converte o rotation vector em um ângulo de
+  rumo (heading) em graus.
+  - **Conversão do quaternion para ângulo**: em vez de usar
+    `SensorManager.getOrientation()`/`remapCoordinateSystem()` (a
+    abordagem "padrão" de tutoriais), a conversão foi derivada
+    diretamente da matriz de rotação (`getRotationMatrixFromVector`),
+    porque `getOrientation()` assume o aparelho deitado (tela para cima)
+    e fica numericamente instável perto de 90° de inclinação — exatamente
+    a inclinação do ExpoGo usado na vertical (RN19/CLAUDE.md 12.1). A 3ª
+    coluna da matriz de rotação representa, no referencial do sensor, a
+    direção do eixo Z do aparelho (que aponta para fora da tela, para
+    quem segura); como a câmera traseira (direção de deslocamento) é o
+    eixo **-Z**, o rumo é `atan2(-R[2], -R[5])`, normalizado para
+    `[0°, 360°)`. Essa derivação foi verificada matematicamente com dois
+    casos de referência (apontando para a referência do sensor → 0°;
+    girado 90° a partir dela → 90°) antes de ser usada, e documentada em
+    comentário extenso no próprio `MainActivity.kt`.
+- **Domínio novo** (Dart puro, sem Flutter), em `lib/domain/sensors/`:
+  - `sensor_constants.dart` — `SensorConstants.metersPerStep` (0.7m,
+    constante nomeada e configurável).
+  - `orientation_calibration.dart` — `OrientationCalibration`: calibração
+    explícita (RF11) e cálculo do ângulo relativo, com normalização
+    correta do cruzamento 0°/360° nos dois sentidos. Nunca calibra
+    sozinha.
+  - `step_session.dart` — `StepSession`: baseline da contagem bruta de
+    passos, passos da sessão (`contagem_atual − baseline`), tratamento de
+    reset do contador do sistema (nova baseline em vez de valor negativo),
+    e conversão para distância estimada.
+- **Camada de dados**, em `lib/data/sensors/`:
+  - `native_orientation_source.dart` — envolve o `EventChannel` nativo
+    como `Stream<double>` de rumo bruto.
+  - `pedometer_source.dart` — solicita a permissão
+    `ACTIVITY_RECOGNITION` (`permission_handler`) e expõe
+    `Pedometer.stepCountStream` como `Stream<int>` de contagem bruta.
+- **Permissões Android** (`android/app/src/main/AndroidManifest.xml`):
+  `android.permission.ACTIVITY_RECOGNITION` (necessária a partir do
+  Android 10 para o sensor de passos).
+- **Tela de calibração inicial explícita** (RF11)
+  (`lib/features/calibration/calibration_screen.dart`): mostra "Aponte o
+  celular na direção de: <nome do nó de origem da rota>" e um botão
+  "Calibrar". A leitura de rumo bruto e a contagem bruta de passos no
+  momento do toque em "Calibrar" viram, respectivamente, a referência zero
+  da orientação e a baseline da sessão de passos. Trata explicitamente
+  sensor de orientação indisponível (mensagem + opção "Continuar sem
+  calibrar") e permissão de passos negada (mensagem, sem bloquear o
+  fluxo).
+- **Painel de diagnóstico** (Módulo 4, item 5), sobreposto no canto
+  superior esquerdo da tela de navegação (`lib/features/navigation/navigation_screen.dart`,
+  `_SensorDiagnosticsPanel`): mostra em tempo real o ângulo relativo desde
+  a calibração e a distância estimada por passos, com estados distintos
+  para "calibrando…"/"—" (ainda sem leitura) e "indisponível" (sensor
+  genuinamente ausente ou permissão negada).
+- **Fluxo conectado**: `RoutePlannerScreen` → `CalibrationScreen` →
+  `NavigationScreen` (antes ia direto para `NavigationScreen`, criado no
+  Módulo 3). A lógica de instruções do Módulo 3
+  (`NavigationInstructionDeriver`) e o A* não foram alterados.
+- **Testes automatizados**:
+  - `test/domain/sensors/orientation_calibration_test.dart` — calibração
+    seguida de leitura igual (0°), diferença simples, normalização do
+    cruzamento 0°/360° nos dois sentidos (350°→10° ≈ +20°; 10°→350° ≈
+    -20°), e recalibração.
+  - `test/domain/sensors/step_session_test.dart` — baseline inicial (0
+    passos), incremento após a baseline, valor padrão de `metersPerStep`,
+    e reset do contador do sistema sem distância negativa.
+
+### Decisões técnicas e por quê
+
+- **Platform Channel nativo em vez de forçar o uso de `sensors_plus`**:
+  decisão direta do item 1 do prompt — o pacote simplesmente não expõe o
+  sensor necessário (verificado no código-fonte, não por tentativa e
+  erro). `sensors_plus` continua como dependência declarada (o prompt pede
+  explicitamente para adicioná-la e só usar o Platform Channel "se o
+  pacote não expuser isso diretamente"), mesmo não sendo usada para o
+  rotation vector especificamente.
+- **`atan2` sobre a matriz de rotação em vez de
+  `getOrientation`/`remapCoordinateSystem`**: ver derivação detalhada
+  acima — evita a zona de instabilidade numérica do azimute padrão do
+  Android exatamente na postura de uso do ExpoGo (aparelho vertical), e é
+  mais direto de justificar/verificar do que acertar a combinação certa
+  de eixos de remapeamento (que tem convenções fáceis de inverter por
+  engano — a validação manual no aparelho físico foi o critério final de
+  aceite para essa parte, não só a derivação matemática).
+- **Baseline do pedômetro registrada de forma resiliente, não só no
+  momento do toque em "Calibrar"**: encontrado como bug real durante a
+  validação manual (ver "Problemas encontrados" abaixo) — a decisão de
+  repassar o `stepCountStream` para `NavigationScreen` depende apenas da
+  permissão concedida, não de já ter chegado uma leitura; e
+  `NavigationScreen` registra a baseline sozinha assim que vê a primeira
+  leitura, caso a tela de calibração não tenha conseguido a tempo.
+- **`Center` explícito na tela de calibração**: `Column` encolhe para a
+  largura do filho mais largo por padrão (não preenche a tela toda) e
+  `Padding` não centraliza um filho mais estreito — sem um `Center`
+  envolvendo, o conteúdo fica ancorado à esquerda. Esse padrão já estava
+  correto em `_CameraErrorView` (Módulo 3), só a tela nova reproduziu o
+  problema — ver "Problemas encontrados".
+- **`compileSdk` fixado em 37** (`android/app/build.gradle.kts`), em vez
+  de `flutter.compileSdkVersion` (que resolve para 36 nesta versão do
+  Flutter): o plugin `permission_handler_android` exige compileSdk 37+.
+  A platform 37.0 já estava instalada localmente (usada no Módulo 1),
+  então não dependeu de novo download via `sdkmanager.bat`.
+
+### Como testar
+
+```powershell
+flutter analyze
+flutter test
+flutter run -d <id-do-dispositivo>   # ex.: celular físico Android
+```
+
+No app: calcular uma rota, tocar em "Iniciar navegação", apontar o
+celular numa direção e tocar em "Calibrar" (aceitar a permissão de
+passos), depois observar o painel de diagnóstico na tela de navegação
+enquanto gira o aparelho e caminha.
+
+### Resultados dos testes
+
+- `flutter analyze`: nenhum problema encontrado.
+- `flutter test`: **30 testes passaram** (19 já existentes dos Módulos
+  1–3 + 11 novos: 6 de `OrientationCalibration`, 5 de `StepSession`).
+- **Validação manual no celular físico** (`2409BRN2CA`, Android 16 / API
+  36), feita pelo autor (a IA não consegue interagir com a tela nesse
+  aparelho — `adb input` bloqueado por política de segurança, já
+  registrado no Módulo 3):
+  - Tela de calibração abre corretamente ao tocar em "Iniciar navegação",
+    com o nome do nó de origem da rota como referência.
+  - Permissão de contagem de passos pedida e concedida normalmente.
+  - **Ângulo relativo**: responde em tempo real ao girar o aparelho.
+    Teste numérico de sinal feito depois (calibrado em ~0°, tentando
+    girar ~90° para cada lado): **girar para a esquerda deu -97°; girar
+    para a direita deu +92°** — confirma exatamente a convenção derivada
+    no `MainActivity.kt` (rumo cresce ao girar para a direita, decresce
+    ao girar para a esquerda) e com boa precisão numérica (valores
+    próximos dos 90° reais tentados). Sinal e magnitude confirmados no
+    aparelho físico — não é mais uma pendência para o Módulo 5.
+  - **Distância estimada por passos**: comportamento observado é
+    irregular por natureza do sensor de contagem de passos do Android
+    (`TYPE_STEP_COUNTER`, usado pelo pacote `pedometer`), não por bug do
+    app: os valores avançam em saltos (ex.: de uma vez para 6,2 m ou 7 m,
+    equivalente a ~9–10 passos de uma vez) em vez de subir passo a passo;
+    só foi reconhecido caminhando na rua, não dentro de ônibus (o sensor
+    filtra o padrão de movimento e corretamente ignora vibração de
+    veículo — comportamento esperado, não uma falha) nem dentro de casa
+    (causa não identificada — possivelmente poucos passos consecutivos
+    para o sensor confirmar um padrão de caminhada); em uma ocasião a
+    distância parou de atualizar por um tempo e voltou a mudar logo após
+    o autor tocar em "Próximo" — o mais provável é uma coincidência de
+    timing do lote de eventos do sensor do Android (não há nenhum código
+    no app que ligue o toque em "Próximo" à leitura do pedômetro). Está
+    de acordo com RN15/CLAUDE.md seção 13 (estimativa aproximada, nunca
+    posição exata) — não foi feita nenhuma tentativa de "suavizar" ou
+    tornar o pedômetro mais responsivo em tempo real, pois isso está fora
+    do que o módulo pede.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **Build falhava**: `permission_handler_android` exige `compileSdk 37+`,
+   e o projeto compilava contra `android-36`
+   (`flutter.compileSdkVersion`). **Resolvido** fixando
+   `compileSdk = 37` em `android/app/build.gradle.kts` — a platform 37.0
+   já estava instalada localmente, sem risco do travamento do
+   `sdkmanager.bat` já documentado no Módulo 1.
+2. **Bug de corrida (race condition) no pedômetro**: encontrado pelo
+   autor na validação manual — o painel de diagnóstico ficava travado em
+   "indisponível" pelo resto da sessão de navegação. Causa: a decisão de
+   repassar o `stepCountStream` para `NavigationScreen` dependia de já
+   ter chegado uma leitura do sensor de passos **antes** do toque em
+   "Calibrar" — e a primeira leitura do `TYPE_STEP_COUNTER` pode demorar
+   mais que o tempo que o usuário leva para tocar no botão. **Resolvido**
+   separando "permissão concedida" (decide se o stream é repassado) de
+   "já recebi uma leitura" (só usado para a baseline "otimista"), e
+   fazendo `NavigationScreen` registrar a baseline sozinha assim que vir
+   a primeira leitura, caso a tela de calibração não tenha conseguido a
+   tempo.
+3. **Botão "Calibrar" e o texto acima dele apareciam desalinhados à
+   esquerda** em vez de centralizados, encontrado pelo autor na validação
+   manual (confirmado com prints anotados e depois medido a nível de
+   pixel via `adb screencap` + script Python, comparando os quatro
+   elementos da tela — todos com o mesmo centro deslocado ~87px para a
+   esquerda do centro real da tela). Causa: `Column` (dentro de
+   `Padding`, sem `Center`) encolhe para a largura do filho mais largo em
+   vez de preencher a tela toda, e `Padding` não centraliza um filho mais
+   estreito — ele fica ancorado à esquerda da área com padding. Uma
+   instrumentação temporária com `print(MediaQuery.of(context)...)` +
+   `adb logcat` confirmou que não havia nenhum inset assimétrico do
+   sistema explicando o deslocamento (padding/viewPadding vinham com
+   `0.0` dos dois lados), isolando o problema no widget tree do app.
+   **Resolvido** envolvendo o `Column` em um `Center` (`Padding > Center
+   > Column`, `mainAxisSize: MainAxisSize.min`). Esse padrão já estava
+   correto em `_CameraErrorView` (Módulo 3, que já usava `Center`) — só a
+   tela de calibração nova (única tela do app com um `Column` "solto",
+   sem `Center`/`Align`/`stretch`) reproduziu o problema. Confirmado
+   visualmente pelo autor após o fix.
+4. **Sessões de teste em dois dias diferentes**: o autor precisou
+   interromper a validação manual e retomar depois; nenhum código foi
+   alterado nesse intervalo, só a validação foi pausada e retomada.
+5. **Conexão USB caiu várias vezes durante a sessão** (`Lost connection
+   to device`), o mesmo problema transitório já documentado nos Módulos 2
+   e 3 — resolvido reconectando; nunca afetou o app já instalado no
+   aparelho, só a sessão de hot-reload do `flutter run`.
+
+### Pendências / próximos passos
+
+- Nenhuma pendência dentro do escopo do Módulo 4 — critério de aceite
+  cumprido integralmente: testes automatizados passando, calibração +
+  painel de diagnóstico + sinal e magnitude do ângulo relativo validados
+  manualmente no Android físico.
+- Próxima etapa (Módulo 5, quando solicitado explicitamente): checkpoints
+  automáticos + heurística de confiança, conforme ordem definida no
+  `CLAUDE.md` (seção 23). Não iniciar sem confirmação explícita.

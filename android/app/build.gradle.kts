@@ -6,7 +6,12 @@ plugins {
 
 android {
     namespace = "com.expogo.expogo"
-    compileSdk = flutter.compileSdkVersion
+    // Fixado em 37 (em vez de flutter.compileSdkVersion, que resolve para
+    // 36 nesta versão do Flutter) porque o plugin permission_handler
+    // (Módulo 4) exige compileSdk 37+; a platform 37.0 já estava instalada
+    // localmente, então não depende de novo download via sdkmanager.bat
+    // (ver risco conhecido em docs/log_desenvolvimento.md, Módulo 1).
+    compileSdk = 37
     // Fixado na versão já instalada localmente (30.0.16138531) em vez de
     // flutter.ndkVersion (28.2.13676358). O projeto não usa código nativo/NDK;
     // deixar no padrão do Flutter faria o Gradle tentar baixar a versão exata

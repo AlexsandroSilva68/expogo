@@ -7,7 +7,7 @@ import '../../domain/graph/navigable_graph.dart';
 import '../../domain/navigation/navigation_instruction_deriver.dart';
 import '../../domain/routing/astar.dart';
 import '../../domain/routing/route_result.dart';
-import '../navigation/navigation_screen.dart';
+import '../calibration/calibration_screen.dart';
 
 /// Tela mínima para validar o A* de ponta a ponta: escolher origem e
 /// destino entre os nós do grafo persistido no SQLite e ver o caminho
@@ -51,7 +51,10 @@ class _RoutePlannerScreenState extends State<RoutePlannerScreen> {
     final instructions = const NavigationInstructionDeriver().derive(path);
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => NavigationScreen(instructions: instructions),
+        builder: (_) => CalibrationScreen(
+          referenceName: path.first.name,
+          instructions: instructions,
+        ),
       ),
     );
   }

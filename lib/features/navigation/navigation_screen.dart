@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
@@ -5,18 +6,38 @@ import 'package:flutter/material.dart';
 
 import '../../domain/navigation/navigation_instruction.dart';
 import '../../domain/navigation/navigation_instruction_type.dart';
+import '../../domain/sensors/orientation_calibration.dart';
+import '../../domain/sensors/step_session.dart';
 
 /// Tela de navegação guiada: câmera em tela cheia como fundo, com um HUD 2D
 /// (seta + texto) sobreposto indicando a instrução atual.
 ///
-/// Este módulo (3) não lê nenhum sensor de orientação — o avanço entre
-/// instruções é manual, por botão "Próximo" (isso só chega no Módulo 4/5).
-/// A câmera é usada apenas como fundo visual, sem nenhum processamento de
+/// O avanço entre instruções continua manual, por botão "Próximo" — não há
+/// avanço automático por confiança/checkpoint ainda (isso é Módulo 5). A
+/// câmera é usada apenas como fundo visual, sem nenhum processamento de
 /// imagem.
+///
+/// A partir do Módulo 4, a tela também recebe os fluxos de sensores já
+/// calibrados (ver `lib/features/calibration/calibration_screen.dart`) e
+/// exibe um painel de diagnóstico simples (ângulo relativo + distância
+/// estimada) — só para validar visualmente que os sensores respondem
+/// corretamente. Isso não antecipa nem substitui a heurística de confiança
+/// do Módulo 5.
 class NavigationScreen extends StatefulWidget {
   final List<NavigationInstruction> instructions;
+  final Stream<double> orientationHeadingStream;
+  final OrientationCalibration orientationCalibration;
+  final Stream<int>? stepCountStream;
+  final StepSession stepSession;
 
-  const NavigationScreen({required this.instructions, super.key});
+  const NavigationScreen({
+    required this.instructions,
+    required this.orientationHeadingStream,
+    required this.orientationCalibration,
+    required this.stepCountStream,
+    required this.stepSession,
+    super.key,
+  });
 
   @override
   State<NavigationScreen> createState() => _NavigationScreenState();
@@ -31,10 +52,46 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   int _currentIndex = 0;
 
+  StreamSubscription<double>? _headingSub;
+  double? _lastRawHeadingDegrees;
+  bool _orientationUnavailable = false;
+
+  StreamSubscription<int>? _stepsSub;
+  int? _lastRawSteps;
+  bool _stepsUnavailable = false;
+
   @override
   void initState() {
     super.initState();
     _initCamera();
+    _listenDiagnostics();
+  }
+
+  void _listenDiagnostics() {
+    _headingSub = widget.orientationHeadingStream.listen(
+      (raw) => setState(() => _lastRawHeadingDegrees = raw),
+      onError: (Object error) => setState(() => _orientationUnavailable = true),
+    );
+
+    final stepStream = widget.stepCountStream;
+    if (stepStream == null) {
+      _stepsUnavailable = true;
+    } else {
+      _stepsSub = stepStream.listen(
+        (raw) {
+          // Se a calibração não conseguiu registrar a baseline a tempo
+          // (a primeira leitura do sensor pode demorar mais que o toque em
+          // "Calibrar"), esta é a primeira leitura que este widget vê —
+          // registra a baseline aqui em vez de ficar sem distância pelo
+          // resto da sessão.
+          if (!widget.stepSession.hasBaseline) {
+            widget.stepSession.startSession(raw);
+          }
+          setState(() => _lastRawSteps = raw);
+        },
+        onError: (Object error) => setState(() => _stepsUnavailable = true),
+      );
+    }
   }
 
   Future<void> _initCamera() async {
@@ -96,6 +153,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
   @override
   void dispose() {
     _controller?.dispose();
+    _headingSub?.cancel();
+    _stepsSub?.cancel();
     super.dispose();
   }
 
@@ -137,6 +196,20 @@ class _NavigationScreenState extends State<NavigationScreen> {
               hasNext: _hasNextInstruction,
               onNext: _advance,
               onFinish: () => Navigator.of(context).pop(),
+            ),
+            _SensorDiagnosticsPanel(
+              relativeAngleDegrees: _orientationUnavailable
+                  ? null
+                  : _lastRawHeadingDegrees == null
+                      ? null
+                      : widget.orientationCalibration.relativeAngleDegrees(
+                          _lastRawHeadingDegrees!,
+                        ),
+              orientationUnavailable: _orientationUnavailable,
+              estimatedDistanceMeters: _stepsUnavailable || _lastRawSteps == null
+                  ? null
+                  : widget.stepSession.estimatedDistanceMeters(_lastRawSteps!),
+              stepsUnavailable: _stepsUnavailable,
             ),
           ],
         );
@@ -198,6 +271,69 @@ class _CameraBackground extends StatelessWidget {
           width: previewSize.height,
           height: previewSize.width,
           child: CameraPreview(controller),
+        ),
+      ),
+    );
+  }
+}
+
+/// Painel de diagnóstico simples (Módulo 4, item 5): mostra em tempo real o
+/// ângulo relativo desde a última calibração e a distância estimada por
+/// passos. Serve só para validar visualmente que os sensores respondem —
+/// não é a heurística de confiança do Módulo 5.
+class _SensorDiagnosticsPanel extends StatelessWidget {
+  final double? relativeAngleDegrees;
+  final bool orientationUnavailable;
+  final double? estimatedDistanceMeters;
+  final bool stepsUnavailable;
+
+  const _SensorDiagnosticsPanel({
+    required this.relativeAngleDegrees,
+    required this.orientationUnavailable,
+    required this.estimatedDistanceMeters,
+    required this.stepsUnavailable,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final angleText = orientationUnavailable
+        ? 'indisponível'
+        : relativeAngleDegrees == null
+            ? 'calibrando…'
+            : '${relativeAngleDegrees!.toStringAsFixed(0)}°';
+
+    final distanceText = stepsUnavailable
+        ? 'indisponível'
+        : estimatedDistanceMeters == null
+            ? '—'
+            : '${estimatedDistanceMeters!.toStringAsFixed(1)} m';
+
+    return Positioned(
+      top: 12,
+      left: 12,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.55),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Diagnóstico de sensores',
+              style: TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+            Text(
+              'Ângulo relativo: $angleText',
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+            Text(
+              'Distância estimada: $distanceText',
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+          ],
         ),
       ),
     );
