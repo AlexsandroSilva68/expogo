@@ -686,6 +686,11 @@ Implementação completa do escopo do Módulo 4, conforme
     explícita (RF11) e cálculo do ângulo relativo, com normalização
     correta do cruzamento 0°/360° nos dois sentidos. Nunca calibra
     sozinha.
+  - `heading_convention.dart` — `compassAngleToMathAngle`: converte o
+    ângulo relativo do sensor (convenção de bússola) para a convenção
+    matemática do grafo/`NavigationInstructionDeriver`. Adicionada depois
+    de o autor identificar, antes de fechar o módulo, que as duas
+    convenções têm sinal oposto — ver "Problemas encontrados", item 6.
   - `step_session.dart` — `StepSession`: baseline da contagem bruta de
     passos, passos da sessão (`contagem_atual − baseline`), tratamento de
     reset do contador do sistema (nova baseline em vez de valor negativo),
@@ -762,6 +767,26 @@ Implementação completa do escopo do Módulo 4, conforme
   Flutter): o plugin `permission_handler_android` exige compileSdk 37+.
   A platform 37.0 já estava instalada localmente (usada no Módulo 1),
   então não dependeu de novo download via `sdkmanager.bat`.
+- **Reconciliação de convenção de ângulo entre grafo e sensor — cada
+  domínio mantém sua convenção natural, com conversão explícita em vez de
+  forçar as duas a coincidir.** Identificado pelo autor antes de fechar o
+  módulo (ver "Problemas encontrados", item 6): `NavigationInstructionDeriver`
+  (Módulo 3) usa convenção matemática (plano `+x` direita/`+y` cima,
+  positivo = anti-horário = `turnLeft`); o sensor de orientação (Módulo
+  4) usa convenção de bússola (positivo = horário = girar à direita) —
+  sinais opostos. Duas soluções eram possíveis: (a) inverter o sinal do
+  sensor para bater com a convenção matemática do grafo, ou (b) manter
+  cada um na sua convenção natural e centralizar a conversão numa função
+  só, testada e nomeada. Optou-se por (b)
+  (`lib/domain/sensors/heading_convention.dart`,
+  `compassAngleToMathAngle`): inverter o sensor mudaria o sinal dos
+  valores já validados manualmente no aparelho físico (+92°
+  direita/-97° esquerda), enquanto a função de conversão isola o ponto
+  exato de reconciliação (que só o Módulo 5, ao comparar os dois, vai
+  precisar) sem tocar em nenhum dos dois módulos já testados e
+  commitados. Também é mais robusto: uma função central e testada é mais
+  difícil de esquecer de aplicar do que lembrar de inverter o sinal em
+  todo lugar que ler o sensor.
 
 ### Como testar
 
@@ -779,8 +804,10 @@ enquanto gira o aparelho e caminha.
 ### Resultados dos testes
 
 - `flutter analyze`: nenhum problema encontrado.
-- `flutter test`: **30 testes passaram** (19 já existentes dos Módulos
-  1–3 + 11 novos: 6 de `OrientationCalibration`, 5 de `StepSession`).
+- `flutter test`: **35 testes passaram** (19 já existentes dos Módulos
+  1–3 + 16 novos: 6 de `OrientationCalibration`, 5 de `StepSession`, 5 de
+  `compassAngleToMathAngle`, incluindo os valores reais observados na
+  validação manual, +92°/-97°, travados como teste de regressão).
 - **Validação manual no celular físico** (`2409BRN2CA`, Android 16 / API
   36), feita pelo autor (a IA não consegue interagir com a tela nesse
   aparelho — `adb input` bloqueado por política de segurança, já
@@ -861,13 +888,38 @@ enquanto gira o aparelho e caminha.
    to device`), o mesmo problema transitório já documentado nos Módulos 2
    e 3 — resolvido reconectando; nunca afetou o app já instalado no
    aparelho, só a sessão de hot-reload do `flutter run`.
+6. **Inconsistência crítica de convenção de ângulo entre o grafo (Módulo
+   3) e o sensor (Módulo 4), encontrada pelo autor logo depois da
+   confirmação numérica do sinal do ângulo**, antes de o módulo ser dado
+   como encerrado. `NavigationInstructionDeriver` usa convenção
+   matemática (positivo = anti-horário = `turnLeft`); o sensor de
+   orientação usa convenção de bússola (positivo = horário = direita) —
+   sinais opostos entre si. Se o Módulo 5 comparasse os dois ângulos
+   brutos diretamente (o que era o plano original, já que o Módulo 4 só
+   constrói a "tubulação" que o Módulo 5 consome), a heurística de
+   confiança interpretaria giros para a direita como se fossem para a
+   esquerda e vice-versa — um bug silencioso e crítico na funcionalidade
+   central do MVP. **Resolvido** com uma função de conversão explícita e
+   testada, `compassAngleToMathAngle`
+   (`lib/domain/sensors/heading_convention.dart` — ver "Decisões técnicas"
+   para a explicação de por que se optou por uma função de conversão em
+   vez de inverter o sinal do sensor). Os testes novos travam essa
+   relação com valores conhecidos, incluindo os valores reais observados
+   na validação manual (+92°/-97°), para que qualquer alteração futura
+   que quebre essa relação seja pega automaticamente pelo `flutter test`.
 
 ### Pendências / próximos passos
 
 - Nenhuma pendência dentro do escopo do Módulo 4 — critério de aceite
   cumprido integralmente: testes automatizados passando, calibração +
   painel de diagnóstico + sinal e magnitude do ângulo relativo validados
-  manualmente no Android físico.
+  manualmente no Android físico, e a reconciliação de convenção de
+  ângulo entre grafo e sensor (item 6 acima) resolvida e testada.
+- **Importante para o Módulo 5**: ao comparar o ângulo observado do
+  sensor com o ângulo/instrução esperado do grafo, sempre usar
+  `compassAngleToMathAngle` (`lib/domain/sensors/heading_convention.dart`)
+  — nunca comparar `OrientationCalibration.relativeAngleDegrees` com a
+  saída do `NavigationInstructionDeriver` diretamente.
 - Próxima etapa (Módulo 5, quando solicitado explicitamente): checkpoints
   automáticos + heurística de confiança, conforme ordem definida no
   `CLAUDE.md` (seção 23). Não iniciar sem confirmação explícita.
