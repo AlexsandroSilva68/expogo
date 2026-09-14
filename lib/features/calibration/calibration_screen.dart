@@ -20,10 +20,12 @@ import '../navigation/navigation_screen.dart';
 class CalibrationScreen extends StatefulWidget {
   final String referenceName;
   final List<NavigationInstruction> instructions;
+  final List<double> expectedLegDistances;
 
   const CalibrationScreen({
     required this.referenceName,
     required this.instructions,
+    required this.expectedLegDistances,
     super.key,
   });
 
@@ -136,6 +138,7 @@ class _CalibrationScreenState extends State<CalibrationScreen> {
       MaterialPageRoute(
         builder: (_) => NavigationScreen(
           instructions: widget.instructions,
+          expectedLegDistances: widget.expectedLegDistances,
           orientationHeadingStream: _orientationSource.headingDegrees,
           orientationCalibration: _orientationCalibration,
           stepCountStream: _stepsPermissionGranted

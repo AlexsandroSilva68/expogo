@@ -923,3 +923,726 @@ enquanto gira o aparelho e caminha.
 - Próxima etapa (Módulo 5, quando solicitado explicitamente): checkpoints
   automáticos + heurística de confiança, conforme ordem definida no
   `CLAUDE.md` (seção 23). Não iniciar sem confirmação explícita.
+
+---
+
+## [Fase 0 — preparação] — Troca da base espacial e revisão do contrato — 2026-09-13
+
+### O que foi implementado
+
+Nenhum código de produção foi escrito. Esta foi uma tarefa de preparação de
+repositório e de revisão do contrato do projeto (`CLAUDE.md`), motivada pela
+chegada da base espacial real da ABCasa Fair, que substitui o grafo fictício
+de exemplo usado dos Módulos 1 ao 5.
+
+**Arquivos organizados:**
+
+- `docs/prompts/ExpoGo_Prompt_Fases_ClaudeCode_V3.md` — movido de `docs/`
+  para `docs/prompts/`, junto dos demais prompts de fase.
+- `assets/base_espacial/` — `nos.csv` (1.099 nós) e `arestas.csv` (2.127
+  arestas). Única parte da base que viaja dentro do APK.
+- `docs/base_espacial/` — as 4 planilhas `.xlsx` (base validada, POIs/zonas/
+  barreiras, referências de ponto, grafo). Fonte de desenvolvimento e
+  validação, deliberadamente fora do APK.
+
+**`pubspec.yaml`:**
+
+- Declarada a seção `assets:` com a pasta `assets/base_espacial/` (com barra
+  no final, não arquivo por arquivo).
+- Adicionada a dependência `csv: ^6.0.0` para leitura da base.
+
+**`CLAUDE.md` — seis decisões incorporadas** (fonte:
+`docs/ExpoGo_Decisoes_A_B_C.md`):
+
+- Nova seção §0.1 com o resumo das seis decisões vigentes.
+- §7 reescrito: peso de aresta é custo geométrico relativo, não metro.
+  Subseções novas: §7.1 (o peso não é metro), §7.2 (barreiras são ausência
+  de aresta), §7.3 (POI/POI_WC/CONTROLE são destino, não passagem), §7.4
+  (base espacial e conversão do eixo Y).
+- §8 reescrito: heurística admissível em relação à unidade do peso;
+  Dijkstra puro na validação, Manhattan depois.
+- §3 (escopo do MVP) atualizado: checkpoints confirmados pelo usuário no
+  lugar de avanço automático por confiança.
+- §6 (arquitetura) atualizado: remoção da heurística de confiança da
+  descrição da camada do app.
+- §13 reescrito: pedômetro não é requisito para progressão; no máximo
+  evidência fraca de possível desvio.
+- §14 reescrito: checkpoints confirmados pelo usuário como posição lógica;
+  progresso na UI por etapa ("Etapa 2 de 4"), nunca por porcentagem.
+- §15 reescrito: sensores como evidência auxiliar; níveis de alerta
+  (normal / possível desvio / perdido) no lugar dos níveis de confiança que
+  decidiam avanço.
+- §16 e §17 ajustados em coerência com os anteriores.
+- §22 (estrutura de pastas) e §23 (ordem de implementação) atualizados;
+  nova §23.1 registrando o Módulo 5 como experimental e fora do fluxo.
+
+### Decisões técnicas e por quê
+
+**Por que o peso deixou de ser metro.** A planta da ABCasa é o desenho de um
+pavilhão real e portanto tem escala, mas essa escala não está declarada no
+arquivo. Chamar o peso de "metro" seria inventar um número. O peso passa a
+ser custo geométrico relativo, usado só para comparar rotas entre si — nunca
+convertido, nunca exibido.
+
+**Por que o Módulo 5 sai do fluxo principal.** A heurística de confiança do
+Módulo 5 compara distância estimada pelo pedômetro (metros reais) com a
+distância esperada do trecho (peso da aresta). Com o peso deixando de ser
+metro, os dois lados da comparação passam a estar em unidades diferentes e a
+heurística perde a base.
+
+Foi considerada uma saída por proporção (percorrido / esperado), supondo que
+ela dispensaria a calibração peso→metro. **Não dispensa**: os dois valores
+precisam estar na mesma unidade, e não há razão fisicamente significativa
+entre metros do pedômetro e unidades de planta sem o fator de conversão.
+Além disso, o problema observado em campo no `TYPE_STEP_COUNTER` não é erro
+sistemático constante — há atraso e entrega em lote, que normalização
+proporcional nenhuma corrige.
+
+A alternativa (calibrar peso→metro para salvar o Módulo 5) foi descartada
+por reintroduzir exatamente a dependência que motivou a mudança de
+arquitetura.
+
+**O que muda no modelo de grafo.** Além do peso, a base nova exige:
+
+- Tipos de nó que o enum atual não cobre (`POI_WC` e `CONTROLE`).
+- Tipo de aresta (ACESSO, CORREDOR, ACESSO_WC, ACESSO_POI, PORTAO) e a
+  **via** (rua/avenida), que o modelo atual não carrega e da qual as Fases 2
+  e 3 dependem para contar mudanças de via e gerar instruções.
+- Expositor com **múltiplos** pontos de aproximação (342 dos 372 têm; o BTC
+  DECOR tem 7), contra o `accessNodeId` único de hoje.
+- Bloqueio de expansão *através* de POI/POI_WC/CONTROLE no roteador.
+
+**Conversão do eixo Y.** Os CSVs trazem coordenada de imagem (+y para
+baixo); o domínio usa +y para cima, convenção já validada fisicamente no
+Módulo 4. A conversão (`yApp = maxY - yCsv`) acontece só na fronteira de
+importação, preservando a coordenada de imagem original para a renderização
+sobre a planta. Registrada no `CLAUDE.md` a armadilha do sinal do produto
+vetorial, que **inverte** após a conversão em relação ao que o prompt V3
+descreve para o CSV cru.
+
+### Como testar
+
+```
+flutter analyze
+flutter test
+```
+
+### Resultados dos testes
+
+- `flutter analyze`: **No issues found** (estado inicial e final idênticos).
+- `flutter test`: **63 testes, todos passando**, antes e depois das
+  alterações. Nenhum código de produção foi tocado nesta fase, então a
+  suíte serve aqui como verificação de que a mudança de `pubspec.yaml`
+  (assets + dependência `csv`) não quebrou nada.
+- Contagens da base conferidas na origem: `nos.csv` com 1.100 linhas (1
+  cabeçalho + 1.099 nós) e `arestas.csv` com 2.128 linhas (1 cabeçalho +
+  2.127 arestas) — batem com os critérios de aceite da Fase 1.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **Divergência entre os caminhos pedidos e a árvore real.** A instrução
+   pedia para mover dois arquivos "soltos na raiz", mas nenhum dos dois
+   estava lá: `ExpoGo_Decisoes_A_B_C.md` já estava em `docs/` (destino
+   correto, nada a fazer) e o prompt V3 estava em `docs/`, não na raiz. Só
+   o V3 precisou ser movido, de `docs/` para `docs/prompts/`. O
+   `ExpoGo_Prompt_Fases_ClaudeCode_V2.md`, que existia na raiz na auditoria
+   anterior, foi substituído pelo V3.
+
+2. **Pastas e arquivos já existiam.** As pastas `assets/base_espacial/` e
+   `docs/base_espacial/` já estavam criadas e os seis arquivos já haviam
+   sido adicionados, com os tamanhos e contagens esperados. Nada foi criado
+   nem sobrescrito.
+
+3. **Caminho divergente dentro do próprio documento de decisões.** O
+   `ExpoGo_Decisoes_A_B_C.md` propunha `data/source/` para as planilhas,
+   enquanto a estrutura adotada é `docs/base_espacial/`. Seguindo a regra de
+   tratar a árvore de arquivos como fonte de verdade, o documento foi
+   atualizado para refletir a estrutura real, com nota explicando a mudança
+   — nenhum arquivo foi movido.
+
+4. **Resíduo duplicado ao reescrever o §7.** A primeira edição do `CLAUDE.md`
+   deixou dois bullets antigos sobre barreiras e `ativo`/`inativo` logo
+   abaixo das subseções novas que já cobriam o mesmo conteúdo. Detectado na
+   releitura do arquivo e removido.
+
+5. **`.gitignore` conferido.** Nenhuma regra ignorando `*.csv` ou `*.xlsx`
+   (nem a pasta `assets/`). Ambos os tipos serão versionados normalmente,
+   como exigido — confirmado também pelo `git status`, que lista
+   `assets/` e `docs/base_espacial/` como *untracked*, não como ignorados.
+
+### Pendências / próximos passos
+
+- **Fase 1 não foi iniciada** — esta rodada foi só preparação, conforme
+  pedido explícito.
+- O Módulo 5 (`lib/domain/confidence/`) permanece no repositório, não
+  commitado e **não integrado** ao novo roteamento (§23.1). Fica como
+  registro do experimento para o capítulo de resultados da monografia.
+- As telas em `lib/features/` ainda exibem "Distância total: X m"
+  (`route_planner_screen.dart`), o que contraria o §7.1. A correção faz
+  parte da Fase 1/2, junto da renomeação de `distanceMeters` → `weight`.
+- Renomeações pendentes para a Fase 1: `GraphEdge.distanceMeters` →
+  `weight`, coluna `distancia_metros` do schema, e extensão de
+  `GraphNodeType` com `poiWc` e `controle`.
+
+---
+
+## [Fase 1] — Carregamento e validação da base espacial da ABCasa — 2026-09-13
+
+### O que foi implementado
+
+Carregamento e validação estrutural, **em memória**, dos CSVs da base
+espacial real da ABCasa. Nada foi persistido no SQLite ainda, e o
+roteamento da Fase 2 não foi tocado.
+
+**Domínio** (`lib/domain/spatial/`):
+
+- `spatial_coordinate_transform.dart` — `SpatialCoordinateTransform`,
+  a conversão explícita e reversível entre coordenada de imagem da planta
+  (+y para baixo) e coordenada do domínio (+y para cima), conforme
+  `CLAUDE.md` §7.4. Construída a partir dos valores reais da base
+  (`fromImageYValues`), nunca de um número fixo em código.
+
+**Camada de dados** (`lib/data/base_espacial/`):
+
+- `base_espacial_types.dart` — enums `BaseEspacialNodeType` (APROXIMACAO,
+  CRUZAMENTO, POI_WC, POI, CONTROLE) e `BaseEspacialEdgeType` (ACESSO,
+  CORREDOR, ACESSO_WC, ACESSO_POI, PORTAO), com o texto exato do CSV.
+- `base_espacial_parse_error.dart` — `BaseEspacialParseError`, com
+  arquivo, linha (base 1, contando o cabeçalho) e motivo.
+- `base_espacial_rows.dart` — `BaseEspacialNodeRow` e
+  `BaseEspacialEdgeRow`, preservando a coordenada de imagem (`imageY`) e
+  todos os campos de origem, inclusive `zona` e `modelo_wc`.
+- `base_espacial_parser.dart` — `BaseEspacialParser`, usando o pacote
+  `csv`.
+- `base_espacial_validation.dart` — `BaseEspacialValidator`,
+  `BaseEspacialCountCheck` (sempre carrega obtido **e** esperado),
+  `BaseEspacialValidationReport` e `BaseEspacialExpectations` com os
+  números dos critérios de aceite.
+- `base_espacial_loader.dart` — `BaseEspacialLoader`, que junta parsing,
+  validação e transformação. Separa `loadFromContents` (puro, usado pelos
+  testes com os CSVs reais lidos do disco) de `loadFromAssets` (runtime,
+  via `rootBundle`).
+
+### Decisões técnicas e por quê
+
+**Parser de CSV de verdade, não split por vírgula.** `nos.csv` tem 26
+linhas com campos entre aspas contendo vírgulas — por exemplo a coluna
+`avenida` de um POI com várias vias (`"Avenida H, Avenida I, Rua 15, Rua
+14"`). Separar na mão desalinha as colunas dessas linhas **sem gerar erro
+visível**. Isso não é hipotético: a análise exploratória inicial deste
+trabalho, feita com `awk -F','`, produziu uma distribuição errada do campo
+`zona` exatamente por esse motivo (ver "Problemas encontrados", item 1).
+
+**Erro de parsing nunca é silenciado.** Cada problema vira um
+`BaseEspacialParseError` com arquivo, linha e motivo, e **qualquer**
+ocorrência reprova a base inteira (`BaseEspacialValidationReport.isValid`).
+O parser coleta todos os erros em vez de parar no primeiro, para que uma
+correção na origem possa resolver vários de uma vez. Casos cobertos: tipo
+desconhecido (nó e aresta), coordenada ou peso não numérico, peso não
+positivo, número errado de colunas, id duplicado, aresta ligando um nó a
+ele mesmo, origem/destino vazio e cabeçalho inesperado.
+
+**Contagens sempre reportam obtido × esperado**, inclusive quando batem —
+`BaseEspacialCountCheck` carrega os dois números sempre, e o relatório
+imprime `APROXIMACAO: 885 / 885`. "Está correto" vira uma leitura, não uma
+suposição.
+
+**A BFS de conectividade não aplica a regra de POI como destino.** A regra
+"POI/POI_WC/CONTROLE são destino, não passagem" (`CLAUDE.md` §7.3) é de
+**roteamento**, e entra na Fase 2. O que a Fase 1 mede é conectividade
+estrutural: se algum nó ficou desligado da malha. Aplicar a regra de
+roteamento aqui esconderia nós legitimamente desconectados atrás de um POI,
+e faria a BFS a partir dos próprios nós CONTROLE não sair do lugar. Há um
+teste específico fixando essa distinção.
+
+**Conversão de eixo só na fronteira, com a coordenada de imagem
+preservada.** `BaseEspacialNodeRow.imageY` guarda o valor cru do CSV; a
+conversão para o domínio acontece quando pedida explicitamente
+(`BaseEspacialLoadResult.domainYOf`). Como a transformação é uma reflexão
+(involução), a mesma fórmula serve nos dois sentidos, e a renderização da
+rota sobre a planta usa a inversa.
+
+**`maxImageY` derivado da base, não fixado em código.** Vale 2820,0 na base
+atual. Um valor fixo deslocaria o grafo inteiro em silêncio se a planta
+mudasse. Base vazia lança `ArgumentError` em vez de assumir um padrão.
+
+**`zona` e `modelo_wc` carregados sem regra de negócio.** A Fase 1 só
+preserva os campos; as regras de zona pública (POIs e banheiros que não
+recebem rota) são da Fase 4.
+
+### Como testar
+
+```
+flutter analyze
+flutter test
+flutter test test/data/base_espacial/ test/domain/spatial/
+```
+
+### Resultados dos testes
+
+`flutter analyze`: **No issues found**.
+`flutter test`: **105 testes, todos passando** (63 antes, 42 novos).
+
+Relatório de validação da base real — todos os critérios verdes:
+
+```
+-- Erros de parsing --
+OK   nenhum erro de parsing
+
+-- Nós por tipo (obtido / esperado) --
+  OK   APROXIMACAO: 885 / 885
+  OK   CRUZAMENTO: 165 / 165
+  OK   POI_WC: 32 / 32
+  OK   POI: 14 / 14
+  OK   CONTROLE: 3 / 3
+  OK   TOTAL de nós: 1099 / 1099
+
+-- Arestas por tipo (obtido / esperado) --
+  OK   ACESSO: 1763 / 1763
+  OK   CORREDOR: 293 / 293
+  OK   ACESSO_WC: 35 / 35
+  OK   ACESSO_POI: 33 / 33
+  OK   PORTAO: 3 / 3
+  OK   TOTAL de arestas: 2127 / 2127
+
+-- Integridade estrutural --
+  OK   nenhuma aresta aponta para nó inexistente
+  OK   nenhum nó APROXIMACAO órfão
+
+-- Conectividade (BFS a partir dos nós CONTROLE) --
+  OK   nós CONTROLE usados como origem: 3 / 3
+  OK   nós alcançados pela BFS: 1099 / 1099
+
+RESULTADO: base VÁLIDA — todos os critérios estruturais verdes.
+```
+
+**Reversibilidade do eixo Y:** testada sobre os **1.099 nós**, não sobre
+uma amostra — com 1.099 registros não havia razão para amostrar. Para cada
+nó, `toImageY(toDomainY(imageY))` devolveu o valor original com igualdade
+**exata** (não `closeTo`): nenhum caso divergente. `maxImageY` = 2820,0.
+
+Distribuições reais confirmadas (com parsing correto):
+
+- `zona`: FEIRA 1096, PORTAO 3 — nenhum valor vazio.
+- `modelo_wc`: vazio 1067, TERMINAL 24, INTERIOR 8.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **Análise exploratória inicial com `awk` produziu dados errados.** Ao
+   inspecionar a base antes de escrever o parser, usei `awk -F','` e obti
+   para o campo `zona`: FEIRA 1070, vazio 18, TERMINAL 6, PORTAO 3,
+   INTERIOR 2. Escrevi um teste baseado nesses números e ele **falhou**.
+
+   A investigação mostrou que o teste estava errado, não a base: `awk`
+   separa por vírgula sem tratar aspas, então nas 26 linhas com campos
+   entre aspas as colunas ficaram deslocadas. `TERMINAL` e `INTERIOR` são
+   valores de `modelo_wc`, não de `zona`, e os "18 vazios" eram artefato do
+   mesmo deslocamento.
+
+   Confirmei a distribuição correta com um parser independente (módulo
+   `csv` do Python), que bateu exatamente com o resultado do parser Dart
+   (FEIRA 1096, PORTAO 3). O teste foi corrigido para os valores reais.
+
+   Vale registrar para a monografia: este é precisamente o tipo de erro que
+   o prompt da V3 alerta — "todos passavam nos testes superficiais". A
+   falha só apareceu porque o teste comparava contra um valor esperado
+   explícito.
+
+2. **Dois lints de `prefer_initializing_formals` no `BaseEspacialLoader`.**
+   O construtor recebia `parser`/`validator` e atribuía a campos privados.
+   Parâmetros nomeados não podem ser privados em Dart, então a correção foi
+   tornar os campos públicos e usar `this.parser`/`this.validator`.
+
+3. **`sed` corrompeu um import.** Ao renomear as referências `_parser.` →
+   `parser.`, o `sed` também atingiu a linha do import, transformando
+   `base_espacial_parser.dart` em `base_espacialparser.dart`. Detectado
+   imediatamente pelo diagnóstico do analisador e corrigido.
+
+4. **Resíduo de código durante a escrita do parser.** Uma primeira versão
+   do tratamento de `id` vazio em `parseNodes` usava `line: 0` e uma
+   extensão `_noop()` sem propósito. Substituído pelo número de linha
+   correto e a extensão removida.
+
+### Pendências / próximos passos
+
+- **Fase 2 não iniciada** (roteamento com mínimas mudanças de via sob
+  tolerância de 2%), conforme autorização restrita à Fase 1.
+- **Persistência no SQLite não foi feita nesta rodada.** Os critérios
+  estruturais estão todos verdes, que era a pré-condição; a persistência em
+  si não estava na lista de itens a reportar e implica um conjunto grande de
+  alterações em código estável (renomear `GraphEdge.distanceMeters` →
+  `weight`, renomear a coluna `distancia_metros`, estender `GraphNodeType`
+  com `poiWc` e `controle`, adicionar tipo de aresta e via, migrar o schema
+  e trocar o insert linha a linha por transação). Aguardando autorização
+  explícita antes de mexer nisso.
+- A tela `route_planner_screen.dart` ainda exibe "Distância total: X m",
+  contrariando o `CLAUDE.md` §7.1. Corrigir junto da renomeação acima.
+- `BaseEspacialNodeType.isDestinationOnly` já está definido, mas **não é
+  usado** por nenhum roteamento ainda — é a regra §7.3, que entra na Fase 2.
+
+---
+
+## [Integração e Persistência] — Base espacial da ABCasa no SQLite — 2026-09-13
+
+### O que foi implementado
+
+Etapa independente entre as Fases 1 e 2: o modelo de grafo passou a
+representar o vocabulário da base da ABCasa, e a base real (1.099 nós,
+2.127 arestas) passou a ser importável e relegível pelo SQLite.
+
+**Passo 1 — renomeação semântica `distanceMeters` → `weight`**
+
+- `GraphEdge.distanceMeters` → `GraphEdge.weight`; `assert` e `toString`
+  atualizados (sem o sufixo `m`, que sugeria metro).
+- `RouteFound.totalDistanceMeters` → `RouteFound.totalWeight`.
+- `AStarRouter` acumula `edge.weight`.
+- `route_planner_screen.dart` **deixou de exibir a distância**: o custo da
+  rota é peso relativo de planta e não pode ser mostrado como metro
+  (CLAUDE.md §7.1). A tela passou a mostrar "Caminho (N pontos)".
+- `expected_leg_distances.dart` (Módulo 5): adaptação **mínima** para
+  compilar, com aviso explícito de que o valor devolvido não é metro e não
+  pode ser comparado com o pedômetro.
+
+**Passos 2 e 3 — modelo e schema (executados juntos, ver "Decisões")**
+
+- `GraphNodeType` ganhou `poiWc` e `accessControl`, cobrindo os 5 tipos da
+  base sem perder os do grafo de exemplo.
+- Novo `graph_edge_type.dart` com `GraphEdgeType` (corridor, access,
+  accessWc, accessPoi, gate) e `GraphEdgeDirection` (bidirectional, aToB,
+  bToA).
+- `GraphEdge` ganhou `type` e `direction` **obrigatórios**, e `via`
+  nullable. Novo método `isTraversableFrom`.
+- Schema SQLite **v1 → v2**: coluna `distancia_metros` → `peso`; `edges`
+  ganhou `tipo`, `via`, `sentido`; `nodes` ganhou `zona`, `modelo_wc`,
+  `rua`, `avenida`, `id_expositor`, `lado`; nova tabela `base_metadata`;
+  índices em `edges(node_a_id)` e `edges(node_b_id)`.
+- `GraphRepository` mapeia os campos novos, expõe `writeMaxImageY` /
+  `readMaxImageY` e `readNodeAttributes`.
+
+**Passo 4 — importador em transação/batch**
+
+- Novo `base_espacial_importer.dart`: traduz os DTOs da Fase 1 para
+  `GraphNode`/`GraphEdge` e grava dentro de uma única `db.transaction`,
+  com um `batch` para nós e outro para arestas.
+- Importa **somente** se `report.isValid`; base reprovada lança
+  `BaseEspacialImportException` sem gravar nada.
+- A conversão do eixo Y acontece aqui, na fronteira.
+
+### Decisões técnicas e por quê
+
+**Passos 2 e 3 foram executados juntos, deliberadamente.** O plano os
+separava, mas mantê-los separados criaria um estado intermediário em que o
+`GraphRepository` precisaria construir um `GraphEdge` com `type` e
+`sentido` obrigatórios a partir de um schema v1 que não tem essas colunas —
+ou seja, inventar valores. Isso é exatamente o default mascarando dado
+ausente que a decisão D5 proíbe. Unir os dois passos foi a forma de
+respeitar D5 sem deixar o repositório mentir sobre a origem do dado.
+
+**Coordenada persistida (D1).** O banco guarda apenas a coordenada de
+**domínio** (+y para cima) e o `maxImageY` em `base_metadata`. A coordenada
+de imagem é recuperável pela transformação reversível. Sem o metadado a
+volta seria impossível — é ele que torna a escolha de guardar só uma
+coordenada viável.
+
+**Estratégia de migração (D4).** `onUpgrade`/`onDowngrade` recriam as
+tabelas derivadas (`DROP` + `CREATE`) para reimportação da fonte
+versionada. Justificativa registrada no próprio `app_database.dart`: o
+banco é inteiramente derivado dos CSVs e não guarda dado de usuário.
+
+A recriação é **explícita e restrita à migração de versão**. Não existe
+nenhum caminho em que um erro de importação dispare reset do banco: o
+importador lança exceção e não apaga nada — há teste cobrindo isso.
+
+Ficou registrado no código que essa estratégia precisa ser revista quando
+existirem dados de usuário (favoritos, histórico).
+
+**`via` nullable, `type`/`weight`/`direction` obrigatórios (D5).** `via`
+nula tem significado real: as 3 arestas `PORTAO` da base legitimamente não
+pertencem a via, e as outras 2.124 têm via preenchida. Os fixtures e os 5
+pontos de construção nos testes foram atualizados, em vez de enfraquecer o
+modelo com defaults.
+
+**`sentido` explícito (D3).** Toda a base é `bidirecional` hoje, mas o
+sentido é representado como enum. `GraphEdge.isTraversableFrom` existe para
+que o roteamento nunca precise presumir bidirecionalidade. Sentido
+desconhecido no CSV é erro, nunca um padrão silencioso.
+
+**Nenhuma segunda representação do grafo.** Os DTOs
+(`BaseEspacialNodeRow`/`EdgeRow`) vivem só entre o CSV e o SQLite; o
+importador é o único consumidor. Depois disso, quem lê o grafo é o
+`GraphRepository`, devolvendo `NavigableGraph` — o roteamento continua sem
+saber que a base veio de CSV.
+
+**Módulo 5 permaneceu isolado.** Nenhuma conversão de peso em metro foi
+criada para satisfazer compilação. `deriveExpectedLegDistances` continua
+compilando e seus 3 testes continuam passando, agora com um aviso no
+cabeçalho de que o valor não é metro e não pode ser comparado com o
+pedômetro (CLAUDE.md §13 e §23.1).
+
+### Como testar
+
+```
+flutter analyze
+flutter test
+flutter test test/data/base_espacial/base_espacial_importer_test.dart
+```
+
+### Resultados dos testes
+
+| Passo | `flutter analyze` | `flutter test` |
+|---|---|---|
+| Baseline | No issues found | 105 |
+| Passo 1 | No issues found | 105 |
+| Passos 2+3 | No issues found | 105 |
+| Passo 4 | No issues found | **128** |
+
+23 testes novos: 11 em `graph_edge_test.dart` (modelo) e 15 em
+`base_espacial_importer_test.dart` (ciclo completo), menos sobreposição de
+contagem por grupo.
+
+**Contagens persistidas × esperadas** (base real, banco in-memory):
+
+```
+nós gravados:           1099 / 1099
+arestas gravadas:       2127 / 2127
+nós relidos no domínio: 1099 / 1099
+arestas relidas:        2127 / 2127
+
+por tipo de nó:    APROXIMACAO 885/885 · CRUZAMENTO 165/165
+                   POI_WC 32/32 · POI 14/14 · CONTROLE 3/3
+por tipo de aresta: ACESSO 1763/1763 · CORREDOR 293/293
+                    ACESSO_WC 35/35 · ACESSO_POI 33/33 · PORTAO 3/3
+```
+
+**Round-trip dos atributos** `CSV → DTO → SQLite → GraphRepository/domínio`:
+
+- `weight` — aresta E0001 chega ao domínio com peso 221, valor do CSV.
+- `tipo` — as 5 contagens por tipo sobrevivem ao ciclo.
+- `via` — 2.124 com via, 3 sem; as 3 sem via são exatamente as de portão.
+- `sentido` — 100% bidirecional, e `isTraversableFrom` responde `true` nos
+  dois extremos.
+- `zona` — FEIRA 1096 / PORTAO 3, sem regra de negócio aplicada.
+- `id_expositor` — 885 nós com valor, 372 expositores distintos.
+- Atributos extras — `P|PA0001` mantém nome "3UD PLASTIC", lado
+  "Sul (voltado para a Rua 11)" e avenida "Rua 11"; `W|WC001` mantém
+  `modelo_wc = TERMINAL`.
+- Coordenadas — `I|POI002` guarda x = 1248,5 (nunca convertido) e y de
+  domínio = 2820,0 − 482,0; o valor de imagem 482,0 **não** está no banco.
+- `maxImageY` = 2820,0 persistido em `base_metadata`.
+- **Reversibilidade** — para os **1.099 nós**, ler `y` do banco e aplicar
+  `toImageY` com o `maxImageY` persistido devolveu a coordenada de imagem
+  original com igualdade **exata**. Zero divergências.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **Conflito entre a separação Passo 2 / Passo 3 e a decisão D5.** Ver
+   "Decisões": os dois passos foram unidos para não obrigar o repositório a
+   inventar `tipo`/`sentido` ao ler o schema v1.
+
+2. **`inMemoryDatabasePath` compartilha a mesma instância dentro do
+   processo de teste.** O teste que verifica "base inválida não grava nada"
+   abriu um segundo banco com `inMemoryDatabasePath` e encontrou 1.099 nós —
+   era o mesmo banco já populado pelos testes anteriores, não uma falha do
+   importador. Corrigido usando um banco próprio em arquivo temporário.
+   Vale registrar: um teste de isolamento que usa `:memory:` compartilhado
+   não testa isolamento nenhum.
+
+3. **`widget_test` dependia da exibição de metros.** A asserção
+   `find.textContaining('Distância total:')` deixou de existir quando a UI
+   parou de mostrar distância. Adaptada para `'Caminho ('` + `ListTile`, que
+   continua provando que a rota foi calculada. Era a única regressão
+   prevista no plano, e foi tratada no mesmo passo.
+
+### Pendências / próximos passos
+
+- **Fase 2 não iniciada.** Roteamento multicritério, regra de
+  POI/POI_WC/CONTROLE como não passagem e escolha global do ponto de
+  destino continuam fora.
+- **A base da ABCasa não entra no boot do app** (decisão D6): `main.dart`
+  segue com o `CorridorSeeder` e o grafo de exemplo. O Passo 5 do plano não
+  foi executado. A base real é exercitada apenas nos testes.
+- `SampleCorridorGraph` teve suas arestas adaptadas ao modelo novo, todas
+  na via "Corredor Central". Como não há mudança de via nele, **não serve
+  para testar o critério da Fase 2** — que precisará de fixture própria
+  (decisão D7).
+- `Expositor` continua com `node_acesso_id` único. Os 372 expositores e
+  seus múltiplos pontos estão preservados nos nós (`id_expositor`), mas a
+  relação 1:N fica para depois (decisão D2).
+- Com 1.099 nós, os dois dropdowns de `RoutePlannerScreen` seriam
+  inutilizáveis — risco R2 do plano, ainda aberto, a tratar quando a tela de
+  busca da Fase 4 existir.
+
+---
+
+## [Persistência — verificação] — Precisão de weight e round-trip de coordenadas — 2026-09-14
+
+### O que foi implementado
+
+Somente testes. Duas verificações finais sobre a etapa de persistência,
+antes de autorizar a Fase 2. Nenhuma alteração de arquitetura ou de código
+de produção.
+
+Acrescentados a `test/data/base_espacial/base_espacial_importer_test.dart`:
+
+- `a coluna SQLite de peso é REAL, não INTEGER`
+- `a base real contém pesos com parte decimal` (1.021 de 2.127)
+- `pesos decimais reais chegam ao domínio sem truncamento nem arredondamento`
+- `nenhum peso da base inteira é truncado no ciclo`
+- `arestas paralelas da base sobrevivem ao ciclo sem se colapsarem`
+- `REGRESSÃO: peso fracionário sintético sobrevive ao round-trip pelo SQLite`
+- `maxImageY persistido vale exatamente 2820.0`
+- `o nó persistido guarda SOMENTE a coordenada de domínio`
+- `ciclo completo num nó real: CSV → DTO → SQLite → domínio → imagem
+  reconstruída com o maxImageY lido do banco`
+
+### Decisões técnicas e por quê
+
+Nenhuma decisão nova. A verificação foi desenhada para provar propriedades
+do pipeline, não para reconfirmar o que a Fase 1 já cobria: o `maxImageY`
+usado na reconstrução é **lido do metadado no SQLite**, nunca recalculado do
+CSV nem fixado em código, justamente para que o teste exercite o ciclo
+completo pelo banco.
+
+### Como testar
+
+```
+flutter analyze
+flutter test
+```
+
+### Resultados dos testes
+
+`flutter analyze`: No issues found. `flutter test`: **137 testes** (128 antes).
+
+Precisão de weight — coluna `peso` é `REAL NOT NULL` (conferido via
+`PRAGMA table_info(edges)`). Exemplos reais com decimal:
+
+```
+edgeId | CSV   | DTO   | SQLite        | domínio
+E0294  | 26.2  | 26.2  | 26.2 (double) | 26.2 (double)
+E0295  | 78.8  | 78.8  | 78.8 (double) | 78.8 (double)
+E0299  | 159.8 | 159.8 | 159.8 (double)| 159.8 (double)
+E0303  | 22.2  | 22.2  | 22.2 (double) | 22.2 (double)
+```
+
+Verificação ampla: os 2.127 pesos reaparecem idênticos no domínio.
+Teste sintético com 123.456789 sobrevive ao round-trip sem arredondamento.
+
+Coordenadas, ciclo completo em `I|POI002`:
+
+```
+nodeId              = I|POI002
+xCsv                = 1248.5
+yImageCsv           = 482.0
+maxImageYPersistido = 2820.0   (lido de base_metadata)
+xDomain             = 1248.5
+yDomain             = 2338.0   (= 2820.0 - 482.0)
+yImageReconstruído  = 482.0    (exato)
+```
+
+Colunas de `nodes`: id, nome, tipo, x, y, zona, modelo_wc, rua, avenida,
+id_expositor, lado — **nenhuma coluna de coordenada de imagem**.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **A verificação anterior de weight era insuficiente.** O relatório da
+   etapa de persistência conferiu apenas E0001 = 221, um valor inteiro.
+   A base tem **1.021 arestas com parte decimal** — ou seja, o caso mais
+   sujeito a truncamento não estava coberto. Corrigido com os testes acima.
+   O pipeline estava correto; o que faltava era prova.
+
+2. **A base tem 15 pares de arestas paralelas.** Descoberto porque um teste
+   novo falhou: `E2095: DTO 138.0 != domínio 1.0`. A causa não era a
+   persistência, e sim o próprio teste, que indexava as arestas por
+   `(origem, destino)` e colapsava paralelas.
+
+   Os mesmos dois nós podem estar ligados duas vezes, por vias diferentes e
+   com pesos diferentes — por exemplo `I|POI002 ↔ X|Rua 14|Avenida H` existe
+   como "Avenida H" (peso 138) e como "Rua 14" (peso 1). Faz sentido: um POI
+   de esquina é acessível pela avenida ou pela rua, com custos distintos.
+   `(origem, destino, via)` é único na base inteira (conferido).
+
+   Teste corrigido para chavear pela tripla, mais um teste específico
+   garantindo que as paralelas não se colapsam na persistência.
+
+   **Isto é relevante para a Fase 2**: o roteador vai operar sobre um
+   multigrafo, e a escolha entre duas arestas paralelas muda tanto o custo
+   quanto a via — que é justamente o critério de contagem de mudanças de via.
+
+### Pendências / próximos passos
+
+- Fase 2 não iniciada; aguardando autorização.
+- Registrar no planejamento da Fase 2 o tratamento de arestas paralelas
+  (multigrafo), incluindo o efeito sobre a contagem de mudanças de via.
+
+---
+
+## [Persistência — encerramento] — Achados finais da base espacial — 2026-09-14
+
+Consolidação dos achados da etapa de Integração e Persistência, para
+referência da Fase 2 e da monografia. Nenhuma alteração de código nesta
+entrada.
+
+### Precisão numérica do peso
+
+- `weight` permanece `double` em todo o pipeline
+  `CSV → DTO → SQLite → GraphRepository → GraphEdge`; a coluna SQLite é
+  `peso REAL NOT NULL`.
+- **1.021 das 2.127 arestas têm parte decimal** — ou seja, o caso sujeito a
+  truncamento é a maioria da base, não uma exceção.
+- Exemplos conferidos ponta a ponta: E0294 (26.2), E0295 (78.8),
+  E0299 (159.8), E0303 (22.2). Todos chegam ao domínio idênticos.
+- Teste de regressão com valor sintético **123.456789** garante que uma
+  regeneração futura da base, com mais casas decimais, também será
+  preservada sem arredondamento introduzido pela aplicação.
+
+### Coordenadas
+
+- **`maxImageY = 2820.0`** persistido em `base_metadata`, derivado da base
+  validada — não é default nem constante de código.
+- Round-trip validado **através do SQLite**, com o `maxImageY` lido do
+  metadado persistido:
+  `I|POI002`: xCsv 1248.5 · yImageCsv 482.0 · xDomain 1248.5 ·
+  yDomain 2338.0 · yImageReconstruído 482.0 (exato).
+- O nó persiste **somente a coordenada de domínio**. Não existe coluna de
+  coordenada de imagem; a volta é sempre pela transformação reversível.
+
+### Arestas paralelas — a base é um multigrafo
+
+- **15 pares de arestas paralelas, todas do tipo `ACESSO_POI`** (30 arestas).
+  Os mesmos dois nós ligados duas vezes, por vias diferentes e com pesos
+  diferentes.
+- Exemplo: `I|POI002 ↔ X|Rua 14|Avenida H` existe como via "Avenida H"
+  (peso 138) e como via "Rua 14" (peso 1).
+- `(origem, destino, via)` é único na base atual — mas isso é uma
+  propriedade observada, não uma garantia conceitual.
+- **O roteador da Fase 2 deve tratar o grafo como multigrafo**: não colapsar
+  adjacência por `(origem, destino)`, e manter cada aresta paralela como
+  alternativa independente durante a busca. Escolher uma paralela diferente
+  altera o peso e a última via relevante, o que afeta diretamente a contagem
+  futura de mudanças de via.
+
+### Peso 1 como piso intencional
+
+- 39 arestas têm peso exatamente 1: `PORTAO` (3), `ACESSO_WC` (6) e
+  `ACESSO_POI` (30). Nenhuma aresta da base tem peso abaixo de 1.
+- Nas 30 arestas envolvidas em pares paralelos, 28 têm peso 1.
+- Esse valor é um **piso intencional para evitar custo zero** quando o POI
+  está praticamente sobre o cruzamento — **não é erro de dados** e não deve
+  ser "corrigido".
+
+### Consequência direta: POI, POI_WC e CONTROLE não são trânsito
+
+O piso de peso 1 torna concreto o risco descrito no `CLAUDE.md` §7.3: um POI
+de esquina ligado por duas arestas de peso 1 vira um atalho de custo quase
+nulo entre duas vias.
+
+`POI`, `POI_WC` e `CONTROLE` **não podem ser usados como nós intermediários
+de trânsito** — só como origem ou destino. A Fase 2 precisa provar isso com
+teste de efeito observável (uma rota entre dois cruzamentos não pode passar
+pelo POI, mesmo quando atravessá-lo daria custo menor), e não apenas com
+teste estrutural de não expansão.
+
+### Baseline final da etapa
+
+**137 testes**, `flutter analyze` sem nenhuma issue.

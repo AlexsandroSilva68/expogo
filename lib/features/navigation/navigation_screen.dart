@@ -4,27 +4,26 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
+import '../../domain/confidence/checkpoint_tracker.dart';
+import '../../domain/confidence/confidence_level.dart';
 import '../../domain/navigation/navigation_instruction.dart';
 import '../../domain/navigation/navigation_instruction_type.dart';
+import '../../domain/sensors/heading_convention.dart';
 import '../../domain/sensors/orientation_calibration.dart';
 import '../../domain/sensors/step_session.dart';
 
 /// Tela de navegação guiada: câmera em tela cheia como fundo, com um HUD 2D
 /// (seta + texto) sobreposto indicando a instrução atual.
 ///
-/// O avanço entre instruções continua manual, por botão "Próximo" — não há
-/// avanço automático por confiança/checkpoint ainda (isso é Módulo 5). A
-/// câmera é usada apenas como fundo visual, sem nenhum processamento de
+/// A partir do Módulo 5, o avanço entre instruções é conduzido pela
+/// heurística de confiança (`CheckpointTracker`), consumindo continuamente
+/// os sensores calibrados no Módulo 4. O botão "Próximo" continua
+/// disponível como reforço manual (RF19) — nunca foi removido. A câmera
+/// segue sendo usada apenas como fundo visual, sem nenhum processamento de
 /// imagem.
-///
-/// A partir do Módulo 4, a tela também recebe os fluxos de sensores já
-/// calibrados (ver `lib/features/calibration/calibration_screen.dart`) e
-/// exibe um painel de diagnóstico simples (ângulo relativo + distância
-/// estimada) — só para validar visualmente que os sensores respondem
-/// corretamente. Isso não antecipa nem substitui a heurística de confiança
-/// do Módulo 5.
 class NavigationScreen extends StatefulWidget {
   final List<NavigationInstruction> instructions;
+  final List<double> expectedLegDistances;
   final Stream<double> orientationHeadingStream;
   final OrientationCalibration orientationCalibration;
   final Stream<int>? stepCountStream;
@@ -32,6 +31,7 @@ class NavigationScreen extends StatefulWidget {
 
   const NavigationScreen({
     required this.instructions,
+    required this.expectedLegDistances,
     required this.orientationHeadingStream,
     required this.orientationCalibration,
     required this.stepCountStream,
@@ -50,7 +50,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   _CameraState _cameraState = _CameraState.loading;
   String? _cameraErrorMessage;
 
-  int _currentIndex = 0;
+  late final CheckpointTracker _tracker;
 
   StreamSubscription<double>? _headingSub;
   double? _lastRawHeadingDegrees;
@@ -60,16 +60,28 @@ class _NavigationScreenState extends State<NavigationScreen> {
   int? _lastRawSteps;
   bool _stepsUnavailable = false;
 
+  bool _isApproachingNext = false;
+  bool _showIntermediateConfirmation = false;
+  bool _showLowConfidenceAlert = false;
+  ConfidenceLevel? _lastConfidenceLevel;
+
   @override
   void initState() {
     super.initState();
+    _tracker = CheckpointTracker(
+      instructions: widget.instructions,
+      expectedLegDistances: widget.expectedLegDistances,
+    );
     _initCamera();
     _listenDiagnostics();
   }
 
   void _listenDiagnostics() {
     _headingSub = widget.orientationHeadingStream.listen(
-      (raw) => setState(() => _lastRawHeadingDegrees = raw),
+      (raw) => setState(() {
+        _lastRawHeadingDegrees = raw;
+        _evaluateCheckpoint();
+      }),
       onError: (Object error) => setState(() => _orientationUnavailable = true),
     );
 
@@ -78,20 +90,121 @@ class _NavigationScreenState extends State<NavigationScreen> {
       _stepsUnavailable = true;
     } else {
       _stepsSub = stepStream.listen(
-        (raw) {
-          // Se a calibração não conseguiu registrar a baseline a tempo
-          // (a primeira leitura do sensor pode demorar mais que o toque em
-          // "Calibrar"), esta é a primeira leitura que este widget vê —
-          // registra a baseline aqui em vez de ficar sem distância pelo
-          // resto da sessão.
+        (raw) => setState(() {
+          // Se a calibração não conseguiu registrar a baseline a tempo,
+          // esta é a primeira leitura que este widget vê — registra a
+          // baseline aqui em vez de ficar sem distância pelo resto da
+          // sessão (mesma lógica do Módulo 4).
           if (!widget.stepSession.hasBaseline) {
             widget.stepSession.startSession(raw);
           }
-          setState(() => _lastRawSteps = raw);
-        },
+          _lastRawSteps = raw;
+          _evaluateCheckpoint();
+        }),
         onError: (Object error) => setState(() => _stepsUnavailable = true),
       );
     }
+  }
+
+  /// Recalcula distância/ângulo de sessão a partir das leituras mais
+  /// recentes e avalia a confiança do trecho atual. Chamado dentro de um
+  /// `setState`, então pode mutar livremente os campos lidos no `build`.
+  ///
+  /// Nunca chama `OrientationCalibration.calibrate` — só o
+  /// `CalibrationScreen` (Módulo 4) faz isso, em resposta a uma ação
+  /// explícita do usuário (RN18).
+  void _evaluateCheckpoint() {
+    if (_orientationUnavailable || !widget.orientationCalibration.isCalibrated) {
+      return;
+    }
+    final rawHeading = _lastRawHeadingDegrees;
+    if (rawHeading == null) return;
+
+    final relative = widget.orientationCalibration.relativeAngleDegrees(rawHeading);
+    if (relative == null) return;
+    final mathAngle = compassAngleToMathAngle(relative);
+    final sessionDistance = _sessionDistanceMeters();
+
+    if (!_tracker.hasLegBaseline) {
+      _tracker.startLeg(
+        sessionDistanceMeters: sessionDistance,
+        mathAngleDegrees: mathAngle,
+      );
+      return;
+    }
+
+    if (!_tracker.hasNextLeg) return;
+
+    final result = _tracker.tick(
+      sessionDistanceMeters: sessionDistance,
+      mathAngleDegrees: mathAngle,
+    );
+    _lastConfidenceLevel = result.evaluation?.level;
+    _isApproachingNext = result.evaluation?.isApproachingExpectedDistance ?? false;
+
+    if (result.autoAdvanced) {
+      _showIntermediateConfirmation = false;
+      _showLowConfidenceAlert = false;
+      _isApproachingNext = false;
+    }
+    if (result.shouldShowIntermediateConfirmation) {
+      _showIntermediateConfirmation = true;
+    }
+    if (result.shouldShowLowConfidenceAlert) {
+      _showLowConfidenceAlert = true;
+    }
+  }
+
+  double _sessionDistanceMeters() {
+    if (_stepsUnavailable || _lastRawSteps == null) return 0;
+    return widget.stepSession.estimatedDistanceMeters(_lastRawSteps!);
+  }
+
+  double _currentMathAngleDegrees() {
+    final rawHeading = _lastRawHeadingDegrees;
+    if (rawHeading == null) return 0;
+    final relative = widget.orientationCalibration.relativeAngleDegrees(rawHeading);
+    if (relative == null) return 0;
+    return compassAngleToMathAngle(relative);
+  }
+
+  /// Avanço manual — usado tanto pelo botão "Próximo" (sempre disponível,
+  /// RF19) quanto pela resposta "Sim" ao diálogo de confiança
+  /// intermediária. Mesmo efeito de um avanço automático no estado da
+  /// navegação; nunca mexe na calibração absoluta.
+  void _advanceManually() {
+    if (!_tracker.hasNextLeg) return;
+    setState(() {
+      _tracker.advance(
+        reason: CheckpointAdvanceReason.manual,
+        sessionDistanceMeters: _sessionDistanceMeters(),
+        mathAngleDegrees: _currentMathAngleDegrees(),
+      );
+      _showIntermediateConfirmation = false;
+      _showLowConfidenceAlert = false;
+      _isApproachingNext = false;
+    });
+  }
+
+  void _dismissIntermediateConfirmation() {
+    setState(() {
+      _tracker.dismissPrompt();
+      _showIntermediateConfirmation = false;
+    });
+  }
+
+  void _dismissLowConfidenceAlert() {
+    setState(() {
+      _tracker.dismissPrompt();
+      _showLowConfidenceAlert = false;
+    });
+  }
+
+  /// RF18/RF40 — atualização manual de localização: reaproveita a tela de
+  /// origem/destino já existente (Módulo 1/2), voltando até ela para que o
+  /// usuário escolha de onde está partindo agora e recalcule a rota.
+  void _updateLocationManually() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   Future<void> _initCamera() async {
@@ -158,17 +271,6 @@ class _NavigationScreenState extends State<NavigationScreen> {
     super.dispose();
   }
 
-  NavigationInstruction get _currentInstruction =>
-      widget.instructions[_currentIndex];
-
-  bool get _hasNextInstruction =>
-      _currentIndex < widget.instructions.length - 1;
-
-  void _advance() {
-    if (!_hasNextInstruction) return;
-    setState(() => _currentIndex++);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -187,15 +289,20 @@ class _NavigationScreenState extends State<NavigationScreen> {
       case _CameraState.error:
         return _CameraErrorView(message: _cameraErrorMessage!);
       case _CameraState.ready:
+        final hasNext = _tracker.hasNextLeg;
         return Stack(
           fit: StackFit.expand,
           children: [
             _CameraBackground(controller: _controller!),
             _NavigationHud(
-              instruction: _currentInstruction,
-              hasNext: _hasNextInstruction,
-              onNext: _advance,
+              instruction: _tracker.currentInstruction,
+              hasNext: hasNext,
+              onNext: _advanceManually,
               onFinish: () => Navigator.of(context).pop(),
+              isApproaching: hasNext && _isApproachingNext,
+              upcomingInstruction: hasNext ? _tracker.nextInstruction : null,
+              autoAdvancedBadge:
+                  _tracker.lastAdvanceReason == CheckpointAdvanceReason.automatic,
             ),
             _SensorDiagnosticsPanel(
               relativeAngleDegrees: _orientationUnavailable
@@ -210,7 +317,19 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   ? null
                   : widget.stepSession.estimatedDistanceMeters(_lastRawSteps!),
               stepsUnavailable: _stepsUnavailable,
+              confidenceLevel: _lastConfidenceLevel,
             ),
+            if (_showIntermediateConfirmation && hasNext)
+              _IntermediateConfirmationBanner(
+                checkpointName: _tracker.nextInstruction.node.name,
+                onYes: _advanceManually,
+                onNotYet: _dismissIntermediateConfirmation,
+              ),
+            if (_showLowConfidenceAlert && hasNext)
+              _LowConfidenceAlertBanner(
+                onUpdateLocation: _updateLocationManually,
+                onDismiss: _dismissLowConfidenceAlert,
+              ),
           ],
         );
     }
@@ -277,21 +396,24 @@ class _CameraBackground extends StatelessWidget {
   }
 }
 
-/// Painel de diagnóstico simples (Módulo 4, item 5): mostra em tempo real o
-/// ângulo relativo desde a última calibração e a distância estimada por
-/// passos. Serve só para validar visualmente que os sensores respondem —
-/// não é a heurística de confiança do Módulo 5.
+/// Painel de diagnóstico simples (Módulo 4/5): ângulo relativo, distância
+/// estimada e o nível de confiança da última avaliação. Serve só para
+/// validar visualmente o comportamento dos sensores e da heurística — a
+/// decisão em si é sempre tomada pelo `CheckpointTracker`, nunca por esta
+/// tela olhando o painel.
 class _SensorDiagnosticsPanel extends StatelessWidget {
   final double? relativeAngleDegrees;
   final bool orientationUnavailable;
   final double? estimatedDistanceMeters;
   final bool stepsUnavailable;
+  final ConfidenceLevel? confidenceLevel;
 
   const _SensorDiagnosticsPanel({
     required this.relativeAngleDegrees,
     required this.orientationUnavailable,
     required this.estimatedDistanceMeters,
     required this.stepsUnavailable,
+    required this.confidenceLevel,
   });
 
   @override
@@ -307,6 +429,13 @@ class _SensorDiagnosticsPanel extends StatelessWidget {
         : estimatedDistanceMeters == null
             ? '—'
             : '${estimatedDistanceMeters!.toStringAsFixed(1)} m';
+
+    final confidenceText = switch (confidenceLevel) {
+      null => '—',
+      ConfidenceLevel.high => 'alta',
+      ConfidenceLevel.intermediate => 'intermediária',
+      ConfidenceLevel.low => 'baixa',
+    };
 
     return Positioned(
       top: 12,
@@ -333,6 +462,126 @@ class _SensorDiagnosticsPanel extends StatelessWidget {
               'Distância estimada: $distanceText',
               style: const TextStyle(color: Colors.white, fontSize: 13),
             ),
+            Text(
+              'Confiança do trecho: $confidenceText',
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Confiança intermediária (item 6/7 do Módulo 5): pergunta simples de
+/// confirmação, sem repetir enquanto estiver pendente.
+class _IntermediateConfirmationBanner extends StatelessWidget {
+  final String checkpointName;
+  final VoidCallback onYes;
+  final VoidCallback onNotYet;
+
+  const _IntermediateConfirmationBanner({
+    required this.checkpointName,
+    required this.onYes,
+    required this.onNotYet,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.center,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Chegou a $checkpointName?',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton(
+                  onPressed: onNotYet,
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('Ainda não'),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton(onPressed: onYes, child: const Text('Sim')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Confiança baixa (item 6/7 do Módulo 5): alerta claro pedindo atualização
+/// manual da localização — a rede de segurança final, sempre disponível
+/// (RF18/RF19/RF40).
+class _LowConfidenceAlertBanner extends StatelessWidget {
+  final VoidCallback onUpdateLocation;
+  final VoidCallback onDismiss;
+
+  const _LowConfidenceAlertBanner({
+    required this.onUpdateLocation,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.center,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.red.shade900.withValues(alpha: 0.9),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 32),
+            const SizedBox(height: 8),
+            const Text(
+              'Não conseguimos confirmar sua posição na rota.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton(
+                  onPressed: onDismiss,
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  child: const Text('Fechar'),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton(
+                  onPressed: onUpdateLocation,
+                  child: const Text('Atualizar localização'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -345,12 +594,18 @@ class _NavigationHud extends StatelessWidget {
   final bool hasNext;
   final VoidCallback onNext;
   final VoidCallback onFinish;
+  final bool isApproaching;
+  final NavigationInstruction? upcomingInstruction;
+  final bool autoAdvancedBadge;
 
   const _NavigationHud({
     required this.instruction,
     required this.hasNext,
     required this.onNext,
     required this.onFinish,
+    required this.isApproaching,
+    required this.upcomingInstruction,
+    required this.autoAdvancedBadge,
   });
 
   static const _arrivedType = NavigationInstructionType.arrived;
@@ -358,6 +613,13 @@ class _NavigationHud extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final arrived = instruction.type == _arrivedType;
+    final showUpcoming = isApproaching && upcomingInstruction != null;
+    final displayType = showUpcoming ? upcomingInstruction!.type : instruction.type;
+    final displayText = showUpcoming
+        ? _upcomingInstructionText(upcomingInstruction!.type)
+        : _instructionText(instruction.type);
+    final displayNodeName =
+        showUpcoming ? upcomingInstruction!.node.name : instruction.node.name;
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -371,10 +633,10 @@ class _NavigationHud extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _InstructionArrow(type: instruction.type),
+            _InstructionArrow(type: displayType),
             const SizedBox(height: 12),
             Text(
-              _instructionText(instruction.type),
+              displayText,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white,
@@ -383,10 +645,17 @@ class _NavigationHud extends StatelessWidget {
               ),
             ),
             Text(
-              instruction.node.name,
+              displayNodeName,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 14),
             ),
+            if (!showUpcoming && autoAdvancedBadge && !arrived) ...[
+              const SizedBox(height: 4),
+              const Text(
+                '(avançou automaticamente)',
+                style: TextStyle(color: Colors.greenAccent, fontSize: 12),
+              ),
+            ],
             const SizedBox(height: 16),
             if (arrived)
               ElevatedButton(
@@ -416,6 +685,19 @@ String _instructionText(NavigationInstructionType type) {
     NavigationInstructionType.turnLeft => 'Vire à esquerda',
     NavigationInstructionType.turnRight => 'Vire à direita',
     NavigationInstructionType.arrived => 'Você chegou ao destino',
+  };
+}
+
+/// Variante "prepare-se para..." (RF41), mostrada quando a distância
+/// percorrida no trecho já está perto da esperada, antes da instrução
+/// definitiva ser confirmada.
+String _upcomingInstructionText(NavigationInstructionType type) {
+  return switch (type) {
+    NavigationInstructionType.start => 'Prepare-se para iniciar',
+    NavigationInstructionType.straight => 'Prepare-se: continue em frente',
+    NavigationInstructionType.turnLeft => 'Prepare-se para virar à esquerda',
+    NavigationInstructionType.turnRight => 'Prepare-se para virar à direita',
+    NavigationInstructionType.arrived => 'Prepare-se: você está perto do destino',
   };
 }
 

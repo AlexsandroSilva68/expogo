@@ -25,7 +25,7 @@ class AStarRouter {
       return const RouteNotFound();
     }
     if (start.id == goal.id) {
-      return RouteFound(path: [start], totalDistanceMeters: 0);
+      return RouteFound(path: [start], totalWeight: 0);
     }
 
     final openSet = HeapPriorityQueue<_ScoredId>(
@@ -53,7 +53,7 @@ class AStarRouter {
           continue;
         }
 
-        final tentativeGScore = gScore[current.id]! + edge.distanceMeters;
+        final tentativeGScore = gScore[current.id]! + edge.weight;
         final knownGScore = gScore[neighborId];
         if (knownGScore == null || tentativeGScore < knownGScore) {
           cameFrom[neighborId] = current.id;
@@ -78,7 +78,7 @@ class AStarRouter {
     NavigableGraph graph,
     Map<String, String> cameFrom,
     String goalId,
-    double totalDistanceMeters,
+    double totalWeight,
   ) {
     final path = <GraphNode>[graph.nodeById(goalId)!];
     var currentId = goalId;
@@ -88,7 +88,7 @@ class AStarRouter {
     }
     return RouteFound(
       path: path.reversed.toList(),
-      totalDistanceMeters: totalDistanceMeters,
+      totalWeight: totalWeight,
     );
   }
 }

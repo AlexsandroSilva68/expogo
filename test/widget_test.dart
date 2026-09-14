@@ -29,7 +29,10 @@ void main() {
     await tester.tap(find.text('Calcular rota'));
     await tester.pump();
 
-    expect(find.textContaining('Distância total:'), findsOneWidget);
+    // A tela não exibe mais distância em metros: o custo da rota é peso
+    // relativo de planta (CLAUDE.md §7.1). O que prova que a rota foi
+    // calculada é o caminho listado.
+    expect(find.textContaining('Caminho ('), findsOneWidget);
     expect(find.byType(ListTile), findsWidgets);
   });
 }

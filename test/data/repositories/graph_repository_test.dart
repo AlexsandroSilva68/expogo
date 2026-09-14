@@ -3,6 +3,7 @@ import 'package:expogo/data/db/corridor_seeder.dart';
 import 'package:expogo/data/fixtures/sample_corridor_graph.dart';
 import 'package:expogo/data/repositories/graph_repository.dart';
 import 'package:expogo/domain/graph/graph_edge.dart';
+import 'package:expogo/domain/graph/graph_edge_type.dart';
 import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/routing/astar.dart';
 import 'package:expogo/domain/routing/route_result.dart';
@@ -32,7 +33,8 @@ void main() {
   test('round-trip: nó e aresta inseridos são recuperados com os mesmos dados', () async {
     const nodeA = GraphNode(id: 'a', name: 'Nó A', x: 0, y: 0, type: GraphNodeType.door);
     const nodeB = GraphNode(id: 'b', name: 'Nó B', x: 10, y: 0, type: GraphNodeType.crossing);
-    const edge = GraphEdge(nodeAId: 'a', nodeBId: 'b', distanceMeters: 12.5);
+    const edge = GraphEdge(nodeAId: 'a', nodeBId: 'b', weight: 12.5, type: GraphEdgeType.corridor, via: 'Rua 1',
+          direction: GraphEdgeDirection.bidirectional);
 
     await repository.insertNode(nodeA);
     await repository.insertNode(nodeB);
@@ -44,7 +46,7 @@ void main() {
     expect(graph.nodeById('b'), nodeB);
     final edgesFromA = graph.edgesFrom('a');
     expect(edgesFromA, hasLength(1));
-    expect(edgesFromA.single.distanceMeters, 12.5);
+    expect(edgesFromA.single.weight, 12.5);
     expect(edgesFromA.single.otherNode('a'), 'b');
   });
 
@@ -57,10 +59,12 @@ void main() {
     await repository.insertNode(nodeB);
     await repository.insertNode(nodeC);
     await repository.insertEdge(
-      const GraphEdge(nodeAId: 'a', nodeBId: 'b', distanceMeters: 10),
+      const GraphEdge(nodeAId: 'a', nodeBId: 'b', weight: 10, type: GraphEdgeType.corridor, via: 'Rua 1',
+          direction: GraphEdgeDirection.bidirectional),
     );
     await repository.insertEdge(
-      const GraphEdge(nodeAId: 'b', nodeBId: 'c', distanceMeters: 10),
+      const GraphEdge(nodeAId: 'b', nodeBId: 'c', weight: 10, type: GraphEdgeType.corridor, via: 'Rua 1',
+          direction: GraphEdgeDirection.bidirectional),
       ativo: false,
     );
 
@@ -86,7 +90,8 @@ void main() {
 
       expect(
         () => repository.insertEdge(
-          const GraphEdge(nodeAId: 'a', nodeBId: 'nao_existe', distanceMeters: 5),
+          const GraphEdge(nodeAId: 'a', nodeBId: 'nao_existe', weight: 5, type: GraphEdgeType.corridor, via: 'Rua 1',
+          direction: GraphEdgeDirection.bidirectional),
         ),
         throwsA(isA<DatabaseException>()),
       );
@@ -118,7 +123,7 @@ void main() {
         SampleCorridorGraph.cruzamentoBId,
         SampleCorridorGraph.portaFundosId,
       ]);
-      expect(found.totalDistanceMeters, 40);
+      expect(found.totalWeight, 40);
     },
   );
 }

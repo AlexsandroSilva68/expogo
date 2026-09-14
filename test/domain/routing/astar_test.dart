@@ -1,5 +1,6 @@
 import 'package:expogo/data/fixtures/sample_corridor_graph.dart';
 import 'package:expogo/domain/graph/graph_edge.dart';
+import 'package:expogo/domain/graph/graph_edge_type.dart';
 import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/graph/navigable_graph.dart';
 import 'package:expogo/domain/routing/astar.dart';
@@ -25,7 +26,7 @@ void main() {
         found.path.map((n) => n.id).toList(),
         [SampleCorridorGraph.cruzamentoAId, SampleCorridorGraph.acessoExpositor12Id],
       );
-      expect(found.totalDistanceMeters, 5);
+      expect(found.totalWeight, 5);
     });
 
     test('encontra rota passando por múltiplos nós intermediários', () {
@@ -45,7 +46,7 @@ void main() {
         SampleCorridorGraph.portaFundosId,
       ]);
       // Soma das arestas do caminho: 10 + 10 + 10 + 10 = 40.
-      expect(found.totalDistanceMeters, 40);
+      expect(found.totalWeight, 40);
     });
 
     test(
@@ -68,7 +69,7 @@ void main() {
           SampleCorridorGraph.cruzamentoAId,
           SampleCorridorGraph.pracaAlimentacaoId,
         ]);
-        expect(found.totalDistanceMeters, 20);
+        expect(found.totalWeight, 20);
       },
     );
   });
@@ -90,7 +91,8 @@ void main() {
           ),
         ],
         edges: const [
-          GraphEdge(nodeAId: 'a', nodeBId: 'b', distanceMeters: 10),
+          GraphEdge(nodeAId: 'a', nodeBId: 'b', weight: 10, type: GraphEdgeType.corridor, via: 'Rua 1',
+          direction: GraphEdgeDirection.bidirectional),
         ],
       );
 

@@ -1,11 +1,13 @@
 import '../../domain/graph/graph_edge.dart';
+import '../../domain/graph/graph_edge_type.dart';
 import '../../domain/graph/graph_node.dart';
 import '../../domain/graph/navigable_graph.dart';
 
 /// Grafo de exemplo fixo: um corredor simples com 2 cruzamentos e acessos
 /// a expositores, inspirado em um trecho simplificado de corredor da UNIP.
 ///
-/// Layout (coordenadas em metros):
+/// Layout (coordenadas e pesos em unidades relativas — nao sao metros,
+/// CLAUDE.md 7.1):
 ///
 /// ```
 /// portaPrincipal --- cruzamentoA --- praçaAlimentacao --- cruzamentoB --- portaFundos
@@ -80,36 +82,60 @@ class SampleCorridorGraph {
       ),
     ];
 
+    // Todas as arestas pertencem ao mesmo corredor e são bidirecionais.
+    // Como não há mudança de via aqui, este fixture NÃO serve para exercitar
+    // o critério de mínimas mudanças de via da Fase 2 — que terá fixture
+    // própria (decisão D7).
+    const via = 'Corredor Central';
+
     final edges = [
       const GraphEdge(
         nodeAId: portaPrincipalId,
         nodeBId: cruzamentoAId,
-        distanceMeters: 10,
+        weight: 10,
+        type: GraphEdgeType.corridor,
+        via: via,
+        direction: GraphEdgeDirection.bidirectional,
       ),
       const GraphEdge(
         nodeAId: cruzamentoAId,
         nodeBId: acessoExpositor12Id,
-        distanceMeters: 5,
+        weight: 5,
+        type: GraphEdgeType.access,
+        via: via,
+        direction: GraphEdgeDirection.bidirectional,
       ),
       const GraphEdge(
         nodeAId: cruzamentoAId,
         nodeBId: pracaAlimentacaoId,
-        distanceMeters: 10,
+        weight: 10,
+        type: GraphEdgeType.corridor,
+        via: via,
+        direction: GraphEdgeDirection.bidirectional,
       ),
       const GraphEdge(
         nodeAId: pracaAlimentacaoId,
         nodeBId: cruzamentoBId,
-        distanceMeters: 10,
+        weight: 10,
+        type: GraphEdgeType.corridor,
+        via: via,
+        direction: GraphEdgeDirection.bidirectional,
       ),
       const GraphEdge(
         nodeAId: cruzamentoBId,
         nodeBId: acessoExpositor45Id,
-        distanceMeters: 5,
+        weight: 5,
+        type: GraphEdgeType.access,
+        via: via,
+        direction: GraphEdgeDirection.bidirectional,
       ),
       const GraphEdge(
         nodeAId: cruzamentoBId,
         nodeBId: portaFundosId,
-        distanceMeters: 10,
+        weight: 10,
+        type: GraphEdgeType.corridor,
+        via: via,
+        direction: GraphEdgeDirection.bidirectional,
       ),
     ];
 

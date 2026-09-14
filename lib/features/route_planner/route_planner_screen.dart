@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../data/repositories/graph_repository.dart';
+import '../../domain/confidence/expected_leg_distances.dart';
 import '../../domain/graph/graph_node.dart';
 import '../../domain/graph/navigable_graph.dart';
 import '../../domain/navigation/navigation_instruction_deriver.dart';
@@ -49,11 +50,16 @@ class _RoutePlannerScreenState extends State<RoutePlannerScreen> {
 
   void _startNavigation(List<GraphNode> path) {
     final instructions = const NavigationInstructionDeriver().derive(path);
+    final expectedLegDistances = deriveExpectedLegDistances(
+      path: path,
+      graph: _graph!,
+    );
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => CalibrationScreen(
           referenceName: path.first.name,
           instructions: instructions,
+          expectedLegDistances: expectedLegDistances,
         ),
       ),
     );
@@ -163,15 +169,17 @@ class _RouteResultView extends StatelessWidget {
     }
 
     return switch (result) {
-      RouteFound(:final path, :final totalDistanceMeters) => Column(
+      // O custo total da rota é peso relativo de planta, não distância em
+      // metros — e por isso não é exibido (CLAUDE.md §7.1). O que a tela
+      // mostra é o caminho em si.
+      RouteFound(:final path) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Distância total: ${totalDistanceMeters.toStringAsFixed(1)} m',
+              'Caminho (${path.length} pontos):',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            const Text('Caminho:'),
             Expanded(
               child: ListView.builder(
                 itemCount: path.length,

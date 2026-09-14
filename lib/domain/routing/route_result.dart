@@ -9,9 +9,14 @@ sealed class RouteResult {
 /// Uma rota válida foi encontrada.
 class RouteFound extends RouteResult {
   final List<GraphNode> path;
-  final double totalDistanceMeters;
 
-  const RouteFound({required this.path, required this.totalDistanceMeters});
+  /// Soma dos pesos das arestas do caminho: **custo geométrico relativo**,
+  /// em unidades da planta — não é distância em metros (CLAUDE.md §7.1).
+  /// Serve para comparar rotas entre si; nunca deve ser exibido ao usuário
+  /// como distância.
+  final double totalWeight;
+
+  const RouteFound({required this.path, required this.totalWeight});
 }
 
 /// Não existe caminho válido entre origem e destino no grafo atual.

@@ -6,6 +6,23 @@
 > descrita abaixo sem justificar tecnicamente por quê, e sem que isso seja
 > pedido explicitamente.
 
+## 0.1 Decisões arquiteturais vigentes (base espacial ABCasa)
+
+Seis decisões fechadas em `docs/ExpoGo_Decisoes_A_B_C.md` e já incorporadas
+às seções abaixo. Em caso de dúvida, elas prevalecem:
+
+1. O peso das arestas representa **custo geométrico relativo, não metros**
+   (§7.1).
+2. A navegação usa **checkpoints confirmados pelo usuário** como posição
+   lógica (§14).
+3. O pedômetro **não é requisito** para progressão automática da rota (§13).
+4. Sensores são **evidência auxiliar de possível desvio**, não medida de
+   progresso (§15).
+5. Dados importados da planta usam eixo Y de imagem; o domínio converte
+   para **+Y para cima**, com transformação explícita e reversível (§7.4).
+6. O Módulo 5 atual é **experimental**, da estratégia anterior, e não se
+   integra ao novo roteamento até ser redesenhado (§23.1).
+
 ## 0. Nome do projeto
 
 **ExpoGo** — nome comercial do app. Nome técnico do pacote Flutter:
@@ -36,8 +53,8 @@ via câmera — sem depender de GPS, QR Codes ou beacons instalados no evento.
 
 Grafo + roteamento local, seleção de origem/destino, calibração inicial
 explícita, câmera + HUD direcional, orientação relativa por sensores,
-pedômetro como evidência, checkpoints com avanço automático por confiança,
-SQLite local, sincronização com backend (FastAPI + PostgreSQL).
+**checkpoints confirmados pelo usuário** como posição lógica, SQLite local,
+sincronização com backend (FastAPI + PostgreSQL).
 
 ## 4. Explicitamente FORA do MVP
 
@@ -77,41 +94,103 @@ completo e validado, mesmo que pareça simples de adiantar.**
 
 Duas camadas desacopladas:
 
-- **App (offline-first):** grafo, A*, SQLite, câmera/HUD, sensores e a
-  heurística de confiança rodam inteiramente no dispositivo. Após a
-  sincronização inicial, a navegação **não depende do backend estar no ar**.
+- **App (offline-first):** grafo, roteamento, SQLite, câmera/HUD e a leitura
+  de sensores rodam inteiramente no dispositivo. Após a sincronização
+  inicial, a navegação **não depende do backend estar no ar**.
 - **Backend (fonte de dados):** FastAPI + PostgreSQL fornecem e sincronizam
   grafo, expositores e categorias. Não participa do cálculo de rota em tempo
   real nem da lógica de navegação.
 
 ## 7. Modelo do grafo
 
-- `GraphNode`: id, nome, coordenadas locais (x, y em metros — não é
-  lat/long), tipo (cruzamento, porta, ponto de interesse, acesso a
-  expositor).
-- `GraphEdge`: conecta dois nós, distância aproximada em metros (dado
-  cadastrado/medido manualmente, não calculado a partir das coordenadas).
-- As arestas representam **exclusivamente conexões fisicamente possíveis**.
-  Uma área não navegável (parede, interior de estande) não gera aresta no
-  grafo — simplesmente não existe conexão ali. Não modele "não navegável"
-  como uma aresta com flag `false`.
-- Um estado `ativo`/`inativo` pode existir em uma aresta para bloquear
-  **temporariamente** uma conexão que fisicamente existe (ex.: corredor
-  interditado) — isso é diferente de "não navegável" e é opcional para o
-  MVP.
+- `GraphNode`: id, nome, coordenadas locais (x, y — **unidades da planta,
+  não metros e não lat/long**), tipo.
+- `GraphEdge`: conecta dois nós e carrega um **peso**: custo geométrico
+  relativo em unidades da planta, dado cadastrado (não calculado a partir
+  das coordenadas).
+
+### 7.1 O peso não é metro (decisão 1)
+
+O peso de uma aresta é **custo geométrico relativo**, em unidades da
+planta. Serve exclusivamente para comparar custos entre rotas.
+
+- **Nunca converter** peso em metros.
+- **Nunca exibir** peso como distância ao usuário.
+- O identificador no código é `weight`/`peso` — nunca `distanceMeters` ou
+  `distancia_metros`.
+
+A planta é o desenho de um pavilhão real e portanto tem escala, mas essa
+escala não está declarada nela. Afirmar metros seria inventar um número.
+Calibração física é pesquisa futura e externa ao grafo: se um dia for
+medida, vive na camada de apresentação, nunca no modelo espacial.
+
+### 7.2 Barreiras são ausência de aresta
+
+As arestas representam **exclusivamente conexões fisicamente possíveis**.
+Uma área não navegável (parede, interior de estande, barreira da planta)
+não gera aresta — simplesmente não existe conexão ali. Não modele "não
+navegável" como aresta com flag `false`, e **não reconstrua a malha a
+partir do grid completo de ruas e avenidas**: isso ressuscita ligações
+inexistentes.
+
+### 7.3 POI, POI_WC e CONTROLE são destino, não passagem
+
+O roteador **não pode expandir através** desses nós. Eles podem ser origem
+ou destino de uma rota, nunca nó intermediário. Sem essa regra, um banheiro
+ligado a duas avenidas vira atalho gratuito entre elas.
+
+Um estado `ativo`/`inativo` pode existir em uma aresta para bloquear
+**temporariamente** uma conexão que fisicamente existe (ex.: corredor
+interditado) — isso é diferente de "não navegável" e é opcional para o
+MVP.
+
+### 7.4 Base espacial e eixo Y (decisão 5)
+
+A base espacial da ABCasa é a fonte dos dados do grafo:
+
+- `assets/base_espacial/` — `nos.csv` (1.099 nós) e `arestas.csv` (2.127
+  arestas). São os únicos declarados no `pubspec.yaml`; viajam no APK.
+- `docs/base_espacial/` — as 4 planilhas `.xlsx`, fonte de desenvolvimento
+  e validação, **deliberadamente fora do APK**. Se o app precisar de outros
+  dados em runtime, gerar CSV/JSON a partir delas — nunca embutir Excel.
+
+Os CSVs trazem **coordenadas de imagem, com +y para baixo**. O domínio do
+ExpoGo usa **+y para cima**, convenção já validada fisicamente no Módulo 4
+(`compassAngleToMathAngle`). A conversão acontece **apenas na fronteira de
+importação**:
+
+```
+yApp = maxY - yCsv
+```
+
+A reflexão vertical não altera custos relativos, só a orientação do eixo.
+A coordenada de imagem original deve ser **preservada**, com uma
+transformação explícita e reversível (`SpatialCoordinateTransform`) nos
+dois sentidos — a renderização da rota sobre a planta usa a conversão
+inversa.
+
+> **Atenção ao sinal do produto vetorial.** Em coordenada de imagem (+y
+> para baixo), `cross > 0` significa **direita**. No domínio do ExpoGo (+y
+> para cima), `cross > 0` significa **esquerda**. Confundir os dois troca
+> esquerda por direita de forma sistemática — erro consistente, e por isso
+> difícil de notar em teste isolado.
 
 ## 8. Funcionamento do A*
 
-Heurística: distância euclidiana entre coordenadas, **somente quando as
-coordenadas locais estiverem calibradas em escala métrica consistente** com
-as distâncias cadastradas nas arestas (é o caso do grafo da UNIP, medido
-manualmente). Quando essa condição não puder ser garantida (ex.: grafo da
-ABCasa com distâncias aproximadas, sem escala oficial), utilize `h(n) = 0`
-— o algoritmo se comporta como Dijkstra e o roteamento continua correto,
-apenas sem o ganho de performance da heurística. Nunca assuma escala métrica
+A heurística precisa ser **admissível em relação à unidade do peso** — que
+é custo relativo de planta, não metro (§7.1). Nunca assuma escala métrica
 sem confirmar a origem dos dados do grafo em uso.
-Retorno: lista ordenada de nós do caminho + distância total, ou um resultado
-explícito de "sem rota" — nunca uma exceção não tratada.
+
+Na base da ABCasa todas as arestas têm peso igual à distância L1 entre as
+coordenadas dos seus extremos, o que torna a heurística de **Manhattan
+admissível**. Ainda assim, **comece com Dijkstra puro (`h(n) = 0`) na
+validação**: com ~1.100 nós o desempenho é irrelevante, e isso elimina a
+heurística como fonte de dúvida enquanto o resto é testado. Trocar por A*
+depois, verificando que as rotas não mudam.
+
+Retorno: lista ordenada de nós do caminho + custo total (nunca rotulado
+como distância em metros), ou um resultado explícito de "sem rota" — nunca
+uma exceção não tratada.
 
 ## 9. Origem e destino
 
@@ -147,49 +226,73 @@ afetar a interpretação da orientação. Isso é uma **limitação conhecida do
 protótipo**, não um bug a ser resolvido no MVP; não implemente detecção ou
 compensação desse comportamento a menos que solicitado.
 
-## 13. Pedômetro
+## 13. Pedômetro (decisões 3 e 4)
 
-Estimativa aproximada de deslocamento, tratada como uma evidência entre
-outras — nunca como posição exata. Não implemente calibração individual de
-comprimento de passada no MVP (valor padrão aproximado é suficiente).
+**O pedômetro não é requisito para a progressão da rota.** Ele nunca mede
+progresso e nunca faz a navegação avançar.
 
-## 14. Checkpoints automáticos
+Passos podem entrar, no máximo, como **evidência fraca de possível
+desvio** — por exemplo, muito deslocamento aparente sem nenhum checkpoint
+confirmado. Nunca como medida de progresso, nunca como posição.
 
-Checkpoints (cruzamentos, mudanças de direção, portas) existem
-internamente no grafo, mas a navegação normal **não deve exigir confirmação
-manual em todo checkpoint**. O avanço é determinado pelo nível de confiança
-(ver seção 15).
+Motivo técnico, observado em validação de campo: o `TYPE_STEP_COUNTER` do
+Android não apresenta erro sistemático constante — há atraso, entrega em
+lote e sensibilidade à postura de uso do aparelho, e a contagem varia muito
+entre fabricantes. Nenhuma normalização proporcional corrige isso.
 
-## 15. Modelo heurístico de confiança
+Não implemente calibração individual de comprimento de passada (fora do
+MVP, §4). E **não tente converter peso de aresta em metros** para comparar
+com passos: isso reintroduziria exatamente a dependência que motivou a
+mudança de arquitetura (§7.1).
 
-Combine: distância estimada percorrida, rotação observada, e o trecho
-esperado da rota (distância + ângulo de curva esperados). **Isso é uma
-heurística por regras — não implemente filtro de Kalman, filtro de
-partículas ou qualquer filtro probabilístico.** Três níveis de saída:
+## 14. Checkpoints confirmados pelo usuário (decisão 2)
 
-- **Alta:** avança automaticamente para a próxima instrução.
-- **Intermediária:** solicita confirmação simples ao usuário.
-- **Baixa:** interrompe a orientação automática e solicita atualização
-  manual da localização.
+**A navegação usa checkpoints confirmados pelo usuário como posição
+lógica.** O checkpoint confirmado — não uma estimativa de deslocamento — é
+o que define onde o sistema considera que o visitante está.
+
+Checkpoints (cruzamentos, mudanças de direção, portas) existem no grafo e
+correspondem às transições entre instruções. A confirmação do usuário é o
+mecanismo normal de avanço, não uma exceção nem um fallback.
+
+**Progresso na UI: por etapa** — "Etapa 2 de 4" — nunca por porcentagem de
+deslocamento percorrido. É o que se sabe objetivamente.
+
+## 15. Sensores como evidência auxiliar (decisão 4)
+
+Sensores são **evidência auxiliar de possível desvio**, não medida de
+progresso. Servem para orientar (para onde apontar a seta) e para alertar
+(parece que você virou onde não devia), nunca para decidir sozinhos que um
+checkpoint foi atingido.
+
+Qualquer lógica aqui é **heurística por regras — não implemente filtro de
+Kalman, filtro de partículas ou qualquer filtro probabilístico** (§4).
+
+Níveis de alerta ao usuário:
+
+- **Normal:** orientação seguindo a instrução atual.
+- **Possível desvio:** sinaliza e sugere conferir a posição.
+- **Perdido:** interrompe a orientação e solicita atualização manual da
+  localização.
 
 ## 16. Quando perguntar ao usuário
 
-Apenas em confiança intermediária (checkpoint provável, mas evidência
-insuficiente) — pergunta simples tipo sim/não (ex.: "Chegou ao cruzamento
-com a Avenida B?").
+A confirmação de checkpoint é o mecanismo normal (§14) — pergunta simples
+tipo sim/não (ex.: "Chegou ao cruzamento com a Avenida B?").
+
+Além disso, pergunte quando os sensores indicarem possível desvio (§15) ou
+quando a origem tiver múltiplas frentes possíveis (§9).
 
 ## 17. Quando recalibrar
 
-Em confiança baixa, ou quando o usuário atualiza manualmente sua posição a
-qualquer momento durante a navegação. Além disso:
+Quando o usuário atualiza manualmente sua posição a qualquer momento
+durante a navegação, ou em estado de "perdido". Além disso:
 
-- **Checkpoints confirmados manualmente, ou por uma referência absoluta
-  conhecida**, podem redefinir a posição de referência (recalibração real).
-- **Checkpoints detectados automaticamente** (confiança alta) podem
-  atualizar o estado da navegação (avançar para a próxima instrução), mas
-  **não devem ser tratados como correção absoluta de posição**. Se a
-  heurística errou ao decidir avançar automaticamente, tratar esse mesmo
-  resultado como fonte de recalibração consolidaria o erro em vez de
+- **Checkpoints confirmados pelo usuário, ou por uma referência absoluta
+  conhecida**, redefinem a posição de referência (recalibração real).
+- **Evidência de sensor, isoladamente, nunca é fonte de recalibração
+  absoluta.** Se a heurística errou ao sinalizar, tratar esse mesmo
+  resultado como correção de posição consolidaria o erro em vez de
   corrigi-lo.
 
 ## 18. SQLite / offline
@@ -217,7 +320,7 @@ completo de cada requisito ao implementar a funcionalidade correspondente.
 lib/
   core/        # utilitários, constantes, configuração
   domain/      # modelos puros (GraphNode, GraphEdge, rota) e lógica de
-               # negócio (A*, heurística de confiança) — sem dependência de
+               # negócio (roteamento, instruções) — sem dependência de
                # widgets Flutter, testável em isolamento
   data/        # SQLite, cliente HTTP do backend, repositórios
   features/    # telas e widgets, organizados por funcionalidade
@@ -232,12 +335,29 @@ backend/
 2. SQLite local (persistir grafo, expositores, categorias)
 3. Câmera + HUD direcional
 4. Sensores (orientação relativa) + pedômetro
-5. Checkpoints automáticos + heurística de confiança
+5. ~~Checkpoints automáticos + heurística de confiança~~ — **suspenso**, ver §23.1
 6. FastAPI + PostgreSQL
 7. Sincronização app ↔ backend
 
 **Não pule etapas. Não implemente a etapa N+1 antes da etapa N estar
 funcional e testável.**
+
+### 23.1 Módulo 5 é experimental e está fora do fluxo (decisão 6)
+
+O Módulo 5 implementado (`lib/domain/confidence/`) é a implementação
+experimental da **estratégia anterior**, baseada em progresso estimado por
+passos. Com as decisões 1 a 4, essa base deixou de valer.
+
+- **Não integrar** o Módulo 5 atual ao novo roteamento até ser redesenhado.
+- Não tentar salvá-lo via calibração peso→metros (§13).
+- Não apagar: o código e os testes ficam como registro do experimento, úteis
+  para o capítulo de resultados da monografia.
+- **O que se aproveita quando for redesenhado:** orientação, detecção de
+  mudança relevante de direção, debounce de diálogos e níveis de alerta.
+
+O trabalho sobre a base espacial da ABCasa segue as fases do prompt
+`docs/prompts/ExpoGo_Prompt_Fases_ClaudeCode_V3.md` (Fase 0 a 5), que
+substitui a etapa 5 acima no fluxo principal.
 
 ## 24. Critério de conclusão de cada etapa
 
