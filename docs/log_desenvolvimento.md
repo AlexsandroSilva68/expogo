@@ -1646,3 +1646,347 @@ teste estrutural de não expansão.
 ### Baseline final da etapa
 
 **137 testes**, `flutter analyze` sem nenhuma issue.
+
+---
+
+## [Fase 2] — Roteamento multicritério da base espacial — 2026-09-14
+
+### O que foi implementado
+
+Roteador que implementa o critério oficial da Fase 2: minimizar o número de
+mudanças de via, sujeito a `weight <= 1,02 × Dmin`, desempatando pelo menor
+peso. Nada de penalidade arbitrária de curva, nada de "escadinha", e o
+resultado nunca é chamado de "rota mais rápida" — peso segue sendo custo
+geométrico relativo de planta.
+
+**Arquivos criados** (todos em `lib/domain/routing/`):
+
+- `via_progress.dart` — `ViaProgress` (valor imutável com a última via
+  nomeada e a contagem de mudanças) e `namedViaSequence`. Concentra a
+  semântica de `via == null`.
+- `transit_policy.dart` — `TransitPolicy`: quais tipos de nó podem ser
+  trânsito. A regra vive no roteador, não na persistência.
+- `routing_constants.dart` — fator de tolerância (1,02, configurável),
+  folga numérica e `withinLimit`.
+- `min_weight_search.dart` — `MinWeightSearch`, Stage A: Dijkstra puro
+  (`h = 0`) e `globalMinWeight` para o `Dmin` global.
+- `route_plan.dart` — `RoutePlanResult` selado, com `RoutePlanFound`
+  (caminho, arestas percorridas, peso, mudanças, destino escolhido, `Dmin`,
+  limite, `viaSequence`) e `RoutePlanNotFound`.
+- `multicriteria_router.dart` — `MulticriteriaRouter`, Stage B.
+
+**Arquivos modificados**: nenhum. O A* do Módulo 1 segue intacto e em uso
+pelos fixtures; o roteador novo é um componente separado, com nome e
+responsabilidade próprios.
+
+**Testes criados**: `via_progress_test.dart` (16),
+`routing_constants_test.dart` (7), `multicriteria_router_test.dart` (25),
+`multicriteria_router_real_base_test.dart` (9).
+
+### Decisões técnicas e por quê
+
+**Modelo de estado.** O estado da busca é `(nodeId, última via nomeada)`, e
+não apenas `nodeId`. O custo futuro de mudança de via depende de por qual
+via o nó foi alcançado, então dois caminhos que chegam ao mesmo nó por vias
+diferentes **não** têm continuações equivalentes e não podem competir.
+
+**Dominância.** Dois rótulos só competem no mesmo estado. Lá, um domina o
+outro quando é não pior em peso, não pior em mudanças, e melhor em pelo
+menos um. A poda é segura porque, a partir de um mesmo estado, as
+continuações são idênticas: qualquer extensão do dominado é igualada ou
+batida pela mesma extensão do dominante, e como todo peso é positivo, cortar
+prefixo que já estourou o limite também é seguro.
+
+**Ordem da fila: lexicográfica `(mudanças, peso)`.** Estender um rótulo
+nunca diminui as mudanças e sempre aumenta o peso, então essa chave cresce
+de forma monótona — o primeiro rótulo de destino retirado da fila já é o
+ótimo do critério. Isso evita enumerar materialmente todas as rotas, com
+justificativa formal em vez de heurística.
+
+**Multigrafo.** A busca percorre `graph.edgesFrom(...)`, que devolve os
+objetos de aresta individuais — paralelas incluídas. Não existe adjacência
+colapsada por `(origem, destino)` em nenhum ponto. O roteador **não**
+depende de `(origem, destino, via)` ser único: ele trabalha sobre as
+arestas, não sobre uma chave derivada.
+
+**`via == null`.** Conector sem via nomeada: não conta mudança, não apaga a
+última via nomeada, e a primeira via nomeada nunca conta como mudança. Fica
+tudo em `ViaProgress`, testável isoladamente.
+
+**Stage A respeita a regra de trânsito.** Se o Dijkstra do `Dmin` pudesse
+atravessar um POI, o `Dmin` sairia artificialmente baixo e o limite de 2%
+derivado dele estaria errado para todo o resto do cálculo. Há teste
+específico afirmando que `dminWeight` é 100, e não 2, no cenário de atalho.
+
+**Múltiplos pontos de aproximação.** `findRoute` recebe o conjunto de todos
+os pontos candidatos. `Dmin` é o menor peso até qualquer um deles, o limite
+vem desse valor global, e a escolha do ponto acontece depois — nunca antes.
+
+**Folga numérica.** `toleranceRelativeEpsilon = 1e-9`, relativa ao limite.
+Foi verificado que ela **não é load-bearing** no caso de fronteira:
+`100 * 1.02` arredonda exatamente para `102.0` em ponto flutuante, então
+"peso exatamente no limite" passa por aritmética genuína. A folga existe só
+para absorver erro de soma acumulada, e há teste mostrando que um peso
+0,001 acima do limite continua sendo rejeitado.
+
+### Como testar
+
+```
+flutter analyze
+flutter test
+flutter test test/domain/routing/
+```
+
+### Resultados dos testes
+
+`flutter analyze`: No issues found. `flutter test`: **194 testes** (137 de
+baseline + 57 novos).
+
+Cenários sintéticos, todos verdes:
+
+| Cenário | Resultado |
+|---|---|
+| empate em mudanças → menor peso vence | peso 20, 0 mudanças |
+| +1% de peso com menos mudanças vence | peso 101, 0 mudanças |
+| menos mudanças **fora** dos 2% é rejeitada | devolve peso 100, 1 mudança — não `NotFound` |
+| exatamente em `1.02 × Dmin` | aceita: peso 102, 0 mudanças |
+| imediatamente acima (102,01) | rejeitada: volta para peso 100, 1 mudança |
+| tolerância configurável (1,10) | aceita peso 110, 0 mudanças |
+| chegada ao mesmo nó por vias diferentes | escolhe peso 20/0 mudanças, não 19,9/1 mudança |
+| paralelas independentes | usa a aresta de peso 10 e ignora a de 9,9 |
+| paralelas: escolha inverte com a continuação | usa a de 9,9 quando a via seguinte é a dela |
+| múltiplos pontos: escolha global | destino PA2, peso 101, 1 mudança (PA1 seria 100/3) |
+| ponto fora da tolerância não participa | destino PA_B, peso 101, 0 mudanças |
+| POI / POI_WC / CONTROLE como atalho | rota A→B direta, peso 100, `Dmin` 100 (não 2) |
+| o atalho seria mais barato se permitido | com nó comum: peso 2 via o nó do meio |
+| POI como destino | alcançado, peso 1 |
+| POI_WC como destino | alcançado |
+| CONTROLE como origem | sai normalmente, 0 mudanças |
+| CONTROLE bloqueado como intermediário mas válido como origem | ambos comprovados |
+| `Rua A → null → Rua B` | 1 mudança |
+| `Rua A → null → Rua A` | 0 mudanças |
+| `null → Rua A` | 0 mudanças |
+| componentes desconexos | `RoutePlanNotFound` |
+| destino só atrás de POI | `RoutePlanNotFound` |
+
+Regressões sobre a base real persistida (lida do SQLite após a importação):
+
+```
+=== Rotas reais (Fase 2) ===
+
+X|Rua 16|Avenida I -> X|Rua 4|Avenida F
+  Dmin              : 2582.0
+  limite (1.02*Dmin): 2633.64
+  weight escolhido  : 2582.0
+  mudanças de via   : 2
+  nós no caminho    : 15
+  sequência de vias : Avenida I -> Rua 5 -> Avenida F
+
+C|CTR001 -> I|POI002
+  Dmin              : 345.0
+  limite (1.02*Dmin): 351.90000000000003
+  weight escolhido  : 345.0
+  mudanças de via   : 1
+  nós no caminho    : 5
+  sequência de vias : Rua 16 -> Avenida I
+
+C|CTR001 -> EXP001 (2 pontos de aproximação)
+  Dmin              : 1428.2
+  limite (1.02*Dmin): 1456.7640000000001
+  weight escolhido  : 1428.2
+  mudanças de via   : 1
+  ponto escolhido   : P|PA0001
+  nós no caminho    : 13
+  sequência de vias : Avenida J -> Rua 11
+```
+
+Propriedades verificadas de forma global, não por amostra única:
+
+- 1.099 nós e 2.127 arestas no grafo roteado;
+- 15 pares / 30 arestas paralelas preservados e acessíveis pelos dois
+  extremos (característica desta versão da base, não invariante);
+- em ~35 rotas reais entre cruzamentos: nenhum nó restrito como passagem,
+  nenhum estouro do limite de 2%, e `viaChanges == viaSequence.length - 1`
+  em todas;
+- o caminho é contíguo (cada aresta liga os nós consecutivos) e a soma dos
+  pesos das arestas confere com o peso reportado;
+- para todos os pares de vizinhos de `I|POI002`, nenhuma rota passa pelo
+  POI, apesar de ele ter arestas de peso baixo para quatro cruzamentos.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **A busca não terminava na base real.** Os 45 testes sintéticos passaram
+   de primeira, mas o primeiro teste contra a base real estourou 600s.
+
+   A investigação (instrumentação temporária contando pops, admissões e
+   tamanho de fronteira) mostrou o quadro: apenas **158 estados**
+   distintos, porém **uma única fronteira com mais de 45 mil rótulos**, e
+   praticamente toda candidata sendo admitida.
+
+   A causa era a definição de dominância. Eu usava dominância **estrita**
+   também para recusar candidatos — e dominância estrita exige melhora em
+   pelo menos uma dimensão. Então dois rótulos com `(mudanças, peso)`
+   **exatamente iguais** no mesmo estado não se eliminavam: ambos ficavam na
+   fronteira e ambos eram reexpandidos. Nesta base, caminhos de peso
+   idêntico são comuns, o que gerou explosão combinatória.
+
+   Correção: a fronteira passou a recusar por **dominância fraca** (não pior
+   em nenhuma das duas dimensões, empate incluído), mantendo a dominância
+   estrita para a remoção. É seguro e não é enfraquecimento: se um rótulo já
+   presente é `<=` nas duas dimensões, qualquer extensão do candidato é
+   igualada pela mesma extensão dele — inclusive quanto ao limite de peso —
+   e o critério pede *uma* rota ótima, não todas as empatadas.
+
+   Depois da correção, cada rota real resolve entre 2 e 23 ms. O Stage A
+   (Dijkstra) já era 11 ms desde o início; o problema era todo do Stage B.
+
+   Registro metodológico: os cenários sintéticos eram pequenos demais para
+   expor o problema. Foi a base real que o revelou — e vale como exemplo do
+   que o próprio prompt V3 alerta, de que testes superficiais passam.
+
+2. **Prints do diagnóstico sumiam.** Ao instrumentar dentro de
+   `flutter test`, a saída era engolida quando o teste estourava o timeout.
+   Contornado rodando a busca por um script Dart temporário fora do test
+   runner (com `stdout.writeln`), o que deu saída imediata. O script foi
+   removido depois.
+
+   Esse desvio revelou um detalhe de acoplamento: `BaseEspacialLoader`
+   importa `flutter/services.dart` por causa do `rootBundle` usado em
+   `loadFromAssets`, o que arrasta o Flutter inteiro para quem só quer o
+   `loadFromContents` puro. Não alterei nada — mas separar o caminho de
+   asset do parsing puro é uma limpeza possível no futuro.
+
+3. **O `|` dos ids de nó quebra a linha de comando no Windows.** Passar
+   `C|CTR001` como argumento fez o shell interpretar o pipe, e várias rotas
+   pareceram travar quando na verdade nem rodaram. Resolvido iterando os
+   casos dentro do próprio Dart. Custou uma rodada de diagnóstico errado —
+   por um momento pareceu que a correção de dominância tinha resolvido só um
+   caso.
+
+4. **Verificação por mutação dos testes.** Como vários testes passaram de
+   primeira, apliquei mutações deliberadas na implementação para confirmar
+   que eles têm dentes:
+
+   - estado reduzido a `nodeId` (ignorando a via) → falham os 2 testes de
+     estado/dominância e 1 de paralelas;
+   - `isTransitable` sempre `true` → falham os 3 testes de POI/POI_WC/
+     CONTROLE como atalho, o de CONTROLE intermediário e o de ausência de
+     rota atrás de POI;
+   - epsilon inflado para 1% → falha o teste de "imediatamente acima do
+     limite" e os de `RoutingConstants`.
+
+   Todas as mutações foram revertidas; a suíte final roda sobre a
+   implementação íntegra.
+
+### Pendências / próximos passos
+
+- **Fase 3 não iniciada** (instruções em texto, esquerda/direita).
+- O A* de `lib/domain/routing/astar.dart` continua existindo e sendo usado
+  pelos testes/fixtures do Módulo 1. Ele **não** foi substituído
+  silenciosamente: o roteador novo é outro componente. Vale decidir depois
+  se o A* antigo continua ou é aposentado.
+- `SampleCorridorGraph` tem todas as arestas na mesma via, então não
+  exercita o critério de mudanças de via. A Fase 2 usou fixtures sintéticos
+  próprios, construídos dentro dos testes; um fixture compartilhado com
+  várias vias pode ser útil na Fase 3.
+- A base ABCasa continua fora do boot do app: o roteador novo é exercitado
+  apenas por testes.
+- `MinWeightSearch` usa Dijkstra puro. Trocar por A* com heurística de
+  Manhattan é possível (os pesos são L1, logo admissível), mas só vale com
+  verificação de que as rotas não mudam — e o desempenho atual não pede isso.
+
+---
+
+## [Fase 2 — encerramento] — Confirmação final e achados metodológicos — 2026-09-15
+
+### Confirmação da suíte após a correção de dominância
+
+A suíte completa foi executada **depois** da troca de dominância estrita por
+dominância fraca na rejeição de candidatos — não são resultados reaproveitados
+da execução anterior:
+
+```
+flutter analyze  -> No issues found
+flutter test     -> 194 testes, todos passando
+```
+
+Os 137 testes de baseline continuam passando, os 57 novos da Fase 2 também,
+e a semântica definida antes da correção permanece inalterada: os cenários
+sintéticos de tolerância, dominância, multigrafo, `via == null` e
+não-transitabilidade produzem exatamente os mesmos resultados de antes.
+
+### Achado — explosão de labels por dominância estrita
+
+Diagnóstico da execução que travou:
+
+- os 45 testes sintéticos passaram normalmente;
+- o primeiro teste contra a base real não terminou em 600s;
+- instrumentação temporária mostrou **158 estados** distintos e uma única
+  fronteira chegando a **~45 mil labels**, com quase toda candidata sendo
+  admitida.
+
+**Causa.** A rejeição de candidatos usava dominância **estrita**, que exige
+melhora em pelo menos uma dimensão. Labels exatamente equivalentes no mesmo
+estado — mesmas mudanças de via e mesmo peso — não se eliminavam: os dois
+ficavam na fronteira e os dois eram reexpandidos. Caminhos de peso idêntico
+são comuns nesta base, o que produziu explosão combinatória.
+
+**Correção.** A fronteira passou a rejeitar por **dominância fraca**
+(igualdade incluída): descarta o candidato quando já existe label com
+`existing.viaChanges <= candidate.viaChanges` e
+`existing.weight <= candidate.weight`. A dominância estrita segue em uso
+apenas para remover labels já superados.
+
+**Justificativa.** O estado é `nodeId + última via nomeada relevante`. Labels
+com mesmo estado, mesmas mudanças e mesmo peso têm continuações equivalentes
+— qualquer extensão de um é igualada pela mesma extensão do outro, inclusive
+quanto ao limite de peso. Manter ambos não acrescenta solução nova.
+
+Após a correção, as rotas reais voltaram a terminar normalmente. Os tempos
+observados naquela execução (2 a 23 ms por rota; Stage A em 11 ms) ficam
+registrados como diagnóstico daquele momento, **não** como requisito
+permanente de desempenho — dependem da máquina.
+
+### Achado metodológico — verificação por mutação
+
+Quarto aprendizado metodológico do desenvolvimento, junto de:
+
+1. parsing CSV com vírgulas entre aspas (Fase 1);
+2. falso isolamento usando `inMemoryDatabasePath` (persistência);
+3. colapso incorreto do multigrafo em teste chaveado por
+   `(origem, destino)` (persistência);
+4. verificação por mutação da suíte da Fase 2.
+
+Como os testes sintéticos iniciais passaram rapidamente, foram aplicadas
+mutações deliberadas na implementação para verificar se a suíte realmente
+detecta violações das propriedades críticas:
+
+| Mutação temporária | Testes que falharam |
+|---|---|
+| estado reduzido a `nodeId` (ignorando a via) | 2 de estado/dominância + 1 de arestas paralelas |
+| `isTransitable` sempre `true` | 3 de POI/POI_WC/CONTROLE como atalho + CONTROLE intermediário + ausência de rota atrás de POI |
+| epsilon inflado de 1e-9 para 1% | "imediatamente acima do limite" + testes de `RoutingConstants` |
+
+Cada mutação foi revertida após o experimento, e a suíte final roda sobre a
+implementação íntegra.
+
+Isso é evidência de que os testes não estão apenas reproduzindo a
+implementação: eles detectam violações reais das regras do domínio.
+
+### Pendência registrada — acoplamento do BaseEspacialLoader
+
+```
+BaseEspacialLoader
+    ↓
+flutter/services.dart
+    ↓
+rootBundle
+```
+
+O acoplamento existe por causa de `loadFromAssets`. Consequência prática:
+quem quer apenas o `loadFromContents` (puro) acaba arrastando o Flutter
+inteiro — foi o que impediu rodar um script de diagnóstico com `dart run`
+durante a Fase 2.
+
+Separar futuramente o carregamento de asset Flutter do parsing puro reduz
+esse acoplamento. **Não alterado agora**: não pertence à Fase 2.
