@@ -25,6 +25,40 @@ enum GraphNodeType {
   accessControl,
 }
 
+/// Como um banheiro se situa na malha, conforme o cadastro da base
+/// (coluna `modelo_wc` de `nos.csv`).
+///
+/// Só faz sentido em nós [GraphNodeType.poiWc] — na base atual, os 32 nós
+/// `POI_WC` têm o campo preenchido e nenhum outro tipo tem.
+///
+/// > **Classificação cadastral, não conclusão espacial.** `terminal` diz
+/// > que o cadastro considera este banheiro um módulo de fim de via; **não**
+/// > basta para afirmar ao visitante "siga até o fim". Essa afirmação exige
+/// > confirmação topológica no grafo — ver `isViaTerminalDestination`.
+enum WcLayout {
+  /// Módulo no fim de uma via.
+  terminal,
+
+  /// Módulo interno a um quarteirão.
+  interior;
+
+  /// Texto exato usado na coluna `modelo_wc`.
+  String get csvValue => switch (this) {
+        WcLayout.terminal => 'TERMINAL',
+        WcLayout.interior => 'INTERIOR',
+      };
+
+  /// Converte o texto do cadastro. Vazio/ausente vira `null`; um valor
+  /// desconhecido é erro, nunca um padrão silencioso.
+  static WcLayout? fromCsv(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    for (final layout in WcLayout.values) {
+      if (layout.csvValue == value.trim()) return layout;
+    }
+    throw ArgumentError('modelo_wc desconhecido: "$value"');
+  }
+}
+
 /// Um ponto navegável do ambiente (nunca uma coordenada livre).
 ///
 /// `x` e `y` são um plano local em metros — não latitude/longitude.
@@ -35,12 +69,22 @@ class GraphNode {
   final double y;
   final GraphNodeType type;
 
+  /// Classificação cadastral do banheiro, quando o nó é um `POI_WC`.
+  ///
+  /// Opcional de propósito: o dado já estava persistido em
+  /// `nodes.modelo_wc` desde a etapa de persistência, mas não chegava ao
+  /// domínio. Propagá-lo como parâmetro opcional não exigiu mudança de
+  /// schema, migração nem alteração dos CSVs, e não afetou nenhum dos
+  /// pontos que já construíam `GraphNode`.
+  final WcLayout? wcLayout;
+
   const GraphNode({
     required this.id,
     required this.name,
     required this.x,
     required this.y,
     required this.type,
+    this.wcLayout,
   });
 
   @override

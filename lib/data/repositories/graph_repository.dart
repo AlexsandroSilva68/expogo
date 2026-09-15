@@ -142,6 +142,9 @@ class GraphRepository {
         x: (row['x'] as num).toDouble(),
         y: (row['y'] as num).toDouble(),
         type: GraphNodeType.values.byName(row['tipo'] as String),
+        // Propaga a classificação cadastral do banheiro para o domínio. A
+        // coluna já existia desde o schema v2; só não chegava até aqui.
+        wcLayout: WcLayout.fromCsv(row['modelo_wc'] as String?),
       );
 
   static GraphEdge edgeFromRow(Map<String, Object?> row) => GraphEdge(

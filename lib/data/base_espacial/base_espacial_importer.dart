@@ -123,6 +123,7 @@ class BaseEspacialImporter {
       x: row.x,
       y: domainY,
       type: nodeTypeOf(row.tipo),
+      wcLayout: WcLayout.fromCsv(row.modeloWc),
     );
   }
 

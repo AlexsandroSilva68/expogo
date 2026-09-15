@@ -1990,3 +1990,562 @@ durante a Fase 2.
 
 Separar futuramente o carregamento de asset Flutter do parsing puro reduz
 esse acoplamento. **Não alterado agora**: não pertence à Fase 2.
+
+---
+
+## [Fase 3] — Geração de instruções de navegação em texto — 2026-09-15
+
+### Objetivo
+
+Transformar um `RoutePlanFound` já calculado pela Fase 2 em uma sequência
+determinística de instruções textuais, como domínio puro e independente de
+UI, para a Fase 4 consumir sem recalcular geometria.
+
+### Auditoria prévia do RoutePlan
+
+Confirmado antes de escrever qualquer classe:
+
+- `RoutePlanFound.edges` é `List<GraphEdge>` e guarda os **objetos de aresta
+  exatos** que o roteador percorreu (montados em `_buildPlan` a partir da
+  cadeia de rótulos, com as arestas vindas de `graph.edgesFrom`).
+- `GraphEdge` **não** sobrescreve `==` nem `hashCode`, então a identidade é
+  por referência. É exatamente o que a Fase 3 precisa: a aresta do plano é
+  distinguível de uma paralela equivalente.
+- `GraphNode` sobrescreve `==` por `id`, o que é irrelevante aqui — nós são
+  inequívocos por id.
+
+Conclusão: o plano preserva informação suficiente. Em nenhum ponto da Fase 3
+se procura "uma aresta entre A e B".
+
+### Classes criadas
+
+Namespace novo, `lib/domain/instructions/`:
+
+- `turn_direction.dart` — `TurnDirection` (left/right/straight),
+  `TurnGeometryConstants` e `classifyTurn`.
+- `route_instruction.dart` — `RouteInstructionKind`
+  (departure/continueAhead/turnLeft/turnRight) e `RouteInstruction`.
+- `route_checkpoint.dart` — `RouteCheckpointKind`
+  (origin/viaChange/arrival) e `RouteCheckpoint`.
+- `route_instruction_generator.dart` — `RouteInstructionGenerator` e
+  `RouteInstructions`.
+- `route_instruction_renderer.dart` — `RouteInstructionRenderer`, texto em
+  português.
+
+Nenhum arquivo existente foi modificado.
+
+### Decisões técnicas e por quê
+
+**Segmentação por via, verbo pela geometria.** A rota é quebrada em trechos
+de via; a geometria decide apenas *qual ação* anunciar naquele ponto. Isso
+resolve as duas armadilhas do requisito de uma só vez:
+
+- mudança de via com trajetória reta gera `continueAhead`, não "vire" — a
+  instrução existe porque o nome da via mudou, mas o verbo vem da geometria;
+- variação geométrica dentro da mesma via não gera instrução nenhuma, porque
+  só limite de trecho produz instrução. É o que impede curva falsa vinda da
+  digitalização da planta.
+
+**Seno normalizado em vez de produto vetorial cru.** O produto cru cresce
+com o comprimento dos vetores, então o mesmo ângulo daria valores de ordens
+de grandeza diferentes em trecho curto e longo. Dividindo pelos módulos, o
+limiar fica independente de escala. Limiar: `sin(15°) ≈ 0,2588`. A malha da
+ABCasa é um grid alinhado aos eixos (ruas em `y` constante, avenidas em `x`
+constante), então curvas reais dão seno 1,0 e retas dão 0,0 — os 15° separam
+com folga e ainda absorvem ruído. Há teste nos dois lados do limiar (14° é
+reto, 16° é curva).
+
+**Trecho degenerado não inventa direção.** Se um dos vetores tem módulo
+abaixo de `1e-6`, `classifyTurn` devolve `straight`. Regra determinística e
+conservadora: uma instrução de "continue" equivocada desorienta menos que
+uma curva que não existe.
+
+**Chegada fundida na última perna.** O último trecho carrega
+`endsAtDestination = true` em vez de existir instrução separada de chegada.
+Para `N` mudanças reais de via saem exatamente `N + 1` instruções, nunca
+`N + 2`. O evento de chegada continua disponível para a Fase 4 por
+`endsAtDestination`, por `destinationNode` e pelo checkpoint
+`RouteCheckpointKind.arrival`.
+
+Consequência deliberada: `RouteInstructionKind` **não** tem valor `arrival`.
+A chegada é um atributo do último trecho, não uma ação separada. Isso é o que
+faz a regra da última perna valer por construção, em vez de depender de o
+renderer "lembrar" de fundir.
+
+**Via única dá uma única frase.** Origem e destino na mesma via, sem mudança
+real, produz exatamente uma instrução: "Siga pela Avenida J até o destino."
+
+**`via == null` segue transparente.** Mesma semântica da Fase 2
+(`ViaProgress`): não abre trecho, não conta mudança, não apaga a via
+corrente. `Avenida J → null → Avenida J` é um trecho só; a primeira via
+nomeada após um conector é partida, não curva.
+
+**Nome do destino no texto.** O renderer cita o nome do nó quando ele é um
+lugar citável (`exhibitorAccess`, `pointOfInterest`, `poiWc`) e diz "o
+destino" caso contrário — um cruzamento tem nome técnico ("Rua 16 × Avenida
+J"), que soaria mal como destino de frase.
+
+**Texto no domínio, divergindo do Módulo 3.** O M3 mantinha texto fora do
+domínio de propósito. A Fase 3 diverge: as frases são parte do que esta fase
+entrega e precisa testar. Segue código puro, sem Flutter, isolado em um
+arquivo só, de modo que a Fase 4 possa trocar a redação sem tocar no gerador.
+
+### Convenção espacial
+
+Cálculo feito **exclusivamente** com coordenadas de domínio: `+x` direita,
+`+y` **cima**. A inversão do eixo Y da planta acontece só na fronteira de
+importação (`yDominio = maxImageY - yImagem`); a Fase 3 não aplica nenhuma
+inversão nova e nunca toca coordenada crua de imagem/CSV.
+
+Fórmula: `cross = incoming.x * outgoing.y - incoming.y * outgoing.x`, com
+`cross > 0` = esquerda, `cross < 0` = direita, `≈ 0` = reto.
+
+### Caso real usado para validar esquerda/direita
+
+Geometria conferida diretamente nos dados (coordenadas de domínio):
+
+- **Avenida J** é vertical: todos os nós em `x = 1514,0`;
+- **Rua 16** é horizontal: todos os nós em `y = 2529,0`;
+- `X|Rua 16|Avenida J = (1514,0 ; 2529,0)` é o extremo **norte** da Avenida J;
+- `X|Rua 16|Avenida K = (1636,0 ; 2529,0)` fica a **leste**;
+- `X|Rua 16|Avenida I = (1293,0 ; 2529,0)` fica a **oeste**.
+
+Arestas reais usadas: `E0198` (Rua 15→Rua 16 pela Avenida J), `E0002`
+(Avenida J→Avenida K pela Rua 16) e `E0001` (Avenida I→Avenida J pela Rua 16).
+
+Casos ancorados, com expectativa escrita explicitamente e **não** calculada
+pela fórmula da implementação:
+
+| Movimento físico | Esperado |
+|---|---|
+| subindo a Avenida J, entra na Rua 16 para **leste** | `TurnDirection.right` — "Vire à direita na Rua 16 e siga até o destino." |
+| subindo a Avenida J, entra na Rua 16 para **oeste** | `TurnDirection.left` — "Vire à esquerda na Rua 16 e siga até o destino." |
+| subindo a Avenida J, segue reto | uma única instrução, sem curva |
+
+O espelho também é caso real da base, não sintético. Um teste separado
+confirma antes que a geometria pressuposta (Avenida J vertical, Rua 16
+horizontal, Avenida K a leste) realmente corresponde aos dados.
+
+### Resultado da mutação do eixo Y
+
+Mutação temporária aplicada em `classifyTurn`, invertendo o sinal como se o
+eixo fosse de imagem:
+
+```dart
+return sine > 0 ? TurnDirection.right : TurnDirection.left; // MUTACAO
+```
+
+Os **dois** testes ancorados na planta real falharam, como esperado:
+
+```
+Âncora semântica do eixo Y na planta real
+  subindo a Avenida J e entrando na Rua 16 para LESTE: vire à DIREITA   [FALHOU]
+  espelho: ... para OESTE: vire à ESQUERDA                              [FALHOU]
+```
+
+Mutação revertida imediatamente, ausência de resíduo verificada por `grep`,
+e a suíte completa reexecutada em seguida: 237 testes passando, analyze
+limpo.
+
+### Relação com o Módulo 3 e isolamento do Módulo 5
+
+Auditoria do código anterior de instruções (`lib/domain/navigation/`):
+
+- `NavigationInstruction` é `(type, node)` — não carrega via nem aresta, logo
+  não consegue representar nem a via nem a identidade de aresta que a base
+  multigrafo exige;
+- `NavigationInstructionType` não tem como distinguir "mudou de via seguindo
+  reto" de "virou";
+- `NavigationInstructionDeriver` deriva curva por `atan2` sobre nós, o que
+  só servia ao corredor sintético do M3;
+- consumidores atuais: o Módulo 5 (`checkpoint_tracker`,
+  `confidence_evaluation`) e as três telas de feature.
+
+Decisão: **não tocar no M3**. Forçar o modelo novo dentro dele quebraria o
+M5 e as telas, sem ganho. Os tipos novos vivem em namespace separado. O que
+se reaproveitou foi a *convenção*, não o código: o M3 já usava `+y` para
+cima com positivo = esquerda, e a Fase 3 mantém a mesma orientação.
+
+Do M5 não se reaproveitou nada: nenhum `expectedDistance`, nenhum
+`distanceMeters`, nenhuma confiança por pedômetro, nenhum avanço automático.
+`RouteCheckpoint` é só um ponto lógico da rota — sem score, sem detecção
+automática.
+
+### Como testar
+
+```
+flutter analyze
+flutter test
+flutter test test/domain/instructions/
+```
+
+### Resultados dos testes
+
+`flutter analyze`: No issues found. `flutter test`: **237 testes** (194 de
+baseline + 43 da Fase 3).
+
+Testes adicionados:
+
+- `turn_direction_test.dart` (14) — direções cardinais nos quatro sentidos,
+  reto, limiar de 15° dos dois lados, trechos degenerados, independência de
+  escala;
+- `route_instruction_generator_test.dart` (22) — rota trivial, via única com
+  exatamente 1 frase, curvas esquerda/direita, mudança nominal de via com
+  geometria reta, variação pequena dentro da mesma via, trecho curto,
+  `via == null` nos quatro cenários, regra da última perna (2 mudanças → 3
+  frases), multigrafo por identidade de aresta, checkpoints em ordem,
+  ausência de distância física, ordem das instruções;
+- `route_instructions_real_base_test.dart` (7) — conferência da geometria da
+  base, os dois casos ancorados, reto real, paralelas reais do `I|POI002`, e
+  quatro rotas reais completas com verificação de propriedades.
+
+Rotas reais inspecionadas:
+
+```
+X|Rua 16|Avenida I -> X|Rua 4|Avenida F   (2 mudanças, 3 instruções)
+  Siga pela Avenida I.
+  Vire à direita na Rua 5.
+  Vire à esquerda na Avenida F e siga até o destino.
+
+C|CTR001 -> I|POI002                      (1 mudança, 2 instruções)
+  Siga pela Rua 16.
+  Vire à esquerda na Avenida I e siga até Praça de Alimentação.
+
+C|CTR002 -> W|WC001                       (1 mudança, 2 instruções)
+  Siga pela Rua 5.
+  Vire à esquerda na Avenida K e siga até WC Rua 16 / Avenida K — módulo
+  oeste, sobre TOPMAX.
+
+X|Rua 10|Avenida G -> P|PA0001            (1 mudança, 2 instruções)
+  Siga pela Avenida G.
+  Vire à direita na Rua 11 e siga até 3UD PLASTIC.
+```
+
+Propriedades verificadas por assert nessas rotas: contagem
+`instruções == viaChanges + 1`; primeira instrução é partida na origem; só a
+última fecha no destino; índices e checkpoints sequenciais;
+`checkpoints == instruções + 1`; as arestas dos trechos reproduzem
+`plan.edges` por **identidade** (`same`), na ordem, sem nenhuma aresta de
+fora do plano; as vias das instruções batem com `plan.viaSequence`; nenhum
+texto com unidade de distância; nenhuma frase só de chegada.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **Asserção própria errada sobre "sem metros".** Escrevi um teste que
+   proibia qualquer dígito no texto, e ele falhou em "Vire à direita na Rua
+   16." — o dígito é do **nome da via**, perfeitamente legítimo. A
+   propriedade real é ausência de distância física, não de dígitos.
+   Corrigido para procurar unidade/quantidade de distância
+   (`\d+\s*(m|km|metros?)`, "metro", "faltam"), mantendo a força do teste
+   sem proibir nome de via com número. O bug era do teste, não da
+   implementação.
+
+2. **Helper morto no gerador.** A primeira versão terminava com uma função
+   `segmentStartNode` que só devolvia `instruction.decisionNode`. Removida,
+   junto do import que ficou órfão.
+
+### Limitações e pendências
+
+- **Rótulo de banheiro longo demais para frase.** A instrução do `W|WC001`
+  sai como "... siga até WC Rua 16 / Avenida K — módulo oeste, sobre
+  TOPMAX.", que repete a via e é longa. O prompt original da V3 previa um
+  tratamento próprio para banheiro TERMINAL ("siga até o fim da {via}"), mas
+  isso não estava no escopo desta rodada — **não implementado de propósito**,
+  registrado para decisão.
+- Inversão de sentido (~180°) cai em `straight`, porque o seno é ~0 nos dois
+  extremos. Não ocorre nas rotas do ExpoGo, já que o roteador minimiza peso e
+  voltar sobre o próprio caminho nunca é ótimo. Documentado no código.
+- O renderer gera português fixo, sem internacionalização.
+- Fase 4 não iniciada: nada de mapa, tela, câmera, HUD ou sensores.
+
+---
+
+## [Fase 3 — extensão] — Destino amigável e WC TERMINAL — 2026-09-15
+
+### Decisão definitiva sobre chegada
+
+**Não criar `RouteInstructionKind.arrival`.** A chegada continua
+representada por `RouteInstruction.endsAtDestination`,
+`RouteInstruction.destinationNode` e `RouteCheckpointKind.arrival`.
+
+Justificativa: sem um valor de enum para chegada, a regra "N mudanças reais
+de via → N + 1 instruções" vale **por construção**. Se existisse um tipo
+`arrival`, evitar a frase redundante passaria a depender de o renderer
+lembrar de fundir — uma garantia que se perde na primeira alteração
+distraída. A Fase 4 continua com o evento de chegada disponível pelos três
+caminhos acima.
+
+### Caminho completo de `modelo_wc`
+
+Auditado etapa por etapa antes de qualquer alteração:
+
+| Etapa | Situação antes desta rodada |
+|---|---|
+| `nos.csv`, coluna 10 | existe |
+| `BaseEspacialNodeRow.modeloWc` | existe (parser, linha 151) |
+| SQLite `nodes.modelo_wc TEXT` | existe desde o schema v2 |
+| `BaseEspacialImporter` | grava |
+| `GraphRepository.nodeToRow` / `insertNode` | gravam |
+| `GraphRepository.readNodeAttributes` | lê a linha crua |
+| **`GraphNode`** | **não tinha o campo** |
+| `GraphRepository.nodeFromRow` | **descartava o valor** |
+| `RoutePlanFound.path` | consequentemente não carregava |
+
+Ou seja: o dado já estava persistido e chegava até a borda do domínio, mas
+`nodeFromRow` o descartava ao montar o `GraphNode`.
+
+**Mudança mínima aplicada** — propagação local, sem expansão arquitetural:
+
+- novo enum `WcLayout { terminal, interior }` em `graph_node.dart`, com
+  `fromCsv` que devolve `null` para vazio e **lança** para valor
+  desconhecido (nunca padrão silencioso);
+- `GraphNode.wcLayout`, parâmetro **opcional** (default `null`);
+- `GraphRepository.nodeFromRow` passa a mapear a coluna;
+- `BaseEspacialImporter.toGraphNode` passa a mapear o DTO.
+
+Impacto medido antes de decidir: **32 construções de `GraphNode` em 14
+arquivos**. Como o parâmetro é opcional, nenhuma delas precisou mudar.
+**Sem** alteração de schema, **sem** migração, **sem** alteração dos CSVs,
+**sem** reconstrução de pipeline.
+
+### TERMINAL cadastral não é conclusão espacial
+
+Regra implementada em `via_terminal_rule.dart`
+(`isViaTerminalDestination`), exigindo as **duas** dimensões:
+
+1. **Cadastral**: `type == poiWc` **e** `wcLayout == terminal`.
+2. **Topológica**, tudo junto:
+   - grau navegável do destino `== 1`;
+   - a aresta incidente pertence a uma via nomeada;
+   - essa via é a mesma pela qual a rota chegou (`approachVia`);
+   - o vizinho é um nó transitável;
+   - o vizinho é o **último ponto navegável** da via na direção do destino —
+     nenhum outro ponto navegável da via fica além dele.
+
+O tipo do nó entrou na condição 1 depois de um teste próprio expor o furo:
+sem ele, um ponto de aproximação de expositor com `modelo_wc` incoerente
+receberia "até o fim", justamente o que o requisito proíbe.
+
+Nós não transitáveis são excluídos ao procurar "pontos além do vizinho":
+sem isso, um banheiro gêmeo na mesma coordenada apareceria como ponto além e
+invalidaria o caso — foi o que aconteceu na primeira versão da auditoria.
+
+**Nenhuma heurística de string.** Nada olha prefixo "WC", texto após
+travessão, a palavra "módulo" ou endereço embutido no rótulo.
+
+### Auditoria estrutural dos TERMINAL da base atual
+
+Dos **24** nós com `modelo_wc == TERMINAL` (todos `POI_WC`; os outros 8
+`POI_WC` são `INTERIOR`):
+
+- **21 satisfazem** a regra completa;
+- **3 não satisfazem** e por isso **não** recebem "até o fim":
+
+| Nó | Motivo |
+|---|---|
+| `W|WC027` | grau 2 — liga-se a `Rua 6` **e** a `Rua 4`, não é folha |
+| `W|WC023` | coordenada coincidente com a do vizinho: sem direção, não há "fim" a afirmar |
+| `W|WC024` | idem |
+
+Padrão dos válidos: aresta `ACESSO_WC` de peso 120, vizinho `CRUZAMENTO`, WC
+120 unidades além do vizinho ao longo da via.
+
+Esses números (24/8, 21/3) são **propriedades desta versão da base**, não
+constantes de domínio. Os testes que os fixam dizem isso explicitamente.
+
+### WC real usado no teste
+
+`W|WC001`, conferido nos dados e com expectativa escrita explicitamente:
+
+```
+modelo_wc   = TERMINAL
+tipo        = POI_WC
+coordenadas = (1636,0 ; 2649,0)   [domínio, +y para cima]
+grau        = 1
+aresta      = ACESSO_WC, via "Avenida K", peso 120
+vizinho     = X|Rua 16|Avenida K = (1636,0 ; 2529,0), CRUZAMENTO
+```
+
+O teste prova, sobre o grafo: o cadastro, o grau 1, a via da aresta, o tipo
+do vizinho, que nenhum cruzamento da Avenida K fica além do vizinho, e que o
+WC está além dele. Só então fixa o texto esperado:
+
+```
+Vire à esquerda na Avenida K e siga até o fim.
+```
+
+### Comportamentos fixados
+
+| Caso | Resultado |
+|---|---|
+| TERMINAL válido, mesma via | "Siga pela Avenida K até o fim." |
+| TERMINAL válido após curva | "Vire à esquerda na Avenida K e siga até o fim." |
+| TERMINAL com grau > 1 | **não** afirma o fim |
+| TERMINAL coincidente com o vizinho | **não** afirma o fim |
+| TERMINAL com ponto navegável além do vizinho | **não** afirma o fim |
+| via de chegada ≠ via do acesso terminal | **não** afirma o fim |
+| `WcLayout.interior` | **não** afirma o fim |
+| expositor, POI, cruzamento, porta (folhas) | **não** afirmam o fim |
+| expositor com `wcLayout` incoerente | **não** afirma o fim |
+| sem grafo informado | **não** afirma o fim (fallback determinístico) |
+
+### destinationLabel
+
+`RouteInstructionRenderer.render` e `renderAll` passaram a aceitar
+`destinationLabel` opcional, que **prevalece** sobre o rótulo técnico do nó.
+Label em branco cai no fallback. Ausente, o comportamento anterior é
+preservado: nome do nó quando é lugar citável, senão "o destino".
+
+`renderAll` também aceita `graph` opcional; com ele, a última instrução é
+avaliada pela regra do terminal. Sem ele, a regra nunca é aplicada — a
+confirmação topológica é impossível sem o grafo, e afirmar "o fim" sem
+confirmação seria exatamente o erro que a regra existe para evitar.
+
+Quando a regra confirma o terminal, a formulação do fim da via **vence** o
+`destinationLabel`: a informação navegacional útil ali é o terminal, não o
+nome do módulo. Comportamento determinístico e coberto por teste.
+
+### `nome_curto` adiado para a Fase 4
+
+Não adicionado ao `nos.csv`. Alterar o CSV agora mexeria em parser, DTO,
+persistência, importador e testes de regressão sem necessidade. Fica
+registrado para a Fase 4: **avaliar campo estruturado `nome_curto`/
+`displayName` para POIs**, preservando a descrição técnica completa para
+rastreabilidade. Até lá, `destinationLabel` cobre a necessidade de
+apresentação.
+
+### Geometria preservada
+
+Nada alterado: seno normalizado, limiar `sin(15°)`, vetor degenerado
+`< 1e-6` → `straight`. Os testes de 14° e 16° continuam verdes, e os dois
+casos ancorados Avenida J → Rua 16 (leste = direita, oeste = esquerda)
+foram reexecutados especificamente e passam.
+
+### Como testar
+
+```
+flutter analyze
+flutter test
+flutter test test/domain/instructions/
+```
+
+### Resultados
+
+`flutter analyze`: No issues found. `flutter test`: **268 testes**
+(237 antes desta extensão + 31 novos).
+
+Testes adicionados:
+
+- `via_terminal_rule_test.dart` (23) — TERMINAL válido na mesma via e após
+  curva; os quatro modos de invalidação estrutural; INTERIOR; WC sem
+  cadastro; expositor/POI/cruzamento/porta folhas; expositor com cadastro
+  incoerente; `destinationLabel` prevalecendo, em branco e ausente; label
+  não vencendo o terminal; via única e última perna preservadas;
+  `WcLayout.fromCsv` incluindo valor desconhecido.
+- `route_instructions_real_base_test.dart` (+8) — `W|WC001` com cadastro e
+  topologia provados nos dados; o texto "até o fim"; fallback sem grafo;
+  auditoria programática dos 24 TERMINAL (21 válidos, 3 nomeados); os 3
+  inválidos não recebem a formulação; os 8 INTERIOR não recebem; 200 folhas
+  não-WC não recebem; `destinationLabel` em WC real.
+
+### Problemas encontrados
+
+1. **Furo na própria regra, exposto por teste.** A primeira versão checava
+   só `wcLayout == terminal`, sem o tipo do nó. Um ponto de aproximação com
+   cadastro incoerente recebia "até o fim". Corrigido exigindo
+   `type == poiWc`, e o teste que documentava o comportamento errado foi
+   reescrito para afirmar o correto.
+
+2. **Auditoria inicial subcontou os válidos (13/24).** A primeira versão da
+   checagem considerava qualquer nó da via como "ponto além do vizinho",
+   inclusive os próprios banheiros gêmeos na mesma coordenada. Restringindo
+   a nós transitáveis, o número real é 21/24 — e os 3 restantes são
+   exceções estruturais legítimas, não artefato.
+
+### Limitações
+
+- **Rótulo técnico ainda é o fallback.** Para WC `INTERIOR` e para os 3
+  TERMINAL estruturalmente inválidos, o texto continua citando o rótulo
+  completo da base (ex.: "WC Rua 16 / Avenida K — módulo oeste, sobre
+  TOPMAX"), a menos que a Fase 4 informe `destinationLabel`. Resolver isso
+  na fonte é o item `nome_curto` adiado.
+- `W|WC027` (grau 2) é uma exceção estrutural da base, não um defeito do
+  código. Se o cadastro pretendia que ele fosse terminal de uma das duas
+  vias, a correção é na base.
+- Fase 4 não iniciada.
+
+---
+
+## [Fase 3 — encerramento] — Pendências da base e congelamento funcional — 2026-09-15
+
+### Diagnóstico externo dos três WC TERMINAL incompatíveis
+
+A investigação da fonte confirmou que o comportamento do código está
+correto: nos três casos, recusar a instrução espacial forte foi o resultado
+certo, porque os dados não a sustentam.
+
+**Nada foi alterado nesta execução** — nem base, nem código, nem exceções.
+
+### Pendências para uma futura regeneração controlada da base
+
+Estas correções pertencem à fonte, não ao código, e devem preferencialmente
+sair juntas em **uma única regeneração controlada**, seguida da suíte
+completa de regressão espacial.
+
+**1. `W|WC027` — reclassificar TERMINAL → INTERIOR**
+
+Está cadastrado como `TERMINAL`, mas tem duas vias de acesso (`Rua 6` e
+`Rua 4`) e grau 2. Um nó ligado a duas vias não é o fim de nenhuma delas,
+então semanticamente o cadastro correto é `INTERIOR`.
+
+**2. `W|WC023` e `W|WC024` — revisar/preencher a Via de Acesso**
+
+A Via de Acesso está ausente/incompleta na origem usada para gerar a base. O
+fallback da geração os posicionou sem trecho terminal coerente — daí a
+coordenada coincidente com a do vizinho, que é o que impede afirmar "o fim".
+
+Há indicação de que a `Rua 9` seja a via correta de acesso, mas isso
+**precisa ser validado contra a planta** antes de qualquer alteração. Não foi
+assumido nem corrigido automaticamente.
+
+Se, depois da validação, eles forem realmente terminais, corrigir também o
+posicionamento/topologia para que o WC fique além do último ponto navegável
+da via.
+
+**3. POIs — avaliar `nome_curto`/`displayName`**
+
+Campo estruturado de apresentação para POIs, preservando a descrição técnica
+completa para rastreabilidade. Hoje o fallback textual cita o rótulo
+completo da base (ex.: "WC Rua 16 / Avenida K — módulo oeste, sobre
+TOPMAX") quando a Fase 4 não informa `destinationLabel`.
+
+### O que NÃO foi feito, de propósito
+
+Nenhuma exceção para esses casos entrou no código:
+
+- nenhum ID de nó (`W|WC023`, `W|WC024`, `W|WC027`) aparece em
+  `lib/` — apenas em testes, e ali como característica documentada da
+  versão atual da base;
+- a validação topológica não foi relaxada;
+- a regra continua exigindo classificação cadastral **mais** confirmação
+  topológica, nunca `wcLayout == terminal` isolado;
+- CSV, XLSX, schema e base intactos.
+
+A propriedade que se quer preservar é justamente esta: **quando os dados são
+incoerentes, a instrução espacial forte é recusada** em vez de afirmar algo
+que a malha não sustenta.
+
+### Fase 3 congelada funcionalmente
+
+Aprovado e encerrado. Permanecem em vigor: `RoutePlan` preservando a
+`GraphEdge` exata; suporte a multigrafo; segmentação por via; `via == null`
+transparente; seno normalizado com limiar `sin(15°)`; vetor degenerado →
+`straight`; `+Y` para cima; testes reais Avenida J / Rua 16; última perna
+combinada com a chegada; via única → uma instrução; `endsAtDestination`;
+`destinationNode`; `RouteCheckpoint.arrival`; ausência de
+`RouteInstructionKind.arrival`; `destinationLabel` opcional; `WcLayout` no
+`GraphNode`; validação semântica **e** topológica do WC TERMINAL.
+
+### Resultados finais da Fase 3
+
+`flutter analyze`: No issues found. `flutter test`: **268 testes passando**.
