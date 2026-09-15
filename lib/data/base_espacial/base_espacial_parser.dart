@@ -3,6 +3,7 @@ import 'package:csv/csv.dart';
 import 'base_espacial_parse_error.dart';
 import 'base_espacial_rows.dart';
 import 'base_espacial_types.dart';
+import 'catalogo_rows.dart';
 
 /// Resultado de interpretar um dos CSVs da base espacial.
 ///
@@ -33,6 +34,38 @@ class BaseEspacialParser {
 
   static const String nodesFileName = 'nos.csv';
   static const String edgesFileName = 'arestas.csv';
+  static const String expositoresFileName = 'expositores.csv';
+  static const String poisFileName = 'pois.csv';
+  static const String referenciasFileName = 'referencias_ponto.csv';
+
+  static const List<String> _expectedExpositorHeader = [
+    'id_expositor',
+    'nome',
+    'categoria',
+    'regiao',
+    'referencia_proxima',
+  ];
+
+  static const List<String> _expectedPoiHeader = [
+    'id_poi',
+    'nome',
+    'nome_curto',
+    'tipo_funcional',
+    'zona',
+    'modelo_wc',
+    'via_acesso',
+    'rua',
+    'avenida',
+  ];
+
+  static const List<String> _expectedReferenciaHeader = [
+    'id_no',
+    'id_ponto',
+    'id_expositor',
+    'via',
+    'lado',
+    'rotulo_app',
+  ];
 
   static const List<String> _expectedNodeHeader = [
     'id',
@@ -266,6 +299,124 @@ class BaseEspacialParser {
         via: _text(cells[5]),
         sentido: _text(cells[6]) ?? '',
       ));
+    }
+
+    return BaseEspacialParseResult(rows: rows, errors: errors);
+  }
+
+  /// Interpreta o conteúdo de `expositores.csv`.
+  BaseEspacialParseResult<ExpositorCatalogRow> parseExpositores(String content) {
+    return _parseCatalog(
+      content: content,
+      file: expositoresFileName,
+      expectedHeader: _expectedExpositorHeader,
+      idColumn: 0,
+      build: (cells) => ExpositorCatalogRow(
+        idExpositor: _text(cells[0])!,
+        nome: _text(cells[1]) ?? '',
+        categoria: _text(cells[2]),
+        regiao: _text(cells[3]),
+        referenciaProxima: _text(cells[4]),
+      ),
+    );
+  }
+
+  /// Interpreta o conteúdo de `pois.csv` — fonte canônica cadastral de
+  /// `modelo_wc`.
+  BaseEspacialParseResult<PoiCatalogRow> parsePois(String content) {
+    return _parseCatalog(
+      content: content,
+      file: poisFileName,
+      expectedHeader: _expectedPoiHeader,
+      idColumn: 0,
+      build: (cells) => PoiCatalogRow(
+        idPoi: _text(cells[0])!,
+        nome: _text(cells[1]) ?? '',
+        nomeCurto: _text(cells[2]),
+        tipoFuncional: _text(cells[3]),
+        zona: _text(cells[4]),
+        modeloWc: _text(cells[5]),
+        viaAcesso: _text(cells[6]),
+        rua: _text(cells[7]),
+        avenida: _text(cells[8]),
+      ),
+    );
+  }
+
+  /// Interpreta o conteúdo de `referencias_ponto.csv`.
+  ///
+  /// A chave única aqui é `id_no`: cada nó de aproximação tem um rótulo.
+  BaseEspacialParseResult<ReferenciaPontoRow> parseReferencias(String content) {
+    return _parseCatalog(
+      content: content,
+      file: referenciasFileName,
+      expectedHeader: _expectedReferenciaHeader,
+      idColumn: 0,
+      build: (cells) => ReferenciaPontoRow(
+        idNo: _text(cells[0])!,
+        idPonto: _text(cells[1]) ?? '',
+        idExpositor: _text(cells[2]),
+        via: _text(cells[3]),
+        lado: _text(cells[4]),
+        rotuloApp: _text(cells[5]) ?? '',
+      ),
+    );
+  }
+
+  /// Esqueleto comum dos três catálogos: cabeçalho exato, número de colunas
+  /// exato, id obrigatório e único. Mesmas garantias do grafo — linha
+  /// malformada nunca é silenciada.
+  BaseEspacialParseResult<T> _parseCatalog<T>({
+    required String content,
+    required String file,
+    required List<String> expectedHeader,
+    required int idColumn,
+    required T Function(List<dynamic> cells) build,
+  }) {
+    final errors = <BaseEspacialParseError>[];
+    final rows = <T>[];
+
+    final table = _toTable(content);
+    if (!_validateHeader(table, expectedHeader, file, errors)) {
+      return BaseEspacialParseResult(rows: rows, errors: errors);
+    }
+
+    final seenIds = <String>{};
+
+    for (var i = 1; i < table.length; i++) {
+      final lineNumber = i + 1;
+      final cells = table[i];
+
+      if (cells.length != expectedHeader.length) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'esperava ${expectedHeader.length} colunas, '
+              'encontrou ${cells.length}',
+        ));
+        continue;
+      }
+
+      final id = _text(cells[idColumn]);
+      if (id == null) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'coluna "${expectedHeader[idColumn]}" vazia',
+        ));
+        continue;
+      }
+
+      if (!seenIds.add(id)) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'id duplicado: "$id"',
+        ));
+        continue;
+      }
+
+      rows.add(build(cells));
     }
 
     return BaseEspacialParseResult(rows: rows, errors: errors);

@@ -32,7 +32,9 @@ class AppDatabase {
   /// v1 — schema inicial (Módulo 2), com `edges.distancia_metros`.
   /// v2 — base espacial da ABCasa: peso relativo em vez de metros, tipo/via/
   ///      sentido nas arestas, atributos de origem nos nós e metadados.
-  static const int schemaVersion = 2;
+  /// v3 — catálogo de apresentação da base regenerada: expositores, POIs e
+  ///      referências de ponto, em tabelas próprias.
+  static const int schemaVersion = 3;
 
   static Future<Database> open(String path) {
     return databaseFactory.openDatabase(
@@ -63,6 +65,9 @@ class AppDatabase {
   }) async {
     // Ordem inversa das dependências de chave estrangeira.
     const derivedTables = [
+      'catalogo_referencias',
+      'catalogo_pois',
+      'catalogo_expositores',
       'expositor_categorias',
       'expositores',
       'categorias',
@@ -166,9 +171,75 @@ class AppDatabase {
       )
     ''');
 
+    // ---- Catálogo de apresentação (v3) ----
+    //
+    // Separado do grafo de propósito: estas tabelas alimentam busca, nomes
+    // amigáveis e seleção de origem/destino. Nenhuma delas participa do
+    // roteamento, e nenhuma cria uma segunda representação do grafo.
+    //
+    // As tabelas legadas `expositores`/`categorias` continuam existindo
+    // para o `CorridorSeeder` do fluxo antigo, com forma incompatível com o
+    // catálogo real (um único `node_acesso_id`, enquanto 342 dos 372
+    // expositores têm mais de um ponto). A troca do boot é da Fase 4.1.
+
+    // A relação expositor -> pontos de aproximação **não** é persistida
+    // aqui: ela é derivada de `nodes.id_expositor`. Duplicá-la criaria uma
+    // segunda verdade que pode divergir do grafo.
+    await db.execute('''
+      CREATE TABLE catalogo_expositores (
+        id_expositor TEXT PRIMARY KEY,
+        nome TEXT NOT NULL,
+        categoria TEXT,
+        regiao TEXT,
+        referencia_proxima TEXT
+      )
+    ''');
+
+    // `id_poi` é a identidade. `nome_curto` é apresentação e **pode
+    // repetir** entre módulos adjacentes equivalentes — por isso não é
+    // chave, não é único e nunca deve ser usado como identificador.
+    //
+    // `modelo_wc` aqui é a **fonte canônica cadastral**; `nodes.modelo_wc`
+    // é a projeção usada pelo grafo. A importação só prossegue se os dois
+    // concordarem na interseção dos ids.
+    await db.execute('''
+      CREATE TABLE catalogo_pois (
+        id_poi TEXT PRIMARY KEY,
+        nome TEXT NOT NULL,
+        nome_curto TEXT,
+        tipo_funcional TEXT,
+        zona TEXT,
+        modelo_wc TEXT,
+        via_acesso TEXT,
+        rua TEXT,
+        avenida TEXT
+      )
+    ''');
+
+    // Rótulo humano de cada ponto de aproximação, para a seleção de origem.
+    await db.execute('''
+      CREATE TABLE catalogo_referencias (
+        id_no TEXT PRIMARY KEY,
+        id_ponto TEXT NOT NULL,
+        id_expositor TEXT,
+        via TEXT,
+        lado TEXT,
+        rotulo_app TEXT NOT NULL,
+        FOREIGN KEY (id_no) REFERENCES nodes (id)
+      )
+    ''');
+
     // Índices para a leitura do grafo: a montagem da adjacência varre as
     // arestas pelos dois extremos.
     await db.execute('CREATE INDEX idx_edges_node_a ON edges (node_a_id)');
     await db.execute('CREATE INDEX idx_edges_node_b ON edges (node_b_id)');
+    // Busca de destino por expositor e resolução de pontos de aproximação.
+    await db.execute(
+      'CREATE INDEX idx_nodes_id_expositor ON nodes (id_expositor)',
+    );
+    await db.execute(
+      'CREATE INDEX idx_referencias_expositor '
+      'ON catalogo_referencias (id_expositor)',
+    );
   }
 }

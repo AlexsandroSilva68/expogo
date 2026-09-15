@@ -28,10 +28,18 @@ class BaseEspacialImportResult {
   final int edgesInserted;
   final double maxImageY;
 
+  /// Catálogo de apresentação. Zero quando não foi carregado.
+  final int expositoresInserted;
+  final int poisInserted;
+  final int referenciasInserted;
+
   const BaseEspacialImportResult({
     required this.nodesInserted,
     required this.edgesInserted,
     required this.maxImageY,
+    this.expositoresInserted = 0,
+    this.poisInserted = 0,
+    this.referenciasInserted = 0,
   });
 }
 
@@ -59,11 +67,36 @@ class BaseEspacialImporter {
   /// da gravação também não deixa o banco pela metade.
   Future<BaseEspacialImportResult> import(BaseEspacialLoadResult load) async {
     if (!load.isValid) {
-      throw BaseEspacialImportException(
-        'Base espacial reprovada na validação estrutural — nada foi '
-        'gravado. Corrija a fonte e importe de novo.\n'
-        '${load.report.format()}',
-      );
+      final buffer = StringBuffer()
+        ..writeln('Base espacial reprovada na validação — nada foi gravado. '
+            'Corrija a fonte e importe de novo.')
+        ..writeln(load.report.format());
+
+      // Falhas de catálogo precisam aparecer com o mesmo destaque das
+      // estruturais: uma divergência de `modelo_wc` entre a fonte canônica
+      // e a projeção do grafo é motivo para reprovar, nunca para escolher
+      // silenciosamente um dos dois.
+      final cross = load.modeloWcCrossCheck;
+      if (cross != null && !cross.isOk) {
+        buffer.writeln('-- Divergência de modelo_wc (pois.csv × nos.csv) --');
+        for (final divergence in cross.divergences) {
+          buffer.writeln('  $divergence');
+        }
+      }
+      if (load.referenciasComNoInexistente.isNotEmpty) {
+        buffer.writeln('-- referencias_ponto com id_no inexistente --');
+        buffer.writeln('  ${load.referenciasComNoInexistente.join(", ")}');
+      }
+      if (load.expositoresSemNo.isNotEmpty) {
+        buffer.writeln('-- expositores do catálogo sem nó no grafo --');
+        buffer.writeln('  ${load.expositoresSemNo.join(", ")}');
+      }
+      if (load.expositoresForaDoCatalogo.isNotEmpty) {
+        buffer.writeln('-- id_expositor em nós, ausente do catálogo --');
+        buffer.writeln('  ${load.expositoresForaDoCatalogo.join(", ")}');
+      }
+
+      throw BaseEspacialImportException(buffer.toString());
     }
 
     final transform = load.transform;
@@ -94,6 +127,55 @@ class BaseEspacialImporter {
       }
       await edgeBatch.commit(noResult: true);
 
+      // Catálogo de apresentação, na mesma transação: ou tudo entra, ou
+      // nada entra.
+      if (load.expositores.isNotEmpty) {
+        final batch = txn.batch();
+        for (final row in load.expositores) {
+          batch.insert('catalogo_expositores', {
+            'id_expositor': row.idExpositor,
+            'nome': row.nome,
+            'categoria': row.categoria,
+            'regiao': row.regiao,
+            'referencia_proxima': row.referenciaProxima,
+          });
+        }
+        await batch.commit(noResult: true);
+      }
+
+      if (load.pois.isNotEmpty) {
+        final batch = txn.batch();
+        for (final row in load.pois) {
+          batch.insert('catalogo_pois', {
+            'id_poi': row.idPoi,
+            'nome': row.nome,
+            'nome_curto': row.nomeCurto,
+            'tipo_funcional': row.tipoFuncional,
+            'zona': row.zona,
+            'modelo_wc': row.modeloWc,
+            'via_acesso': row.viaAcesso,
+            'rua': row.rua,
+            'avenida': row.avenida,
+          });
+        }
+        await batch.commit(noResult: true);
+      }
+
+      if (load.referencias.isNotEmpty) {
+        final batch = txn.batch();
+        for (final row in load.referencias) {
+          batch.insert('catalogo_referencias', {
+            'id_no': row.idNo,
+            'id_ponto': row.idPonto,
+            'id_expositor': row.idExpositor,
+            'via': row.via,
+            'lado': row.lado,
+            'rotulo_app': row.rotuloApp,
+          });
+        }
+        await batch.commit(noResult: true);
+      }
+
       await txn.insert(
         'base_metadata',
         {
@@ -108,6 +190,9 @@ class BaseEspacialImporter {
       nodesInserted: load.nodes.length,
       edgesInserted: load.edges.length,
       maxImageY: transform.maxImageY,
+      expositoresInserted: load.expositores.length,
+      poisInserted: load.pois.length,
+      referenciasInserted: load.referencias.length,
     );
   }
 

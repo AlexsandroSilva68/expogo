@@ -1,0 +1,886 @@
+id_no,id_ponto,id_expositor,via,lado,rotulo_app
+P|PA0001,PA0001,EXP001,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida P e a Avenida Q — ao lado de ZEEK
+P|PA0002,PA0002,EXP001,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 12 e a Rua 11 — ao lado de ZEEK
+P|PA0003,PA0003,EXP002,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida Q e a Avenida R — ao lado de XPERT INTERNACIONAL
+P|PA0004,PA0004,EXP002,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 7 e a Rua 6 — ao lado de XPERT INTERNACIONAL
+P|PA0005,PA0005,EXP003,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida H e a Avenida I — ao lado de GIOVANI ARTESANATOS
+P|PA0006,PA0006,EXP003,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 9 e a Rua 8 — ao lado de GIOVANI ARTESANATOS
+P|PA0007,PA0007,EXP004,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida J e a Avenida K
+P|PA0008,PA0008,EXP004,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 7 e a Rua 5
+P|PA0009,PA0009,EXP004,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 7 e a Rua 5
+P|PA0010,PA0010,EXP005,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida F e a Avenida G
+P|PA0011,PA0011,EXP005,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 6 e a Rua 5
+P|PA0012,PA0012,EXP006,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida Q e a Avenida R — ao lado de RELOBRAZ
+P|PA0013,PA0013,EXP006,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 8 e a Rua 7 — ao lado de RELOBRAZ
+P|PA0014,PA0014,EXP007,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 10 e a Rua 9 — ao lado de ESTAMBUL DECORA
+P|PA0015,PA0015,EXP008,Rua 3,Norte (voltado para a Rua 3),Rua 3 — entre a Avenida C e a Avenida D — ao lado de FLORES CERVEIRA CHAVEIROS E PERSONALIZADOS
+P|PA0016,PA0016,EXP008,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 3 e a Rua 2 — ao lado de FLORES CERVEIRA CHAVEIROS E PERSONALIZADOS
+P|PA0017,PA0017,EXP009,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 3 e a Rua 2 — ao lado de SANTO ENCANTO
+P|PA0018,PA0018,EXP010,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida O e a Avenida P
+P|PA0019,PA0019,EXP010,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 13 e a Rua 12
+P|PA0020,PA0020,EXP010,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 13 e a Rua 12
+P|PA0021,PA0021,EXP011,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida B e a Avenida C
+P|PA0022,PA0022,EXP011,Avenida B,Oeste (voltado para a Avenida B),Avenida B — na altura da Rua 7
+P|PA0023,PA0023,EXP011,Avenida C,Leste (voltado para a Avenida C),Avenida C — na altura da Rua 7
+P|PA0024,PA0024,EXP012,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida O e a Avenida P
+P|PA0025,PA0025,EXP012,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 15 e a Rua 14
+P|PA0026,PA0026,EXP012,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 15 e a Rua 14
+P|PA0027,PA0027,EXP013,Rua 2,Sul (voltado para a Rua 2),Rua 2 — entre a Avenida C e a Avenida D — ao lado de DONA FRÔ
+P|PA0028,PA0028,EXP013,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 3 e a Rua 2 — ao lado de DONA FRÔ
+P|PA0029,PA0029,EXP014,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida O e a Avenida P — ao lado de SCALA PLÁSTICOS & DEBIASI
+P|PA0030,PA0030,EXP014,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 7 e a Rua 6 — ao lado de SCALA PLÁSTICOS & DEBIASI
+P|PA0031,PA0031,EXP015,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida K e a Avenida L — ao lado de VANESSA TAQUES CASA e BON MARCHÊ
+P|PA0032,PA0032,EXP015,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 11 e a Rua 10 — ao lado de VANESSA TAQUES CASA e BON MARCHÊ
+P|PA0033,PA0033,EXP016,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida G e a Avenida H — ao lado de MEIA LUZ
+P|PA0034,PA0034,EXP016,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida G e a Avenida H — ao lado de MEIA LUZ
+P|PA0035,PA0035,EXP016,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 13 e a Rua 12 — ao lado de MEIA LUZ
+P|PA0036,PA0036,EXP017,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida P e a Avenida Q — ao lado de CASAVITA UD
+P|PA0037,PA0037,EXP017,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 12 e a Rua 11 — ao lado de CASAVITA UD
+P|PA0038,PA0038,EXP018,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida N e a Avenida O — ao lado de ISTOK IMPORTADORA
+P|PA0039,PA0039,EXP018,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 16 e a Rua 15 — ao lado de ISTOK IMPORTADORA
+P|PA0040,PA0040,EXP019,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida N e a Avenida O
+P|PA0041,PA0041,EXP019,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 9 e a Rua 8
+P|PA0042,PA0042,EXP020,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida K e a Avenida L
+P|PA0043,PA0043,EXP020,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 11 e a Rua 10
+P|PA0044,PA0044,EXP021,Rua 5,Norte (voltado para a Rua 5),Rua 5 — entre a Avenida F e a Avenida G
+P|PA0045,PA0045,EXP021,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 5 e a Rua 4
+P|PA0046,PA0046,EXP022,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida L e a Avenida M
+P|PA0047,PA0047,EXP022,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 11 e a Rua 10
+P|PA0048,PA0048,EXP022,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 11 e a Rua 10
+P|PA0049,PA0049,EXP023,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida I e a Avenida J
+P|PA0050,PA0050,EXP023,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 7 e a Rua 5
+P|PA0051,PA0051,EXP023,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 7 e a Rua 5
+P|PA0052,PA0052,EXP024,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida G e a Avenida H — ao lado de TATI & ARTE ARTESANATOS
+P|PA0053,PA0053,EXP024,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 12 e a Rua 11 — ao lado de TATI & ARTE ARTESANATOS
+P|PA0054,PA0054,EXP025,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida L e a Avenida M — ao lado de SILVERLUX
+P|PA0055,PA0055,EXP025,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 10 e a Rua 9 — ao lado de SILVERLUX
+P|PA0056,PA0056,EXP026,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 13 e a Rua 12
+P|PA0057,PA0057,EXP026,Rua 11,Sul (voltado para a Rua 11),Rua 11
+P|PA0058,PA0058,EXP027,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida E e a Avenida F — ao lado de SHELEITON PRESENTES
+P|PA0059,PA0059,EXP027,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 5 e a Rua 4 — ao lado de SHELEITON PRESENTES
+P|PA0060,PA0060,EXP028,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida H e a Avenida I
+P|PA0061,PA0061,EXP028,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 7 e a Rua 5
+P|PA0062,PA0062,EXP028,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 7 e a Rua 5
+P|PA0063,PA0063,EXP029,Rua 4,Norte (voltado para a Rua 4),Rua 4 — entre a Avenida O e a Avenida P
+P|PA0064,PA0064,EXP029,Avenida O,Oeste (voltado para a Avenida O),Avenida O — na altura da Rua 4
+P|PA0065,PA0065,EXP029,Avenida P,Leste (voltado para a Avenida P),Avenida P — na altura da Rua 4
+P|PA0066,PA0066,EXP030,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida O e a Avenida P — ao lado de GOLDEN ARTEFATOS DE MADEIRA
+P|PA0067,PA0067,EXP030,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 7 e a Rua 6 — ao lado de GOLDEN ARTEFATOS DE MADEIRA
+P|PA0068,PA0068,EXP031,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida D e a Avenida E
+P|PA0069,PA0069,EXP031,Avenida D,Oeste (voltado para a Avenida D),Avenida D — na altura da Rua 7
+P|PA0070,PA0070,EXP032,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 9 e a Rua 8 — ao lado de NAKINE DECORAÇÕES
+P|PA0071,PA0071,EXP033,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida O e a Avenida P — ao lado de MARÍLIA DE OLIVEIRA
+P|PA0072,PA0072,EXP033,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 8 e a Rua 7 — ao lado de MARÍLIA DE OLIVEIRA
+P|PA0073,PA0073,EXP034,Rua 3,Norte (voltado para a Rua 3),Rua 3 — entre a Avenida E e a Avenida F — ao lado de ORIENTE HOME
+P|PA0074,PA0074,EXP034,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 3 e a Rua 2 — ao lado de ORIENTE HOME
+P|PA0075,PA0075,EXP035,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida M e a Avenida N — ao lado de MEV GLASS
+P|PA0076,PA0076,EXP035,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 11 e a Rua 10 — ao lado de MEV GLASS
+P|PA0077,PA0077,EXP036,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 8 e a Rua 7
+P|PA0078,PA0078,EXP036,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida F e a Avenida G
+P|PA0079,PA0079,EXP037,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 11 e a Rua 10
+P|PA0080,PA0080,EXP037,Rua 11,Norte (voltado para a Rua 11),Rua 11
+P|PA0081,PA0081,EXP037,Rua 10,Sul (voltado para a Rua 10),Rua 10
+P|PA0082,PA0082,EXP038,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida M e a Avenida N — ao lado de A REGIONAL PLÁSTICOS
+P|PA0083,PA0083,EXP038,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 16 e a Rua 15 — ao lado de A REGIONAL PLÁSTICOS
+P|PA0084,PA0084,EXP039,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida K e a Avenida L — ao lado de FRONTIER IMPORTADORA
+P|PA0085,PA0085,EXP039,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 7 e a Rua 5 — ao lado de FRONTIER IMPORTADORA
+P|PA0086,PA0086,EXP040,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida P e a Avenida Q — ao lado de PLASDURAN
+P|PA0087,PA0087,EXP040,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida P e a Avenida Q — ao lado de PLASDURAN
+P|PA0088,PA0088,EXP040,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 16 e a Rua 15 — ao lado de PLASDURAN
+P|PA0089,PA0089,EXP041,Rua 4,Norte (voltado para a Rua 4),Rua 4 — entre a Avenida D e a Avenida E — ao lado de LITA PRESENTES
+P|PA0090,PA0090,EXP041,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 4 e a Rua 3 — ao lado de LITA PRESENTES
+P|PA0091,PA0091,EXP042,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida M e a Avenida N — ao lado de SANREMO
+P|PA0092,PA0092,EXP042,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 14 e a Rua 13 — ao lado de SANREMO
+P|PA0093,PA0093,EXP043,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida I e a Avenida J
+P|PA0094,PA0094,EXP043,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 14 e a Rua 13
+P|PA0095,PA0095,EXP044,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida O e a Avenida P
+P|PA0096,PA0096,EXP044,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida O e a Avenida P
+P|PA0097,PA0097,EXP044,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 11 e a Rua 10
+P|PA0098,PA0098,EXP044,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 11 e a Rua 10
+P|PA0099,PA0099,EXP045,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida N e a Avenida O — ao lado de CASA ONZE
+P|PA0100,PA0100,EXP045,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 16 e a Rua 15 — ao lado de CASA ONZE
+P|PA0101,PA0101,EXP046,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida I e a Avenida J
+P|PA0102,PA0102,EXP046,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 12 e a Rua 11
+P|PA0103,PA0103,EXP047,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida Q e a Avenida R — ao lado de ALUMINNI
+P|PA0104,PA0104,EXP047,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 8 e a Rua 7 — ao lado de ALUMINNI
+P|PA0105,PA0105,EXP048,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida H e a Avenida I — ao lado de A.L.P. HOME
+P|PA0106,PA0106,EXP048,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 13 e a Rua 12 — ao lado de A.L.P. HOME
+P|PA0107,PA0107,EXP049,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida D e a Avenida E
+P|PA0108,PA0108,EXP049,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 5 e a Rua 4
+P|PA0109,PA0109,EXP049,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 5 e a Rua 4
+P|PA0110,PA0110,EXP050,Rua 3,Sul (voltado para a Rua 3),Rua 3 — entre a Avenida C e a Avenida D
+P|PA0111,PA0111,EXP050,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 4 e a Rua 3
+P|PA0112,PA0112,EXP051,Rua 10,Norte (voltado para a Rua 10),Rua 10
+P|PA0113,PA0113,EXP051,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 10 e a Rua 9
+P|PA0114,PA0114,EXP052,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida M e a Avenida N — ao lado de CADEIRA & CIA UNIQUE
+P|PA0115,PA0115,EXP052,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida M e a Avenida N — ao lado de CADEIRA & CIA UNIQUE
+P|PA0116,PA0116,EXP052,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 13 e a Rua 12 — ao lado de CADEIRA & CIA UNIQUE
+P|PA0117,PA0117,EXP053,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida I e a Avenida J
+P|PA0118,PA0118,EXP053,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 7 e a Rua 5
+P|PA0119,PA0119,EXP053,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 7 e a Rua 5
+P|PA0120,PA0120,EXP054,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida N e a Avenida O
+P|PA0121,PA0121,EXP054,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 14 e a Rua 13
+P|PA0122,PA0122,EXP054,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 14 e a Rua 13
+P|PA0123,PA0123,EXP055,Rua 9,Sul (voltado para a Rua 9),Rua 9
+P|PA0124,PA0124,EXP055,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 10 e a Rua 9
+P|PA0125,PA0125,EXP056,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida P e a Avenida Q
+P|PA0126,PA0126,EXP056,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 14 e a Rua 13
+P|PA0127,PA0127,EXP057,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida M e a Avenida N — ao lado de FG IMPORT
+P|PA0128,PA0128,EXP057,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 11 e a Rua 10 — ao lado de FG IMPORT
+P|PA0129,PA0129,EXP058,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida M e a Avenida N
+P|PA0130,PA0130,EXP058,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida M e a Avenida N
+P|PA0131,PA0131,EXP058,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 12 e a Rua 11
+P|PA0132,PA0132,EXP058,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 12 e a Rua 11
+P|PA0133,PA0133,EXP059,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 9 e a Rua 8 — ao lado de ESOL COMÉRCIO EXTERIOR
+P|PA0134,PA0134,EXP060,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida I e a Avenida J — ao lado de MOON JO
+P|PA0135,PA0135,EXP060,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 13 e a Rua 12 — ao lado de MOON JO
+P|PA0136,PA0136,EXP061,Rua 3,Sul (voltado para a Rua 3),Rua 3 — entre a Avenida E e a Avenida F — ao lado de TOQUINHO JR
+P|PA0137,PA0137,EXP061,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 4 e a Rua 3 — ao lado de TOQUINHO JR
+P|PA0138,PA0138,EXP062,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida I e a Avenida J — ao lado de AVALON IMPORT
+P|PA0139,PA0139,EXP062,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 11 e a Rua 10 — ao lado de AVALON IMPORT
+P|PA0140,PA0140,EXP063,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida P e a Avenida Q
+P|PA0141,PA0141,EXP063,Avenida P,Oeste (voltado para a Avenida P),Avenida P — na altura da Rua 16
+P|PA0142,PA0142,EXP064,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida C e a Avenida D — ao lado de NATALUZ
+P|PA0143,PA0143,EXP064,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 6 e a Rua 5 — ao lado de NATALUZ
+P|PA0144,PA0144,EXP065,Rua 15,Norte (voltado para a Rua 15),Rua 15
+P|PA0145,PA0145,EXP065,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 15 e a Rua 14
+P|PA0146,PA0146,EXP066,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida N e a Avenida O — ao lado de PLASDORTA
+P|PA0147,PA0147,EXP066,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 15 e a Rua 14 — ao lado de PLASDORTA
+P|PA0148,PA0148,EXP067,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida P e a Avenida Q
+P|PA0149,PA0149,EXP067,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 11 e a Rua 10
+P|PA0150,PA0150,EXP067,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 11 e a Rua 10
+P|PA0151,PA0151,EXP068,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 11 e a Rua 10
+P|PA0152,PA0152,EXP069,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida O e a Avenida P — ao lado de AUGURI CASA
+P|PA0153,PA0153,EXP069,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 10 e a Rua 9 — ao lado de AUGURI CASA
+P|PA0154,PA0154,EXP070,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida K e a Avenida L
+P|PA0155,PA0155,EXP070,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida K e a Avenida L
+P|PA0156,PA0156,EXP070,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 8 e a Rua 7
+P|PA0157,PA0157,EXP070,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 8 e a Rua 7
+P|PA0158,PA0158,EXP071,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 11 e a Rua 10 — ao lado de KEPHALON TAPETES
+P|PA0159,PA0159,EXP072,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida J e a Avenida K
+P|PA0160,PA0160,EXP072,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 16 e a Rua 15
+P|PA0161,PA0161,EXP072,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 16 e a Rua 15
+P|PA0162,PA0162,EXP073,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida M e a Avenida N
+P|PA0163,PA0163,EXP073,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 14 e a Rua 13
+P|PA0164,PA0164,EXP074,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida P e a Avenida Q — ao lado de SHOW HOUSE
+P|PA0165,PA0165,EXP074,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 10 e a Rua 9 — ao lado de SHOW HOUSE
+P|PA0166,PA0166,EXP075,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida O e a Avenida P — ao lado de BONO HOME
+P|PA0167,PA0167,EXP075,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 7 e a Rua 6 — ao lado de BONO HOME
+P|PA0168,PA0168,EXP076,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida E e a Avenida F — ao lado de DECORFUN
+P|PA0169,PA0169,EXP076,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 5 e a Rua 4 — ao lado de DECORFUN
+P|PA0170,PA0170,EXP077,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida L e a Avenida M — ao lado de DANI FERNANDES
+P|PA0171,PA0171,EXP077,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 10 e a Rua 9 — ao lado de DANI FERNANDES
+P|PA0172,PA0172,EXP078,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida L e a Avenida M — ao lado de UMBRA
+P|PA0173,PA0173,EXP078,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 10 e a Rua 9 — ao lado de UMBRA
+P|PA0174,PA0174,EXP079,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida G e a Avenida H — ao lado de CERÂMICA MAZZOTTI
+P|PA0175,PA0175,EXP079,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 11 e a Rua 10 — ao lado de CERÂMICA MAZZOTTI
+P|PA0176,PA0176,EXP080,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida M e a Avenida N
+P|PA0177,PA0177,EXP080,Avenida M,Oeste (voltado para a Avenida M),Avenida M — na altura da Rua 16
+P|PA0178,PA0178,EXP081,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida E e a Avenida F — ao lado de USARE
+P|PA0179,PA0179,EXP081,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 6 e a Rua 5 — ao lado de USARE
+P|PA0180,PA0180,EXP082,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida I e a Avenida J — ao lado de DCARTE
+P|PA0181,PA0181,EXP082,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 11 e a Rua 10 — ao lado de DCARTE
+P|PA0182,PA0182,EXP083,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida F e a Avenida G
+P|PA0183,PA0183,EXP083,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 7 e a Rua 6
+P|PA0184,PA0184,EXP084,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida G e a Avenida H
+P|PA0185,PA0185,EXP084,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 9 e a Rua 8
+P|PA0186,PA0186,EXP084,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 9 e a Rua 8
+P|PA0187,PA0187,EXP085,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida O e a Avenida P
+P|PA0188,PA0188,EXP085,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 6 e a Rua 4
+P|PA0189,PA0189,EXP085,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 6 e a Rua 4
+P|PA0190,PA0190,EXP086,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida E e a Avenida F — ao lado de TODOLIVRO
+P|PA0191,PA0191,EXP086,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 6 e a Rua 5 — ao lado de TODOLIVRO
+P|PA0192,PA0192,EXP087,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida M e a Avenida N — ao lado de KOS ACRÍLICOS
+P|PA0193,PA0193,EXP087,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 16 e a Rua 15 — ao lado de KOS ACRÍLICOS
+P|PA0194,PA0194,EXP088,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida N e a Avenida O — ao lado de SUDE PRESENTES
+P|PA0195,PA0195,EXP088,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 16 e a Rua 15 — ao lado de SUDE PRESENTES
+P|PA0196,PA0196,EXP089,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida J e a Avenida K — ao lado de BRIGHT SIDE CANDLES
+P|PA0197,PA0197,EXP089,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 14 e a Rua 13 — ao lado de BRIGHT SIDE CANDLES
+P|PA0198,PA0198,EXP090,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida H e a Avenida I — ao lado de LU RODRIGUES DESIGNER
+P|PA0199,PA0199,EXP090,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 13 e a Rua 12 — ao lado de LU RODRIGUES DESIGNER
+P|PA0200,PA0200,EXP091,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida C e a Avenida D
+P|PA0201,PA0201,EXP091,Avenida C,Oeste (voltado para a Avenida C),Avenida C — na altura da Rua 7
+P|PA0202,PA0202,EXP091,Avenida D,Leste (voltado para a Avenida D),Avenida D — na altura da Rua 7
+P|PA0203,PA0203,EXP092,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida N e a Avenida O
+P|PA0204,PA0204,EXP092,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 9 e a Rua 8
+P|PA0205,PA0205,EXP093,Rua 4,Norte (voltado para a Rua 4),Rua 4 — ao lado de IMPORIENTE
+P|PA0206,PA0206,EXP093,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — na altura da Rua 4 — ao lado de IMPORIENTE
+P|PA0207,PA0207,EXP094,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida K e a Avenida L — ao lado de NATUARTE
+P|PA0208,PA0208,EXP094,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 7 e a Rua 5 — ao lado de NATUARTE
+P|PA0209,PA0209,EXP095,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida G e a Avenida H — ao lado de EMPORIUM DE ARTE
+P|PA0210,PA0210,EXP095,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida G e a Avenida H — ao lado de EMPORIUM DE ARTE
+P|PA0211,PA0211,EXP095,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 14 e a Rua 13 — ao lado de EMPORIUM DE ARTE
+P|PA0212,PA0212,EXP096,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida I e a Avenida J — ao lado de SARA DECORAÇÕES
+P|PA0213,PA0213,EXP096,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida I e a Avenida J — ao lado de SARA DECORAÇÕES
+P|PA0214,PA0214,EXP096,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 12 e a Rua 11 — ao lado de SARA DECORAÇÕES
+P|PA0215,PA0215,EXP097,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida N e a Avenida O
+P|PA0216,PA0216,EXP097,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida N e a Avenida O
+P|PA0217,PA0217,EXP097,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 8 e a Rua 7
+P|PA0218,PA0218,EXP098,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida Q e a Avenida R
+P|PA0219,PA0219,EXP098,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida Q e a Avenida R
+P|PA0220,PA0220,EXP098,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 12 e a Rua 11
+P|PA0221,PA0221,EXP098,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 12 e a Rua 11
+P|PA0222,PA0222,EXP099,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida L e a Avenida M
+P|PA0223,PA0223,EXP099,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 16 e a Rua 15
+P|PA0224,PA0224,EXP100,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida O e a Avenida P
+P|PA0225,PA0225,EXP100,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 13 e a Rua 12
+P|PA0226,PA0226,EXP100,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 13 e a Rua 12
+P|PA0227,PA0227,EXP101,Rua 2,Sul (voltado para a Rua 2),Rua 2 — entre a Avenida E e a Avenida F — ao lado de AÇOMÓVEIS
+P|PA0228,PA0228,EXP101,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 3 e a Rua 2 — ao lado de AÇOMÓVEIS
+P|PA0229,PA0229,EXP102,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 9 e a Rua 8 — ao lado de PROALOE FRAGRANCES
+P|PA0230,PA0230,EXP103,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 3 e a Rua 2
+P|PA0231,PA0231,EXP103,Rua 2,Sul (voltado para a Rua 2),Rua 2 — entre a Avenida F e a Avenida G
+P|PA0232,PA0232,EXP104,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida M e a Avenida N — ao lado de LWG HOME
+P|PA0233,PA0233,EXP104,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 15 e a Rua 14 — ao lado de LWG HOME
+P|PA0234,PA0234,EXP105,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida L e a Avenida M
+P|PA0235,PA0235,EXP105,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 15 e a Rua 14
+P|PA0236,PA0236,EXP106,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida O e a Avenida P
+P|PA0237,PA0237,EXP106,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 10 e a Rua 9
+P|PA0238,PA0238,EXP106,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 10 e a Rua 9
+P|PA0239,PA0239,EXP107,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida L e a Avenida M — ao lado de WAN XIN
+P|PA0240,PA0240,EXP107,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 16 e a Rua 15 — ao lado de WAN XIN
+P|PA0241,PA0241,EXP108,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida F e a Avenida G
+P|PA0242,PA0242,EXP108,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 7 e a Rua 6
+P|PA0243,PA0243,EXP109,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 11 e a Rua 10
+P|PA0244,PA0244,EXP109,Rua 10,Sul (voltado para a Rua 10),Rua 10
+P|PA0245,PA0245,EXP110,Rua 4,Norte (voltado para a Rua 4),Rua 4 — entre a Avenida E e a Avenida F — ao lado de M.BRILHANTE
+P|PA0246,PA0246,EXP110,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 4 e a Rua 3 — ao lado de M.BRILHANTE
+P|PA0247,PA0247,EXP111,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida Q e a Avenida R — ao lado de PEDREIRA UTILIDADES
+P|PA0248,PA0248,EXP111,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 7 e a Rua 6 — ao lado de PEDREIRA UTILIDADES
+P|PA0249,PA0249,EXP112,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida L e a Avenida M
+P|PA0250,PA0250,EXP112,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 7 e a Rua 5
+P|PA0251,PA0251,EXP112,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 7 e a Rua 5
+P|PA0252,PA0252,EXP113,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 3 e a Rua 2
+P|PA0253,PA0253,EXP113,Rua 3,Norte (voltado para a Rua 3),Rua 3 — entre a Avenida F e a Avenida G
+P|PA0254,PA0254,EXP114,Avenida R,Oeste (voltado para a Avenida R),Avenida R — na altura da Rua 15
+P|PA0255,PA0255,EXP114,Rua 15,Norte (voltado para a Rua 15),Rua 15
+P|PA0256,PA0256,EXP114,Rua 14,Sul (voltado para a Rua 14),Rua 14
+P|PA0257,PA0257,EXP115,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 10 e a Rua 9
+P|PA0258,PA0258,EXP116,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida G e a Avenida H — ao lado de BIASA HOME
+P|PA0259,PA0259,EXP116,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 8 e a Rua 7 — ao lado de BIASA HOME
+P|PA0260,PA0260,EXP117,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida G e a Avenida H
+P|PA0261,PA0261,EXP117,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 8 e a Rua 7
+P|PA0262,PA0262,EXP117,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 8 e a Rua 7
+P|PA0263,PA0263,EXP118,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida L e a Avenida M
+P|PA0264,PA0264,EXP118,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 8 e a Rua 7
+P|PA0265,PA0265,EXP118,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 8 e a Rua 7
+P|PA0266,PA0266,EXP119,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida J e a Avenida K — ao lado de IMPORTADORA KIMA
+P|PA0267,PA0267,EXP119,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 11 e a Rua 10 — ao lado de IMPORTADORA KIMA
+P|PA0268,PA0268,EXP120,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida L e a Avenida M
+P|PA0269,PA0269,EXP120,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 7 e a Rua 5
+P|PA0270,PA0270,EXP120,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 7 e a Rua 5
+P|PA0271,PA0271,EXP121,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida I e a Avenida J — ao lado de STUDIO L
+P|PA0272,PA0272,EXP121,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 13 e a Rua 12 — ao lado de STUDIO L
+P|PA0273,PA0273,EXP122,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida L e a Avenida M — ao lado de MASTER COMFORT
+P|PA0274,PA0274,EXP122,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida L e a Avenida M — ao lado de MASTER COMFORT
+P|PA0275,PA0275,EXP122,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 15 e a Rua 14 — ao lado de MASTER COMFORT
+P|PA0276,PA0276,EXP123,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida K e a Avenida L
+P|PA0277,PA0277,EXP123,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida K e a Avenida L
+P|PA0278,PA0278,EXP123,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 16 e a Rua 15
+P|PA0279,PA0279,EXP123,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 16 e a Rua 15
+P|PA0280,PA0280,EXP124,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida H e a Avenida I — ao lado de MB HOME
+P|PA0281,PA0281,EXP124,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 12 e a Rua 11 — ao lado de MB HOME
+P|PA0282,PA0282,EXP125,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida G e a Avenida H — ao lado de BELCHIOR DECOR
+P|PA0283,PA0283,EXP125,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 10 e a Rua 9 — ao lado de BELCHIOR DECOR
+P|PA0284,PA0284,EXP126,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida G e a Avenida H
+P|PA0285,PA0285,EXP126,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 13 e a Rua 12
+P|PA0286,PA0286,EXP127,Rua 2,Norte (voltado para a Rua 2),Rua 2 — entre a Avenida D e a Avenida E
+P|PA0287,PA0287,EXP127,Rua 1,Sul (voltado para a Rua 1),Rua 1 — entre a Avenida D e a Avenida E
+P|PA0288,PA0288,EXP127,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 2 e a Rua 1
+P|PA0289,PA0289,EXP128,Rua 14,Sul (voltado para a Rua 14),Rua 14
+P|PA0290,PA0290,EXP128,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 15 e a Rua 14
+P|PA0291,PA0291,EXP129,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida N e a Avenida O — ao lado de INJETEMP
+P|PA0292,PA0292,EXP129,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 15 e a Rua 14 — ao lado de INJETEMP
+P|PA0293,PA0293,EXP130,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida M e a Avenida N
+P|PA0294,PA0294,EXP130,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 9 e a Rua 8
+P|PA0295,PA0295,EXP130,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 9 e a Rua 8
+P|PA0296,PA0296,EXP131,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida H e a Avenida I — ao lado de AD VELAS
+P|PA0297,PA0297,EXP131,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 9 e a Rua 8 — ao lado de AD VELAS
+P|PA0298,PA0298,EXP132,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida N e a Avenida O
+P|PA0299,PA0299,EXP132,Avenida N,Oeste (voltado para a Avenida N),Avenida N — na altura da Rua 16
+P|PA0300,PA0300,EXP133,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 9 e a Rua 8
+P|PA0301,PA0301,EXP133,Rua 7,Sul (voltado para a Rua 7),Rua 7
+P|PA0302,PA0302,EXP133,Rua 8,Sul (voltado para a Rua 8),Rua 8
+P|PA0303,PA0303,EXP134,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida J e a Avenida K
+P|PA0304,PA0304,EXP134,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida J e a Avenida K
+P|PA0305,PA0305,EXP134,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 15 e a Rua 14
+P|PA0306,PA0306,EXP134,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 15 e a Rua 14
+P|PA0307,PA0307,EXP135,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida K e a Avenida L
+P|PA0308,PA0308,EXP135,Avenida M,Leste (voltado para a Avenida M),Avenida M — na altura da Rua 16
+P|PA0309,PA0309,EXP136,Rua 4,Norte (voltado para a Rua 4),Rua 4 — ao lado de ZEIN IMPORTADORA / ART HOUSE
+P|PA0310,PA0310,EXP136,Avenida P,Oeste (voltado para a Avenida P),Avenida P — na altura da Rua 4 — ao lado de ZEIN IMPORTADORA / ART HOUSE
+P|PA0311,PA0311,EXP137,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida O e a Avenida P
+P|PA0312,PA0312,EXP137,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida O e a Avenida P
+P|PA0313,PA0313,EXP137,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 16 e a Rua 15
+P|PA0314,PA0314,EXP137,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 16 e a Rua 15
+P|PA0315,PA0315,EXP138,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida N e a Avenida O
+P|PA0316,PA0316,EXP138,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 6 e a Rua 4
+P|PA0317,PA0317,EXP139,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida Q e a Avenida R
+P|PA0318,PA0318,EXP139,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida Q e a Avenida R
+P|PA0319,PA0319,EXP139,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 9 e a Rua 8
+P|PA0320,PA0320,EXP139,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 9 e a Rua 8
+P|PA0321,PA0321,EXP140,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida J e a Avenida K — ao lado de LOS QUADROS
+P|PA0322,PA0322,EXP140,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 14 e a Rua 13 — ao lado de LOS QUADROS
+P|PA0323,PA0323,EXP141,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida O e a Avenida P — ao lado de NDI COM. IMP. E EXP. LTDA
+P|PA0324,PA0324,EXP141,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 8 e a Rua 7 — ao lado de NDI COM. IMP. E EXP. LTDA
+P|PA0325,PA0325,EXP142,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida P e a Avenida Q
+P|PA0326,PA0326,EXP142,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 13 e a Rua 12
+P|PA0327,PA0327,EXP142,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 13 e a Rua 12
+P|PA0328,PA0328,EXP143,Rua 4,Norte (voltado para a Rua 4),Rua 4 — entre a Avenida D e a Avenida E — ao lado de HK GIFT
+P|PA0329,PA0329,EXP143,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 4 e a Rua 3 — ao lado de HK GIFT
+P|PA0330,PA0330,EXP144,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida H e a Avenida I — ao lado de W.BIBIANO QUADROS
+P|PA0331,PA0331,EXP144,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 13 e a Rua 12 — ao lado de W.BIBIANO QUADROS
+P|PA0332,PA0332,EXP145,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida M e a Avenida N — ao lado de BELA FLOR
+P|PA0333,PA0333,EXP145,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 15 e a Rua 14 — ao lado de BELA FLOR
+P|PA0334,PA0334,EXP146,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida L e a Avenida M — ao lado de DECOR GLASS - LA HOME DECOR
+P|PA0335,PA0335,EXP146,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 11 e a Rua 10 — ao lado de DECOR GLASS - LA HOME DECOR
+P|PA0336,PA0336,EXP147,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida O e a Avenida P — ao lado de E-TAMER
+P|PA0337,PA0337,EXP147,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 8 e a Rua 7 — ao lado de E-TAMER
+P|PA0338,PA0338,EXP148,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida M e a Avenida N — ao lado de ÁKORA
+P|PA0339,PA0339,EXP148,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 15 e a Rua 14 — ao lado de ÁKORA
+P|PA0340,PA0340,EXP149,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida G e a Avenida H — ao lado de BW QUADROS
+P|PA0341,PA0341,EXP149,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 13 e a Rua 12 — ao lado de BW QUADROS
+P|PA0342,PA0342,EXP150,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida P e a Avenida Q — ao lado de QUALITY HOUSE
+P|PA0343,PA0343,EXP150,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida P e a Avenida Q — ao lado de QUALITY HOUSE
+P|PA0344,PA0344,EXP150,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 7 e a Rua 6 — ao lado de QUALITY HOUSE
+P|PA0345,PA0345,EXP151,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 12 e a Rua 11 — ao lado de ANA OLIVA MESA POSTA
+P|PA0346,PA0346,EXP152,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida C e a Avenida D — ao lado de PAPER BOX
+P|PA0347,PA0347,EXP152,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 6 e a Rua 5 — ao lado de PAPER BOX
+P|PA0348,PA0348,EXP152,Rua 5,Norte (voltado para a Rua 5),Rua 5 — entre a Avenida C e a Avenida D — ao lado de LIVRARIA PAISAGEM
+P|PA0349,PA0349,EXP152,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 5 e a Rua 4 — ao lado de LIVRARIA PAISAGEM
+P|PA0350,PA0350,EXP153,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida N e a Avenida O — ao lado de PLASTUTTI
+P|PA0351,PA0351,EXP153,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida N e a Avenida O — ao lado de PLASTUTTI
+P|PA0352,PA0352,EXP153,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 12 e a Rua 11 — ao lado de PLASTUTTI
+P|PA0353,PA0353,EXP154,Rua 4,Norte (voltado para a Rua 4),Rua 4 — entre a Avenida F e a Avenida G
+P|PA0354,PA0354,EXP154,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 4 e a Rua 3
+P|PA0355,PA0355,EXP154,Rua 3,Sul (voltado para a Rua 3),Rua 3 — entre a Avenida F e a Avenida G
+P|PA0356,PA0356,EXP155,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida G e a Avenida H
+P|PA0357,PA0357,EXP155,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 9 e a Rua 8
+P|PA0358,PA0358,EXP155,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 9 e a Rua 8
+P|PA0359,PA0359,EXP156,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida L e a Avenida M
+P|PA0360,PA0360,EXP156,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida L e a Avenida M
+P|PA0361,PA0361,EXP156,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 12 e a Rua 11
+P|PA0362,PA0362,EXP156,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 12 e a Rua 11
+P|PA0363,PA0363,EXP157,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 12 e a Rua 11 — ao lado de DOURARE DECOR E DESIGN
+P|PA0364,PA0364,EXP158,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida N e a Avenida O — ao lado de PLASTICOS RAINHA
+P|PA0365,PA0365,EXP158,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 15 e a Rua 14 — ao lado de PLASTICOS RAINHA
+P|PA0366,PA0366,EXP159,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida N e a Avenida O — ao lado de MCD
+P|PA0367,PA0367,EXP159,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 13 e a Rua 12 — ao lado de MCD
+P|PA0368,PA0368,EXP160,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida H e a Avenida I — ao lado de DETALHE ORIGINAL
+P|PA0369,PA0369,EXP160,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 10 e a Rua 9 — ao lado de DETALHE ORIGINAL
+P|PA0370,PA0370,EXP161,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida K e a Avenida L
+P|PA0371,PA0371,EXP161,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida K e a Avenida L
+P|PA0372,PA0372,EXP161,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 12 e a Rua 11
+P|PA0373,PA0373,EXP161,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 12 e a Rua 11
+P|PA0374,PA0374,EXP162,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida G e a Avenida H — ao lado de CRISTAIS SÃO MARCOS
+P|PA0375,PA0375,EXP162,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 11 e a Rua 10 — ao lado de CRISTAIS SÃO MARCOS
+P|PA0376,PA0376,EXP163,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 7 e a Rua 6
+P|PA0377,PA0377,EXP163,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 6 e a Rua 4
+P|PA0378,PA0378,EXP163,Rua 4,Sul (voltado para a Rua 4),Rua 4
+P|PA0379,PA0379,EXP163,Rua 6,Sul (voltado para a Rua 6),Rua 6
+P|PA0380,PA0380,EXP164,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida K e a Avenida L
+P|PA0381,PA0381,EXP164,Avenida L,Leste (voltado para a Avenida L),Avenida L — na altura da Rua 16
+P|PA0382,PA0382,EXP165,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida M e a Avenida N
+P|PA0383,PA0383,EXP165,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 8 e a Rua 7
+P|PA0384,PA0384,EXP165,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 8 e a Rua 7
+P|PA0385,PA0385,EXP166,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida I e a Avenida J — ao lado de CASA CRISTALLO E EMPORIUM CASA
+P|PA0386,PA0386,EXP166,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida I e a Avenida J — ao lado de CASA CRISTALLO E EMPORIUM CASA
+P|PA0387,PA0387,EXP166,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 14 e a Rua 13 — ao lado de CASA CRISTALLO E EMPORIUM CASA
+P|PA0388,PA0388,EXP167,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida I e a Avenida J — ao lado de AGEM ARTE
+P|PA0389,PA0389,EXP167,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 12 e a Rua 11 — ao lado de AGEM ARTE
+P|PA0390,PA0390,EXP168,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida O e a Avenida P
+P|PA0391,PA0391,EXP168,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 6 e a Rua 4
+P|PA0392,PA0392,EXP168,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 6 e a Rua 4
+P|PA0393,PA0393,EXP169,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida P e a Avenida Q — ao lado de SANXIA COMERCIAL
+P|PA0394,PA0394,EXP169,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 10 e a Rua 9 — ao lado de SANXIA COMERCIAL
+P|PA0395,PA0395,EXP170,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida A e a Avenida B
+P|PA0396,PA0396,EXP170,Avenida A,Oeste (voltado para a Avenida A),Avenida A — entre a Rua 7 e a Rua 6
+P|PA0397,PA0397,EXP170,Avenida B,Leste (voltado para a Avenida B),Avenida B — entre a Rua 7 e a Rua 6
+P|PA0398,PA0398,EXP171,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida I e a Avenida J — ao lado de DINÂMICA DE LEME
+P|PA0399,PA0399,EXP171,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 13 e a Rua 12 — ao lado de DINÂMICA DE LEME
+P|PA0400,PA0400,EXP172,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida G e a Avenida H — ao lado de CRISTALERIA CRYSTALIS
+P|PA0401,PA0401,EXP172,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 12 e a Rua 11 — ao lado de CRISTALERIA CRYSTALIS
+P|PA0402,PA0402,EXP173,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida L e a Avenida M
+P|PA0403,PA0403,EXP173,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 14 e a Rua 13
+P|PA0404,PA0404,EXP174,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida Q e a Avenida R
+P|PA0405,PA0405,EXP174,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 10 e a Rua 9
+P|PA0406,PA0406,EXP174,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 10 e a Rua 9
+P|PA0407,PA0407,EXP175,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida G e a Avenida H — ao lado de QUEEN BOOKS
+P|PA0408,PA0408,EXP175,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 12 e a Rua 11 — ao lado de QUEEN BOOKS
+P|PA0409,PA0409,EXP176,Rua 15,Norte (voltado para a Rua 15),Rua 15
+P|PA0410,PA0410,EXP176,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 15 e a Rua 14
+P|PA0411,PA0411,EXP177,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida Q e a Avenida R
+P|PA0412,PA0412,EXP177,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 6 e a Rua 4
+P|PA0413,PA0413,EXP177,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 6 e a Rua 4
+P|PA0414,PA0414,EXP178,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida F e a Avenida G
+P|PA0415,PA0415,EXP178,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 6 e a Rua 5
+P|PA0416,PA0416,EXP179,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida Q e a Avenida R
+P|PA0417,PA0417,EXP179,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida Q e a Avenida R
+P|PA0418,PA0418,EXP179,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 14 e a Rua 13
+P|PA0419,PA0419,EXP179,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 14 e a Rua 13
+P|PA0420,PA0420,EXP180,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida K e a Avenida L — ao lado de BRISA ARTES
+P|PA0421,PA0421,EXP180,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida K e a Avenida L — ao lado de BRISA ARTES
+P|PA0422,PA0422,EXP180,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 11 e a Rua 10 — ao lado de BRISA ARTES
+P|PA0423,PA0423,EXP181,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida L e a Avenida M — ao lado de TEAR DE MINAS
+P|PA0424,PA0424,EXP181,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida L e a Avenida M — ao lado de TEAR DE MINAS
+P|PA0425,PA0425,EXP181,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 14 e a Rua 13 — ao lado de TEAR DE MINAS
+P|PA0426,PA0426,EXP182,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida C e a Avenida D
+P|PA0427,PA0427,EXP182,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida C e a Avenida D
+P|PA0428,PA0428,EXP182,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 7 e a Rua 6
+P|PA0429,PA0429,EXP182,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 7 e a Rua 6
+P|PA0430,PA0430,EXP183,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida L e a Avenida M — ao lado de BRANYL
+P|PA0431,PA0431,EXP183,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida L e a Avenida M — ao lado de BRANYL
+P|PA0432,PA0432,EXP183,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 16 e a Rua 15 — ao lado de BRANYL
+P|PA0433,PA0433,EXP184,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida M e a Avenida N
+P|PA0434,PA0434,EXP184,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida M e a Avenida N
+P|PA0435,PA0435,EXP184,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 7 e a Rua 5
+P|PA0436,PA0436,EXP184,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 7 e a Rua 5
+P|PA0437,PA0437,EXP185,Rua 4,Norte (voltado para a Rua 4),Rua 4 — entre a Avenida C e a Avenida D
+P|PA0438,PA0438,EXP185,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 4 e a Rua 3
+P|PA0439,PA0439,EXP186,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida D e a Avenida E
+P|PA0440,PA0440,EXP186,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida D e a Avenida E
+P|PA0441,PA0441,EXP186,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 6 e a Rua 5
+P|PA0442,PA0442,EXP186,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 6 e a Rua 5
+P|PA0443,PA0443,EXP187,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida M e a Avenida N — ao lado de GIFTUTIL
+P|PA0444,PA0444,EXP187,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 16 e a Rua 15 — ao lado de GIFTUTIL
+P|PA0445,PA0445,EXP188,Rua 2,Sul (voltado para a Rua 2),Rua 2 — entre a Avenida E e a Avenida F — ao lado de ARTES ZU
+P|PA0446,PA0446,EXP188,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 3 e a Rua 2 — ao lado de ARTES ZU
+P|PA0447,PA0447,EXP189,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida M e a Avenida N — ao lado de MAXXIMO
+P|PA0448,PA0448,EXP189,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 15 e a Rua 14 — ao lado de MAXXIMO
+P|PA0449,PA0449,EXP190,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida Q e a Avenida R — ao lado de KI - CERÂMICA
+P|PA0450,PA0450,EXP190,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 8 e a Rua 7 — ao lado de KI - CERÂMICA
+P|PA0451,PA0451,EXP191,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida P e a Avenida Q — ao lado de INDÚSTRIA BANDEIRANTE
+P|PA0452,PA0452,EXP191,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 14 e a Rua 13 — ao lado de INDÚSTRIA BANDEIRANTE
+P|PA0453,PA0453,EXP192,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida J e a Avenida K — ao lado de CLOCASA
+P|PA0454,PA0454,EXP192,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 16 e a Rua 15 — ao lado de CLOCASA
+P|PA0455,PA0455,EXP193,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida H e a Avenida I — ao lado de AMANHÃ TE CONTO UM SEGREDO
+P|PA0456,PA0456,EXP193,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 9 e a Rua 8 — ao lado de AMANHÃ TE CONTO UM SEGREDO
+P|PA0457,PA0457,EXP194,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida J e a Avenida K — ao lado de DM PRESENTES / MADDU MAISON
+P|PA0458,PA0458,EXP194,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 10 e a Rua 9 — ao lado de DM PRESENTES / MADDU MAISON
+P|PA0459,PA0459,EXP195,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida O e a Avenida P — ao lado de RAE PLÁSTICOS
+P|PA0460,PA0460,EXP195,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 10 e a Rua 9 — ao lado de RAE PLÁSTICOS
+P|PA0461,PA0461,EXP196,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida J e a Avenida K — ao lado de SCABURI MÓVEIS
+P|PA0462,PA0462,EXP196,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 9 e a Rua 8 — ao lado de SCABURI MÓVEIS
+P|PA0463,PA0463,EXP197,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida G e a Avenida H — ao lado de ESPAÇO MIL
+P|PA0464,PA0464,EXP197,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 10 e a Rua 9 — ao lado de ESPAÇO MIL
+P|PA0465,PA0465,EXP198,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida Q e a Avenida R
+P|PA0466,PA0466,EXP198,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 13 e a Rua 12
+P|PA0467,PA0467,EXP198,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 13 e a Rua 12
+P|PA0468,PA0468,EXP199,Rua 5,Norte (voltado para a Rua 5),Rua 5 — entre a Avenida E e a Avenida F — ao lado de MINAS DE PRESENTES
+P|PA0469,PA0469,EXP199,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 5 e a Rua 4 — ao lado de MINAS DE PRESENTES
+P|PA0470,PA0470,EXP200,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida J e a Avenida K — ao lado de VIDROLUZ DECOR
+P|PA0471,PA0471,EXP200,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 14 e a Rua 13 — ao lado de VIDROLUZ DECOR
+P|PA0472,PA0472,EXP201,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida I e a Avenida J
+P|PA0473,PA0473,EXP201,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida I e a Avenida J — lado da Rua 9
+P|PA0474,PA0474,EXP201,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 9 e a Rua 8
+P|PA0475,PA0475,EXP201,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 9 e a Rua 8
+P|PA0476,PA0476,EXP201,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida I e a Avenida J — lado da Rua 7
+P|PA0477,PA0477,EXP201,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 8 e a Rua 7
+P|PA0478,PA0478,EXP201,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 8 e a Rua 7
+P|PA0479,PA0479,EXP202,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida M e a Avenida N — ao lado de LUWAVE
+P|PA0480,PA0480,EXP202,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida M e a Avenida N — ao lado de LUWAVE
+P|PA0481,PA0481,EXP202,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 13 e a Rua 12 — ao lado de LUWAVE
+P|PA0482,PA0482,EXP203,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida I e a Avenida J — ao lado de SANTANA ARTS
+P|PA0483,PA0483,EXP203,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 14 e a Rua 13 — ao lado de SANTANA ARTS
+P|PA0484,PA0484,EXP204,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida P e a Avenida Q — ao lado de CAPITAL SIX / TALBERG
+P|PA0485,PA0485,EXP204,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 12 e a Rua 11 — ao lado de CAPITAL SIX / TALBERG
+P|PA0486,PA0486,EXP205,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida B e a Avenida C — ao lado de BELLA GARDEN
+P|PA0487,PA0487,EXP205,Avenida B,Oeste (voltado para a Avenida B),Avenida B — entre a Rua 7 e a Rua 6 — ao lado de BELLA GARDEN
+P|PA0488,PA0488,EXP206,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida H e a Avenida I — ao lado de TRANSFORMARTE ATELIÊ
+P|PA0489,PA0489,EXP206,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 12 e a Rua 11 — ao lado de TRANSFORMARTE ATELIÊ
+P|PA0490,PA0490,EXP207,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 14 e a Rua 11
+P|PA0491,PA0491,EXP208,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida P e a Avenida Q — ao lado de RIO TIJUCAS
+P|PA0492,PA0492,EXP208,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida P e a Avenida Q — ao lado de RIO TIJUCAS
+P|PA0493,PA0493,EXP208,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 8 e a Rua 7 — ao lado de RIO TIJUCAS
+P|PA0494,PA0494,EXP209,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida G e a Avenida H — ao lado de RAFIMEX
+P|PA0495,PA0495,EXP209,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 11 e a Rua 10 — ao lado de RAFIMEX
+P|PA0496,PA0496,EXP210,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida G e a Avenida H
+P|PA0497,PA0497,EXP210,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida G e a Avenida H
+P|PA0498,PA0498,EXP210,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 7 e a Rua 5
+P|PA0499,PA0499,EXP210,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 7 e a Rua 5
+P|PA0500,PA0500,EXP211,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida I e a Avenida J — ao lado de TOQUE DE ARTE COLCHAS E ALMOFADAS
+P|PA0501,PA0501,EXP211,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 11 e a Rua 10 — ao lado de TOQUE DE ARTE COLCHAS E ALMOFADAS
+P|PA0502,PA0502,EXP212,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida L e a Avenida M — ao lado de MADEMOISELLE ALMOFADAS
+P|PA0503,PA0503,EXP212,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 11 e a Rua 10 — ao lado de MADEMOISELLE ALMOFADAS
+P|PA0504,PA0504,EXP213,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida L e a Avenida M
+P|PA0505,PA0505,EXP213,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 8 e a Rua 7
+P|PA0506,PA0506,EXP213,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 8 e a Rua 7
+P|PA0507,PA0507,EXP214,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida J e a Avenida K — ao lado de ARTVIDRO BRUNOR
+P|PA0508,PA0508,EXP214,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 10 e a Rua 9 — ao lado de ARTVIDRO BRUNOR
+P|PA0509,PA0509,EXP215,Rua 2,Sul (voltado para a Rua 2),Rua 2 — entre a Avenida C e a Avenida D — ao lado de BICHOS DE PANO E CAS BRINQUEDOS
+P|PA0510,PA0510,EXP215,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 3 e a Rua 2 — ao lado de BICHOS DE PANO E CAS BRINQUEDOS
+P|PA0511,PA0511,EXP216,Rua 3,Norte (voltado para a Rua 3),Rua 3 — entre a Avenida D e a Avenida E — ao lado de VIA AROMA
+P|PA0512,PA0512,EXP216,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 3 e a Rua 2 — ao lado de VIA AROMA
+P|PA0513,PA0513,EXP217,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida G e a Avenida H — ao lado de ABDALLA IMPORTS / ABTRAMATEX
+P|PA0514,PA0514,EXP217,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida G e a Avenida H — ao lado de ABDALLA IMPORTS / ABTRAMATEX
+P|PA0515,PA0515,EXP217,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 14 e a Rua 13 — ao lado de ABDALLA IMPORTS / ABTRAMATEX
+P|PA0516,PA0516,EXP218,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 10 e a Rua 9 — ao lado de AODA DESIGN
+P|PA0517,PA0517,EXP219,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida P e a Avenida Q — ao lado de KEITA
+P|PA0518,PA0518,EXP219,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida P e a Avenida Q — ao lado de KEITA
+P|PA0519,PA0519,EXP219,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 15 e a Rua 14 — ao lado de KEITA
+P|PA0520,PA0520,EXP220,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida O e a Avenida P
+P|PA0521,PA0521,EXP220,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida O e a Avenida P
+P|PA0522,PA0522,EXP220,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 14 e a Rua 13
+P|PA0523,PA0523,EXP220,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 14 e a Rua 13
+P|PA0524,PA0524,EXP221,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida E e a Avenida F
+P|PA0525,PA0525,EXP221,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida E e a Avenida F
+P|PA0526,PA0526,EXP221,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 7 e a Rua 6
+P|PA0527,PA0527,EXP221,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 7 e a Rua 6
+P|PA0528,PA0528,EXP222,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida O e a Avenida P
+P|PA0529,PA0529,EXP222,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 15 e a Rua 14
+P|PA0530,PA0530,EXP222,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 15 e a Rua 14
+P|PA0531,PA0531,EXP223,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida P e a Avenida Q
+P|PA0532,PA0532,EXP223,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 10 e a Rua 9
+P|PA0533,PA0533,EXP223,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 10 e a Rua 9
+P|PA0534,PA0534,EXP224,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida Q e a Avenida R
+P|PA0535,PA0535,EXP224,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 6 e a Rua 4
+P|PA0536,PA0536,EXP224,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 6 e a Rua 4
+P|PA0537,PA0537,EXP225,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida N e a Avenida O
+P|PA0538,PA0538,EXP225,Avenida O,Leste (voltado para a Avenida O),Avenida O — na altura da Rua 16
+P|PA0539,PA0539,EXP225,Avenida P,Leste (voltado para a Avenida P),Avenida P — na altura da Rua 16
+P|PA0540,PA0540,EXP226,Rua 3,Sul (voltado para a Rua 3),Rua 3 — entre a Avenida D e a Avenida E — ao lado de PERFUMARIA BRASIL
+P|PA0541,PA0541,EXP226,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 4 e a Rua 3 — ao lado de PERFUMARIA BRASIL
+P|PA0542,PA0542,EXP227,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida M e a Avenida N — ao lado de SARQUIS SAMARA
+P|PA0543,PA0543,EXP227,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 8 e a Rua 7 — ao lado de SARQUIS SAMARA
+P|PA0544,PA0544,EXP228,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 11 e a Rua 10
+P|PA0545,PA0545,EXP228,Rua 11,Norte (voltado para a Rua 11),Rua 11
+P|PA0546,PA0546,EXP229,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida J e a Avenida K — ao lado de DECOR ACRÍLICOS
+P|PA0547,PA0547,EXP229,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 11 e a Rua 10 — ao lado de DECOR ACRÍLICOS
+P|PA0548,PA0548,EXP230,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida N e a Avenida O — ao lado de FOR-PLAST
+P|PA0549,PA0549,EXP230,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 15 e a Rua 14 — ao lado de FOR-PLAST
+P|PA0550,PA0550,EXP231,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 13 e a Rua 12 — ao lado de VS FLORES ARTE DESIGN E DECORACAO LTDA
+P|PA0551,PA0551,EXP232,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida P e a Avenida Q — ao lado de EURO HOME
+P|PA0552,PA0552,EXP232,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida P e a Avenida Q — ao lado de EURO HOME
+P|PA0553,PA0553,EXP232,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 15 e a Rua 14 — ao lado de EURO HOME
+P|PA0554,PA0554,EXP233,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida M e a Avenida N — ao lado de VAESO
+P|PA0555,PA0555,EXP233,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 16 e a Rua 15 — ao lado de VAESO
+P|PA0556,PA0556,EXP234,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 14 e a Rua 13
+P|PA0557,PA0557,EXP234,Rua 14,Norte (voltado para a Rua 14),Rua 14
+P|PA0558,PA0558,EXP235,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida J e a Avenida K
+P|PA0559,PA0559,EXP235,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida J e a Avenida K
+P|PA0560,PA0560,EXP235,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 8 e a Rua 7
+P|PA0561,PA0561,EXP235,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 8 e a Rua 7
+P|PA0562,PA0562,EXP236,Rua 5,Norte (voltado para a Rua 5),Rua 5 — entre a Avenida C e a Avenida D — ao lado de NATALUZ
+P|PA0563,PA0563,EXP236,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 5 e a Rua 4 — ao lado de NATALUZ
+P|PA0564,PA0564,EXP237,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida I e a Avenida J
+P|PA0565,PA0565,EXP237,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida I e a Avenida J
+P|PA0566,PA0566,EXP237,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 10 e a Rua 9
+P|PA0567,PA0567,EXP237,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 10 e a Rua 9
+P|PA0568,PA0568,EXP238,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida P e a Avenida Q — ao lado de EUROQUADROS
+P|PA0569,PA0569,EXP238,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida P e a Avenida Q — ao lado de EUROQUADROS
+P|PA0570,PA0570,EXP238,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 9 e a Rua 8 — ao lado de EUROQUADROS
+P|PA0571,PA0571,EXP239,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida M e a Avenida N
+P|PA0572,PA0572,EXP239,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida M e a Avenida N
+P|PA0573,PA0573,EXP239,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 10 e a Rua 9
+P|PA0574,PA0574,EXP239,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 10 e a Rua 9
+P|PA0575,PA0575,EXP240,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida K e a Avenida L
+P|PA0576,PA0576,EXP240,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida K e a Avenida L
+P|PA0577,PA0577,EXP240,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 9 e a Rua 8
+P|PA0578,PA0578,EXP240,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 9 e a Rua 8 — lado da Avenida K
+P|PA0579,PA0579,EXP240,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida L e a Avenida M
+P|PA0580,PA0580,EXP240,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 9 e a Rua 8 — lado da Avenida M
+P|PA0581,PA0581,EXP240,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 9 e a Rua 8
+P|PA0582,PA0582,EXP241,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida H e a Avenida I — ao lado de EMPÓRIO DE LUZ
+P|PA0583,PA0583,EXP241,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 12 e a Rua 11 — ao lado de EMPÓRIO DE LUZ
+P|PA0584,PA0584,EXP242,Rua 16,Norte (voltado para a Rua 16),Rua 16
+P|PA0585,PA0585,EXP242,Rua 15,Sul (voltado para a Rua 15),Rua 15
+P|PA0586,PA0586,EXP242,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 16 e a Rua 15
+P|PA0587,PA0587,EXP242,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 16 e a Rua 15
+P|PA0588,PA0588,EXP243,Rua 5,Norte (voltado para a Rua 5),"Rua 5 — entre a Avenida E e a Avenida F — ao lado de B-MAX, B-TOP"
+P|PA0589,PA0589,EXP243,Avenida F,Leste (voltado para a Avenida F),"Avenida F — entre a Rua 5 e a Rua 4 — ao lado de B-MAX, B-TOP"
+P|PA0590,PA0590,EXP244,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida L e a Avenida M
+P|PA0591,PA0591,EXP244,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 9 e a Rua 8
+P|PA0592,PA0592,EXP244,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 9 e a Rua 8
+P|PA0593,PA0593,EXP245,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida K e a Avenida L — ao lado de 5L TREVISAN
+P|PA0594,PA0594,EXP245,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 7 e a Rua 5 — ao lado de 5L TREVISAN
+P|PA0595,PA0595,EXP246,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida A e a Avenida B
+P|PA0596,PA0596,EXP246,Avenida A,Oeste (voltado para a Avenida A),Avenida A — entre a Rua 7 e a Rua 6
+P|PA0597,PA0597,EXP246,Avenida B,Leste (voltado para a Avenida B),Avenida B — entre a Rua 7 e a Rua 6
+P|PA0598,PA0598,EXP247,Rua 10,Sul (voltado para a Rua 10),Rua 10
+P|PA0599,PA0599,EXP247,Avenida H,Leste (voltado para a Avenida H),Avenida H
+P|PA0600,PA0600,EXP247,Avenida I,Leste (voltado para a Avenida I),Avenida I
+P|PA0601,PA0601,EXP248,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 3 e a Rua 2
+P|PA0602,PA0602,EXP249,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida J e a Avenida K
+P|PA0603,PA0603,EXP249,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 7 e a Rua 5
+P|PA0604,PA0604,EXP249,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 7 e a Rua 5
+P|PA0605,PA0605,EXP250,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida Q e a Avenida R — ao lado de CASART COMERCIO
+P|PA0606,PA0606,EXP250,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 7 e a Rua 6 — ao lado de CASART COMERCIO
+P|PA0607,PA0607,EXP251,Rua 16,Norte (voltado para a Rua 16),Rua 16 — entre a Avenida P e a Avenida Q — ao lado de GRUPO MB
+P|PA0608,PA0608,EXP251,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida P e a Avenida Q — ao lado de GRUPO MB
+P|PA0609,PA0609,EXP251,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 16 e a Rua 15 — ao lado de GRUPO MB
+P|PA0610,PA0610,EXP252,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida P e a Avenida Q — ao lado de RUVOLO GLASS COMPANY
+P|PA0611,PA0611,EXP252,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 6 e a Rua 4 — ao lado de RUVOLO GLASS COMPANY
+P|PA0612,PA0612,EXP253,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 9 e a Rua 8 — ao lado de ATELIER LUIZ FERNANDO MACHADO
+P|PA0613,PA0613,EXP254,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida P e a Avenida Q — ao lado de MIMO STYLE
+P|PA0614,PA0614,EXP254,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida P e a Avenida Q — ao lado de MIMO STYLE
+P|PA0615,PA0615,EXP254,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 7 e a Rua 6 — ao lado de MIMO STYLE
+P|PA0616,PA0616,EXP255,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida Q e a Avenida R — ao lado de ANALENI
+P|PA0617,PA0617,EXP255,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 8 e a Rua 7 — ao lado de ANALENI
+P|PA0618,PA0618,EXP256,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida N e a Avenida O
+P|PA0619,PA0619,EXP256,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 11 e a Rua 10
+P|PA0620,PA0620,EXP256,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 11 e a Rua 10
+P|PA0621,PA0621,EXP257,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida P e a Avenida Q — ao lado de PLASTSU
+P|PA0622,PA0622,EXP257,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 6 e a Rua 4 — ao lado de PLASTSU
+P|PA0623,PA0623,EXP258,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida M e a Avenida N — ao lado de ICÔNICA VELAS
+P|PA0624,PA0624,EXP258,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida M e a Avenida N — ao lado de ICÔNICA VELAS
+P|PA0625,PA0625,EXP258,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 14 e a Rua 13 — ao lado de ICÔNICA VELAS
+P|PA0626,PA0626,EXP259,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida H e a Avenida I — ao lado de DANI DECORAÇÕES
+P|PA0627,PA0627,EXP259,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 14 e a Rua 13 — ao lado de DANI DECORAÇÕES
+P|PA0628,PA0628,EXP260,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida M e a Avenida N — ao lado de HUB.ME
+P|PA0629,PA0629,EXP260,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 8 e a Rua 7 — ao lado de HUB.ME
+P|PA0630,PA0630,EXP261,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida I e a Avenida J — ao lado de VIA STAR TAPETES
+P|PA0631,PA0631,EXP261,Avenida I,Oeste (voltado para a Avenida I),Avenida I — entre a Rua 8 e a Rua 7 — ao lado de VIA STAR TAPETES
+P|PA0632,PA0632,EXP262,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida H e a Avenida I
+P|PA0633,PA0633,EXP262,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 8 e a Rua 7
+P|PA0634,PA0634,EXP262,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 8 e a Rua 7
+P|PA0635,PA0635,EXP263,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 14 e a Rua 13 — ao lado de CASA DE ALGODÃO
+P|PA0636,PA0636,EXP264,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida N e a Avenida O — ao lado de VEMAX
+P|PA0637,PA0637,EXP264,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 16 e a Rua 15 — ao lado de VEMAX
+P|PA0638,PA0638,EXP265,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida L e a Avenida M — ao lado de VEQE
+P|PA0639,PA0639,EXP265,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 14 e a Rua 13 — ao lado de VEQE
+P|PA0640,PA0640,EXP266,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 11 e a Rua 10
+P|PA0641,PA0641,EXP267,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida K e a Avenida L
+P|PA0642,PA0642,EXP267,Avenida K,Oeste (voltado para a Avenida K),Avenida K — na altura da Rua 16
+P|PA0643,PA0643,EXP268,Rua 3,Sul (voltado para a Rua 3),Rua 3 — entre a Avenida E e a Avenida F — ao lado de NOVA ERA
+P|PA0644,PA0644,EXP268,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 4 e a Rua 3 — ao lado de NOVA ERA
+P|PA0645,PA0645,EXP269,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida E e a Avenida F
+P|PA0646,PA0646,EXP269,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 6 e a Rua 5
+P|PA0647,PA0647,EXP269,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 6 e a Rua 5
+P|PA0648,PA0648,EXP270,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida H e a Avenida I
+P|PA0649,PA0649,EXP270,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 7 e a Rua 5
+P|PA0650,PA0650,EXP270,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 7 e a Rua 5
+P|PA0651,PA0651,EXP271,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida N e a Avenida O
+P|PA0652,PA0652,EXP271,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 13 e a Rua 12
+P|PA0653,PA0653,EXP271,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 13 e a Rua 12
+P|PA0654,PA0654,EXP272,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida P e a Avenida Q
+P|PA0655,PA0655,EXP272,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 13 e a Rua 12
+P|PA0656,PA0656,EXP273,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida M e a Avenida N — ao lado de TAFONA MÓVEIS
+P|PA0657,PA0657,EXP273,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 11 e a Rua 10 — ao lado de TAFONA MÓVEIS
+P|PA0658,PA0658,EXP274,Rua 3,Norte (voltado para a Rua 3),Rua 3 — entre a Avenida D e a Avenida E — ao lado de EKILIBRIUM PRESENTES
+P|PA0659,PA0659,EXP274,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 3 e a Rua 2 — ao lado de EKILIBRIUM PRESENTES
+P|PA0660,PA0660,EXP275,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida D e a Avenida E
+P|PA0661,PA0661,EXP275,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 7 e a Rua 6
+P|PA0662,PA0662,EXP275,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 7 e a Rua 6
+P|PA0663,PA0663,EXP276,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida M e a Avenida N
+P|PA0664,PA0664,EXP276,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 9 e a Rua 8
+P|PA0665,PA0665,EXP276,Avenida N,Leste (voltado para a Avenida N),Avenida N — entre a Rua 9 e a Rua 8
+P|PA0666,PA0666,EXP277,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida N e a Avenida O
+P|PA0667,PA0667,EXP277,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 6 e a Rua 4
+P|PA0668,PA0668,EXP277,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida N e a Avenida O
+P|PA0669,PA0669,EXP278,Rua 2,Sul (voltado para a Rua 2),Rua 2 — entre a Avenida D e a Avenida E
+P|PA0670,PA0670,EXP278,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 3 e a Rua 2
+P|PA0671,PA0671,EXP278,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 3 e a Rua 2
+P|PA0672,PA0672,EXP279,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida G e a Avenida H
+P|PA0673,PA0673,EXP279,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 10 e a Rua 9
+P|PA0674,PA0674,EXP279,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 10 e a Rua 9
+P|PA0675,PA0675,EXP280,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida H e a Avenida I — ao lado de LAÇO DE FITA
+P|PA0676,PA0676,EXP280,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 13 e a Rua 12 — ao lado de LAÇO DE FITA
+P|PA0677,PA0677,EXP281,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida K e a Avenida L
+P|PA0678,PA0678,EXP281,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida K e a Avenida L
+P|PA0679,PA0679,EXP281,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 13 e a Rua 12
+P|PA0680,PA0680,EXP282,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida Q e a Avenida R
+P|PA0681,PA0681,EXP282,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 10 e a Rua 9
+P|PA0682,PA0682,EXP282,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 10 e a Rua 9
+P|PA0683,PA0683,EXP283,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida H e a Avenida I — ao lado de ART FRAME
+P|PA0684,PA0684,EXP283,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 9 e a Rua 8 — ao lado de ART FRAME
+P|PA0685,PA0685,EXP284,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 12 e a Rua 11 — ao lado de MUDG CERÂMICA ARTESANAL
+P|PA0686,PA0686,EXP285,Rua 14,Sul (voltado para a Rua 14),Rua 14
+P|PA0687,PA0687,EXP285,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 15 e a Rua 14
+P|PA0688,PA0688,EXP286,Rua 5,Norte (voltado para a Rua 5),Rua 5 — entre a Avenida D e a Avenida E — ao lado de HWJ
+P|PA0689,PA0689,EXP286,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 5 e a Rua 4 — ao lado de HWJ
+P|PA0690,PA0690,EXP287,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida H e a Avenida I
+P|PA0691,PA0691,EXP287,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 8 e a Rua 7
+P|PA0692,PA0692,EXP287,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 8 e a Rua 7
+P|PA0693,PA0693,EXP288,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida I e a Avenida J — ao lado de NSW DECOR
+P|PA0694,PA0694,EXP288,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 11 e a Rua 10 — ao lado de NSW DECOR
+P|PA0695,PA0695,EXP289,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida C e a Avenida D
+P|PA0696,PA0696,EXP289,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 6 e a Rua 5
+P|PA0697,PA0697,EXP289,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 6 e a Rua 5
+P|PA0698,PA0698,EXP290,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida B e a Avenida C — ao lado de CERÂMICA BURGUINA
+P|PA0699,PA0699,EXP290,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida B e a Avenida C — ao lado de CERÂMICA BURGUINA
+P|PA0700,PA0700,EXP290,Avenida C,Leste (voltado para a Avenida C),Avenida C — entre a Rua 7 e a Rua 6 — ao lado de CERÂMICA BURGUINA
+P|PA0701,PA0701,EXP291,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida G e a Avenida H — ao lado de CRISTAIS LABONE
+P|PA0702,PA0702,EXP291,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 8 e a Rua 7 — ao lado de CRISTAIS LABONE
+P|PA0703,PA0703,EXP292,Rua 2,Norte (voltado para a Rua 2),Rua 2 — entre a Avenida C e a Avenida D
+P|PA0704,PA0704,EXP292,Rua 1,Sul (voltado para a Rua 1),Rua 1 — entre a Avenida C e a Avenida D
+P|PA0705,PA0705,EXP292,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 2 e a Rua 1
+P|PA0706,PA0706,EXP293,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida A e a Avenida B
+P|PA0707,PA0707,EXP293,Avenida A,Oeste (voltado para a Avenida A),Avenida A — na altura da Rua 7
+P|PA0708,PA0708,EXP293,Avenida B,Leste (voltado para a Avenida B),Avenida B — na altura da Rua 7
+P|PA0709,PA0709,EXP294,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida J e a Avenida K — ao lado de MELLO TECELAGEM
+P|PA0710,PA0710,EXP294,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 10 e a Rua 9 — ao lado de MELLO TECELAGEM
+P|PA0711,PA0711,EXP295,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 10 e a Rua 9 — ao lado de DOCE AROMA
+P|PA0712,PA0712,EXP296,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 14 e a Rua 13 — ao lado de SONIA NOVAK
+P|PA0713,PA0713,EXP297,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida Q e a Avenida R
+P|PA0714,PA0714,EXP297,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida Q e a Avenida R
+P|PA0715,PA0715,EXP297,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 11 e a Rua 10
+P|PA0716,PA0716,EXP297,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 11 e a Rua 10
+P|PA0717,PA0717,EXP298,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida G e a Avenida H — ao lado de TAPECOURO
+P|PA0718,PA0718,EXP298,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 11 e a Rua 10 — ao lado de TAPECOURO
+P|PA0719,PA0719,EXP299,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida N e a Avenida O
+P|PA0720,PA0720,EXP299,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 11 e a Rua 10
+P|PA0721,PA0721,EXP299,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 11 e a Rua 10
+P|PA0722,PA0722,EXP300,Rua 15,Sul (voltado para a Rua 15),Rua 15 — entre a Avenida J e a Avenida K — ao lado de ANGELATO VIDROS
+P|PA0723,PA0723,EXP300,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 16 e a Rua 15 — ao lado de ANGELATO VIDROS
+P|PA0724,PA0724,EXP301,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 14 e a Rua 12
+P|PA0725,PA0725,EXP301,Rua 13,Norte (voltado para a Rua 13),Rua 13
+P|PA0726,PA0726,EXP301,Rua 12,Sul (voltado para a Rua 12),Rua 12
+P|PA0727,PA0727,EXP302,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida H e a Avenida I
+P|PA0728,PA0728,EXP302,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 11 e a Rua 10
+P|PA0729,PA0729,EXP302,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 11 e a Rua 10
+P|PA0730,PA0730,EXP303,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida H e a Avenida I — ao lado de SANTO DECOR ATELIÊ
+P|PA0731,PA0731,EXP303,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 14 e a Rua 13 — ao lado de SANTO DECOR ATELIÊ
+P|PA0732,PA0732,EXP304,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida K e a Avenida L
+P|PA0733,PA0733,EXP304,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida K e a Avenida L
+P|PA0734,PA0734,EXP304,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 14 e a Rua 13
+P|PA0735,PA0735,EXP304,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 14 e a Rua 13
+P|PA0736,PA0736,EXP305,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 11 e a Rua 10 — ao lado de V.A.L.X VIDROS LTDA
+P|PA0737,PA0737,EXP306,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida H e a Avenida I — ao lado de PORCELANA E CIA
+P|PA0738,PA0738,EXP306,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 10 e a Rua 9 — ao lado de PORCELANA E CIA
+P|PA0739,PA0739,EXP307,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 10 e a Rua 9 — ao lado de CALABROTT DESIGN
+P|PA0740,PA0740,EXP308,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 12 e a Rua 11 — ao lado de PATRICIA KELLY HOME DECOR
+P|PA0741,PA0741,EXP309,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 3 e a Rua 2 — ao lado de SHANKAR INCENSOS
+P|PA0742,PA0742,EXP310,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida K e a Avenida L
+P|PA0743,PA0743,EXP310,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida K e a Avenida L
+P|PA0744,PA0744,EXP310,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 10 e a Rua 9
+P|PA0745,PA0745,EXP310,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 10 e a Rua 9
+P|PA0746,PA0746,EXP311,Rua 2,Norte (voltado para a Rua 2),Rua 2 — entre a Avenida E e a Avenida F — ao lado de VELAS GLIMM
+P|PA0747,PA0747,EXP311,Rua 1,Sul (voltado para a Rua 1),Rua 1 — entre a Avenida E e a Avenida F — ao lado de VELAS GLIMM
+P|PA0748,PA0748,EXP311,Avenida F,Leste (voltado para a Avenida F),Avenida F — entre a Rua 2 e a Rua 1 — ao lado de VELAS GLIMM
+P|PA0749,PA0749,EXP312,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida P e a Avenida Q — ao lado de LYOR PRESENTES
+P|PA0750,PA0750,EXP312,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida P e a Avenida Q — ao lado de LYOR PRESENTES
+P|PA0751,PA0751,EXP312,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 9 e a Rua 8 — ao lado de LYOR PRESENTES
+P|PA0752,PA0752,EXP313,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida F e a Avenida G
+P|PA0753,PA0753,EXP313,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 6 e a Rua 5
+P|PA0754,PA0754,EXP314,Rua 3,Norte (voltado para a Rua 3),Rua 3 — entre a Avenida C e a Avenida D — ao lado de ARTE SANTA
+P|PA0755,PA0755,EXP314,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 3 e a Rua 2 — ao lado de ARTE SANTA
+P|PA0756,PA0756,EXP315,Rua 5,Sul (voltado para a Rua 5),Rua 5 — entre a Avenida K e a Avenida L — ao lado de GOODS BR
+P|PA0757,PA0757,EXP315,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 7 e a Rua 5 — ao lado de GOODS BR
+P|PA0758,PA0758,EXP316,Rua 10,Norte (voltado para a Rua 10),Rua 10 — entre a Avenida H e a Avenida I
+P|PA0759,PA0759,EXP316,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 10 e a Rua 9
+P|PA0760,PA0760,EXP316,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 10 e a Rua 9
+P|PA0761,PA0761,EXP317,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida O e a Avenida P — ao lado de DULER
+P|PA0762,PA0762,EXP317,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 7 e a Rua 6 — ao lado de DULER
+P|PA0763,PA0763,EXP318,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida E e a Avenida F
+P|PA0764,PA0764,EXP318,Avenida E,Oeste (voltado para a Avenida E),Avenida E — na altura da Rua 7
+P|PA0765,PA0765,EXP318,Avenida F,Leste (voltado para a Avenida F),Avenida F — na altura da Rua 7
+P|PA0766,PA0766,EXP319,Rua 6,Norte (voltado para a Rua 6),Rua 6 — entre a Avenida P e a Avenida Q
+P|PA0767,PA0767,EXP319,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 6 e a Rua 4
+P|PA0768,PA0768,EXP319,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 6 e a Rua 4
+P|PA0769,PA0769,EXP320,Rua 5,Norte (voltado para a Rua 5),Rua 5 — entre a Avenida D e a Avenida E — ao lado de ART LILLE
+P|PA0770,PA0770,EXP320,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 5 e a Rua 4 — ao lado de ART LILLE
+P|PA0771,PA0771,EXP321,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida K e a Avenida L
+P|PA0772,PA0772,EXP321,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida K e a Avenida L
+P|PA0773,PA0773,EXP321,Avenida K,Oeste (voltado para a Avenida K),Avenida K — entre a Rua 15 e a Rua 14
+P|PA0774,PA0774,EXP321,Avenida L,Leste (voltado para a Avenida L),Avenida L — entre a Rua 15 e a Rua 14
+P|PA0775,PA0775,EXP322,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida P e a Avenida Q — ao lado de AMILPLAST
+P|PA0776,PA0776,EXP322,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida P e a Avenida Q — ao lado de AMILPLAST
+P|PA0777,PA0777,EXP322,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 14 e a Rua 13 — ao lado de AMILPLAST
+P|PA0778,PA0778,EXP323,Rua 4,Norte (voltado para a Rua 4),Rua 4 — ao lado de ZEIN IMPORTADORA / ART HOUSE
+P|PA0779,PA0779,EXP323,Avenida R,Leste (voltado para a Avenida R),Avenida R — na altura da Rua 4 — ao lado de ZEIN IMPORTADORA / ART HOUSE
+P|PA0780,PA0780,EXP324,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — na altura da Rua 16
+P|PA0781,PA0781,EXP324,Rua 16,Sul (voltado para a Rua 16),Rua 16
+P|PA0782,PA0782,EXP325,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 11 e a Rua 10 — ao lado de RIZZI
+P|PA0783,PA0783,EXP326,Rua 8,Norte (voltado para a Rua 8),Rua 8
+P|PA0784,PA0784,EXP326,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 8 e a Rua 7
+P|PA0785,PA0785,EXP327,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida N e a Avenida O
+P|PA0786,PA0786,EXP327,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida N e a Avenida O
+P|PA0787,PA0787,EXP327,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 7 e a Rua 6
+P|PA0788,PA0788,EXP328,Rua 7,Norte (voltado para a Rua 7),Rua 7 — entre a Avenida D e a Avenida E
+P|PA0789,PA0789,EXP328,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 7 e a Rua 6
+P|PA0790,PA0790,EXP328,Avenida E,Leste (voltado para a Avenida E),Avenida E — entre a Rua 7 e a Rua 6
+P|PA0791,PA0791,EXP329,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida J e a Avenida K — ao lado de KLAROMA
+P|PA0792,PA0792,EXP329,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 14 e a Rua 13 — ao lado de KLAROMA
+P|PA0793,PA0793,EXP330,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 9 e a Rua 8
+P|PA0794,PA0794,EXP330,Rua 9,Norte (voltado para a Rua 9),Rua 9
+P|PA0795,PA0795,EXP331,Rua 4,Norte (voltado para a Rua 4),Rua 4 — entre a Avenida E e a Avenida F — ao lado de CARTÕES GIGANTES
+P|PA0796,PA0796,EXP331,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 4 e a Rua 3 — ao lado de CARTÕES GIGANTES
+P|PA0797,PA0797,EXP332,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida H e a Avenida I — ao lado de TOQUE DE ARTE
+P|PA0798,PA0798,EXP332,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 14 e a Rua 13 — ao lado de TOQUE DE ARTE
+P|PA0799,PA0799,EXP333,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida L e a Avenida M — ao lado de DOMMUN DECOR
+P|PA0800,PA0800,EXP333,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 15 e a Rua 14 — ao lado de DOMMUN DECOR
+P|PA0801,PA0801,EXP334,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida N e a Avenida O — ao lado de PLASTIFESTA
+P|PA0802,PA0802,EXP334,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 13 e a Rua 12 — ao lado de PLASTIFESTA
+P|PA0803,PA0803,EXP335,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida J e a Avenida K — ao lado de BUZZIOS CERÂMICA
+P|PA0804,PA0804,EXP335,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 10 e a Rua 9 — ao lado de BUZZIOS CERÂMICA
+P|PA0805,PA0805,EXP336,Rua 12,Sul (voltado para a Rua 12),Rua 12 — entre a Avenida I e a Avenida J — ao lado de NEW ART GLASS
+P|PA0806,PA0806,EXP336,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 13 e a Rua 12 — ao lado de NEW ART GLASS
+P|PA0807,PA0807,EXP337,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida O e a Avenida P
+P|PA0808,PA0808,EXP337,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 9 e a Rua 8
+P|PA0809,PA0809,EXP337,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 9 e a Rua 8
+P|PA0810,PA0810,EXP338,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida O e a Avenida P — ao lado de LAGUIOLE LA TOUR
+P|PA0811,PA0811,EXP338,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 8 e a Rua 7 — ao lado de LAGUIOLE LA TOUR
+P|PA0812,PA0812,EXP339,Rua 15,Norte (voltado para a Rua 15),Rua 15 — entre a Avenida Q e a Avenida R
+P|PA0813,PA0813,EXP339,Rua 14,Sul (voltado para a Rua 14),Rua 14 — entre a Avenida Q e a Avenida R
+P|PA0814,PA0814,EXP339,Avenida Q,Oeste (voltado para a Avenida Q),Avenida Q — entre a Rua 15 e a Rua 14
+P|PA0815,PA0815,EXP340,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida B e a Avenida C
+P|PA0816,PA0816,EXP340,Avenida B,Oeste (voltado para a Avenida B),Avenida B — entre a Rua 7 e a Rua 6
+P|PA0817,PA0817,EXP341,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida O e a Avenida P
+P|PA0818,PA0818,EXP341,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 9 e a Rua 8
+P|PA0819,PA0819,EXP341,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 9 e a Rua 8
+P|PA0820,PA0820,EXP342,Rua 3,Norte (voltado para a Rua 3),Rua 3 — entre a Avenida E e a Avenida F — ao lado de FACINATO IMPORTAÇÃO (RONG)
+P|PA0821,PA0821,EXP342,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 3 e a Rua 2 — ao lado de FACINATO IMPORTAÇÃO (RONG)
+P|PA0822,PA0822,EXP343,Rua 3,Sul (voltado para a Rua 3),Rua 3 — entre a Avenida D e a Avenida E — ao lado de GUDA INCENSOS
+P|PA0823,PA0823,EXP343,Avenida D,Oeste (voltado para a Avenida D),Avenida D — entre a Rua 4 e a Rua 3 — ao lado de GUDA INCENSOS
+P|PA0824,PA0824,EXP344,Rua 14,Norte (voltado para a Rua 14),Rua 14 — entre a Avenida N e a Avenida O
+P|PA0825,PA0825,EXP344,Avenida N,Oeste (voltado para a Avenida N),Avenida N — entre a Rua 14 e a Rua 13
+P|PA0826,PA0826,EXP344,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 14 e a Rua 13
+P|PA0827,PA0827,EXP345,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida N e a Avenida O — ao lado de NEW BABY
+P|PA0828,PA0828,EXP345,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida N e a Avenida O — ao lado de NEW BABY
+P|PA0829,PA0829,EXP345,Avenida O,Leste (voltado para a Avenida O),Avenida O — entre a Rua 12 e a Rua 11 — ao lado de NEW BABY
+P|PA0830,PA0830,EXP346,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida C e a Avenida D
+P|PA0831,PA0831,EXP346,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 5 e a Rua 4
+P|PA0832,PA0832,EXP346,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 5 e a Rua 4
+P|PA0833,PA0833,EXP347,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida G e a Avenida H — ao lado de TOQUE IDEAL
+P|PA0834,PA0834,EXP347,Avenida G,Oeste (voltado para a Avenida G),Avenida G — entre a Rua 12 e a Rua 11 — ao lado de TOQUE IDEAL
+P|PA0835,PA0835,EXP348,Rua 13,Norte (voltado para a Rua 13),Rua 13 — entre a Avenida J e a Avenida K
+P|PA0836,PA0836,EXP348,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 13 e a Rua 12
+P|PA0837,PA0837,EXP348,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 13 e a Rua 12
+P|PA0838,PA0838,EXP349,Rua 8,Norte (voltado para a Rua 8),Rua 8 — entre a Avenida P e a Avenida Q — ao lado de COPA&CIA
+P|PA0839,PA0839,EXP349,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida P e a Avenida Q — ao lado de COPA&CIA
+P|PA0840,PA0840,EXP349,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 8 e a Rua 7 — ao lado de COPA&CIA
+P|PA0841,PA0841,EXP350,Rua 7,Sul (voltado para a Rua 7),Rua 7
+P|PA0842,PA0842,EXP350,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 8 e a Rua 7
+P|PA0843,PA0843,EXP351,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida J e a Avenida K — ao lado de THE HOME
+P|PA0844,PA0844,EXP351,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 9 e a Rua 8 — ao lado de THE HOME
+P|PA0845,PA0845,EXP352,Avenida D,Leste (voltado para a Avenida D),Avenida D — entre a Rua 3 e a Rua 2 — ao lado de ATELIÊ SANDRA MARA
+P|PA0846,PA0846,EXP353,Rua 9,Norte (voltado para a Rua 9),Rua 9 — entre a Avenida J e a Avenida K — ao lado de BATUAN IMPORTADORA
+P|PA0847,PA0847,EXP353,Avenida J,Oeste (voltado para a Avenida J),Avenida J — entre a Rua 9 e a Rua 8 — ao lado de BATUAN IMPORTADORA
+P|PA0848,PA0848,EXP354,Avenida C,Oeste (voltado para a Avenida C),Avenida C — entre a Rua 3 e a Rua 2 — ao lado de ELAINE ALVES
+P|PA0849,PA0849,EXP355,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida F e a Avenida G
+P|PA0850,PA0850,EXP355,Avenida G,Leste (voltado para a Avenida G),Avenida G — entre a Rua 8 e a Rua 7
+P|PA0851,PA0851,EXP356,Rua 16,Sul (voltado para a Rua 16),Rua 16 — entre a Avenida M e a Avenida N
+P|PA0852,PA0852,EXP356,Avenida N,Leste (voltado para a Avenida N),Avenida N — na altura da Rua 16
+P|PA0853,PA0853,EXP357,Rua 11,Norte (voltado para a Rua 11),Rua 11 — entre a Avenida M e a Avenida N — ao lado de VASAP DESIGN
+P|PA0854,PA0854,EXP357,Avenida M,Oeste (voltado para a Avenida M),Avenida M — entre a Rua 11 e a Rua 10 — ao lado de VASAP DESIGN
+P|PA0855,PA0855,EXP358,Avenida M,Leste (voltado para a Avenida M),Avenida M — entre a Rua 10 e a Rua 9
+P|PA0856,PA0856,EXP359,Rua 8,Sul (voltado para a Rua 8),Rua 8 — entre a Avenida J e a Avenida K — ao lado de SANTA CECÍLIA IMPORT
+P|PA0857,PA0857,EXP359,Avenida K,Leste (voltado para a Avenida K),Avenida K — entre a Rua 9 e a Rua 8 — ao lado de SANTA CECÍLIA IMPORT
+P|PA0858,PA0858,EXP360,Rua 13,Sul (voltado para a Rua 13),Rua 13 — entre a Avenida H e a Avenida I — ao lado de MANUFADAS
+P|PA0859,PA0859,EXP360,Avenida I,Leste (voltado para a Avenida I),Avenida I — entre a Rua 14 e a Rua 13 — ao lado de MANUFADAS
+P|PA0860,PA0860,EXP361,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida H e a Avenida I — ao lado de CID'ARTES
+P|PA0861,PA0861,EXP361,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 12 e a Rua 11 — ao lado de CID'ARTES
+P|PA0862,PA0862,EXP362,Rua 9,Norte (voltado para a Rua 9),Rua 9
+P|PA0863,PA0863,EXP362,Avenida R,Oeste (voltado para a Avenida R),Avenida R — entre a Rua 9 e a Rua 8
+P|PA0864,PA0864,EXP363,Rua 9,Sul (voltado para a Rua 9),Rua 9 — entre a Avenida L e a Avenida M — ao lado de STRASBOURG ELEMENTS
+P|PA0865,PA0865,EXP363,Avenida L,Oeste (voltado para a Avenida L),Avenida L — entre a Rua 10 e a Rua 9 — ao lado de STRASBOURG ELEMENTS
+P|PA0866,PA0866,EXP364,Rua 12,Norte (voltado para a Rua 12),Rua 12 — entre a Avenida O e a Avenida P
+P|PA0867,PA0867,EXP364,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida O e a Avenida P
+P|PA0868,PA0868,EXP364,Avenida O,Oeste (voltado para a Avenida O),Avenida O — entre a Rua 12 e a Rua 11
+P|PA0869,PA0869,EXP364,Avenida P,Leste (voltado para a Avenida P),Avenida P — entre a Rua 12 e a Rua 11
+P|PA0870,PA0870,EXP365,Avenida H,Leste (voltado para a Avenida H),Avenida H — entre a Rua 11 e a Rua 10 — ao lado de DECORATTA CASA E CIA
+P|PA0871,PA0871,EXP366,Rua 2,Norte (voltado para a Rua 2),Rua 2 — entre a Avenida E e a Avenida F — ao lado de ESTRELA D'AGUA
+P|PA0872,PA0872,EXP366,Rua 1,Sul (voltado para a Rua 1),Rua 1 — entre a Avenida E e a Avenida F — ao lado de ESTRELA D'AGUA
+P|PA0873,PA0873,EXP366,Avenida E,Oeste (voltado para a Avenida E),Avenida E — entre a Rua 2 e a Rua 1 — ao lado de ESTRELA D'AGUA
+P|PA0874,PA0874,EXP367,Rua 7,Sul (voltado para a Rua 7),Rua 7 — entre a Avenida I e a Avenida J — ao lado de SEAT & CO
+P|PA0875,PA0875,EXP367,Avenida J,Leste (voltado para a Avenida J),Avenida J — entre a Rua 8 e a Rua 7 — ao lado de SEAT & CO
+P|PA0876,PA0876,EXP368,Avenida H,Oeste (voltado para a Avenida H),Avenida H — entre a Rua 13 e a Rua 12 — ao lado de JI ACRÍLICOS
+P|PA0877,PA0877,EXP369,Rua 10,Sul (voltado para a Rua 10),Rua 10 — entre a Avenida P e a Avenida Q
+P|PA0878,PA0878,EXP369,Avenida P,Oeste (voltado para a Avenida P),Avenida P — entre a Rua 11 e a Rua 10
+P|PA0879,PA0879,EXP369,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 11 e a Rua 10
+P|PA0880,PA0880,EXP370,Rua 6,Sul (voltado para a Rua 6),Rua 6 — entre a Avenida Q e a Avenida R — ao lado de A5 IMPORTADORA
+P|PA0881,PA0881,EXP370,Avenida R,Leste (voltado para a Avenida R),Avenida R — entre a Rua 7 e a Rua 6 — ao lado de A5 IMPORTADORA
+P|PA0882,PA0882,EXP371,Rua 11,Sul (voltado para a Rua 11),Rua 11 — entre a Avenida P e a Avenida Q — ao lado de 3UD PLASTIC
+P|PA0883,PA0883,EXP371,Avenida Q,Leste (voltado para a Avenida Q),Avenida Q — entre a Rua 12 e a Rua 11 — ao lado de 3UD PLASTIC
+P|PA0884,PA0884,EXP372,Rua 4,Sul (voltado para a Rua 4),Rua 4 — entre a Avenida F e a Avenida G
+P|PA0885,PA0885,EXP372,Avenida F,Oeste (voltado para a Avenida F),Avenida F — entre a Rua 5 e a Rua 4

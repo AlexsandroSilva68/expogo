@@ -162,7 +162,11 @@ void main() {
       expect(pa!['id_expositor'], 'EXP001');
       expect(pa['nome'], '3UD PLASTIC');
       expect(pa['lado'], 'Sul (voltado para a Rua 11)');
-      expect(pa['avenida'], 'Rua 11');
+      // Base regenerada: "Rua 11" era um valor semanticamente errado na
+      // coluna `avenida`; agora vive em `rua`. 414 nós APROXIMACAO tinham
+      // esse defeito. Normalização aprovada, sem efeito geométrico.
+      expect(pa['rua'], 'Rua 11');
+      expect(pa['avenida'], isNull);
 
       // modelo_wc preservado para as instruções da Fase 3.
       final wc = await repository.readNodeAttributes('W|WC001');

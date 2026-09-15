@@ -1,6 +1,7 @@
 import 'base_espacial_parse_error.dart';
 import 'base_espacial_rows.dart';
 import 'base_espacial_types.dart';
+import 'catalogo_rows.dart';
 
 /// Uma contagem verificada, sempre carregando **obtido e esperado juntos**
 /// — inclusive quando batem. O relatório mostra os dois números em todos os
@@ -137,6 +138,76 @@ class BaseEspacialValidationReport {
   }
 }
 
+/// Divergência entre a classificação cadastral de um banheiro no catálogo
+/// (`pois.csv`, fonte canônica) e a projeção no grafo (`nos.csv`).
+class ModeloWcDivergence {
+  final String idPoi;
+  final String? noValue;
+  final String? poiValue;
+
+  const ModeloWcDivergence({
+    required this.idPoi,
+    required this.noValue,
+    required this.poiValue,
+  });
+
+  @override
+  String toString() => '$idPoi: nos.csv="$noValue" vs pois.csv="$poiValue"';
+}
+
+/// Resultado da validação cruzada de `modelo_wc` entre grafo e catálogo.
+///
+/// ## Por que a duplicação existe
+///
+/// `pois.csv` é a **fonte canônica cadastral** de `modelo_wc` — o cadastro
+/// do POI pertence ao catálogo. `nos.csv` carrega o mesmo campo como
+/// **projeção necessária ao grafo**, porque a regra estrutural de WC
+/// TERMINAL da Fase 3 precisa dessa informação em tempo de
+/// navegação/instrução.
+///
+/// São responsabilidades diferentes, não redundância acidental. Mas então os
+/// dois **precisam concordar**, e essa concordância é verificada aqui — não
+/// resolvida em produção. **Nenhuma lógica escolhe silenciosamente qual
+/// arquivo "vence" em caso de divergência**: divergir reprova a validação.
+///
+/// ## Por que a comparação é feita na interseção
+///
+/// As contagens totais dos dois arquivos **não** devem ser comparadas entre
+/// si. Há banheiros no catálogo que não têm nó roteável: ficam na zona
+/// pública, cuja circulação a planta disponível não representa. Comparar
+/// totais acusaria uma falsa divergência.
+///
+/// A comparação correta é sobre os ids presentes nos **dois** conjuntos.
+class ModeloWcCrossCheck {
+  /// Ids de banheiro presentes no grafo e no catálogo.
+  final int comparedIds;
+
+  /// Banheiros no grafo (`nos.csv`, tipo `POI_WC`).
+  final int graphWcCount;
+
+  /// Banheiros no catálogo (`pois.csv` com `modelo_wc` preenchido).
+  final int catalogWcCount;
+
+  final List<ModeloWcDivergence> divergences;
+
+  const ModeloWcCrossCheck({
+    required this.comparedIds,
+    required this.graphWcCount,
+    required this.catalogWcCount,
+    required this.divergences,
+  });
+
+  bool get isOk => divergences.isEmpty;
+
+  /// Banheiros do catálogo sem nó roteável — diferença **intencional**.
+  int get catalogOnlyCount => catalogWcCount - comparedIds;
+
+  String get formatted => '${isOk ? "OK  " : "FALHA"} modelo_wc na interseção: '
+      '$comparedIds ids comparados, ${divergences.length} divergência(s) '
+      '(grafo: $graphWcCount, catálogo: $catalogWcCount, '
+      'só no catálogo: $catalogOnlyCount)';
+}
+
 /// Contagens esperadas da base da ABCasa, conforme os critérios de aceite
 /// da Fase 1 (`docs/prompts/ExpoGo_Prompt_Fases_ClaudeCode_V3.md`).
 class BaseEspacialExpectations {
@@ -161,6 +232,51 @@ class BaseEspacialExpectations {
   static const int totalNodes = 1099;
   static const int totalEdges = 2127;
   static const int controlNodes = 3;
+
+  /// Contagens dos catálogos de apresentação.
+  static const int totalExpositores = 372;
+  static const int totalPois = 70;
+  static const int totalReferencias = 885;
+}
+
+/// Valida `modelo_wc` entre a projeção do grafo e a fonte canônica do
+/// catálogo, **sobre a interseção dos ids** — ver [ModeloWcCrossCheck].
+///
+/// O id do POI no catálogo (`WC001`) corresponde ao sufixo do id do nó
+/// (`W|WC001`), que é como a base relaciona os dois.
+ModeloWcCrossCheck crossCheckModeloWc({
+  required List<BaseEspacialNodeRow> nodes,
+  required List<PoiCatalogRow> pois,
+}) {
+  String suffixOf(String nodeId) => nodeId.split('|').last;
+
+  final graphWc = <String, String?>{
+    for (final node in nodes)
+      if (node.tipo == BaseEspacialNodeType.poiWc)
+        suffixOf(node.id): node.modeloWc,
+  };
+  final catalogWc = <String, String?>{
+    for (final poi in pois)
+      if (poi.modeloWc != null) poi.idPoi: poi.modeloWc,
+  };
+
+  final shared = graphWc.keys.where(catalogWc.containsKey).toList()..sort();
+  final divergences = <ModeloWcDivergence>[
+    for (final id in shared)
+      if (graphWc[id] != catalogWc[id])
+        ModeloWcDivergence(
+          idPoi: id,
+          noValue: graphWc[id],
+          poiValue: catalogWc[id],
+        ),
+  ];
+
+  return ModeloWcCrossCheck(
+    comparedIds: shared.length,
+    graphWcCount: graphWc.length,
+    catalogWcCount: catalogWc.length,
+    divergences: divergences,
+  );
 }
 
 /// Executa os critérios estruturais da Fase 1 sobre a base já interpretada.

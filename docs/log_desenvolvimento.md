@@ -2549,3 +2549,439 @@ combinada com a chegada; via única → uma instrução; `endsAtDestination`;
 ### Resultados finais da Fase 3
 
 `flutter analyze`: No issues found. `flutter test`: **268 testes passando**.
+
+---
+
+## [Correção documental] — Diagnóstico revisado dos WC TERMINAL — 2026-09-15
+
+Esta entrada **corrige** o diagnóstico registrado na entrada
+`[Fase 3 — encerramento]` do mesmo dia. Nenhuma entrada anterior foi
+reescrita; vale o que está aqui.
+
+### O que estava errado no diagnóstico anterior
+
+A entrada anterior registrou, para `W|WC023` e `W|WC024`, a hipótese de que
+a **Via de Acesso estaria ausente/incompleta por falha da geração**, com
+indicação de revisar a `Rua 9` como possível via correta.
+
+**Isso foi superado pela investigação da fonte.** A Via de Acesso vazia
+estava **correta**: esses nós representam elementos junto à parede oeste,
+com acesso lateral pelo corredor. Não são terminal de via nenhuma, então não
+há via de acesso a preencher e a `Rua 9` não é a correção.
+
+### Diagnóstico atualizado
+
+| Nó | Correção na base |
+|---|---|
+| `W|WC023` | reclassificar `TERMINAL` → `INTERIOR` — acesso lateral pelo corredor, Via de Acesso vazia está correta |
+| `W|WC024` | reclassificar `TERMINAL` → `INTERIOR` — mesmo caso |
+| `W|WC027` | reclassificar `TERMINAL` → `INTERIOR` — duas vias de acesso (`Rua 6` e `Rua 4`), grau 2 |
+
+### Pendência ampliada: revisar os outros 21 TERMINAL
+
+O critério original de classificação — **"encostado em parede = terminal"** —
+mostrou-se **insuficiente**. Encostar numa parede não implica estar no fim de
+uma via.
+
+Portanto, os outros **21 nós atualmente classificados como `TERMINAL`**
+precisam ser revisados **individualmente**, com critério espacial/topológico,
+não apenas por adjacência a parede. Passar na regra atual do código é
+evidência a favor, mas não substitui a conferência contra a planta.
+
+### O que isso não muda no código
+
+Nada. O comportamento implementado continua correto e não foi alterado:
+
+- a regra exige classificação cadastral **mais** confirmação topológica;
+- os três casos incoerentes têm a instrução espacial forte recusada;
+- nenhuma exceção ou id de nó foi introduzido em `lib/`.
+
+Depois da regeneração, espera-se que os três saiam de `TERMINAL` na fonte —
+e aí a recusa passa a vir do cadastro, não da topologia. O teste que hoje
+fixa "21 válidos / 3 inválidos" precisará ser atualizado junto da
+regeneração, porque esses números descrevem a versão atual da base.
+
+---
+
+## [Regeneração da base] — Reimportação, catálogos e regressão espacial — 2026-09-15
+
+### O que foi feito
+
+Integração da base espacial regenerada (5 CSVs no lugar de 2), extensão da
+persistência para os catálogos de apresentação e regressão completa contra a
+base anterior. **Nenhuma interface foi implementada**; o boot continua no
+`CorridorSeeder`, como previsto.
+
+### Contrato dos cinco CSVs
+
+```
+grafo     -> nos.csv (1.099)   arestas.csv (2.127)
+catálogo  -> expositores.csv (372)   pois.csv (70)   referencias_ponto.csv (885)
+```
+
+| Arquivo | Colunas |
+|---|---|
+| `nos.csv` | id, tipo, rotulo, x, y, rua, avenida, id_expositor, lado, modelo_wc, zona |
+| `arestas.csv` | id, origem, destino, peso, tipo, via, sentido |
+| `expositores.csv` | id_expositor, nome, categoria, regiao, referencia_proxima |
+| `pois.csv` | id_poi, nome, nome_curto, tipo_funcional, zona, modelo_wc, via_acesso, rua, avenida |
+| `referencias_ponto.csv` | id_no, id_ponto, id_expositor, via, lado, rotulo_app |
+
+O schema de `nos.csv` e `arestas.csv` **não mudou** — mesmas 11 e 7 colunas.
+
+### Revisão dos 24 WC antes classificados como TERMINAL
+
+Os 24 foram auditados individualmente. **21 mantidos**, 3 corrigidos:
+
+| Nó | Antes | Depois | Motivo |
+|---|---|---|---|
+| `WC023` | TERMINAL | INTERIOR | acesso lateral pelo corredor; `via_acesso` vazia estava correta |
+| `WC024` | TERMINAL | INTERIOR | mesmo caso |
+| `WC027` | TERMINAL | INTERIOR | duas vias de acesso, grau 2 |
+
+Resultado no grafo: **TERMINAL = 21, INTERIOR = 11**.
+
+### Regressão do grafo: antiga × nova
+
+Comparação com parser CSV real, classificando cada diferença.
+
+**A — alterações espaciais (as únicas esperadas)**
+
+Coordenadas: **apenas `W|WC027`**.
+
+```
+x: 2848 -> 2728   (dx = -120, dy = 0)
+domínio: (2848,0 ; 779,0) -> (2728,0 ; 779,0)
+```
+
+Com isso o WC027 passou a ficar **exatamente sobre** o cruzamento
+`X|Rua 6|Avenida R` (2728, 2041).
+
+Pesos: **apenas as duas arestas do WC027**, e ambos os novos valores são
+geometricamente corretos:
+
+| Aresta | Conexão | Peso antigo | Peso novo | L1 da nova posição |
+|---|---|---|---|---|
+| `E2089` | `W|WC027 ↔ X|Rua 4|Avenida R` via Rua 4 | 120 | **339,0** | 339,0 — confere exato |
+| `E2088` | `W|WC027 ↔ X|Rua 6|Avenida R` via Rua 6 | 120 | **1** | 0,0 — recebe o piso intencional de peso 1 |
+
+Observação relevante: na base **antiga** esses dois pesos eram ambos 120,
+enquanto a distância L1 real de `E2089` era 459. Ou seja, a regeneração não
+só moveu o nó como corrigiu pesos que já estavam geometricamente errados.
+
+Conectividade: **idêntica**. Zero conexões removidas, zero novas, zero
+endpoints alterados, zero vias de aresta alteradas, zero tipos alterados.
+
+**B — normalização semântica (sem efeito geométrico)**
+
+As colunas `rua` e `avenida` passaram a separar as vias por tipo. O escopo
+real é **maior do que o previsto**: não 46 nós, mas **438**.
+
+| Tipo | Nós afetados | Padrão |
+|---|---|---|
+| APROXIMACAO | **414** | `avenida = "Rua N"` → `rua = "Rua N"`, `avenida` vazia (100% uniforme) |
+| POI | 14 | lista mista dividida: `"Avenida H, Avenida I, Rua 15, Rua 14"` → `rua = "Rua 15, Rua 14"`, `avenida = "Avenida H, Avenida I"` |
+| POI_WC | 10 | mesmo padrão dos APROXIMACAO; os outros 22 já estavam corretos |
+
+A regra é exatamente a descrita; só o alcance foi subestimado. Os 414
+APROXIMACAO tinham o mesmo defeito que motivou a normalização — guardar uma
+Rua na coluna `avenida`. Essa esquisitice já havia sido registrada na Fase 1
+como observação; a regeneração a corrigiu.
+
+Confirmado que essa categoria **não** alterou coordenadas, conectividade,
+endpoints, pesos nem geometria de aresta.
+
+**Nenhuma diferença fora dessas duas categorias.**
+
+### Achado: id de aresta não é identificador estável
+
+A regeneração **reatribuiu os ids das arestas**: `E0001` designava
+`Rua 16/Av I ↔ Rua 16/Av J` (peso 221) e agora designa
+`Rua 10/Av G ↔ Rua 10/Av H` (peso 174). **293 das 2.127 arestas (14%)**
+passaram a designar outra conexão.
+
+Consequência metodológica: comparar bases por id de aresta produz um diff
+inteiramente falso — a primeira tentativa de regressão acusou "todas as
+arestas mudaram". A identidade estável é **(par de nós não ordenado, via)**,
+que já se sabia única desde a etapa de persistência. Refeita a comparação
+sobre essa chave, o diff real apareceu: duas arestas.
+
+Isto vale para o futuro: nenhum teste ou código deve tratar id de aresta
+como identificador estável entre regenerações.
+
+### Extensão da persistência
+
+**Parser** — três métodos novos (`parseExpositores`, `parsePois`,
+`parseReferencias`) sobre um esqueleto comum com as mesmas garantias do
+grafo: cabeçalho exato, número de colunas exato, id obrigatório e único,
+linha malformada nunca silenciada.
+
+**Schema v2 → v3** — três tabelas novas, com a mesma estratégia de recriação
+controlada já documentada:
+
+- `catalogo_expositores (id_expositor PK, nome, categoria, regiao, referencia_proxima)`
+- `catalogo_pois (id_poi PK, nome, nome_curto, tipo_funcional, zona, modelo_wc, via_acesso, rua, avenida)`
+- `catalogo_referencias (id_no PK, id_ponto, id_expositor, via, lado, rotulo_app, FK -> nodes)`
+
+Mais dois índices: `nodes(id_expositor)` e `catalogo_referencias(id_expositor)`.
+
+**A relação expositor → pontos de aproximação não é persistida.** Ela é
+derivada do grafo (`nodes.id_expositor`). Persistir a lista criaria uma
+segunda verdade que pode divergir do grafo.
+
+As tabelas legadas `expositores`/`categorias` continuam existindo para o
+`CorridorSeeder` do fluxo antigo. Elas têm forma incompatível com o catálogo
+real — um único `node_acesso_id`, enquanto 342 dos 372 expositores têm mais
+de um ponto. A aposentadoria delas é da Fase 4.1, junto da troca do boot.
+
+**Importador** — grava os três catálogos na mesma transação do grafo: ou
+tudo entra, ou nada entra.
+
+**Repositório novo** — `CatalogoRepository`, com `approachNodeIdsOf(EXPxxx)`
+que devolve o `Set<String>` de destinos direto do grafo, e
+`routableNodeIdOfPoi`, que devolve `null` quando o POI é apenas cadastral.
+
+### `pois.csv` como fonte canônica cadastral de `modelo_wc`
+
+Decisão registrada no código. A duplicação existe por responsabilidades
+diferentes:
+
+```
+pois.csv  -> fonte canônica cadastral
+nos.csv   -> projeção necessária ao grafo/roteamento/instruções
+```
+
+**Nenhuma lógica de produção escolhe qual arquivo "vence".** Divergência
+reprova a importação, com o id divergente nomeado na exceção.
+
+A validação opera sobre a **interseção dos ids**, nunca sobre os totais:
+
+```
+banheiros no grafo    : 32   (TERMINAL 21, INTERIOR 11)
+banheiros no catálogo : 39   (TERMINAL 21, INTERIOR 18)
+só no catálogo        :  7   zona pública, sem nó roteável — diferença intencional
+
+interseção comparada  : 32
+consistentes          : 32
+divergências          :  0
+```
+
+Há teste que adultera `pois.csv` para criar uma divergência e prova que a
+importação é reprovada **sem gravar nada**.
+
+### Integridade verificada
+
+| Item | Resultado |
+|---|---|
+| nós / arestas | 1.099 / 2.127 |
+| expositores | 372, todos com nó; nenhum `id_expositor` de nó fora do catálogo |
+| pontos por expositor | soma 885; 342 com mais de um; máximo 7 |
+| POIs | 70 — **46 roteáveis**, **24 apenas cadastrais** |
+| `nome_curto` repetido | 6 pares, intencional; os 70 ids seguem distintos |
+| referências | 885, todos os `id_no` existem em `nos.csv` |
+| FK inválida / órfão | nenhum |
+| alcançabilidade | 1.099 / 1.099 |
+
+### Regressão de roteamento e instruções
+
+Algoritmo **não** alterado. Multigrafo, arestas paralelas independentes,
+política de trânsito, múltiplos `destinationIds`, limite de 2%, minimização
+de mudanças de via e desempate por peso: todos preservados.
+
+**Nenhuma rota real mudou.** Os três casos de referência produzem valores
+idênticos aos de antes da regeneração:
+
+```
+X|Rua 16|Avenida I -> X|Rua 4|Avenida F
+  Dmin 2582,0 · limite 2633,64 · peso 2582,0 · 2 mudanças
+  Avenida I -> Rua 5 -> Avenida F
+
+C|CTR001 -> I|POI002
+  Dmin 345,0 · peso 345,0 · 1 mudança · Rua 16 -> Avenida I
+
+C|CTR001 -> EXP001 (2 pontos)
+  Dmin 1428,2 · peso 1428,2 · 1 mudança · ponto P|PA0001
+  Avenida J -> Rua 11
+```
+
+Coerente: a única mudança geométrica foi num nó-folha não transitável, por
+onde nenhuma rota passa.
+
+Instruções: os 21 TERMINAL restantes continuam elegíveis à regra estrutural
+e **todos os 21 a satisfazem**. WC023/WC024/WC027 não recebem comportamento
+terminal — e agora a recusa vem do **cadastro**, não mais da topologia.
+
+### Expectativas atualizadas, com a causa demonstrada antes
+
+Cinco testes falharam, todos por consequência direta de mudança aprovada. Em
+cada caso a causa foi demonstrada antes de mexer na expectativa:
+
+| Teste | Esperava | Obteve | Causa |
+|---|---|---|---|
+| `POI002.avenida` | `'Avenida H, Avenida I, Rua 15, Rua 14'` | `'Avenida H, Avenida I'` | normalização |
+| `P|PA0001.avenida` | `'Rua 11'` | `null` (foi para `rua`) | normalização |
+| contagem `modelo_wc` | `{TERMINAL:24, INTERIOR:8}` | `{TERMINAL:21, INTERIOR:11}` | reclassificação |
+| auditoria TERMINAL | 24 | 21 | reclassificação |
+| WC INTERIOR | 8 | 11 | reclassificação |
+
+Nenhuma asserção foi enfraquecida. A auditoria dos TERMINAL ficou **mais
+forte**: antes aceitava 3 inválidos nomeados; agora exige que **todos** os
+TERMINAL satisfaçam a regra completa.
+
+### Achado metodológico — a vírgula entre aspas, terceira ocorrência
+
+Ao escrever o teste que adultera `pois.csv` para forçar divergência, usei uma
+regex de campos `^WC001,([^,]*),([^,]*),...`. Não casou: o campo `nome` do
+WC001 é `"WC Rua 16 / Avenida K — módulo oeste, sobre TOPMAX"`, uma string
+entre aspas que contém vírgula. O teste passou verde pelo motivo errado — a
+adulteração simplesmente não acontecia.
+
+É a terceira vez que esse mesmo detalhe morde neste projeto (antes: o `awk`
+da Fase 1 e a análise de `zona`). Corrigido substituindo a linha inteira em
+vez de campos. Reforça a regra já adotada: **nunca tratar estes CSVs por
+padrão de vírgula** — nem em produção, nem em teste, nem em diagnóstico.
+
+### Resultados
+
+`flutter analyze`: No issues found. `flutter test`: **287 testes**
+(268 antes + 19 novos de catálogo).
+
+### Pendências
+
+- Boot ainda no `CorridorSeeder` — a troca é da Fase 4.1.
+- Tabelas legadas `expositores`/`categorias` a aposentar na Fase 4.1.
+- `nome_curto` já está persistido no catálogo, ainda não consumido por
+  nenhuma camada de apresentação.
+- Agrupamento de POIs com `nome_curto` equivalente: os dados estão
+  preservados para que uma futura camada de catálogo resolva
+  "opção apresentada → vários ids → vários destinationIds". Não
+  implementado, e explicitamente não deve virar `groupBy` em widget.
+
+---
+
+## [Regeneração — fechamento] — Causa raiz e achados metodológicos — 2026-09-15
+
+Fechamento da reimportação. As divergências entre a previsão inicial e o que
+foi medido na base real foram verificadas e aceitas. Esta entrada consolida
+os achados; a entrada anterior preserva o detalhamento da regressão.
+
+### Causa raiz do peso incorreto do WC027
+
+Não foi erro de digitação nem inconsistência cadastral isolada. Foi uma
+**premissa estrutural não verificada no gerador**.
+
+O gerador deslocava os nós `TERMINAL` 120 unidades para fora da malha e
+atribuía esse mesmo 120 como **custo fixo** às arestas do nó deslocado. A
+premissa implícita era:
+
+```
+um nó TERMINAL possui exatamente uma aresta de acesso
+```
+
+A premissa valia para os terminais legítimos, de acesso único — mas **nunca
+era validada**. O `WC027` a violava, com duas vias de acesso e grau 2.
+Consequência: as duas arestas receberam `peso = 120`, embora uma delas
+tivesse distância L1 real de **459**.
+
+A regeneração corrigiu fazendo o peso refletir a distância geométrica em
+todos os casos: `E2089` passou a 339,0 (L1 exato) e `E2088` a 1 (piso
+intencional, L1 = 0 por coincidência de posição).
+
+**Por que isso importa como aprendizado:** o cadastro era internamente
+consistente. A premissa só apareceu quando a classificação cadastral foi
+confrontada com a topologia do grafo — que é exatamente o que a regra de WC
+TERMINAL da Fase 3 faz, e por isso ela recusou o WC027 antes mesmo da
+correção da base. Validação estrutural e topológica não é zelo excessivo:
+foi o que expôs um defeito que nenhuma verificação cadastral pegaria.
+
+### Achado metodológico — id sequencial não é identidade espacial
+
+`E0001`…`E2127` são atribuídos sequencialmente pela ordem de enumeração do
+gerador. **293 das 2.127** passaram a designar outra conexão nesta
+regeneração.
+
+Comparar bases por `Edge.id` produz diff inteiramente falso — a primeira
+tentativa de regressão acusou "todas as arestas mudaram". A identidade
+estrutural correta é **par não ordenado de endpoints + via**, respeitando o
+multigrafo. Refeita sobre ela, o diff real eram duas arestas.
+
+Regra: nenhum teste ou código deve assumir estabilidade de `Edge.id` entre
+regenerações. IDs determinísticos ficam como possível melhoria futura do
+gerador — o benefício atual não justifica o diff nem o risco para o MVP.
+
+### Achado metodológico — parsing de CSV, terceira ocorrência
+
+CSV deve ser interpretado por **parser compatível com quoting**. Nunca usar,
+para validação estrutural, `split(',')`, `awk` por vírgulas ou regex que
+suponha a posição física das vírgulas: campos textuais contêm vírgulas entre
+aspas.
+
+Três ocorrências no projeto, todas produzindo conclusão errada que parecia
+correta:
+
+1. **Fase 1** — `awk -F','` na análise exploratória atribuiu valores de
+   `modelo_wc` à coluna `zona`, e o teste escrito a partir disso falhou;
+2. **persistência** — a mesma armadilha ao conferir a distribuição de `zona`;
+3. **esta etapa** — a regex `^WC001,([^,]*),...` do teste que adultera
+   `pois.csv` não casou, porque o campo `nome` do WC001 é
+   `"WC Rua 16 / Avenida K — módulo oeste, sobre TOPMAX"`. O teste passou
+   verde **pelo motivo errado**: a adulteração simplesmente não acontecia.
+
+Vale para produção, teste e diagnóstico.
+
+Este é o quinto aprendizado metodológico do projeto, junto de: parsing CSV
+com vírgulas entre aspas; falso isolamento com `inMemoryDatabasePath`;
+colapso indevido do multigrafo por chave `(origem, destino)`; verificação da
+suíte por mutação.
+
+### Normalização `rua`/`avenida` — alcance medido
+
+**438 nós**, não os 46 previstos: 414 APROXIMACAO, 14 POI, 10 POI_WC (os
+outros 22 POI_WC já estavam corretos). Os nós de aproximação tinham
+exatamente o mesmo defeito dos POIs — uma Rua guardada na coluna `avenida`.
+
+Exclusivamente cadastral/semântica: verificado que não alterou coordenadas,
+conectividade, endpoints, pesos nem geometria.
+
+### WC027 — alteração geométrica confirmada
+
+```
+x: 2848 → 2728   (dx = −120, dy = 0)
+```
+
+Apenas no eixo X. Reclassificado `TERMINAL → INTERIOR`.
+
+### `modelo_wc` — decisão preservada
+
+`pois.csv` é a fonte canônica cadastral; `nos.csv` é a projeção necessária
+ao grafo. Validação cruzada apenas na **interseção**: 32 comparados, 32
+consistentes, 0 divergências. Os totais (32 no grafo, 39 no catálogo) não
+são comparados entre si — os 7 adicionais são da zona pública e não são
+roteáveis.
+
+### Estado final validado
+
+| Item | Valor |
+|---|---|
+| nós | 1.099 |
+| arestas | 2.127 |
+| expositores | 372 |
+| POIs | 70 (46 roteáveis, 24 só cadastrais) |
+| referências | 885 |
+| alcançabilidade | 1.099 / 1.099 |
+| testes | 287 passando |
+
+- **Nenhuma rota real de regressão foi alterada.**
+- **O algoritmo de roteamento não foi alterado.**
+
+### Documentação
+
+`docs/base_espacial/README.md` veio com a regeneração e foi revisado para
+refletir o que foi efetivamente medido: o deslocamento do WC027 corrigido
+para "apenas eixo X" (o texto original dizia "duas direções ao mesmo
+tempo"), o alcance real de 438 nós na normalização, a causa raiz do peso, a
+instabilidade dos ids de aresta, a regra de parsing de CSV, a validação
+cruzada dos 32 WCs e o estado final com 287 testes.
+
+Também alinhado o trecho sobre `nome_curto`: o agrupamento pertence à camada
+de catálogo, não a widget.

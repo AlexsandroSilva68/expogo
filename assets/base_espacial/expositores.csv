@@ -1,0 +1,373 @@
+id_expositor,nome,categoria,regiao,referencia_proxima
+EXP001,3UD PLASTIC,Utilidades,Norte / Leste,Cruzamento Rua 11 × Avenida P
+EXP002,A5 IMPORTADORA,Utilidades,Sul / Leste,Cruzamento Rua 6 × Avenida Q
+EXP003,AD VELAS,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida I
+EXP004,ALLURIA BY FLORAL ATLANTA,Decoração,Sul / Centro-Oeste,"Rua 5, no trecho entre Avenida J e Avenida K"
+EXP005,AMAZÔNIA AROMAS,Presentes,Sul / Oeste,Cruzamento Rua 6 × Avenida F
+EXP006,ANALENI,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida Q
+EXP007,AODA DESIGN,Decoração,Central / Centro-Oeste,Avenida I
+EXP008,ARTE SANTA,Incentivado Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida D
+EXP009,ATELIÊ SANDRA MARA,Incentivado Presentes,Sul / Oeste,Avenida C
+EXP010,AZZU,Utilidades,Norte / Leste,"Rua 12, no trecho entre Avenida O e Avenida P"
+EXP011,BELA FLOR,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida B e Avenida C"
+EXP012,BELLAGIO IMPORTADORA,Utilidades,Norte / Leste,"Rua 14, no trecho entre Avenida O e Avenida P"
+EXP013,BICHOS DE PANO E CAS BRINQUEDOS,Incentivado Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida C
+EXP014,BONO HOME,Utilidades,Sul / Leste,Cruzamento Rua 6 × Avenida O
+EXP015,BRISA ARTES,Decoração,Central / Centro-Leste,Cruzamento Rua 11 × Avenida K
+EXP016,BW QUADROS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida G
+EXP017,CAPITAL SIX / TALBERG,Utilidades,Norte / Leste,Cruzamento Rua 12 × Avenida P
+EXP018,CASA ONZE,Utilidades,Norte / Leste,Cruzamento Rua 16 × Avenida O
+EXP019,CERÂMICA ALLEANZA,Utilidades,Central / Leste,Cruzamento Rua 9 × Avenida O
+EXP020,CHINA SHOPPING,Decoração,Central / Centro-Leste,Cruzamento Rua 10 × Avenida K
+EXP021,CIRANDA CULTURAL,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida F
+EXP022,COMERCIAL CARVALHO & SANTORINI,Decoração,Central / Centro-Leste,"Rua 11, no trecho entre Avenida L e Avenida M"
+EXP023,CRISTAIS DI MURANO,Decoração,Sul / Centro-Oeste,"Rua 7, no trecho entre Avenida I e Avenida J"
+EXP024,CRISTALERIA CRYSTALIS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida H
+EXP025,DANI FERNANDES,Decoração,Central / Centro-Leste,Cruzamento Rua 10 × Avenida L
+EXP026,DECÔ,Decoração,Norte / Centro-Oeste,Cruzamento Rua 11 × Avenida G
+EXP027,DECORFUN,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida F
+EXP028,DEVITRO E INTERIOR E ARTE,Decoração,Sul / Centro-Oeste,"Rua 7, no trecho entre Avenida H e Avenida I"
+EXP029,DOLCE HOME,Utilidades,Sul / Leste,"Rua 4, no trecho entre Avenida O e Avenida P"
+EXP030,DULER,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida P
+EXP031,EMPÓRIO DAS FLORES,Flores,Sul / Oeste,Cruzamento Rua 7 × Avenida D
+EXP032,ESOL COMÉRCIO EXTERIOR,Decoração,Central / Centro-Oeste,Avenida H
+EXP033,E-TAMER,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida O
+EXP034,FACINATO IMPORTAÇÃO (RONG),Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida F
+EXP035,FG IMPORT,Decoração,Central / Centro-Leste,Cruzamento Rua 10 × Avenida N
+EXP036,FLORIDIS & VERDY,Flores,Sul / Oeste,Cruzamento Rua 7 × Avenida F
+EXP037,FU XING / COSY,Utilidades,Central / Leste,"Avenida R, no trecho entre Rua 11 e Rua 10"
+EXP038,GIFTUTIL,Utilidades,Norte / Centro-Leste,Cruzamento Rua 15 × Avenida N
+EXP039,GOODS BR,Decoração,Sul / Centro-Leste,Cruzamento Rua 5 × Avenida L
+EXP040,GRUPO MB,Utilidades,Norte / Leste,Cruzamento Rua 16 × Avenida Q
+EXP041,HK GIFT,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida D
+EXP042,ICÔNICA VELAS,Decoração,Norte / Centro-Leste,Cruzamento Rua 14 × Avenida M
+EXP043,IMAGO QUADROS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida J
+EXP044,INGÁ IMPORT,Utilidades,Central / Leste,"Rua 11, no trecho entre Avenida O e Avenida P"
+EXP045,ISTOK IMPORTADORA,Utilidades,Norte / Leste,Cruzamento Rua 16 × Avenida N
+EXP046,KAILASH COSMÉTICOS E AROMAS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 11 × Avenida J
+EXP047,KI - CERÂMICA,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida Q
+EXP048,LAÇO DE FITA,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida I
+EXP049,LEXTACK,Presentes,Sul / Oeste,"Rua 4, no trecho entre Avenida D e Avenida E"
+EXP050,LINDA LISS,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida D
+EXP051,LP HOUSE,Utilidades,Central / Leste,Cruzamento Rua 10 × Avenida R
+EXP052,LUWAVE,Utilidades,Norte / Centro-Leste,Cruzamento Rua 13 × Avenida N
+EXP053,MABRUK - ESPRESSIONE,Decoração,Sul / Centro-Oeste,"Rua 5, no trecho entre Avenida I e Avenida J"
+EXP054,MARES,Utilidades,Norte / Leste,"Rua 13, no trecho entre Avenida N e Avenida O"
+EXP055,MAXEB,Utilidades,Central / Leste,Cruzamento Rua 9 × Avenida R
+EXP056,MEGAGIFT,Utilidades,Norte / Leste,Cruzamento Rua 13 × Avenida P
+EXP057,MEV GLASS,Decoração,Central / Centro-Leste,Cruzamento Rua 10 × Avenida M
+EXP058,MP3 IMPORTS,Decoração,Norte / Centro-Leste,"Rua 12, no trecho entre Avenida M e Avenida N"
+EXP059,NAKINE DECORAÇÕES,Decoração,Central / Centro-Oeste,Avenida I
+EXP060,NEW ART GLASS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida I
+EXP061,NOVA ERA,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida F
+EXP062,NSW DECOR,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida I
+EXP063,OLYMPORT,Utilidades,Norte / Leste,Cruzamento Rua 16 × Avenida P
+EXP064,PAPER BOX,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida D
+EXP065,PHOTOLITO QUADROS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 15 × Avenida I
+EXP066,PLASTICOS RAINHA,Utilidades,Norte / Leste,Cruzamento Rua 14 × Avenida O
+EXP067,PLASÚTIL,Utilidades,Central / Leste,"Rua 11, no trecho entre Avenida P e Avenida Q"
+EXP068,QUADRO E ARTE,Decoração,Central / Centro-Oeste,Avenida I
+EXP069,RAE PLÁSTICOS,Utilidades,Central / Leste,Cruzamento Rua 9 × Avenida O
+EXP070,RIBEIRO E PAVANI,Decoração,Sul / Centro-Leste,"Rua 8, no trecho entre Avenida K e Avenida L"
+EXP071,RIZZI,Decoração,Central / Centro-Oeste,Avenida K
+EXP072,SAMBAO,Têxtil,Norte / Centro-Oeste,"Rua 16, no trecho entre Avenida J e Avenida K"
+EXP073,SANTA RITA,Decoração,Norte / Centro-Leste,Cruzamento Rua 13 × Avenida M
+EXP074,SANXIA COMERCIAL,Utilidades,Central / Leste,Cruzamento Rua 10 × Avenida P
+EXP075,SCALA PLÁSTICOS & DEBIASI,Utilidades,Sul / Leste,Cruzamento Rua 6 × Avenida P
+EXP076,SHELEITON PRESENTES,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida E
+EXP077,SILVERLUX,Decoração,Central / Centro-Leste,Cruzamento Rua 10 × Avenida M
+EXP078,STRASBOURG ELEMENTS,Decoração,Central / Centro-Leste,Cruzamento Rua 9 × Avenida M
+EXP079,TAPECOURO,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida G
+EXP080,TELLAIO,Têxtil,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida M
+EXP081,TODOLIVRO,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida E
+EXP082,TOQUE DE ARTE COLCHAS E ALMOFADAS,Decoração,Central / Centro-Oeste,Cruzamento Rua 11 × Avenida I
+EXP083,TREES & CO,Flores,Sul / Oeste,Cruzamento Rua 7 × Avenida F
+EXP084,TUUT,Decoração,Central / Centro-Oeste,"Rua 8, no trecho entre Avenida G e Avenida H"
+EXP085,UNIK HOME,Utilidades,Sul / Leste,"Rua 4, no trecho entre Avenida O e Avenida P"
+EXP086,USARE,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida F
+EXP087,VAESO,Utilidades,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida N
+EXP088,VEMAX,Utilidades,Norte / Leste,Cruzamento Rua 15 × Avenida N
+EXP089,VIDROLUZ DECOR,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida K
+EXP090,W.BIBIANO QUADROS,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida I
+EXP091,WINMAX ARTIGOS ORNAMENTAIS,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida C e Avenida D"
+EXP092,Y 888,Utilidades,Central / Leste,Cruzamento Rua 8 × Avenida O
+EXP093,ZEIN IMPORTADORA / ART HOUSE,Utilidades,Sul / Leste,Cruzamento Rua 4 × Avenida Q
+EXP094,5L TREVISAN,Decoração,Sul / Centro-Leste,Cruzamento Rua 7 × Avenida L
+EXP095,ABDALLA IMPORTS / ABTRAMATEX,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida G
+EXP096,AGEM ARTE,Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida I
+EXP097,ALUMÍNIO NACIONAL / THIKA,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida O
+EXP098,AMIGOLD,Utilidades,Norte / Leste,"Rua 12, no trecho entre Avenida Q e Avenida R"
+EXP099,ANATEX CORTINAS,Têxtil,Norte / Centro-Leste,Cruzamento Rua 15 × Avenida L
+EXP100,ARIETE / DE LONGHI,Utilidades,Norte / Leste,"Rua 13, no trecho entre Avenida O e Avenida P"
+EXP101,ARTES ZU,Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida F
+EXP102,ATELIER LUIZ FERNANDO MACHADO,Decoração,Central / Centro-Oeste,Avenida K
+EXP103,BARUFE,Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida F
+EXP104,BELA FLOR,Utilidades,Norte / Centro-Leste,Cruzamento Rua 14 × Avenida N
+EXP105,BERNADETE CASA,Têxtil,Norte / Centro-Leste,Cruzamento Rua 14 × Avenida L
+EXP106,BM36,Utilidades,Central / Leste,"Rua 10, no trecho entre Avenida O e Avenida P"
+EXP107,BRANYL,Têxtil,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida L
+EXP108,BROTA COMPANY,Flores,Sul / Oeste,Cruzamento Rua 6 × Avenida F
+EXP109,BY FABIO DIAS,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida G
+EXP110,CARTÕES GIGANTES,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida F
+EXP111,CASART COMERCIO,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida R
+EXP112,CERÂMICA ANA MARIA / LU BRASIL CERÂMICA E INTERIORES,Decoração,Sul / Centro-Leste,"Rua 7, no trecho entre Avenida L e Avenida M"
+EXP113,CIDADE PROIBIDA,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida F
+EXP114,CLEAN TECH,Utilidades,Norte / Leste,"Avenida R, no trecho entre Rua 15 e Rua 14"
+EXP115,CONCHAS E ARTESANATO,Decoração,Central / Centro-Oeste,Avenida G
+EXP116,CRISTAIS LABONE,Decoração,Sul / Centro-Oeste,Cruzamento Rua 8 × Avenida H
+EXP117,CROMUS DECORAÇÕES,Festas,Sul / Centro-Oeste,"Rua 7, no trecho entre Avenida G e Avenida H"
+EXP118,DAYHOME,Decoração,Sul / Centro-Leste,"Rua 7, no trecho entre Avenida L e Avenida M"
+EXP119,DECOR ACRÍLICOS,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida K
+EXP120,DECORTEXTIL,Decoração,Sul / Centro-Leste,"Rua 5, no trecho entre Avenida L e Avenida M"
+EXP121,DINÂMICA DE LEME,Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida I
+EXP122,DOMMUN DECOR,Têxtil,Norte / Centro-Leste,Cruzamento Rua 15 × Avenida M
+EXP123,EDANTEX / WILER-K,Têxtil,Norte / Centro-Leste,"Rua 16, no trecho entre Avenida K e Avenida L"
+EXP124,EMPÓRIO DE LUZ,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida H
+EXP125,ESPAÇO MIL,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida H
+EXP126,ETIK METAIS ARTIGOS RELIGIOSOS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida H
+EXP127,FAZZOLETTI,Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida E
+EXP128,FIBER EASY,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida I
+EXP129,FOR-PLAST,Utilidades,Norte / Leste,Cruzamento Rua 15 × Avenida O
+EXP130,FULL FIT,Decoração,Central / Centro-Leste,"Rua 8, no trecho entre Avenida M e Avenida N"
+EXP131,GIOVANI ARTESANATOS,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida H
+EXP132,GP INOX,Utilidades,Norte / Leste,Cruzamento Rua 16 × Avenida N
+EXP133,GS INTERNACIONAL,Decoração,Central / Centro-Oeste,"Avenida G, no trecho entre Rua 7 e Rua 8"
+EXP134,HOME QUADROS,Decoração,Norte / Centro-Oeste,"Rua 15, no trecho entre Avenida J e Avenida K"
+EXP135,IDEE HOME,Têxtil,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida M
+EXP136,IMPORIENTE,Utilidades,Sul / Leste,Cruzamento Rua 4 × Avenida P
+EXP137,INJEPLASTEC,Utilidades,Norte / Leste,"Rua 16, no trecho entre Avenida O e Avenida P"
+EXP138,JAVICK BY SUTT,Utilidades,Sul / Leste,Cruzamento Rua 4 × Avenida O
+EXP139,KE HOME,Utilidades,Central / Leste,"Rua 9, no trecho entre Avenida Q e Avenida R"
+EXP140,KLAROMA,Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida K
+EXP141,LAGUIOLE LA TOUR,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida O
+EXP142,LILA HOME,Utilidades,Norte / Leste,"Rua 12, no trecho entre Avenida P e Avenida Q"
+EXP143,LITA PRESENTES,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida E
+EXP144,LU RODRIGUES DESIGNER,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida H
+EXP145,LWG HOME,Utilidades,Norte / Centro-Leste,Cruzamento Rua 14 × Avenida M
+EXP146,MADEMOISELLE ALMOFADAS,Decoração,Central / Centro-Leste,Cruzamento Rua 10 × Avenida M
+EXP147,MARÍLIA DE OLIVEIRA,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida P
+EXP148,MAXXIMO,Utilidades,Norte / Centro-Leste,Cruzamento Rua 15 × Avenida M
+EXP149,MEIA LUZ,Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida H
+EXP150,MIMO STYLE,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida P
+EXP151,MUDG CERÂMICA ARTESANAL,Incentivado Decoração,Norte / Centro-Oeste,Avenida H
+EXP152,NATALUZ,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida C
+EXP153,NEW BABY,Utilidades,Norte / Leste,Cruzamento Rua 12 × Avenida N
+EXP154,NOVO TEMPO,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida F
+EXP155,OFFICE BRAND,Decoração,Central / Centro-Oeste,"Rua 9, no trecho entre Avenida G e Avenida H"
+EXP156,ONYX IMPORT,Decoração,Norte / Centro-Leste,"Rua 12, no trecho entre Avenida L e Avenida M"
+EXP157,PATRICIA KELLY HOME DECOR,Incentivado Decoração,Norte / Centro-Oeste,Avenida H
+EXP158,PLASDORTA,Utilidades,Norte / Leste,Cruzamento Rua 14 × Avenida N
+EXP159,PLASTIFESTA,Utilidades,Norte / Leste,Cruzamento Rua 13 × Avenida O
+EXP160,PORCELANA E CIA,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida I
+EXP161,QUADRUM E ART,Decoração,Norte / Centro-Leste,"Rua 12, no trecho entre Avenida K e Avenida L"
+EXP162,RAFIMEX,Decoração,Central / Centro-Oeste,Cruzamento Rua 11 × Avenida H
+EXP163,RIO DE OURO,Utilidades,Sul / Leste,Cruzamento Rua 6 × Avenida R
+EXP164,ROZAC,Têxtil,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida L
+EXP165,SAN FRANCIS,Decoração,Sul / Centro-Leste,"Rua 8, no trecho entre Avenida M e Avenida N"
+EXP166,SANTANA ARTS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida I
+EXP167,SARA DECORAÇÕES,Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida J
+EXP168,SCALLA CERÂMICA,Utilidades,Sul / Leste,"Rua 6, no trecho entre Avenida O e Avenida P"
+EXP169,SHOW HOUSE,Utilidades,Central / Leste,Cruzamento Rua 10 × Avenida Q
+EXP170,SMO IMPORTADORA,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida A e Avenida B"
+EXP171,STUDIO L,Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida J
+EXP172,TATI & ARTE ARTESANATOS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida G
+EXP173,TERRA DO SOL,Têxtil,Norte / Centro-Leste,Cruzamento Rua 13 × Avenida L
+EXP174,TOP ÚTIL,Utilidades,Central / Leste,"Rua 10, no trecho entre Avenida Q e Avenida R"
+EXP175,TOQUE IDEAL,Decoração,Norte / Centro-Oeste,Cruzamento Rua 11 × Avenida H
+EXP176,TRISOL,Decoração,Norte / Centro-Oeste,Cruzamento Rua 15 × Avenida J
+EXP177,TUUT,Utilidades,Sul / Leste,"Rua 6, no trecho entre Avenida Q e Avenida R"
+EXP178,UNISO BRASIL,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida F
+EXP179,USUAL UTILIDADES,Utilidades,Norte / Leste,"Rua 14, no trecho entre Avenida Q e Avenida R"
+EXP180,VANESSA TAQUES CASA e BON MARCHÊ,Decoração,Central / Centro-Leste,Cruzamento Rua 11 × Avenida L
+EXP181,VEQE,Têxtil,Norte / Centro-Leste,Cruzamento Rua 14 × Avenida M
+EXP182,VILLAGGIO DAS FLORES,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida C e Avenida D"
+EXP183,WAN XIN,Têxtil,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida M
+EXP184,WOLFF,Decoração,Sul / Centro-Leste,"Rua 7, no trecho entre Avenida M e Avenida N"
+EXP185,YANTRA COSMÉTICOS,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida D
+EXP186,ZONA CRIATIVA,Presentes,Sul / Oeste,"Rua 6, no trecho entre Avenida D e Avenida E"
+EXP187,A REGIONAL PLÁSTICOS,Utilidades,Norte / Centro-Leste,Cruzamento Rua 15 × Avenida M
+EXP188,AÇOMÓVEIS,Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida E
+EXP189,ÁKORA,Utilidades,Norte / Centro-Leste,Cruzamento Rua 15 × Avenida N
+EXP190,ALUMINNI,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida R
+EXP191,AMILPLAST,Utilidades,Norte / Leste,Cruzamento Rua 14 × Avenida P
+EXP192,ANGELATO VIDROS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 15 × Avenida J
+EXP193,ART FRAME,Decoração,Central / Centro-Oeste,Cruzamento Rua 8 × Avenida I
+EXP194,ARTVIDRO BRUNOR,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida K
+EXP195,AUGURI CASA,Utilidades,Central / Leste,Cruzamento Rua 9 × Avenida P
+EXP196,BATUAN IMPORTADORA,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida K
+EXP197,BELCHIOR DECOR,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida G
+EXP198,BEST KAZA,Utilidades,Norte / Leste,"Rua 12, no trecho entre Avenida Q e Avenida R"
+EXP199,"B-MAX, B-TOP",Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida E
+EXP200,BRIGHT SIDE CANDLES,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida J
+EXP201,BTC DECOR,Decoração,Sul / Centro-Oeste,"Rua 9, no trecho entre Avenida I e Avenida J"
+EXP202,CADEIRA & CIA UNIQUE,Decoração,Norte / Centro-Leste,Cruzamento Rua 13 × Avenida M
+EXP203,CASA CRISTALLO E EMPORIUM CASA,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida J
+EXP204,CASAVITA UD,Utilidades,Norte / Leste,Cruzamento Rua 12 × Avenida Q
+EXP205,CERÂMICA BURGUINA,Flores,Sul / Oeste,Cruzamento Rua 7 × Avenida B
+EXP206,CID'ARTES,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 11 × Avenida I
+EXP207,CLINK IMPORT,Utilidades,Norte / Leste,Avenida R
+EXP208,COPA&CIA,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida P
+EXP209,CRISTAIS SÃO MARCOS,Decoração,Central / Centro-Oeste,Cruzamento Rua 11 × Avenida G
+EXP210,CROMUS DECORAÇÕES,Festas,Sul / Centro-Oeste,"Rua 7, no trecho entre Avenida G e Avenida H"
+EXP211,DCARTE,Decoração,Central / Centro-Oeste,Cruzamento Rua 11 × Avenida J
+EXP212,DECOR GLASS - LA HOME DECOR,Decoração,Central / Centro-Leste,Cruzamento Rua 10 × Avenida L
+EXP213,DESIGAN,Decoração,Sul / Centro-Leste,"Rua 8, no trecho entre Avenida L e Avenida M"
+EXP214,DM PRESENTES / MADDU MAISON,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida J
+EXP215,DONA FRÔ,Incentivado Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida D
+EXP216,EKILIBRIUM PRESENTES,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida D
+EXP217,EMPORIUM DE ARTE,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida H
+EXP218,ESTAMBUL DECORA,Decoração,Central / Centro-Oeste,Avenida H
+EXP219,EURO HOME,Utilidades,Norte / Leste,Cruzamento Rua 15 × Avenida P
+EXP220,FENIMA IMPORTS,Utilidades,Norte / Leste,"Rua 14, no trecho entre Avenida O e Avenida P"
+EXP221,FLOR DE SEDA,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida E e Avenida F"
+EXP222,FORTAL IMPORT,Utilidades,Norte / Leste,"Rua 15, no trecho entre Avenida O e Avenida P"
+EXP223,FWB,Utilidades,Central / Leste,"Rua 9, no trecho entre Avenida P e Avenida Q"
+EXP224,GIRA IMPORT,Utilidades,Sul / Leste,"Rua 4, no trecho entre Avenida Q e Avenida R"
+EXP225,GP6 UTILIDADES,Utilidades,Norte / Leste,"Rua 16, no trecho entre Avenida O e Avenida P"
+EXP226,GUDA INCENSOS,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida E
+EXP227,HUB.ME,Decoração,Sul / Centro-Leste,Cruzamento Rua 7 × Avenida M
+EXP228,IG DECORAÇÕES,Decoração,Central / Centro-Oeste,Cruzamento Rua 11 × Avenida G
+EXP229,IMPORTADORA KIMA,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida J
+EXP230,INJETEMP,Utilidades,Norte / Leste,Cruzamento Rua 15 × Avenida N
+EXP231,JI ACRÍLICOS,Incentivado Decoração,Norte / Centro-Oeste,Avenida I
+EXP232,KEITA,Utilidades,Norte / Leste,Cruzamento Rua 15 × Avenida Q
+EXP233,KOS ACRÍLICOS,Utilidades,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida M
+EXP234,LARADORE,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida G
+EXP235,LILIAN GIFT DESIGN,Decoração,Sul / Centro-Oeste,"Rua 8, no trecho entre Avenida J e Avenida K"
+EXP236,LIVRARIA PAISAGEM,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida D
+EXP237,LUCATTI ARTES,Decoração,Central / Centro-Oeste,"Rua 10, no trecho entre Avenida I e Avenida J"
+EXP238,LYOR PRESENTES,Utilidades,Central / Leste,Cruzamento Rua 9 × Avenida P
+EXP239,MAI HOME,Decoração,Central / Centro-Leste,"Rua 10, no trecho entre Avenida M e Avenida N"
+EXP240,MART,Decoração,Central / Centro-Leste,"Rua 9, no trecho entre Avenida K e Avenida L"
+EXP241,MB HOME,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida I
+EXP242,MEK by JOLITEX TERNILLE,Decoração,Norte / Centro-Oeste,"Rua 16, no trecho entre Avenida J e Avenida I"
+EXP243,MINAS DE PRESENTES,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida F
+EXP244,MULTIART,Decoração,Central / Centro-Leste,"Rua 9, no trecho entre Avenida L e Avenida M"
+EXP245,NATUARTE,Decoração,Sul / Centro-Leste,Cruzamento Rua 7 × Avenida K
+EXP246,NEW FLORA,Flores,Sul / Oeste,"Rua 6, no trecho entre Avenida A e Avenida B"
+EXP247,NOVO TEMPO IMPORTS & DECOR,Decoração,Central / Centro-Oeste,"Rua 10, no trecho entre Avenida H e Avenida I"
+EXP248,OHANA INCENSOS,Incentivado Presentes,Sul / Oeste,Avenida D
+EXP249,OR DESIGN,Decoração,Sul / Centro-Oeste,"Rua 7, no trecho entre Avenida J e Avenida K"
+EXP250,PEDREIRA UTILIDADES,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida Q
+EXP251,PLASDURAN,Utilidades,Norte / Leste,Cruzamento Rua 16 × Avenida P
+EXP252,PLASTSU,Utilidades,Sul / Leste,Cruzamento Rua 4 × Avenida Q
+EXP253,PROALOE FRAGRANCES,Decoração,Central / Centro-Oeste,Avenida J
+EXP254,QUALITY HOUSE,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida Q
+EXP255,RELOBRAZ,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida R
+EXP256,RIO HOME,Utilidades,Central / Leste,"Rua 11, no trecho entre Avenida N e Avenida O"
+EXP257,RUVOLO GLASS COMPANY,Utilidades,Sul / Leste,Cruzamento Rua 4 × Avenida P
+EXP258,SANREMO,Utilidades,Norte / Centro-Leste,Cruzamento Rua 14 × Avenida N
+EXP259,SANTO DECOR ATELIÊ,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida I
+EXP260,SARQUIS SAMARA,Decoração,Sul / Centro-Leste,Cruzamento Rua 7 × Avenida N
+EXP261,SEAT & CO,Decoração,Sul / Centro-Oeste,Cruzamento Rua 7 × Avenida I
+EXP262,SILVEIRA CERÂMICA ARTÍSTICA,Decoração,Sul / Centro-Oeste,"Rua 7, no trecho entre Avenida H e Avenida I"
+EXP263,SONIA NOVAK,Incentivado Decoração,Norte / Centro-Oeste,Avenida I
+EXP264,SUDE PRESENTES,Utilidades,Norte / Leste,Cruzamento Rua 15 × Avenida O
+EXP265,TEAR DE MINAS,Têxtil,Norte / Centro-Leste,Cruzamento Rua 14 × Avenida L
+EXP266,THAY THAY,Decoração,Central / Centro-Oeste,Avenida G
+EXP267,TOPMAX,Têxtil,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida K
+EXP268,TOQUINHO JR,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida E
+EXP269,TROPICAL AROMAS,Presentes,Sul / Oeste,"Rua 6, no trecho entre Avenida E e Avenida F"
+EXP270,ULTRAMARINE,Decoração,Sul / Centro-Oeste,"Rua 5, no trecho entre Avenida H e Avenida I"
+EXP271,UNIVENDAS,Utilidades,Norte / Leste,"Rua 12, no trecho entre Avenida N e Avenida O"
+EXP272,UTILAÇO,Utilidades,Norte / Leste,Cruzamento Rua 13 × Avenida P
+EXP273,VASAP DESIGN,Decoração,Central / Centro-Leste,Cruzamento Rua 11 × Avenida N
+EXP274,VIA AROMA,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida E
+EXP275,VIVA FLOR DECOR,Flores,Sul / Oeste,"Rua 6, no trecho entre Avenida D e Avenida E"
+EXP276,WE MAKE DESIGN,Decoração,Central / Centro-Leste,"Rua 9, no trecho entre Avenida M e Avenida N"
+EXP277,XDX,Utilidades,Sul / Leste,Cruzamento Rua 6 × Avenida O
+EXP278,YOUBAI,Presentes,Sul / Oeste,"Rua 2, no trecho entre Avenida D e Avenida E"
+EXP279,ZONA LIVRE,Decoração,Central / Centro-Oeste,"Rua 9, no trecho entre Avenida G e Avenida H"
+EXP280,A.L.P. HOME,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida H
+EXP281,ACQUA AROMA,Decoração,Norte / Centro-Leste,Cruzamento Rua 13 × Avenida K
+EXP282,ALLMIX,Utilidades,Central / Leste,"Rua 9, no trecho entre Avenida Q e Avenida R"
+EXP283,AMANHÃ TE CONTO UM SEGREDO,Decoração,Central / Centro-Oeste,Cruzamento Rua 8 × Avenida H
+EXP284,ANA OLIVA MESA POSTA,Incentivado Decoração,Norte / Centro-Oeste,Avenida I
+EXP285,ANOVA TRADE,Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida J
+EXP286,ART LILLE,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida D
+EXP287,ASIA CONNECTION,Decoração,Sul / Centro-Oeste,"Rua 8, no trecho entre Avenida H e Avenida I"
+EXP288,AVALON IMPORT,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida J
+EXP289,BAZAR ROSA,Flores,Sul / Oeste,"Rua 6, no trecho entre Avenida C e Avenida D"
+EXP290,BELLA GARDEN,Flores,Sul / Oeste,Cruzamento Rua 7 × Avenida C
+EXP291,BIASA HOME,Decoração,Sul / Centro-Oeste,Cruzamento Rua 8 × Avenida G
+EXP292,BONATTO PRESENTES,Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida D
+EXP293,BRILLIANCE,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida A e Avenida B"
+EXP294,BUZZIOS CERÂMICA,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida J
+EXP295,CALABROTT DESIGN,Decoração,Central / Centro-Oeste,Avenida J
+EXP296,CASA DE ALGODÃO,Incentivado Decoração,Norte / Centro-Oeste,Avenida H
+EXP297,CASCAVEL,Utilidades,Central / Leste,"Rua 11, no trecho entre Avenida Q e Avenida R"
+EXP298,CERÂMICA MAZZOTTI,Decoração,Central / Centro-Oeste,Cruzamento Rua 10 × Avenida H
+EXP299,CIM,Utilidades,Central / Leste,"Rua 10, no trecho entre Avenida N e Avenida O"
+EXP300,CLOCASA,Têxtil,Norte / Centro-Oeste,Cruzamento Rua 15 × Avenida K
+EXP301,CORTBRÁS,Decoração,Norte / Centro-Oeste,"Avenida G, no trecho entre Rua 13 e Rua 12"
+EXP302,CRISTAIS TAVARES,Decoração,Central / Centro-Oeste,"Rua 11, no trecho entre Avenida H e Avenida I"
+EXP303,DANI DECORAÇÕES,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 14 × Avenida H
+EXP304,DCAZA / ALUMINNI / DCAZA BRAZIL ART TÊXTIL / HOUSING/ VELOX,Têxtil,Norte / Centro-Leste,"Rua 14, no trecho entre Avenida K e Avenida L"
+EXP305,DECORATTA CASA E CIA,Decoração,Central / Centro-Oeste,Avenida G
+EXP306,DETALHE ORIGINAL,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida H
+EXP307,DOCE AROMA,Decoração,Central / Centro-Oeste,Avenida K
+EXP308,DOURARE DECOR E DESIGN,Incentivado Decoração,Norte / Centro-Oeste,Avenida I
+EXP309,ELAINE ALVES,Incentivado Presentes,Sul / Oeste,Avenida D
+EXP310,ENTRECASA,Decoração,Central / Centro-Leste,"Rua 10, no trecho entre Avenida K e Avenida L"
+EXP311,ESTRELA D'AGUA,Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida F
+EXP312,EUROQUADROS,Utilidades,Central / Leste,Cruzamento Rua 9 × Avenida Q
+EXP313,FÉTELY,Festas,Sul / Oeste,Cruzamento Rua 5 × Avenida G
+EXP314,FLORES CERVEIRA CHAVEIROS E PERSONALIZADOS,Incentivado Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida C
+EXP315,FRONTIER IMPORTADORA,Decoração,Sul / Centro-Leste,Cruzamento Rua 5 × Avenida K
+EXP316,G A CERÂMICA ARTÍSTICA,Decoração,Central / Centro-Oeste,"Rua 10, no trecho entre Avenida H e Avenida I"
+EXP317,GOLDEN ARTEFATOS DE MADEIRA,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida O
+EXP318,GRILLO,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida E e Avenida F"
+EXP319,HAÜSKRAFT / WESTERN,Utilidades,Sul / Leste,"Rua 6, no trecho entre Avenida P e Avenida Q"
+EXP320,HWJ,Presentes,Sul / Oeste,Cruzamento Rua 5 × Avenida E
+EXP321,IMAGINE DECOR,Têxtil,Norte / Centro-Leste,"Rua 15, no trecho entre Avenida K e Avenida L"
+EXP322,INDÚSTRIA BANDEIRANTE,Utilidades,Norte / Leste,Cruzamento Rua 14 × Avenida Q
+EXP323,INTERPONTE COMERCIAL,Utilidades,Sul / Leste,Cruzamento Rua 4 × Avenida R
+EXP324,JMD IMPORTS,Utilidades,Norte / Leste,Cruzamento Rua 16 × Avenida Q
+EXP325,KEPHALON TAPETES,Decoração,Central / Centro-Oeste,Avenida J
+EXP326,L&T IMPORTADORA,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida R
+EXP327,LEHAVÍ,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida O
+EXP328,LILY DESIGN,Flores,Sul / Oeste,"Rua 7, no trecho entre Avenida D e Avenida E"
+EXP329,LOS QUADROS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida J
+EXP330,LUNNE IMPORT,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida G
+EXP331,M.BRILHANTE,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida E
+EXP332,MANUFADAS,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida H
+EXP333,MASTER COMFORT,Têxtil,Norte / Centro-Leste,Cruzamento Rua 15 × Avenida L
+EXP334,MCD,Utilidades,Norte / Leste,Cruzamento Rua 13 × Avenida N
+EXP335,MELLO TECELAGEM,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida K
+EXP336,MOON JO,Decoração,Norte / Centro-Oeste,Cruzamento Rua 12 × Avenida J
+EXP337,MUNDIART,Utilidades,Central / Leste,"Rua 9, no trecho entre Avenida O e Avenida P"
+EXP338,NDI COM. IMP. E EXP. LTDA,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida P
+EXP339,NIX HOUSE,Utilidades,Norte / Leste,Cruzamento Rua 15 × Avenida Q
+EXP340,NSA HOME & DECOR,Flores,Sul / Oeste,Cruzamento Rua 6 × Avenida B
+EXP341,OIKOS,Utilidades,Central / Leste,"Rua 8, no trecho entre Avenida O e Avenida P"
+EXP342,ORIENTE HOME,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida E
+EXP343,PERFUMARIA BRASIL,Presentes,Sul / Oeste,Cruzamento Rua 3 × Avenida D
+EXP344,PLAST.CO,Utilidades,Norte / Leste,"Rua 14, no trecho entre Avenida N e Avenida O"
+EXP345,PLASTUTTI,Utilidades,Norte / Leste,Cruzamento Rua 12 × Avenida O
+EXP346,QFESTA,Presentes,Sul / Oeste,"Rua 4, no trecho entre Avenida C e Avenida D"
+EXP347,QUEEN BOOKS,Decoração,Norte / Centro-Oeste,Cruzamento Rua 11 × Avenida G
+EXP348,RESIMETAL,Decoração,Norte / Centro-Oeste,"Rua 13, no trecho entre Avenida J e Avenida K"
+EXP349,RIO TIJUCAS,Utilidades,Sul / Leste,Cruzamento Rua 8 × Avenida Q
+EXP350,SAK’ES,Utilidades,Sul / Leste,Cruzamento Rua 7 × Avenida R
+EXP351,SANTA CECÍLIA IMPORT,Decoração,Central / Centro-Oeste,Cruzamento Rua 8 × Avenida J
+EXP352,SANTO ENCANTO,Incentivado Presentes,Sul / Oeste,Avenida D
+EXP353,SCABURI MÓVEIS,Decoração,Central / Centro-Oeste,Cruzamento Rua 9 × Avenida J
+EXP354,SHANKAR INCENSOS,Incentivado Presentes,Sul / Oeste,Avenida C
+EXP355,SILVER FESTAS,Festas,Sul / Oeste,Cruzamento Rua 7 × Avenida G
+EXP356,STARTOOLS FERRAMENTAS,Utilidades,Norte / Centro-Leste,Cruzamento Rua 16 × Avenida N
+EXP357,TAFONA MÓVEIS,Decoração,Central / Centro-Leste,Cruzamento Rua 11 × Avenida M
+EXP358,TECNOLASER,Decoração,Central / Centro-Leste,Avenida M
+EXP359,THE HOME,Decoração,Central / Centro-Oeste,Cruzamento Rua 8 × Avenida K
+EXP360,TOQUE DE ARTE,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 13 × Avenida I
+EXP361,TRANSFORMARTE ATELIÊ,Incentivado Decoração,Norte / Centro-Oeste,Cruzamento Rua 11 × Avenida H
+EXP362,TT BRASIL,Utilidades,Central / Leste,Cruzamento Rua 9 × Avenida R
+EXP363,UMBRA,Decoração,Central / Centro-Leste,Cruzamento Rua 9 × Avenida L
+EXP364,UNY GIFT,Utilidades,Norte / Leste,"Rua 12, no trecho entre Avenida O e Avenida P"
+EXP365,V.A.L.X VIDROS LTDA,Decoração,Central / Centro-Oeste,Avenida H
+EXP366,VELAS GLIMM,Presentes,Sul / Oeste,Cruzamento Rua 2 × Avenida E
+EXP367,VIA STAR TAPETES,Decoração,Sul / Centro-Oeste,Cruzamento Rua 7 × Avenida J
+EXP368,VS FLORES ARTE DESIGN E DECORACAO LTDA,Incentivado Decoração,Norte / Centro-Oeste,Avenida H
+EXP369,WELLMIX,Utilidades,Central / Leste,"Rua 10, no trecho entre Avenida P e Avenida Q"
+EXP370,XPERT INTERNACIONAL,Utilidades,Sul / Leste,Cruzamento Rua 6 × Avenida R
+EXP371,ZEEK,Utilidades,Norte / Leste,Cruzamento Rua 11 × Avenida Q
+EXP372,ZOOP TOYS,Presentes,Sul / Oeste,Cruzamento Rua 4 × Avenida F

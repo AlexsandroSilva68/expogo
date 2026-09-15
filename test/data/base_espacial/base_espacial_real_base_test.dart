@@ -44,7 +44,11 @@ void main() {
 
       expect(poi.tipo, BaseEspacialNodeType.poi);
       expect(poi.rotulo, 'Praça de Alimentação');
-      expect(poi.avenida, 'Avenida H, Avenida I, Rua 15, Rua 14');
+      // Base regenerada: as vias passaram a ser separadas por tipo — as
+      // Ruas saíram da coluna `avenida` para a coluna `rua`. Mudança
+      // cadastral/semântica aprovada, sem efeito geométrico.
+      expect(poi.avenida, 'Avenida H, Avenida I');
+      expect(poi.rua, 'Rua 15, Rua 14');
       expect(poi.zona, 'FEIRA');
     });
   });
@@ -135,7 +139,9 @@ void main() {
       for (final node in result.nodes) {
         modelos[node.modeloWc] = (modelos[node.modeloWc] ?? 0) + 1;
       }
-      expect(modelos, {null: 1067, 'TERMINAL': 24, 'INTERIOR': 8});
+      // Base regenerada: WC023, WC024 e WC027 foram reclassificados de
+      // TERMINAL para INTERIOR após revisão espacial/topológica.
+      expect(modelos, {null: 1067, 'TERMINAL': 21, 'INTERIOR': 11});
     });
   });
 

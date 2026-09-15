@@ -393,9 +393,12 @@ void main() {
     });
 
     test('auditoria dos TERMINAL: quantos satisfazem a regra completa', () {
+      // Base regenerada: dos 24 TERMINAL anteriores, WC023/WC024/WC027
+      // foram reclassificados como INTERIOR após revisão espacial; os
+      // outros 21 foram auditados individualmente e mantidos.
       final terminais =
           graph.nodes.where((n) => n.wcLayout == WcLayout.terminal).toList();
-      expect(terminais, hasLength(24), reason: 'característica da base atual');
+      expect(terminais, hasLength(21), reason: 'característica da base atual');
 
       final validos = <String>[];
       final invalidos = <String, String>{};
@@ -422,13 +425,14 @@ void main() {
       }
 
       // Propriedade desta versão da base, não invariante do sistema.
+      // Depois da regeneração os três casos incoerentes saíram de TERMINAL
+      // na própria fonte, então a recusa passou a vir do cadastro e não da
+      // topologia: todos os TERMINAL restantes satisfazem a regra completa.
       expect(validos, hasLength(21));
-      expect(invalidos.keys.toSet(), {'W|WC023', 'W|WC024', 'W|WC027'});
-      expect(invalidos['W|WC027'], 'grau 2');
-      expect(invalidos['W|WC023'], 'coincide com o vizinho');
+      expect(invalidos, isEmpty);
     });
 
-    test('os 3 TERMINAL inválidos não recebem "até o fim"', () {
+    test('os 3 WC reclassificados não recebem "até o fim"', () {
       for (final id in ['W|WC023', 'W|WC024', 'W|WC027']) {
         final wc = graph.nodeById(id)!;
         for (final e in graph.edgesFrom(id)) {
@@ -446,9 +450,10 @@ void main() {
     });
 
     test('os WC INTERIOR nunca recebem "até o fim"', () {
+      // 8 originais + WC023/WC024/WC027 reclassificados = 11.
       final interiores =
           graph.nodes.where((n) => n.wcLayout == WcLayout.interior).toList();
-      expect(interiores, hasLength(8), reason: 'característica da base atual');
+      expect(interiores, hasLength(11), reason: 'característica da base atual');
 
       for (final wc in interiores) {
         for (final e in graph.edgesFrom(wc.id)) {

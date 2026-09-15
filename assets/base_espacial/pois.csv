@@ -1,0 +1,71 @@
+id_poi,nome,nome_curto,tipo_funcional,zona,modelo_wc,via_acesso,rua,avenida
+POI001,CREDENCIAMENTO NORTE,CREDENCIAMENTO NORTE,ACESSO,PÚBLICA,,,Rua 16,"Avenida J, Avenida K"
+POI002,Praça de Alimentação,Praça de Alimentação,ALIMENTAÇÃO,FEIRA,,,"Rua 15, Rua 14","Avenida H, Avenida I"
+POI003,AGUA E CAFÉ ABCasa Fair,AGUA E CAFÉ ABCasa Fair,,FEIRA,,,Rua 11,Avenida K
+POI004,BOULEVARD DE DOCES,BOULEVARD DE DOCES,ALIMENTAÇÃO,FEIRA,,,Rua 10,Avenida O
+POI005,FOOD TRUCK PARK (norte),FOOD TRUCK PARK (norte),ALIMENTAÇÃO,PÚBLICA,,,Rua 9,Avenida B
+POI006,FOOD TRUCK PARK (sul),FOOD TRUCK PARK (sul),ALIMENTAÇÃO,PÚBLICA,,,Rua 9,Avenida B
+POI007,SERVIÇOS ABCasa (norte),SERVIÇOS ABCasa (norte),SERVIÇO AO VISITANTE,PÚBLICA,,,Rua 9,Avenida B
+POI008,SERVIÇOS ABCasa (sul),SERVIÇOS ABCasa (sul),SERVIÇO AO VISITANTE,PÚBLICA,,,Rua 9,Avenida B
+POI009,ABCASA TALKS,ABCASA TALKS,EVENTO/CONTEÚDO,FEIRA,,,Rua 9,Avenida E
+POI010,CASA CLUBE,CASA CLUBE,EVENTO/CONTEÚDO,FEIRA,,,Rua 9,Avenida E
+POI011,RESTAURANTE OFICIAL,RESTAURANTE OFICIAL,ALIMENTAÇÃO,PÚBLICA,,,"Rua 1, Rua 2, Rua 3, Rua 4, Rua 5, Rua 6","Avenida A, Avenida B, Avenida C"
+POI012,SALA VIP,SALA VIP,ÁREA ESPECIAL,PÚBLICA,,,Rua 1,"Avenida D, Avenida E, Avenida F"
+POI013,IBC,IBC,ADMINISTRATIVO,PÚBLICA,,,Rua 5,Avenida G
+POI014,GUARDA VOLUMES (oeste),GUARDA VOLUMES (oeste),SERVIÇO AO VISITANTE,PÚBLICA,,,Rua 5,Avenida H
+POI015,IMPRENSA,IMPRENSA,SERVIÇO AO VISITANTE,PÚBLICA,,,Rua 5,Avenida I
+POI016,CAEX,CAEX,SERVIÇO AO VISITANTE,PÚBLICA,,,Rua 5,Avenida J
+POI017,ADMINISTRAÇÃO,ADMINISTRAÇÃO,ADMINISTRATIVO,PÚBLICA,,,Rua 5,Avenida K
+POI018,GUARDA VOLUMES (leste),GUARDA VOLUMES (leste),SERVIÇO AO VISITANTE,PÚBLICA,,,Rua 5,Avenida M
+POI019,RELACIONAMENTO COM O ASSOCIADO,RELACIONAMENTO COM O ASSOCIADO,ADMINISTRATIVO,PÚBLICA,,,Rua 5,Avenida N
+POI020,LOUNGE ABCasa (Av K-L / Rua 12),LOUNGE ABCasa (Av K-L / Rua 12),DESCANSO,,,,Rua 13,Avenida L
+POI021,LOUNGE ABCasa (Av L-M / Rua 12),LOUNGE ABCasa (Av L-M / Rua 12),DESCANSO,,,,Rua 13,Avenida L
+POI022,INSTITUTO / PROJETO ABCasa,INSTITUTO / PROJETO ABCasa,EVENTO/CONTEÚDO,FEIRA,,,Rua 12,Avenida L
+POI023,ABCASA SOCIAL,ABCASA SOCIAL,EVENTO/CONTEÚDO,FEIRA,,,Rua 12,Avenida L
+POI024,PREFEITURA,PREFEITURA,OPERACIONAL,FEIRA,,,Rua 12,Avenida M
+POI025,DEPÓSITO (Avenida F/G - Rua 7),DEPÓSITO (Avenida F/G - Rua 7),OPERACIONAL,FEIRA,,,Rua 7,Avenida F
+POI026,DEPÓSITO (Avenida F/G - Rua 6/5),DEPÓSITO (Avenida F/G - Rua 6/5),OPERACIONAL,FEIRA,,,Rua 6,Avenida F
+POI027,DEPÓSITO (Avenida G - Rua 7/8),DEPÓSITO (Avenida G - Rua 7/8),OPERACIONAL,FEIRA,,,Rua 7,Avenida G
+POI028,SALA DE REUNIÃO,SALA DE REUNIÃO,ADMINISTRATIVO,,,,"Rua 4, Rua 3",Avenida C
+POI029,CORREIOS,CORREIOS,SERVIÇO AO VISITANTE,,,,"Rua 2, Rua 1",Avenida C
+POI030,ENTREGA,ENTREGA,OPERACIONAL,,,,"Rua 2, Rua 1",Avenida D
+POI031,POSTO (extremo oeste),POSTO (extremo oeste),EMERGÊNCIA,,,,Rua 7,Avenida A
+WC001,"WC Rua 16 / Avenida K — módulo oeste, sobre TOPMAX",Banheiro — Rua 16 / Avenida K (oeste),SANITÁRIO,FEIRA,TERMINAL,Avenida K,Rua 16,Avenida K
+WC002,"WC Rua 16 / Avenida M — módulo leste, sobre ROZAC",Banheiro — Rua 16 / Avenida M (leste),SANITÁRIO,FEIRA,TERMINAL,Avenida M,Rua 16,Avenida M
+WC003,"WC Rua 16 / Avenida N — módulo oeste, sobre TELLAIO",Banheiro — Rua 16 / Avenida N (oeste),SANITÁRIO,FEIRA,TERMINAL,Avenida N,Rua 16,Avenida N
+WC004,"WC Rua 16 / Avenida N — módulo leste, sobre STARTOOLS",Banheiro — Rua 16 / Avenida N (leste),SANITÁRIO,FEIRA,TERMINAL,Avenida N,Rua 16,Avenida N
+WC005,WC Rua 16 / Avenida P — módulo oeste,Banheiro — Rua 16 / Avenida P (oeste),SANITÁRIO,FEIRA,TERMINAL,Avenida P,Rua 16,Avenida P
+WC006,WC Rua 16 / Avenida P — módulo leste,Banheiro — Rua 16 / Avenida P (leste),SANITÁRIO,FEIRA,TERMINAL,Avenida P,Rua 16,Avenida P
+WC007,WC Rua 16 / Avenida Q,Banheiro — Rua 16 / Avenida Q,SANITÁRIO,FEIRA,TERMINAL,Avenida Q,Rua 16,Avenida Q
+WC008,WC Rua 16 / Avenida Q,Banheiro — Rua 16 / Avenida Q,SANITÁRIO,FEIRA,TERMINAL,Avenida Q,Rua 16,Avenida Q
+WC009,WC Rua 16 / Avenida H,Banheiro — Rua 16 / Avenida H,SANITÁRIO,FEIRA,TERMINAL,Rua 16,Rua 16,Avenida H
+WC010,WC Rua 15 / Avenida G,Banheiro — Rua 15 / Avenida G,SANITÁRIO,FEIRA,TERMINAL,Rua 15,Rua 15,Avenida G
+WC011,WC Rua 14 / Avenida G,Banheiro — Rua 14 / Avenida G,SANITÁRIO,FEIRA,TERMINAL,Rua 14,Rua 14,Avenida G
+WC012,WC Rua 11 / Avenida G,Banheiro — Rua 11 / Avenida G,SANITÁRIO,FEIRA,TERMINAL,Rua 11,Rua 11,Avenida G
+WC013,WC Rua 14 / Avenida R,Banheiro — Rua 14 / Avenida R,SANITÁRIO,FEIRA,TERMINAL,Rua 14,Rua 14,Avenida R
+WC014,WC Rua 11 / Avenida R,Banheiro — Rua 11 / Avenida R,SANITÁRIO,FEIRA,TERMINAL,Rua 11,Rua 11,Avenida R
+WC015,WC Rua 13 / Avenida L,Banheiro — Rua 13 / Avenida L,SANITÁRIO,FEIRA,INTERIOR,,Rua 13,Avenida L
+WC016,WC Rua 13 / Avenida L,Banheiro — Rua 13 / Avenida L,SANITÁRIO,FEIRA,INTERIOR,,Rua 13,Avenida L
+WC017,"WC Rua 11 / Avenida J, Avenida K",Banheiro — Rua 11 / Avenida J,SANITÁRIO,FEIRA,INTERIOR,,Rua 11,"Avenida J, Avenida K"
+WC018,WC Rua 11 / Avenida J,Banheiro — Rua 11 / Avenida J,SANITÁRIO,FEIRA,INTERIOR,,Rua 11,Avenida J
+WC019,WC Rua 13 / Avenida Q,Banheiro — Rua 13 / Avenida Q,SANITÁRIO,FEIRA,INTERIOR,,Rua 13,Avenida Q
+WC020,"WC Rua 13 / Avenida Q, Avenida R",Banheiro — Rua 13 / Avenida Q,SANITÁRIO,FEIRA,INTERIOR,,Rua 13,"Avenida Q, Avenida R"
+WC021,"WC Rua 10, Rua 9 / Avenida N",Banheiro — Rua 10 / Avenida N,SANITÁRIO,FEIRA,INTERIOR,,"Rua 10, Rua 9",Avenida N
+WC022,"WC Rua 9, Rua 8 / Avenida N",Banheiro — Rua 9 / Avenida N,SANITÁRIO,FEIRA,INTERIOR,,"Rua 9, Rua 8",Avenida N
+WC023,WC Rua 9 / Avenida G,Banheiro — Rua 9 / Avenida G,SANITÁRIO,FEIRA,INTERIOR,,Rua 9,Avenida G
+WC024,WC Rua 9 / Avenida G,Banheiro — Rua 9 / Avenida G,SANITÁRIO,FEIRA,INTERIOR,,Rua 9,Avenida G
+WC025,WC Rua 9 / Avenida R,Banheiro — Rua 9 / Avenida R,SANITÁRIO,FEIRA,TERMINAL,Rua 9,Rua 9,Avenida R
+WC026,WC Rua 7 / Avenida R,Banheiro — Rua 7 / Avenida R,SANITÁRIO,FEIRA,TERMINAL,Rua 7,Rua 7,Avenida R
+WC027,WC Rua 6 / Avenida R,Banheiro — Rua 6 / Avenida R,SANITÁRIO,FEIRA,INTERIOR,"Rua 6, Rua 4",Rua 6,Avenida R
+WC028,WC Rua 4 / Avenida P,Banheiro — Rua 4 / Avenida P,SANITÁRIO,FEIRA,TERMINAL,Avenida P,Rua 4,Avenida P
+WC029,WC Rua 4 / Avenida P — módulo lado IBC,Banheiro — Rua 4 / Avenida P (junto ao IBC),SANITÁRIO,FEIRA,TERMINAL,Avenida P,Rua 4,Avenida P
+WC030,WC Rua 5 / Avenida G — módulo lado GUARDA VOLUMES,Banheiro — Rua 5 / Avenida G (junto ao GUARDA VOLUMES),SANITÁRIO,PÚBLICA,INTERIOR,,Rua 5,Avenida G
+WC031,WC Rua 5 / Avenida H — módulo lado IMPRENSA,Banheiro — Rua 5 / Avenida H (junto ao IMPRENSA),SANITÁRIO,PÚBLICA,INTERIOR,,Rua 5,Avenida H
+WC032,WC Rua 5 / Avenida I — módulo lado CAEX,Banheiro — Rua 5 / Avenida I (junto ao CAEX),SANITÁRIO,PÚBLICA,INTERIOR,,Rua 5,Avenida I
+WC033,WC Rua 5 / Avenida J — módulo oeste,Banheiro — Rua 5 / Avenida J (oeste),SANITÁRIO,PÚBLICA,INTERIOR,,Rua 5,Avenida J
+WC034,WC Rua 5 / Avenida K — módulo leste,Banheiro — Rua 5 / Avenida K (leste),SANITÁRIO,PÚBLICA,INTERIOR,,Rua 5,Avenida K
+WC035,WC Rua 5 / Avenida L — módulo lado GUARDA VOLUMES,Banheiro — Rua 5 / Avenida L (junto ao GUARDA VOLUMES),SANITÁRIO,PÚBLICA,INTERIOR,,Rua 5,Avenida L
+WC036,WC Rua 5 / Avenida M — módulo lado RELACIONAMENTO,Banheiro — Rua 5 / Avenida M (junto ao RELACIONAMENTO),SANITÁRIO,PÚBLICA,INTERIOR,,Rua 5,Avenida M
+WC037,WC Rua 5 / Avenida N,Banheiro — Rua 5 / Avenida N,SANITÁRIO,FEIRA,TERMINAL,,Rua 5,Avenida N
+WC038,WC Rua 4 / Avenida P,Banheiro — Rua 4 / Avenida P,SANITÁRIO,FEIRA,TERMINAL,,Rua 4,Avenida P
+WC039,"WC Rua 1, Rua 2 / Avenida F",Banheiro — Rua 1 / Avenida F,SANITÁRIO,FEIRA,TERMINAL,Rua 2,"Rua 1, Rua 2",Avenida F
