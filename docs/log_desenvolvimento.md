@@ -2985,3 +2985,377 @@ cruzada dos 32 WCs e o estado final com 287 testes.
 
 Também alinhado o trecho sobre `nome_curto`: o agrupamento pertence à camada
 de catálogo, não a widget.
+
+---
+
+## [Fase 4.1] — Fundação da aplicação e boot com a base real — 2026-09-16
+
+### O que foi implementado
+
+Primeiro boot do ExpoGo sobre a **base espacial real** (1.099 nós, 2.127
+arestas, catálogos), substituindo o `CorridorSeeder` no caminho de
+produção. Esta fase implementa **somente** a fundação de boot — nenhuma
+seleção de origem/destino, rota, instrução ou checkpoint visual.
+
+**Arquivos criados:**
+
+- `lib/app/navigation_session_status.dart` — `NavigationSessionStatus`
+  (idle/loading/ready/error), estado explícito em vez de booleanos
+  independentes.
+- `lib/app/navigation_session_controller.dart` — `NavigationSessionController`
+  (`ChangeNotifier`). Única responsabilidade: abrir o banco, garantir a
+  base real importada (reaproveitando `BaseEspacialLoader`/
+  `BaseEspacialImporter`/`GraphRepository` já existentes, sem criar um
+  segundo importador), carregar o grafo, expor `status`/`graph`/`database`/
+  `error`/`errorMessage`, e `retry()`.
+- `lib/features/boot/app_boot_screen.dart` — `AppBootScreen`, entry point de
+  produção. Mostra `loading`/`ready`/`error` via `ListenableBuilder`, sem
+  navegar para lugar nenhum depois de `ready` — é só prova técnica de que o
+  app está rodando sobre a base real.
+- `test/app/navigation_session_controller_test.dart` — 8 testes do
+  controller.
+
+**Arquivos modificados nesta fase (fora da reformatação):**
+
+- `lib/main.dart` — reescrito: `main()` deixou de ser `async` e não tem mais
+  nenhum `await` antes de `runApp()`.
+- `test/widget_test.dart` — reescrito para o novo entry point.
+
+**Reformatação (`dart format .`, pedido explicitamente na verificação):**
+55 arquivos, incluindo muitos fora do escopo desta fase (`domain/confidence`,
+`domain/routing`, `domain/instructions`, `domain/sensors` etc.). Conferido
+por amostragem: são exclusivamente mudanças de quebra de linha/espaçamento
+— `dart format` nunca altera semântica. Nenhum algoritmo de fase anterior
+foi tocado.
+
+### Auditoria feita antes de implementar
+
+Confirmado no código real (não presumido a partir do prompt):
+
+- `main.dart` abria o banco e rodava `CorridorSeeder.seedIfEmpty()` **antes**
+  de `runApp()` — bloqueava o primeiro frame.
+- O mecanismo de importação da base real (`BaseEspacialLoader.loadFromAssets()`
+  + `BaseEspacialImporter.import()`) já existia, mas **nunca era chamado em
+  produção** — só em testes.
+- `GraphRepository.readMaxImageY()` já existia e é escrito **apenas** pelo
+  `BaseEspacialImporter` — nunca pelo `CorridorSeeder`. Usado como sinal de
+  idempotência sem inventar nenhum mecanismo novo.
+- `MulticriteriaRouter`/`RouteInstructionGenerator`/`RouteInstructionRenderer`
+  — assinaturas conferidas por grep; nenhuma foi tocada nesta fase.
+
+### Decisões técnicas e por quê
+
+**Nenhum `await` antes de `runApp()`.** `main()` deixou de ser `async`: não
+há mais nada para esperar antes de `runApp()`. Abrir o banco, importar a
+base (se necessário) e carregar o grafo são responsabilidade assíncrona do
+`NavigationSessionController`, disparada por `AppBootScreen.initState()`
+**depois** da primeira renderização.
+
+**Idempotência via `readMaxImageY()`, sem inventar versionamento novo.**
+`base_metadata.max_image_y` só existe depois de uma importação real bem
+sucedida. Presente → pula a importação e só recarrega o grafo. Ausente →
+importa. Não há re-escrita de nós/arestas quando a base já está lá.
+
+**Estado explícito de quatro valores**, não múltiplos booleanos — evita
+combinações sem sentido (`loading` e `error` simultâneos, por exemplo).
+
+**Dependências do controller limitadas ao que o boot realmente usa.** Só
+`BaseEspacialLoader` (injetável) e um `Future<Database> Function()
+openDatabase` (injetável, com um default de produção que resolve
+`getDatabasesPath()` + `AppDatabase.open`). `GraphRepository`/
+`BaseEspacialImporter` são construídos internamente a partir do `Database`
+— são wrappers baratos e sem estado, no mesmo padrão que o resto do
+código já usa (`RoutePlannerScreen` faz `GraphRepository(widget.database)`
+inline). **Não foram injetados**: `CatalogoRepository`,
+`MulticriteriaRouter`, `RouteInstructionGenerator`,
+`RouteInstructionRenderer` — nenhum é usado nesta fase.
+
+**Nenhum campo especulativo de estado.** Sem `origem`, `destino`,
+`RoutePlan`, `instructions`, `checkpoints`, `etapaAtual` — nada disso é
+consumido ainda.
+
+**Conexão reaproveitada, não recriada por tela.** `database` fica exposto
+no controller para fases futuras reaproveitarem a mesma conexão, em vez de
+cada tela abrir o banco de novo.
+
+**`RoutePlannerScreen` não foi apagada nem alterada** — só deixou de ser o
+`home` do `MaterialApp`. Continua disponível para uso manual/testes.
+
+**`CorridorSeeder` removido só do boot de produção, não apagado.** Segue em
+uso legítimo em `test/data/db/corridor_seeder_test.dart` e como fixture
+auxiliar de outros testes existentes (`SampleCorridorGraph` continua
+fixture de domínio válida, intocada).
+
+### Descoberta de ambiente — SQLite FFI trava sob `testWidgets`
+
+O maior imprevisto da fase, investigado até a causa antes de qualquer
+solução:
+
+1. **`pumpAndSettle()` roda numa zona `FakeAsync`, incompatível com I/O
+   real.** Isolado com um teste `flutter test` plano (fora de
+   `testWidgets`): o boot completo (abrir SQLite via
+   `databaseFactoryFfiNoIsolate`, ler os 5 CSVs reais via `rootBundle`,
+   importar 1.099/2.127 linhas) termina em **385ms**. O mesmo boot, disparado
+   dentro de `pumpAndSettle()`, nunca retornava — travou por mais de 9
+   minutos até o timeout externo interromper. `WidgetTester.runAsync()`
+   existe exatamente para isso (rodar I/O real fora da zona fake).
+
+2. **Mesmo com `runAsync`, abrir SQLite num arquivo real trava.** Isolado
+   num diagnóstico à parte: só `AppDatabase.open(caminhoDeArquivo)`, sem
+   nenhuma importação, ficava preso indefinidamente em
+   `dart:isolate _RawReceivePort._handleMessage` dentro de `testWidgets`
+   neste ambiente. Trocando para `AppDatabase.open(inMemoryDatabasePath)`,
+   a mesma chamada resolveu instantaneamente.
+
+**Solução aplicada**, sem alterar nenhum algoritmo de fase anterior:
+
+- `AppBootScreen` ganhou `autoInitialize` (default `true`, produção
+  inalterada) — só existe para o teste desligar o disparo automático do
+  `initState` e controlar exatamente quando `initialize()` roda.
+- O único `testWidgets` do projeto passou a chamar
+  `controller.initialize()` via `tester.runAsync()`.
+- Esse mesmo teste usa `inMemoryDatabasePath` em vez de arquivo temporário
+  — decisão registrada explicitamente como **não sendo** uma repetição do
+  problema de falso isolamento documentado em fase anterior: aquele era
+  sobre *vários* testes no mesmo arquivo reabrindo a mesma conexão
+  `:memory:` já populada por um teste anterior. Este arquivo tem um único
+  `testWidgets`, sem outro teste para compartilhar estado. Todos os demais
+  testes desta fase (controller) continuam usando arquivo temporário
+  isolado, como já era o padrão do projeto.
+
+Achado registrado como pendência de investigação futura (não bloqueia a
+Fase 4.1, e não é um defeito do ExpoGo): abertura de SQLite baseada em
+arquivo, via FFI, parece incompatível com o binding de teste do Flutter
+neste ambiente Windows específico. Vale revisitar se a Fase 4.2 precisar de
+mais widget tests com banco real em arquivo.
+
+### Fluxo final de inicialização
+
+```
+main()                                    [nenhum await]
+  -> WidgetsFlutterBinding.ensureInitialized()
+  -> runApp(ExpoGoApp())
+       -> MaterialApp(home: AppBootScreen())
+            -> initState(): NavigationSessionController(); controller.initialize() [sem await]
+            -> primeiro build(): status == idle -> _BootLoadingView
+            -> (assíncrono) abre banco -> já importado? não -> loadFromAssets()
+               -> valida -> BaseEspacialImporter.import() -> loadGraph()
+            -> status == ready -> notifyListeners() -> rebuild -> _BootReadyView
+```
+
+Em caso de qualquer exceção em qualquer etapa: `status = error`, grafo
+permanece `null`, `errorMessage` disponível para exibição, botão
+"Tentar novamente" chama `retry()` (reaproveita a conexão já aberta, se
+houver).
+
+### Como testar
+
+```
+dart format .
+flutter analyze
+flutter test
+flutter test test/app/navigation_session_controller_test.dart
+flutter test test/widget_test.dart
+```
+
+### Resultados dos testes
+
+`dart format .`: 55 arquivos reformatados (estilo, sem mudança semântica —
+conferido por amostragem). `flutter analyze`: No issues found. `flutter
+test`: **295 testes** (287 de baseline + 8 novos).
+
+Testes do controller (`test/app/navigation_session_controller_test.dart`,
+8): estado `idle` antes de `initialize()`; `loading` observável
+sincronamente antes do término (prova de não-bloqueio); `ready` expõe o
+grafo real (1.099/2.127, explicitamente não os 7 nós fictícios); base
+reprovada na validação cai em `error` sem gravar nada; erro na abertura do
+banco cai em `error`; `retry()` recupera de uma falha transitória de
+abertura; idempotência na mesma instância (segunda chamada não reimporta,
+contagens inalteradas); idempotência entre instâncias diferentes sobre o
+mesmo arquivo (simula o app relançado).
+
+Todos os testes "válidos" usam a base real (parseada uma única vez em
+`setUpAll`, reaproveitada por um loader que só devolve o resultado pronto)
+— não um grafo sintético pequeno, porque `BaseEspacialValidator` compara
+contagens fixas da base real e reprovaria qualquer grafo minúsculo só pelas
+contagens. Achado registrado para não ser confundido com bug do controller.
+
+Widget test (`test/widget_test.dart`, 1): `AppBootScreen` mostra a tela de
+carregamento no primeiro frame, depois `runAsync` dispara o boot real
+(rootBundle + FFI + importação completa) e o teste confirma a tela `ready`
+com as contagens corretas.
+
+### Problemas encontrados e como foram resolvidos
+
+1. **Grafo sintético pequeno sempre reprovava a validação.** A primeira
+   versão dos testes do controller usava um grafo de 2 nós/1 aresta para
+   testar o caminho feliz — e todos falhavam em `error`, não `ready`.
+   Investigado antes de mexer no controller: `BaseEspacialValidator`
+   compara contagens **fixas** da base real (885 APROXIMACAO, 165
+   CRUZAMENTO etc.), então qualquer base sintética pequena reprova só pelas
+   contagens, independente de estar bem formada. Corrigido usando a base
+   real (parseada uma vez, reaproveitada) nos cenários que precisam chegar
+   a `ready`, e um cabeçalho de CSV inválido — que reprova por motivo
+   independente de contagem — no cenário de erro.
+
+2. **`pumpAndSettle()` travando com I/O real** — detalhado na seção
+   dedicada acima. Isolado metodicamente (teste plano fora de
+   `testWidgets` primeiro, depois diagnóstico mínimo dentro) antes de
+   aplicar qualquer solução, em vez de tentar ajustes às cegas.
+
+3. **Lint `curly_braces_in_flow_control_structures`** depois do `dart
+   format .` reescrever um `if` de um teste em duas linhas sem chaves.
+   Corrigido adicionando as chaves.
+
+### Limitações e pendências
+
+- Boot ainda não navega para lugar nenhum depois de `ready` — não há Home,
+  seleção de origem/destino, rota nem checkpoints. É a Fase 4.2.
+- `RoutePlannerScreen` permanece no repositório, alcançável apenas
+  manualmente (não é mais o `home` de produção).
+- Abertura de SQLite por arquivo dentro de `testWidgets` parece
+  incompatível com este ambiente de teste — registrado acima, não
+  resolvido (contornado usando `inMemoryDatabasePath` no único teste que
+  precisava de um widget real).
+- `CatalogoRepository` e os algoritmos de roteamento/instrução continuam
+  implementados e testados, mas **não conectados** ao boot — entram na
+  Fase 4.2 em diante, quando a UI realmente precisar deles.
+
+## [Fase 4.1] Fechamento do freshness da base espacial — 2026-09-17
+
+### O que foi implementado
+
+Um fingerprint SHA-256 do conteúdo dos cinco CSVs da base espacial,
+usado pelo boot para decidir se o SQLite corresponde ao dataset
+*atualmente* empacotado no app — fechando uma lacuna encontrada na
+revisão final da Fase 4.1.
+
+- `BaseEspacialLoader.canonicalAssetOrder`, `computeAssetsFingerprint()`
+  e `fingerprintOf()` (método estático puro, testável sem `rootBundle`):
+  cada CSV entra no hash como nome canônico + tamanho + bytes exatos,
+  nessa ordem — o tamanho embutido evita que duas divisões diferentes dos
+  mesmos bytes totais produzam o mesmo fingerprint por ambiguidade de
+  concatenação. Sem normalização: qualquer alteração de byte no asset
+  muda o resultado.
+- `GraphRepository.datasetFingerprintKey` e `readDatasetFingerprint()`,
+  espelhando `maxImageYKey`/`readMaxImageY()` já existentes.
+- `BaseEspacialImporter.import()` ganhou um parâmetro opcional
+  `datasetFingerprint`, gravado em `base_metadata` **dentro da mesma
+  transação** da importação — se a importação falhar, o fingerprint
+  também não é gravado. Opcional para não obrigar os testes das Fases
+  1–3 (que só importam o grafo, sem se importar com freshness) a passar
+  um.
+- `NavigationSessionController.initialize()` trocou o critério de
+  "já importado" de `readMaxImageY() != null` para comparar o
+  fingerprint calculado dos assets atuais com o persistido no banco.
+- `pubspec.yaml`: `crypto` (já entrava como dependência transitiva,
+  versão 3.0.7) declarado como dependência direta, por ser importado
+  diretamente agora. `pubspec.lock` só mudou `dependency: transitive` ->
+  `"direct main"` na mesma versão já resolvida — nenhuma versão de
+  pacote mudou.
+
+### Decisões técnicas e por quê
+
+**Por que fingerprint, e não `readMaxImageY() != null`.** A revisão
+final da Fase 4.1 identificou que `readMaxImageY() != null` só prova que
+*alguma* base real foi importada alguma vez — nunca que é a base *hoje*
+empacotada no app. Cenário concreto: o app importa os CSVs da edição V1;
+`maxImageY` fica preenchido; o app é atualizado com CSVs da edição V2,
+sem bump de `AppDatabase.schemaVersion` (que só existe para mudança de
+*estrutura* de tabela, não de *conteúdo*); o boot reutilizaria
+silenciosamente a V1. `schemaVersion` continua representando só a
+estrutura das tabelas; o novo `dataset_fingerprint` é quem representa o
+conteúdo da base — os dois não são a mesma coisa e não devem ser
+confundidos. `maxImageY` continua com significado exclusivamente
+espacial (entrada de `SpatialCoordinateTransform`), sem nenhuma
+responsabilidade de versionamento.
+
+**Por que a chave do fingerprint é opcional em `import()`, não
+obrigatória.** Tornar `datasetFingerprint` obrigatório quebraria a
+assinatura para todo chamador existente — incluindo os testes das Fases
+1–3 (`multicriteria_router_real_base_test.dart`,
+`route_instructions_real_base_test.dart`, `catalogo_test.dart`,
+`base_espacial_importer_test.dart`), que usam o importador só para
+montar um grafo de teste e não têm nenhuma relação com freshness de
+boot. Deixá-lo opcional manteve esses quatro arquivos **inteiramente
+intocados** — zero linhas de diff — respeitando a instrução de não
+alterar o comportamento de fases já fechadas.
+
+**Problema real encontrado durante a implementação: reimportação sobre
+banco já populado colidia com as chaves primárias.** O design inicial
+(comparar fingerprint, reimportar se diferente) presumia que uma
+reimportação era segura, mas `BaseEspacialImporter` nunca limpava
+`nodes`/`edges`/tabelas de catálogo antes de inserir — só
+`AppDatabase._recreateDerivedSchema` fazia essa limpeza, e só dispara em
+`onUpgrade`/`onDowngrade` (mudança de `schemaVersion`), não numa
+reimportação disparada por divergência de conteúdo na mesma versão de
+schema. O teste "dataset antigo: reimporta e atualiza o fingerprint"
+reproduziu isso imediatamente: a segunda importação falhava com conflito
+de chave primária em `nodes`/`edges`, e o controller caía em `error` em
+vez de `ready`.
+
+Corrigido adicionando, no início da transação de `import()`, a limpeza
+de `catalogo_referencias`, `catalogo_pois`, `catalogo_expositores`,
+`edges` e `nodes` (ordem inversa das FKs) antes de inserir os dados
+novos — a mesma estratégia de "recriação controlada" já documentada em
+`AppDatabase` (decisão D4), só que disparada por mudança de fingerprint
+em vez de `schemaVersion`. Um `REPLACE` por id, em vez de limpar antes,
+foi descartado: os ids da base **não são estáveis** entre regenerações
+(já observado numa fase anterior do projeto), então um `REPLACE`
+deixaria para trás linhas de ids removidos na nova edição, corrompendo
+silenciosamente o grafo. `DELETE` sobre tabela vazia (primeira
+importação) é imediato — sem custo relevante no caminho comum.
+
+As tabelas legadas do `CorridorSeeder` (`expositores`, `categorias`,
+`expositor_categorias`) não são tocadas por essa limpeza — o importador
+nunca escreve nelas.
+
+**Ownership do `Database` não foi alterado.** A correção ficou inteira
+dentro de `BaseEspacialImporter`/`GraphRepository`/
+`NavigationSessionController.initialize()` — nenhuma mudança em quem
+abre, mantém ou fecha a conexão.
+
+### Como testar
+
+```
+flutter test
+flutter test test/app/navigation_session_controller_test.dart
+flutter test test/data/base_espacial/base_espacial_fingerprint_test.dart
+flutter analyze
+```
+
+### Resultados dos testes
+
+304 testes passando (295 da Fase 4.1 anterior + 9 novos: 5 no grupo
+"Freshness do dataset (fingerprint)" de
+`navigation_session_controller_test.dart` — instalação nova, dataset
+atual não reimporta, dataset antigo reimporta e atualiza o fingerprint,
+banco legado com `maxImageY` mas sem fingerprint reimporta, falha de
+importação não marca o fingerprint como atual — e 4 em
+`base_espacial_fingerprint_test.dart`, sobre `fingerprintOf()`:
+determinismo, sensibilidade a byte alterado, ausência de ambiguidade de
+concatenação e formato do hash). `flutter analyze`: nenhum problema.
+
+### Problemas encontrados e como foram resolvidos
+
+Ver "Problema real encontrado durante a implementação" acima — resumo:
+reimportação por divergência de fingerprint colidia com PKs de uma
+importação anterior porque só a migração de `schemaVersion` limpava as
+tabelas derivadas; resolvido replicando a mesma limpeza dentro de
+`BaseEspacialImporter.import()`, disparada pela própria reimportação em
+vez de depender de `onUpgrade`.
+
+Durante a auditoria de diff desta tarefa, `dart format` aplicado aos
+arquivos genuinamente alterados também reformatava código pré-existente
+não relacionado (`graph_repository.dart`, `base_espacial_importer.dart`,
+`base_espacial_loader.dart` — nenhum dos três é "format-clean" na
+`HEAD` atual, um resíduo dos 51 arquivos revertidos na revisão final
+anterior). Resolvido revertendo cada arquivo para `HEAD` e reaplicando
+manualmente só os trechos genuínos desta tarefa, preservando o
+estilo/formatação pré-existente do restante — sem rodar `dart format .`
+no arquivo inteiro.
+
+### Pendências / próximos passos
+
+Nenhuma pendência nova desta correção. A Fase 4.2 (catálogo, busca,
+seleção de origem/destino, tela de rota, etc.) continua fora do escopo.

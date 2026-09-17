@@ -1,0 +1,442 @@
+import 'dart:io';
+
+import 'package:expogo/app/navigation_session_controller.dart';
+import 'package:expogo/app/navigation_session_status.dart';
+import 'package:expogo/data/base_espacial/base_espacial_loader.dart';
+import 'package:expogo/data/db/app_database.dart';
+import 'package:expogo/data/repositories/graph_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart' show Database, Sqflite, databaseFactory;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Testes da fundação do boot (Fase 4.1): estados, assincronicidade,
+/// idempotência, erro e retry.
+///
+/// ## Por que os testes "válidos" usam a base real, não um grafo minúsculo
+///
+/// `BaseEspacialValidator` (Fase 1) compara contagens **fixas** da base da
+/// ABCasa — 885 APROXIMACAO, 165 CRUZAMENTO, 3 CONTROLE etc. Um grafo
+/// sintético de 2 nós reprova essa validação só pelas contagens, mesmo
+/// sendo estruturalmente correto. Como esta fase não pode alterar
+/// algoritmos das Fases 1–3, os cenários que precisam chegar a `ready`
+/// usam a base real — parseada **uma única vez** em [setUpAll] e reusada
+/// por um loader que só devolve o resultado já pronto, para não repetir o
+/// custo de parsing a cada teste (a importação em si, por banco isolado,
+/// continua rodando uma vez por teste).
+///
+/// O caminho de erro não tem essa restrição: um cabeçalho de CSV errado já
+/// reprova a validação imediatamente, sem depender de nenhuma contagem.
+///
+/// Cada teste que precisa de banco usa um **arquivo temporário próprio**
+/// (nunca `inMemoryDatabasePath` compartilhado, que já causou falso
+/// isolamento numa fase anterior do projeto).
+void main() {
+  late BaseEspacialLoadResult realLoad;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+
+    String read(String name) =>
+        File('assets/base_espacial/$name').readAsStringSync();
+
+    realLoad = const BaseEspacialLoader().loadFromContents(
+      nodesCsv: read('nos.csv'),
+      edgesCsv: read('arestas.csv'),
+      expositoresCsv: read('expositores.csv'),
+      poisCsv: read('pois.csv'),
+      referenciasCsv: read('referencias_ponto.csv'),
+    );
+    // Falha aqui, e não em cada teste, se a base do repositório regredir.
+    expect(realLoad.isValid, isTrue, reason: realLoad.report.format());
+  });
+
+  Future<String> newTempDbPath() async {
+    final tempDir = await Directory.systemTemp.createTemp('expogo_nsc_test_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    return p.join(tempDir.path, 'expogo.db');
+  }
+
+  Future<int> countRows(Database db, String table) async =>
+      Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM $table')) ??
+      0;
+
+  group('Estados do boot — base real', () {
+    test('idle antes de initialize()', () async {
+      final dbPath = await newTempDbPath();
+      final controller = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: _PrebuiltLoader(realLoad),
+      );
+      addTearDown(() => controller.database?.close());
+
+      expect(controller.status, NavigationSessionStatus.idle);
+      expect(controller.graph, isNull);
+
+      await controller.initialize();
+    });
+
+    test(
+      'initialize() entra em loading antes de terminar — não bloqueia',
+      () async {
+        final dbPath = await newTempDbPath();
+        final controller = NavigationSessionController(
+          openDatabase: () async => AppDatabase.open(dbPath),
+          loader: _PrebuiltLoader(realLoad),
+        );
+        addTearDown(() => controller.database?.close());
+
+        final future = controller.initialize();
+        // Observável SEM esperar: a função roda sincronamente até o
+        // primeiro `await` interno, e `status` já é `loading` ali.
+        expect(controller.status, NavigationSessionStatus.loading);
+
+        await future;
+        expect(controller.status, NavigationSessionStatus.ready);
+      },
+    );
+
+    test('ready expõe o grafo real carregado', () async {
+      final dbPath = await newTempDbPath();
+      final controller = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: _PrebuiltLoader(realLoad),
+      );
+      addTearDown(() => controller.database?.close());
+
+      await controller.initialize();
+
+      expect(controller.status, NavigationSessionStatus.ready);
+      expect(controller.graph, isNotNull);
+      expect(controller.graph!.nodes, hasLength(1099));
+      expect(controller.graph!.edges, hasLength(2127));
+      // Explicitamente não é o corredor fictício de 7 nós.
+      expect(controller.graph!.nodes.length, isNot(7));
+      expect(controller.error, isNull);
+    });
+  });
+
+  group('Erro', () {
+    test(
+      'base reprovada na validação cai em error, nunca em ready parcial',
+      () async {
+        final dbPath = await newTempDbPath();
+        final controller = NavigationSessionController(
+          openDatabase: () async => AppDatabase.open(dbPath),
+          loader: const _InvalidHeaderLoader(),
+        );
+        addTearDown(() => controller.database?.close());
+
+        await controller.initialize();
+
+        expect(controller.status, NavigationSessionStatus.error);
+        expect(controller.graph, isNull);
+        expect(controller.errorMessage, contains('reprovada'));
+
+        // Nada foi gravado: a importação nunca chega a rodar quando a
+        // validação já reprovou.
+        final db = controller.database!;
+        expect(await countRows(db, 'nodes'), 0);
+      },
+    );
+
+    test('erro de abertura de banco também cai em error', () async {
+      final controller = NavigationSessionController(
+        openDatabase: () async => throw StateError('disco cheio'),
+        loader: _PrebuiltLoader(realLoad),
+      );
+
+      await controller.initialize();
+
+      expect(controller.status, NavigationSessionStatus.error);
+      expect(controller.graph, isNull);
+      expect(controller.errorMessage, contains('disco cheio'));
+    });
+  });
+
+  group('Retry', () {
+    test(
+      'retry() recupera de uma falha transitória de abertura de banco',
+      () async {
+        final dbPath = await newTempDbPath();
+        var attempts = 0;
+        final controller = NavigationSessionController(
+          openDatabase: () async {
+            attempts++;
+            if (attempts == 1) {
+              throw StateError('falha simulada, tente de novo');
+            }
+            return AppDatabase.open(dbPath);
+          },
+          loader: _PrebuiltLoader(realLoad),
+        );
+        addTearDown(() => controller.database?.close());
+
+        await controller.initialize();
+        expect(controller.status, NavigationSessionStatus.error);
+
+        await controller.retry();
+
+        expect(controller.status, NavigationSessionStatus.ready);
+        expect(attempts, 2);
+        expect(controller.graph!.nodes, hasLength(1099));
+      },
+    );
+  });
+
+  group('Freshness do dataset (fingerprint)', () {
+    test('instalação nova: fingerprint ausente -> importa -> fingerprint '
+        'persistido -> ready', () async {
+      final dbPath = await newTempDbPath();
+      final controller = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: _PrebuiltLoader(realLoad),
+      );
+      addTearDown(() => controller.database?.close());
+
+      await controller.initialize();
+
+      expect(controller.status, NavigationSessionStatus.ready);
+      final repository = GraphRepository(controller.database!);
+      expect(await repository.readDatasetFingerprint(), 'fp-real-base');
+    });
+
+    test('dataset atual (fingerprint persistido == fingerprint dos assets): '
+        'NÃO reimporta', () async {
+      final dbPath = await newTempDbPath();
+      final counting = _CountingLoader(_PrebuiltLoader(realLoad));
+
+      final first = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: counting,
+      );
+      await first.initialize();
+      expect(first.status, NavigationSessionStatus.ready);
+      expect(counting.calls, 1);
+      await first.database!.close();
+
+      final second = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: counting,
+      );
+      addTearDown(() => second.database?.close());
+      await second.initialize();
+
+      expect(second.status, NavigationSessionStatus.ready);
+      expect(
+        counting.calls,
+        1,
+        reason: 'fingerprint bateu — não deveria reimportar',
+      );
+    });
+
+    test('dataset antigo (fingerprint persistido != fingerprint dos assets): '
+        'reimporta e atualiza o fingerprint', () async {
+      final dbPath = await newTempDbPath();
+
+      final oldVersion = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: _PrebuiltLoader(realLoad, fingerprint: 'fp-v1'),
+      );
+      await oldVersion.initialize();
+      expect(oldVersion.status, NavigationSessionStatus.ready);
+      final repoV1 = GraphRepository(oldVersion.database!);
+      expect(await repoV1.readDatasetFingerprint(), 'fp-v1');
+      await oldVersion.database!.close();
+
+      // Simula uma regeneração dos CSVs sem bump de schemaVersion: mesmo
+      // grafo de teste, fingerprint diferente.
+      final counting = _CountingLoader(
+        _PrebuiltLoader(realLoad, fingerprint: 'fp-v2'),
+      );
+      final newVersion = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: counting,
+      );
+      addTearDown(() => newVersion.database?.close());
+      await newVersion.initialize();
+
+      expect(newVersion.status, NavigationSessionStatus.ready);
+      expect(
+        counting.calls,
+        1,
+        reason: 'fingerprint mudou — deveria reimportar exatamente uma vez',
+      );
+      final repoV2 = GraphRepository(newVersion.database!);
+      expect(await repoV2.readDatasetFingerprint(), 'fp-v2');
+    });
+
+    test('banco da Fase 4.1 anterior (maxImageY presente, fingerprint '
+        'ausente): reimporta uma vez para adquirir o fingerprint', () async {
+      final dbPath = await newTempDbPath();
+
+      // Simula um banco criado antes deste fechamento: só `max_image_y`
+      // gravado, sem `dataset_fingerprint` (chave que ainda não existia).
+      final legacyDb = await AppDatabase.open(dbPath);
+      await GraphRepository(legacyDb).writeMaxImageY(2820.0);
+      await legacyDb.close();
+
+      final counting = _CountingLoader(_PrebuiltLoader(realLoad));
+      final controller = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: counting,
+      );
+      addTearDown(() => controller.database?.close());
+
+      await controller.initialize();
+
+      expect(controller.status, NavigationSessionStatus.ready);
+      expect(
+        counting.calls,
+        1,
+        reason: 'maxImageY sozinho não prova freshness — reimportou',
+      );
+      final repository = GraphRepository(controller.database!);
+      expect(await repository.readDatasetFingerprint(), isNotNull);
+    });
+
+    test('falha de importação: o banco não fica marcado como correspondente '
+        'ao novo dataset', () async {
+      final dbPath = await newTempDbPath();
+      final controller = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: const _InvalidHeaderLoader(),
+      );
+      addTearDown(() => controller.database?.close());
+
+      await controller.initialize();
+
+      expect(controller.status, NavigationSessionStatus.error);
+      final repository = GraphRepository(controller.database!);
+      expect(
+        await repository.readDatasetFingerprint(),
+        isNull,
+        reason: 'importação falhou — banco não pode parecer atualizado',
+      );
+    });
+  });
+
+  group('Idempotência', () {
+    test(
+      'chamar initialize() duas vezes na mesma instância não reimporta',
+      () async {
+        final dbPath = await newTempDbPath();
+        final counting = _CountingLoader(_PrebuiltLoader(realLoad));
+        final controller = NavigationSessionController(
+          openDatabase: () async => AppDatabase.open(dbPath),
+          loader: counting,
+        );
+        addTearDown(() => controller.database?.close());
+
+        await controller.initialize();
+        expect(controller.status, NavigationSessionStatus.ready);
+        expect(counting.calls, 1);
+
+        await controller.initialize();
+        expect(controller.status, NavigationSessionStatus.ready);
+        expect(
+          counting.calls,
+          1,
+          reason: 'a base já importada não deve ser lida/gravada de novo',
+        );
+
+        final db = controller.database!;
+        expect(await countRows(db, 'nodes'), 1099, reason: 'sem duplicação');
+        expect(await countRows(db, 'edges'), 2127, reason: 'sem duplicação');
+      },
+    );
+
+    test('reabrir o mesmo arquivo de banco numa NOVA instância não reimporta '
+        '(simula o app sendo relançado)', () async {
+      final dbPath = await newTempDbPath();
+      final counting = _CountingLoader(_PrebuiltLoader(realLoad));
+
+      final first = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: counting,
+      );
+      addTearDown(() => first.database?.close());
+      await first.initialize();
+      expect(first.status, NavigationSessionStatus.ready);
+      await first.database!.close();
+
+      final second = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: counting,
+      );
+      addTearDown(() => second.database?.close());
+      await second.initialize();
+
+      expect(second.status, NavigationSessionStatus.ready);
+      expect(
+        counting.calls,
+        1,
+        reason: 'a segunda instância encontrou a base já importada',
+      );
+      expect(second.graph!.nodes, hasLength(1099));
+
+      final db = second.database!;
+      expect(await countRows(db, 'nodes'), 1099);
+      expect(await countRows(db, 'edges'), 2127);
+    });
+  });
+}
+
+/// Devolve um `BaseEspacialLoadResult` já pronto, sem reler nem reparsear
+/// os CSVs — evita repetir o custo de parsing da base real a cada teste.
+class _PrebuiltLoader extends BaseEspacialLoader {
+  final BaseEspacialLoadResult result;
+
+  /// Fingerprint fixo devolvido por [computeAssetsFingerprint] — não é
+  /// calculado de bytes reais de asset (evita depender de `rootBundle` em
+  /// testes que não são `testWidgets`). O valor em si é arbitrário; o que
+  /// importa para os testes de freshness é que instâncias com o mesmo
+  /// [fingerprint] representem "o mesmo dataset" e instâncias com
+  /// [fingerprint] diferente representem datasets diferentes.
+  final String fingerprint;
+
+  const _PrebuiltLoader(this.result, {this.fingerprint = 'fp-real-base'});
+
+  @override
+  Future<BaseEspacialLoadResult> loadFromAssets() async => result;
+
+  @override
+  Future<String> computeAssetsFingerprint() async => fingerprint;
+}
+
+/// Envolve outro loader e conta quantas vezes `loadFromAssets()` foi
+/// chamado — prova de que o controller não reimporta à toa.
+class _CountingLoader extends BaseEspacialLoader {
+  final BaseEspacialLoader inner;
+  int calls = 0;
+
+  _CountingLoader(this.inner);
+
+  @override
+  Future<BaseEspacialLoadResult> loadFromAssets() async {
+    calls++;
+    return inner.loadFromAssets();
+  }
+
+  @override
+  Future<String> computeAssetsFingerprint() => inner.computeAssetsFingerprint();
+}
+
+/// Cabeçalho de CSV incorreto — reprova a validação estrutural
+/// imediatamente, independente de qualquer contagem esperada. Serve só
+/// para exercitar o caminho de erro do controller.
+class _InvalidHeaderLoader extends BaseEspacialLoader {
+  const _InvalidHeaderLoader();
+
+  @override
+  Future<BaseEspacialLoadResult> loadFromAssets() async {
+    return loadFromContents(
+      nodesCsv: 'id,tipo\nX,CRUZAMENTO\n',
+      edgesCsv: 'id,origem,destino,peso,tipo,via,sentido\n',
+    );
+  }
+
+  @override
+  Future<String> computeAssetsFingerprint() async => 'fp-invalid-header';
+}

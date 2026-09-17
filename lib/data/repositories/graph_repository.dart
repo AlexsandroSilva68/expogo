@@ -26,6 +26,14 @@ class GraphRepository {
 
   static const String maxImageYKey = 'max_image_y';
 
+  /// Fingerprint SHA-256 do conteúdo dos cinco CSVs da base espacial
+  /// (`BaseEspacialLoader.computeAssetsFingerprint`). Diferente de
+  /// [maxImageYKey] — que só prova que *alguma* base real foi importada
+  /// alguma vez — esta chave identifica *qual* dataset está importado, e
+  /// é o sinal correto de freshness usado pelo boot (Fase 4.1). Ausente em
+  /// bancos criados antes desta chave existir.
+  static const String datasetFingerprintKey = 'dataset_fingerprint';
+
   Future<void> insertNode(
     GraphNode node, {
     String? zona,
@@ -112,6 +120,19 @@ class GraphRepository {
     );
     if (rows.isEmpty) return null;
     return double.tryParse(rows.first['valor'] as String);
+  }
+
+  /// Lê o `dataset_fingerprint` persistido, ou `null` se nenhuma
+  /// importação gravou um (banco novo, ou banco criado antes desta chave
+  /// existir — ver [datasetFingerprintKey]).
+  Future<String?> readDatasetFingerprint() async {
+    final rows = await _db.query(
+      'base_metadata',
+      where: 'chave = ?',
+      whereArgs: [datasetFingerprintKey],
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['valor'] as String;
   }
 
   /// Reconstrói o [NavigableGraph] a partir do banco.

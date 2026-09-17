@@ -44,6 +44,10 @@ dependencies:
 
   # Leitura dos CSVs da base espacial da ABCasa (assets/base_espacial/).
   csv: ^6.0.0
+  # SHA-256 do fingerprint de freshness do dataset (Fase 4.1). Já entrava
+  # como dependência transitiva (via sqflite/outros pacotes); declarada
+  # aqui porque agora é importada diretamente.
+  crypto: ^3.0.7
   camera: ^0.12.0+2
   sensors_plus: ^7.1.0
   pedometer: ^4.2.0

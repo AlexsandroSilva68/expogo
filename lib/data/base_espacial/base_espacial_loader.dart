@@ -1,3 +1,6 @@
+import 'dart:convert' show utf8;
+
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../domain/spatial/spatial_coordinate_transform.dart';
@@ -201,4 +204,75 @@ class BaseEspacialLoader {
       referenciasCsv: await rootBundle.loadString(referenciasAssetPath),
     );
   }
+
+  /// Ordem canônica dos cinco CSVs da base espacial — fixa e explícita,
+  /// nunca dependente de listagem de filesystem ou de ordem de `Map`. É o
+  /// que dá determinismo ao fingerprint: os mesmos cinco arquivos sempre
+  /// entram na mesma ordem em [computeAssetsFingerprint].
+  static const List<String> canonicalAssetOrder = [
+    nodesAssetPath,
+    edgesAssetPath,
+    expositoresAssetPath,
+    poisAssetPath,
+    referenciasAssetPath,
+  ];
+
+  /// Fingerprint SHA-256 determinístico dos cinco CSVs **hoje empacotados
+  /// no app** — identidade de *conteúdo* do dataset.
+  ///
+  /// Existe para resolver uma lacuna que `GraphRepository.readMaxImageY()
+  /// != null` não cobre: esse método só prova que alguma base real foi
+  /// importada alguma vez, nunca que é a base atualmente empacotada — um
+  /// app atualizado com CSVs regenerados, sem bump de
+  /// `AppDatabase.schemaVersion`, continuaria servindo silenciosamente o
+  /// dataset antigo. `schemaVersion` continua representando só a
+  /// *estrutura* das tabelas; este fingerprint é quem representa o
+  /// *conteúdo* da base.
+  ///
+  /// Não normaliza os bytes lidos — qualquer alteração no asset muda o
+  /// resultado. Ler bytes brutos (`rootBundle.load`, não `loadString`)
+  /// evita depender de uma suposição sobre a reversibilidade da
+  /// decodificação UTF-8 usada por [loadFromAssets].
+  Future<String> computeAssetsFingerprint() async {
+    final files = <(String, List<int>)>[];
+    for (final path in canonicalAssetOrder) {
+      final data = await rootBundle.load(path);
+      files.add((
+        path,
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      ));
+    }
+    return fingerprintOf(files);
+  }
+
+  /// Combina nome canônico + tamanho + bytes de cada entrada, nessa ordem,
+  /// antes de aplicar SHA-256 — puro e testável sem tocar em asset bundle
+  /// nenhum.
+  ///
+  /// O tamanho embutido antes de cada nome e de cada conteúdo torna a
+  /// concatenação inequívoca: sem ele, dividir os mesmos bytes totais de
+  /// forma diferente entre "arquivos" (ex.: `"ab"+"cd"` vs. `"a"+"bcd"`)
+  /// produziria a mesma sequência de entrada e, portanto, o mesmo
+  /// fingerprint por acidente.
+  static String fingerprintOf(
+    List<(String, List<int>)> filesInCanonicalOrder,
+  ) {
+    final input = <int>[];
+    for (final (path, bytes) in filesInCanonicalOrder) {
+      final nameBytes = utf8.encode(path);
+      input
+        ..addAll(_bigEndianLength(nameBytes.length))
+        ..addAll(nameBytes)
+        ..addAll(_bigEndianLength(bytes.length))
+        ..addAll(bytes);
+    }
+    return sha256.convert(input).toString();
+  }
+
+  static List<int> _bigEndianLength(int value) => [
+        (value >> 24) & 0xFF,
+        (value >> 16) & 0xFF,
+        (value >> 8) & 0xFF,
+        value & 0xFF,
+      ];
 }

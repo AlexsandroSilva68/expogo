@@ -65,7 +65,18 @@ class BaseEspacialImporter {
   /// Lança [BaseEspacialImportException] se a base não estiver válida —
   /// sem gravar nada. Como tudo corre em uma transação, uma falha no meio
   /// da gravação também não deixa o banco pela metade.
-  Future<BaseEspacialImportResult> import(BaseEspacialLoadResult load) async {
+  ///
+  /// [datasetFingerprint], quando informado, é gravado em
+  /// `base_metadata[GraphRepository.datasetFingerprintKey]` **dentro da
+  /// mesma transação** — se qualquer parte da importação falhar, o
+  /// fingerprint também não é gravado, então o banco nunca fica marcado
+  /// como correspondente a um dataset que não terminou de entrar.
+  /// Opcional para não obrigar chamadores que não usam freshness (testes
+  /// das Fases 1–3 que só precisam do grafo importado) a fornecer um.
+  Future<BaseEspacialImportResult> import(
+    BaseEspacialLoadResult load, {
+    String? datasetFingerprint,
+  }) async {
     if (!load.isValid) {
       final buffer = StringBuffer()
         ..writeln('Base espacial reprovada na validação — nada foi gravado. '
@@ -102,6 +113,26 @@ class BaseEspacialImporter {
     final transform = load.transform;
 
     await _db.transaction((txn) async {
+      // Limpa as tabelas derivadas antes de inserir — necessário para uma
+      // REimportação sobre um banco já populado (fingerprint mudou, mesma
+      // `schemaVersion`: `AppDatabase.onUpgrade` não dispara, então nada
+      // mais recria o schema). Um INSERT simples colidiria com as PKs de
+      // uma importação anterior; um REPLACE por id deixaria para trás
+      // linhas de ids removidos na regeneração — os ids da base **não são
+      // estáveis** entre edições (já observado numa fase anterior do
+      // projeto). Mesma estratégia de "recriação controlada" de
+      // `AppDatabase._recreateDerivedSchema` (decisão D4), só que
+      // disparada por mudança de conteúdo em vez de schemaVersion. Ordem
+      // inversa das FKs; não mexe nas tabelas legadas do `CorridorSeeder`
+      // (`expositores`/`categorias`/`expositor_categorias`), que este
+      // importador nunca escreve. Sem custo relevante numa primeira
+      // importação: `DELETE` em tabela vazia é imediato.
+      await txn.delete('catalogo_referencias');
+      await txn.delete('catalogo_pois');
+      await txn.delete('catalogo_expositores');
+      await txn.delete('edges');
+      await txn.delete('nodes');
+
       // Um batch para nós e outro para arestas, em vez de 3.226 `await`
       // individuais: cada `await` seria uma ida e volta ao SQLite.
       final nodeBatch = txn.batch();
@@ -184,6 +215,17 @@ class BaseEspacialImporter {
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+
+      if (datasetFingerprint != null) {
+        await txn.insert(
+          'base_metadata',
+          {
+            'chave': GraphRepository.datasetFingerprintKey,
+            'valor': datasetFingerprint,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
     });
 
     return BaseEspacialImportResult(
