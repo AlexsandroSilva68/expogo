@@ -3447,3 +3447,128 @@ método no mesmo padrão dos já existentes.
 `PlaceCatalog` ainda não tem busca textual, ranking nem "mais
 próximo" — deliberadamente fora desta fase. Telas de origem/destino,
 autocomplete e integração com o roteador entram na Fase 4.3/4.4.
+
+## [Fase 4.3] Seleção amigável de origem e destino — 2026-09-17
+
+### O que foi implementado
+
+Objetivo: dar à interface um jeito de o usuário informar onde está e
+para onde quer ir usando o catálogo real da Fase 4.2 — seleção de
+lugares e preparação de estado, sem calcular rota nenhuma ainda.
+
+Fluxo: `AppBootScreen` (ready) → botão "Iniciar navegação" →
+`OriginSelectionScreen` ("Onde você está?", `PlaceCatalog.listOrigins()`,
+busca textual) → `DestinationSelectionScreen` ("Para onde você quer
+ir?", `listExpositores()+listPois()`, busca + filtro por tipo) →
+`TripSummaryScreen` ("Você está em: / Destino: / Continuar") →
+placeholder explícito da Fase 4.4. Sem bottom navigation/tabs.
+
+`NavigationSessionController` ganhou: `placeCatalog` (getter derivado
+de `database`, nunca um segundo estado), `origin`/`destination`,
+`hasOriginAndDestination`, `selectOrigin(Place)` (só aceita
+`PlaceType.referencePoint`, lança `ArgumentError` caso contrário) e
+`selectDestination(Place)` (expositor e referência sempre aceitos, sem
+tocar em nó nenhum; POI/banheiro passam por
+`PlaceCatalog.routableNodeIdOfPoi` e, sem nó, lançam a nova
+`PlaceNotRoutableException` em vez de fabricar um nó ou promover o
+lugar silenciosamente).
+
+**Expositor**: `selectDestination` nunca chama
+`approachNodeIdsOfExpositor` nem escolhe um ponto de aproximação — o
+`Place` do expositor é preservado como entidade cadastral; a escolha
+do melhor ponto continua sendo responsabilidade do
+`MulticriteriaRouter`, fora do escopo desta fase.
+
+**POI/banheiro roteável**: resolvido via `routableNodeIdOfPoi`; com nó,
+a seleção é aceita normalmente, igual a expositor/referência.
+
+**POI catalog-only**: `routableNodeIdOfPoi` devolve `null` →
+`PlaceNotRoutableException` → a tela mostra só "Este local ainda não
+está disponível para navegação.", sem detalhe técnico; o destino
+anterior no controller não é substituído.
+
+### Correções feitas após revisão independente
+
+A primeira versão desta fase foi revisada e reprovada por três
+problemas concretos, todos corrigidos nesta mesma entrada:
+
+1. **Carregamento sem recuperação de erro.** `_load()` em
+   `OriginSelectionScreen`/`DestinationSelectionScreen` não tinha
+   `try/catch`: uma falha da fonte de dados deixava a tela presa em
+   `CircularProgressIndicator` para sempre. Corrigido com um estado
+   explícito de três valores (`loading`/`loaded`/`error`, enum privado
+   por tela) — em erro, mostra mensagem amigável fixa ("Não foi
+   possível carregar as opções.") e um botão "Tentar novamente" que
+   reexecuta o mesmo carregador real (`loadOrigins`/`loadDestinations`
+   injetado, ou o `PlaceCatalog` de verdade em produção). Falhas
+   inesperadas durante a seleção de destino (diferentes de
+   `PlaceNotRoutableException`) também passaram a cair numa mensagem
+   genérica amigável ("Não foi possível selecionar este destino. Tente
+   novamente."), nunca a exceção técnica. Como `selectDestination` só
+   atribui `_destination` depois de toda checagem de roteabilidade
+   passar, uma seleção que falha nunca chegava a sobrescrever o destino
+   anterior — propriedade que já existia estruturalmente e ficou
+   coberta por teste explícito.
+
+2. **Seleções concorrentes de destino.** Não havia nenhuma trava contra
+   dois toques rápidos em itens diferentes: cada um disparava sua
+   própria resolução assíncrona de roteabilidade, e a que terminasse
+   por último vencia — podendo sobrescrever `_destination` e empilhar
+   mais de uma navegação para a confirmação. Corrigido com uma flag de
+   estado (`_selecting`) que: (a) faz `_select` ignorar chamadas
+   reentrantes enquanto uma seleção está pendente; (b) desabilita
+   `onTap` de todos os itens da lista nesse intervalo; (c) mostra um
+   `LinearProgressIndicator` como feedback visual simples. Nenhuma
+   biblioteca nova. Todo acesso a `context`/`setState` depois de um
+   `await` é precedido por `if (!mounted) return` — se o usuário
+   abandonar a tela antes da conclusão, a conclusão tardia não navega
+   nem atualiza nada.
+
+3. Esta entrada do log, registrando a fase e as correções (não existia
+   antes desta revisão).
+
+### Testes
+
+**Controller (`navigation_session_controller_test.dart`), base real**:
+origem só aceita `referencePoint`; destino expositor preserva o
+`Place` sem escolher approach; POI roteável (`WC001` → nó
+`W|WC001`) e catalog-only (`WC033`, sem nó — os dois confirmados por
+inspeção direta dos CSVs, nunca pela própria função testada) como
+destino; troca de origem/destino; `hasOriginAndDestination`; destino
+preservado quando uma seleção falha (`PlaceNotRoutableException` e
+`StateError` antes da checagem de roteabilidade).
+
+**Widgets (`test/features/place_selection/`), dados injetados, sem
+SQLite**: listagem sem id técnico, busca textual, filtro por tipo,
+seleção bem-sucedida navegando adiante, mensagem de POI catalog-only,
+confirmação com nomes amigáveis e botão condicionalmente habilitado,
+erro de carregamento com retry (para as duas telas), erro inesperado
+na seleção com mensagem genérica, e dois testes de concorrência
+determinísticos com `Completer` (nunca `Future.delayed` arbitrário):
+uma segunda tentativa durante a seleção pendente não dispara outra
+chamada e só uma navegação ocorre ao final; abandonar a tela antes da
+conclusão não causa navegação tardia.
+
+**O que não foi testado, e por quê**: o fluxo integrado completo
+(boot real → toque em "Iniciar navegação" → `OriginSelectionScreen`
+consultando `PlaceCatalog` sobre SQLite real, tudo dentro do mesmo
+`testWidgets`) **não foi validado por teste automatizado**. O único
+`testWidgets` com SQLite real do projeto (`test/widget_test.dart`) já
+depende de `WidgetTester.runAsync` para contornar a incompatibilidade
+documentada entre I/O real e a zona `FakeAsync` de
+`pumpAndSettle`/`pumpWidget`; estender esse teste para cobrir a
+navegação subsequente exigiria disparar a consulta real de dentro de
+`runAsync` também, e uma `Future` criada fora dele fica presa nessa
+zona incompatível pelo resto de sua vida (não é algo que se conserte
+só entrando em `runAsync` depois). Não implementei essa extensão por
+risco de reintroduzir o mesmo tipo de travamento já documentado na
+Fase 4.1, e por não ser necessária para validar o comportamento em si
+— que está coberto pela combinação dos dois grupos de teste acima.
+Registrando isto explicitamente para não passar a impressão de que o
+fluxo integrado foi validado quando não foi.
+
+### Resultados finais
+
+348 testes passando: 320 antes da Fase 4.3 (fim da Fase 4.2), +19 na
+implementação inicial desta fase, +9 nesta correção pós-revisão (2 no
+controller, 7 nas telas). `flutter analyze`: nenhum problema.

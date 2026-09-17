@@ -5,9 +5,26 @@ import 'package:sqflite/sqflite.dart';
 import '../data/base_espacial/base_espacial_importer.dart';
 import '../data/base_espacial/base_espacial_loader.dart';
 import '../data/db/app_database.dart';
+import '../data/repositories/catalogo_repository.dart';
 import '../data/repositories/graph_repository.dart';
+import '../data/repositories/place_catalog.dart';
+import '../domain/catalog/place.dart';
 import '../domain/graph/navigable_graph.dart';
 import 'navigation_session_status.dart';
+
+/// Lançada por [NavigationSessionController.selectDestination] quando o
+/// lugar escolhido não tem nó roteável (POI/banheiro catalog-only).
+/// Nenhum nó é fabricado para contornar isso — a Fase 4.2 já preserva essa
+/// distinção em `PlaceCatalog.routableNodeIdOfPoi`.
+class PlaceNotRoutableException implements Exception {
+  final Place place;
+
+  const PlaceNotRoutableException(this.place);
+
+  @override
+  String toString() =>
+      'PlaceNotRoutableException: "${place.id}" não tem nó roteável';
+}
 
 /// Fundação do boot do ExpoGo: garante que a base espacial real esteja
 /// importada e o grafo carregado, sem bloquear `runApp()`.
@@ -83,6 +100,30 @@ class NavigationSessionController extends ChangeNotifier {
   Database? get database => _database;
   Database? _database;
 
+  /// Projeção de apresentação do catálogo (Fase 4.2). `null` só antes de
+  /// [initialize] abrir a conexão pela primeira vez — derivada de
+  /// [database], nunca guardada como segundo estado que pudesse divergir
+  /// dele.
+  PlaceCatalog? get placeCatalog {
+    final database = _database;
+    return database == null ? null : PlaceCatalog(CatalogoRepository(database));
+  }
+
+  Place? _origin;
+
+  /// Ponto de referência escolhido como origem ("onde você está"). Sempre
+  /// [PlaceType.referencePoint] — ver [selectOrigin].
+  Place? get origin => _origin;
+
+  Place? _destination;
+
+  /// Lugar escolhido como destino. Ver [selectDestination].
+  Place? get destination => _destination;
+
+  /// Se origem e destino já foram escolhidos — a Fase 4.3 só habilita
+  /// "Continuar" quando os dois existem.
+  bool get hasOriginAndDestination => _origin != null && _destination != null;
+
   Object? _error;
   Object? get error => _error;
 
@@ -145,4 +186,43 @@ class NavigationSessionController extends ChangeNotifier {
   /// Tenta o boot de novo, a partir do estado de erro (ou de qualquer
   /// outro). Reaproveita a conexão já aberta, se houver.
   Future<void> retry() => initialize();
+
+  /// Define a origem ("onde você está"). Só aceita pontos de referência
+  /// reconhecíveis do catálogo (Fase 4.2) — nunca uma coordenada livre
+  /// nem uma posição inferida por GPS/sensor/pedômetro (CLAUDE.md §9/§13).
+  /// A origem continua sendo sempre uma escolha explícita do usuário.
+  void selectOrigin(Place place) {
+    if (place.type != PlaceType.referencePoint) {
+      throw ArgumentError.value(
+        place,
+        'place',
+        'origem precisa ser um Place do tipo referencePoint',
+      );
+    }
+    _origin = place;
+    notifyListeners();
+  }
+
+  /// Define o destino. Expositor e ponto de referência são sempre
+  /// aceitos — a escolha do melhor ponto de aproximação de um expositor
+  /// continua fora desta fase, é responsabilidade do
+  /// `MulticriteriaRouter` (Fase 4.4). POI e banheiro só são aceitos
+  /// quando têm nó roteável; sem ele, lança [PlaceNotRoutableException]
+  /// em vez de fabricar um nó ou promover o lugar silenciosamente.
+  Future<void> selectDestination(Place place) async {
+    if (place.type == PlaceType.poi || place.type == PlaceType.wc) {
+      final catalog = placeCatalog;
+      if (catalog == null) {
+        throw StateError(
+          'selectDestination chamado antes do boot abrir o banco',
+        );
+      }
+      final nodeId = await catalog.routableNodeIdOfPoi(place.technicalId);
+      if (nodeId == null) {
+        throw PlaceNotRoutableException(place);
+      }
+    }
+    _destination = place;
+    notifyListeners();
+  }
 }

@@ -5,6 +5,7 @@ import 'package:expogo/app/navigation_session_status.dart';
 import 'package:expogo/data/base_espacial/base_espacial_loader.dart';
 import 'package:expogo/data/db/app_database.dart';
 import 'package:expogo/data/repositories/graph_repository.dart';
+import 'package:expogo/domain/catalog/place.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' show Database, Sqflite, databaseFactory;
@@ -379,6 +380,205 @@ void main() {
       final db = second.database!;
       expect(await countRows(db, 'nodes'), 1099);
       expect(await countRows(db, 'edges'), 2127);
+    });
+  });
+
+  group('Seleção de origem e destino (Fase 4.3)', () {
+    Future<NavigationSessionController> readyController() async {
+      final dbPath = await newTempDbPath();
+      final controller = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: _PrebuiltLoader(realLoad),
+      );
+      addTearDown(() => controller.database?.close());
+      await controller.initialize();
+      expect(controller.status, NavigationSessionStatus.ready);
+      return controller;
+    }
+
+    test('placeCatalog é null antes do boot abrir o banco', () {
+      final controller = NavigationSessionController(
+        openDatabase: () async => throw StateError('não deveria abrir'),
+      );
+      expect(controller.placeCatalog, isNull);
+    });
+
+    test('origem só aceita Place do tipo referencePoint', () async {
+      final controller = await readyController();
+      final origem = await controller.placeCatalog!.placeById(
+        'referencia:P|PA0001',
+      );
+      expect(origem, isNotNull);
+
+      controller.selectOrigin(origem!);
+      expect(controller.origin, origem);
+
+      final expositor = await controller.placeCatalog!.placeById(
+        'expositor:EXP001',
+      );
+      expect(
+        () => controller.selectOrigin(expositor!),
+        throwsA(isA<ArgumentError>()),
+      );
+      // A tentativa inválida não substitui a origem já escolhida.
+      expect(controller.origin, origem);
+    });
+
+    test('destino expositor preserva o Place — não escolhe approach '
+        'prematuramente', () async {
+      final controller = await readyController();
+      final expositor = await controller.placeCatalog!.placeById(
+        'expositor:EXP001',
+      );
+      expect(expositor, isNotNull);
+
+      await controller.selectDestination(expositor!);
+
+      expect(controller.destination, expositor);
+      expect(controller.destination!.technicalId, 'EXP001');
+      // Nome amigável exibido, nunca o id técnico.
+      expect(controller.destination!.displayName, isNot('EXP001'));
+    });
+
+    test('POI roteável (WC001) pode ser selecionado como destino', () async {
+      final controller = await readyController();
+      final wc = await controller.placeCatalog!.placeById('wc:WC001');
+      expect(wc, isNotNull);
+
+      await controller.selectDestination(wc!);
+
+      expect(controller.destination, wc);
+    });
+
+    test(
+      'POI catalog-only (WC033) não pode prosseguir como destino roteável',
+      () async {
+        final controller = await readyController();
+        final wc = await controller.placeCatalog!.placeById('wc:WC033');
+        expect(wc, isNotNull);
+
+        // Aguarda efetivamente a conclusão da falha antes de verificar o
+        // destino — `expect(() => ..., throwsA(...))` sozinho não espera
+        // a Future terminar, então a checagem seguinte poderia rodar
+        // enquanto a seleção ainda está pendente.
+        await expectLater(
+          controller.selectDestination(wc!),
+          throwsA(isA<PlaceNotRoutableException>()),
+        );
+
+        // Só agora, com a falha já concluída: a tentativa reprovada não
+        // altera o destino.
+        expect(controller.destination, isNull);
+      },
+    );
+
+    test(
+      'troca de origem e de destino atualiza corretamente o estado',
+      () async {
+        final controller = await readyController();
+        final origemA = await controller.placeCatalog!.placeById(
+          'referencia:P|PA0001',
+        );
+        final origemB = await controller.placeCatalog!.placeById(
+          'referencia:P|PA0003',
+        );
+        final destinoA = await controller.placeCatalog!.placeById(
+          'expositor:EXP001',
+        );
+        final destinoB = await controller.placeCatalog!.placeById('wc:WC001');
+
+        controller.selectOrigin(origemA!);
+        await controller.selectDestination(destinoA!);
+        expect(controller.origin, origemA);
+        expect(controller.destination, destinoA);
+
+        controller.selectOrigin(origemB!);
+        await controller.selectDestination(destinoB!);
+        expect(controller.origin, origemB);
+        expect(controller.destination, destinoB);
+      },
+    );
+
+    test('selecionar origem/destino não altera o status do boot', () async {
+      final controller = await readyController();
+      final origem = await controller.placeCatalog!.placeById(
+        'referencia:P|PA0001',
+      );
+      final destino = await controller.placeCatalog!.placeById(
+        'expositor:EXP001',
+      );
+
+      controller.selectOrigin(origem!);
+      await controller.selectDestination(destino!);
+
+      expect(controller.status, NavigationSessionStatus.ready);
+      expect(controller.graph, isNotNull);
+    });
+
+    test('hasOriginAndDestination só é true quando os dois existem', () async {
+      final controller = await readyController();
+      expect(controller.hasOriginAndDestination, isFalse);
+
+      final origem = await controller.placeCatalog!.placeById(
+        'referencia:P|PA0001',
+      );
+      controller.selectOrigin(origem!);
+      expect(controller.hasOriginAndDestination, isFalse);
+
+      final destino = await controller.placeCatalog!.placeById(
+        'expositor:EXP001',
+      );
+      await controller.selectDestination(destino!);
+      expect(controller.hasOriginAndDestination, isTrue);
+    });
+
+    test('uma seleção de destino que falha (PlaceNotRoutableException) não '
+        'substitui o destino já escolhido', () async {
+      final controller = await readyController();
+      final destinoValido = await controller.placeCatalog!.placeById(
+        'expositor:EXP001',
+      );
+      await controller.selectDestination(destinoValido!);
+      expect(controller.destination, destinoValido);
+
+      // WC033 é catalog-only (confirmado por inspeção direta dos CSVs,
+      // não pela resposta do próprio método testado).
+      final wcCatalogOnly = await controller.placeCatalog!.placeById(
+        'wc:WC033',
+      );
+      // Aguarda efetivamente a conclusão da falha antes de verificar o
+      // destino anterior — ordem que o teste precisa comprovar: destino
+      // definido -> nova tentativa -> operação termina em erro -> destino
+      // anterior continua definido.
+      await expectLater(
+        controller.selectDestination(wcCatalogOnly!),
+        throwsA(isA<PlaceNotRoutableException>()),
+      );
+
+      // Só agora, com a falha já concluída: o destino válido anterior
+      // continua intacto — a tentativa reprovada não o sobrescreve.
+      expect(controller.destination, destinoValido);
+    });
+
+    test('destino não muda quando selectDestination falha antes mesmo de '
+        'resolver roteabilidade (placeCatalog indisponível)', () async {
+      final controller = NavigationSessionController(
+        openDatabase: () async => throw StateError('não deveria abrir'),
+      );
+      const wc = Place(
+        id: 'wc:WC001',
+        type: PlaceType.wc,
+        displayName: 'Banheiro de teste',
+        technicalId: 'WC001',
+      );
+
+      // Aguarda efetivamente a conclusão da falha antes de verificar o
+      // destino.
+      await expectLater(
+        controller.selectDestination(wc),
+        throwsA(isA<StateError>()),
+      );
+      expect(controller.destination, isNull);
     });
   });
 }

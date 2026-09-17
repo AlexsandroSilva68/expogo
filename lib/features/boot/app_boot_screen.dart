@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/navigation_session_controller.dart';
 import '../../app/navigation_session_status.dart';
 import '../../domain/graph/navigable_graph.dart';
+import '../place_selection/origin_selection_screen.dart';
 
 /// Entry point de produção do ExpoGo.
 ///
@@ -66,6 +67,7 @@ class _AppBootScreenState extends State<AppBootScreen> {
           NavigationSessionStatus.loading => const _BootLoadingView(),
           NavigationSessionStatus.ready => _BootReadyView(
             graph: _controller.graph!,
+            controller: _controller,
           ),
           NavigationSessionStatus.error => _BootErrorView(
             message: _controller.errorMessage ?? 'Erro desconhecido.',
@@ -99,8 +101,9 @@ class _BootLoadingView extends StatelessWidget {
 
 class _BootReadyView extends StatelessWidget {
   final NavigableGraph graph;
+  final NavigationSessionController controller;
 
-  const _BootReadyView({required this.graph});
+  const _BootReadyView({required this.graph, required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +124,15 @@ class _BootReadyView extends StatelessWidget {
             const Text('Base espacial carregada'),
             const SizedBox(height: 4),
             Text('$nodeCount pontos · $edgeCount conexões'),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => OriginSelectionScreen(controller: controller),
+                ),
+              ),
+              child: const Text('Iniciar navegação'),
+            ),
           ],
         ),
       ),
