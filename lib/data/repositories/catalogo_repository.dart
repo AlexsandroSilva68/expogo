@@ -82,6 +82,14 @@ class CatalogoRepository {
     return rows.isEmpty ? null : rows.first['id'] as String;
   }
 
+  /// Todas as referências de ponto — as 885 linhas de
+  /// `referencias_ponto.csv`, para uma futura listagem de origens
+  /// reconhecíveis (Fase 4.2).
+  Future<List<ReferenciaPontoRow>> allReferencias() async {
+    final rows = await _db.query('catalogo_referencias', orderBy: 'id_ponto');
+    return rows.map(_referenciaFromRow).toList();
+  }
+
   /// Rótulo humano de um nó de aproximação, para a seleção de origem.
   Future<ReferenciaPontoRow?> referenciaOf(String idNo) async {
     final rows = await _db.query(

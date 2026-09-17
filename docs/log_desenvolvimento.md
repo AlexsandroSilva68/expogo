@@ -3359,3 +3359,91 @@ no arquivo inteiro.
 
 Nenhuma pendência nova desta correção. A Fase 4.2 (catálogo, busca,
 seleção de origem/destino, tela de rota, etc.) continua fora do escopo.
+
+## [Fase 4.2] Catálogo de lugares (PlaceCatalog) — 2026-09-17
+
+### O que foi implementado
+
+Camada de apresentação que projeta o catálogo cadastral já persistido
+(`CatalogoRepository`) em `Place` — lugares compreensíveis para o
+visitante, sem `EXP001`/`P|PA0001`/`WC001` na apresentação. Não
+implementa telas, busca, roteamento ou seleção — só os dados que a Fase
+4.3 vai consumir.
+
+- `lib/domain/catalog/place.dart`: `PlaceType` (`expositor`,
+  `referencePoint`, `poi`, `wc`) e `Place` (`id` namespaced —
+  `"<tipo>:<idTécnico>"`, `type`, `displayName`, `subtitle?`,
+  `technicalId`). Modelo puro, sem I/O, igualdade por `id`.
+- `lib/data/repositories/place_catalog.dart`: `PlaceCatalog`, consumindo
+  só `CatalogoRepository` — `listExpositores()`, `listPois()`,
+  `listOrigins()`, `placeById(id)`, `approachNodeIdsOfExpositor(id)`
+  (delega) e `routableNodeIdOfPoi(id)` (delega). Nenhum SQL próprio.
+- `CatalogoRepository.allReferencias()`: único método novo no
+  repositório existente, mesma forma de `allExpositores()`/`allPois()`
+  — faltava para `listOrigins()`.
+
+### Decisões técnicas e por quê
+
+**Separação entidade cadastral × nó espacial × Place.** `Place` nunca
+guarda `nodeId`: um expositor pode ter vários pontos de aproximação
+(até 7 na base atual), e o `Place` de expositor não escolhe nenhum —
+`approachNodeIdsOfExpositor` continua devolvendo o conjunto inteiro,
+delegado a `CatalogoRepository.approachNodeIdsOf` (derivado do grafo,
+sem segunda relação persistida). A escolha do melhor ponto é do
+`MulticriteriaRouter`, Fase 4.4.
+
+**Banheiro é `PlaceType.wc` derivado de `modelo_wc`, não do tipo do
+nó nem de texto.** `pois.csv` é a fonte canônica; um POI catalog-only
+sem nó no grafo ainda é classificado corretamente como banheiro só
+pelo campo cadastral. `GraphNodeType.poiWc` não é usado para essa
+decisão — um POI sem nó nenhum não teria como consultá-lo.
+
+**POI roteável × catalog-only preservados como estavam.**
+`routableNodeIdOfPoi` continua podendo devolver `null`; `PlaceCatalog`
+não fabrica nó nem promove um POI catalog-only a roteável — só delega.
+
+**Identidade (`Place.id`) namespaced por tipo, não o id cru do CSV.**
+Motivo: nomes exibíveis podem repetir (seis pares de banheiros gêmeos
+compartilham `nomeCurto`) e não servem como chave; o `id` do `Place`
+(`"wc:WC001"`, `"expositor:EXP001"`, `"referencia:P|PA0001"`) também
+deixa o prefixo auto-descritivo, e `placeById` valida que o prefixo
+pedido bate com o tipo real (um `"poi:WC001"` não resolve — o real é
+`"wc:WC001"`).
+
+**Origem = referência de ponto, com subtítulo do expositor.**
+`listOrigins()` projeta `referencias_ponto.csv` (885 linhas nesta
+edição) como `Place.referencePoint`; `subtitle` traz o nome do
+expositor associado (pré-carregado uma vez, não por linha, para evitar
+N+1 consultas).
+
+### Como testar
+
+```
+flutter test test/domain/catalog/place_test.dart
+flutter test test/data/repositories/place_catalog_test.dart
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+
+320 testes passando (304 da Fase 4.1 + 16 novos: 2 em `place_test.dart`
+sobre identidade/igualdade pura do modelo, 14 em
+`place_catalog_test.dart` sobre a base real — expositor com um e com
+vários pontos, delegação sem duplicar persistência, POI roteável e
+catalog-only, banheiro semântico, POI comum, colisão de nome sem
+colisão de identidade, referência sem id técnico exposto, cobertura de
+`listOrigins`/`listPois`, e `placeById` com prefixo errado/inexistente).
+`flutter analyze`: nenhum problema.
+
+### Problemas encontrados e como foram resolvidos
+
+Nenhum problema inesperado nesta fase — só uma lacuna simples
+(`CatalogoRepository` não tinha `allReferencias()`), resolvida com um
+método no mesmo padrão dos já existentes.
+
+### Pendências / próximos passos
+
+`PlaceCatalog` ainda não tem busca textual, ranking nem "mais
+próximo" — deliberadamente fora desta fase. Telas de origem/destino,
+autocomplete e integração com o roteador entram na Fase 4.3/4.4.
