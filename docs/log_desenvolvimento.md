@@ -3572,3 +3572,194 @@ fluxo integrado foi validado quando não foi.
 348 testes passando: 320 antes da Fase 4.3 (fim da Fase 4.2), +19 na
 implementação inicial desta fase, +9 nesta correção pós-revisão (2 no
 controller, 7 nas telas). `flutter analyze`: nenhum problema.
+
+## [Fase 4.4] Integração da rota real e geração de instruções — 2026-09-17
+
+### O que foi implementado
+
+Objetivo: conectar o que as fases anteriores já entregavam separadamente,
+sem reimplementar nada. O fluxo passou a ser:
+
+```
+Início -> Onde você está? -> Para onde você quer ir? -> Rota recomendada
+```
+
+- `lib/app/recommended_route.dart`: `RecommendedRouteResult` (sealed) com
+  `RecommendedRouteFound` (origem/destino como `Place`, `RoutePlanFound`
+  intacto, `RouteInstructions` e os textos redigidos) e
+  `RecommendedRouteUnavailable` com motivo **categórico**
+  (`originNotInGraph`, `destinationNotRoutable`, `noRouteFound`).
+- `lib/app/recommended_route_service.dart`: `RecommendedRouteService`, a
+  única peça nova de orquestração. Resolve quais nós entram na busca,
+  chama `MulticriteriaRouter`, repassa o plano ao
+  `RouteInstructionGenerator` e ao `RouteInstructionRenderer`. Sem estado:
+  grafo e catálogo vêm por parâmetro.
+- `lib/app/route_request_status.dart`: `RouteRequestStatus`
+  (`idle`/`calculating`/`ready`/`unavailable`/`error`), separado do status
+  de boot.
+- `lib/features/route/recommended_route_screen.dart`: tela "Rota
+  recomendada".
+- `NavigationSessionController`: ganhou `routeService` (injetável),
+  `routeStatus`, `route`, `routeUnavailableReason`, `routeError` e
+  `calculateRoute()`.
+- `TripSummaryScreen`: "Continuar" deixou de levar ao placeholder e passou
+  a encaminhar para a tela de rota, que é quem dispara o cálculo real.
+
+### Decisões técnicas e por quê
+
+**Nenhum algoritmo foi movido ou duplicado.** O serviço não calcula
+`Dmin`, não aplica a tolerância de 2%, não conta mudança de via, não
+escolhe ponto de aproximação e não deriva esquerda/direita. Foi uma
+verificação deliberada antes de implementar: o `MulticriteriaRouter` já
+recebia `Set<String> destinationIds` e já fazia `Dmin` e escolha
+**globais** (documentado no próprio `findRoute`), então **não houve
+nenhuma lacuna de API a preencher** — nada precisou ser alterado nas
+Fases 2 e 3.
+
+**Origem**: o `technicalId` de um `Place` de `referencePoint` já **é** o
+id do nó (`referencias_ponto.id_no`, Fase 4.2). A resolução é isso, e
+nada mais — sem pedir id técnico ao usuário, sem GPS/sensor/pedômetro e
+sem colocar `GraphNode` dentro do modelo de apresentação. Origem de outro
+tipo lança `ArgumentError`: é erro de programação, não estado de UI.
+
+**POI/banheiro**: via `routableNodeIdOfPoi`. Catalog-only devolve conjunto
+vazio de candidatos e o resultado é `destinationNotRoutable` — nenhum nó
+fabricado, nenhuma rota falsa. A Fase 4.3 já barra isso na UI; a
+orquestração é defensiva de todo modo.
+
+**Expositor com vários approaches**: `approachNodeIdsOfExpositor` devolve
+**todos**, e todos vão numa única chamada ao roteador. Não existe
+pré-seleção, "primeiro approach", nem uma rota por approach. O ponto
+final é o `plan.destinationNodeId` que o roteador escolheu.
+
+**Multigrafo**: `RoutePlanFound` é repassado como veio, com as arestas
+exatas. O gerador da Fase 3 já trabalha sobre `plan.edges`; em nenhum
+ponto a rota é reconstruída procurando "alguma aresta entre A e B".
+
+**Mesmo ponto**: comportamento já definido pelo roteador (origem contida
+nos destinos devolve plano de custo zero e sem arestas) e pelo gerador
+(sem arestas, sem instruções). A tela diz "Você já está no destino." —
+nenhum deslocamento inventado. Caso **real** na base: `P|PA0001` é um dos
+pontos de aproximação do próprio EXP001.
+
+**Sem metros e sem tempo**: a tela mostra vias e pontos de decisão. O
+`weight` não aparece em lugar nenhum da interface.
+
+**Invalidação da seleção**: trocar origem ou destino zera o estado da
+rota. Sem isso, a tela poderia exibir uma rota calculada para outro
+destino — foi um ajuste pequeno, com teste próprio.
+
+### Como testar
+
+```
+flutter test test/app/recommended_route_service_test.dart
+flutter test test/app/navigation_session_controller_test.dart
+flutter test test/features/route/recommended_route_screen_test.dart
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+
+375 testes passando (348 antes desta fase, +27). `flutter analyze`:
+nenhum problema.
+
+Distribuição dos 27: 13 em `recommended_route_service_test.dart`
+(integração), 8 no grupo novo de `navigation_session_controller_test.dart`
+(estados do cálculo), 6 em `recommended_route_screen_test.dart` (tela).
+O teste do `TripSummaryScreen` que esperava o placeholder da 4.4 foi
+atualizado para verificar o encaminhamento à tela de rota — não foi
+enfraquecido, mudou o comportamento esperado junto com o código.
+
+Cenários que valem registro, todos verificados contra dados reais ou
+contra grafos desenhados para detectar erro:
+
+- **grafo sintético 1** — a rota correta **não** é a mais curta (peso 101
+  com 0 mudanças vence peso 100 com 1 mudança): detecta uma integração que
+  escolhesse "menor distância" ou "primeiro approach".
+- **grafo sintético 2** — approach a 110 com 0 mudanças fica **fora** do
+  limite global (Dmin 100, limite 102): detecta 2% aplicado por approach.
+- **multigrafo sintético** — duas arestas paralelas com vias diferentes;
+  o teste exige que a instrução use a instância exata escolhida
+  (`identical`) e que o texto nomeie "Rua 1", não "Avenida A".
+- **base real** — origem `P|PA0001` resolve para o nó certo; `WC001`
+  chega a `W|WC001`; `WC033` (catalog-only) não gera rota; EXP201 entrega
+  seus **7** approaches ao roteador e o `Dmin` confere com o menor entre
+  as rotas ótimas individuais (conferência independente); rota real até
+  EXP001 produz instruções cujo texto termina em "3UD PLASTIC", sem `|`,
+  sem `EXP001`, sem `PA0`, sem "metro"/"km"; e as arestas que chegam às
+  instruções são as instâncias exatas do plano, na ordem.
+
+### Problemas encontrados e como foram resolvidos
+
+Dois problemas reais, os dois em teste, não em produção:
+
+1. `_StubController` (teste de widget) tentou usar um campo chamado
+   `status`, que colide com o `status` de boot do controller. Renomeado
+   para `statusValue`.
+2. O teste do `TripSummaryScreen` quebrou com `pumpAndSettle timed out`
+   depois de tocar em "Continuar": a tela de rota abre no estado
+   "calculando", e o `CircularProgressIndicator` anima indefinidamente —
+   `pumpAndSettle` nunca assenta. Resolvido com pumps explícitos. Mesmo
+   motivo pelo qual o teste do estado "calculando" usa `pump()`.
+
+Nenhuma divergência de API: tudo que a fase precisava já existia com o
+contrato esperado.
+
+### Pendências / próximos passos
+
+Fase 4.5: "Cheguei aqui", avanço e retrocesso de checkpoint, progresso por
+etapa, detecção de desvio e reroute. Os checkpoints já saem prontos do
+gerador (`RouteInstructions.checkpoints`) e ainda não são consumidos.
+Mapa, câmera/HUD e sensores seguem fora. A identidade visual é da Fase
+4.6 — esta tela é deliberadamente simples.
+
+### Correções após revisão independente da Fase 4.4
+
+A revisão (Codex, somente leitura) reprovou a primeira versão desta fase
+por três problemas concretos, todos corrigidos:
+
+1. **Resultado de rota obsoleto / corrida entre requisições.** Trocar
+   origem ou destino chamava `_resetRouteState()`, que só mexia no estado
+   visual: um cálculo já pendente em `await routeService.plan(...)`
+   continuava vivo e podia publicar resultado (ou erro) sobre uma seleção
+   mais nova — e, como o estado voltava a `idle`, um segundo cálculo podia
+   começar com o primeiro ainda em voo. Corrigido com um contador de
+   geração privado (`_routeRequestGeneration`): cada cálculo captura o seu
+   e só publica se ainda for o corrente, tanto no caminho de sucesso
+   quanto no de erro; `_resetRouteState()` passou a incrementá-lo,
+   invalidando o que estiver pendente. `RouteRequestStatus` continua sendo
+   estado de apresentação — a validade da operação é outra coisa. A
+   proteção contra disparo concorrente foi preservada.
+
+2. **`notifyListeners()` durante o ciclo de build.**
+   `RecommendedRouteScreen.initState` chamava `calculateRoute()` direto, e
+   esse método notifica de forma síncrona antes do primeiro `await` —
+   enquanto a `TripSummaryScreen`, que observa o mesmo controller, ainda
+   está montada na transição. Isso podia produzir "setState() or
+   markNeedsBuild() called during build". Corrigido agendando o disparo em
+   `addPostFrameCallback`, com guarda de `mounted`: inicia automaticamente
+   e uma única vez, não notifica durante build e não dispara nada se a
+   tela sair antes do frame. Nenhum `notifyListeners()` foi removido do
+   controller.
+
+3. **Teste de multigrafo frágil.** A primeira aresta paralela cadastrada
+   era justamente a correta, então uma reconstrução que pegasse "a
+   primeira aresta entre A e B" ainda passaria. A ordem foi invertida: a
+   primeira disponível agora é a **errada** (Avenida A, peso 12, fora do
+   limite) e a correta é a segunda (Rua 1, peso 10). O teste afirma
+   explicitamente via, peso, o texto que depende dessa via, e mantém
+   `identical()` apenas como verificação complementar.
+
+Testes acrescentados (3, todos determinísticos com `Completer`): seleção
+muda antes de A terminar e o resultado de A não é publicado; A termina
+depois de B e não sobrescreve B; erro tardio de requisição obsoleta não
+derruba o resultado corrente. O teste de transição
+`TripSummaryScreen -> RecommendedRouteScreen` passou a usar um stub que
+**reproduz** o `notifyListeners()` síncrono real (em vez de só contar
+chamadas) e verifica, com `tester.takeException()`, que nenhuma exceção de
+build acontece.
+
+Resultado final desta rodada: 378 testes passando; `flutter analyze` sem
+problemas. Nenhuma divergência de API encontrada, e nada das Fases 2 e 3
+precisou mudar.

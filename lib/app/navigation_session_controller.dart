@@ -11,6 +11,9 @@ import '../data/repositories/place_catalog.dart';
 import '../domain/catalog/place.dart';
 import '../domain/graph/navigable_graph.dart';
 import 'navigation_session_status.dart';
+import 'recommended_route.dart';
+import 'recommended_route_service.dart';
+import 'route_request_status.dart';
 
 /// Lançada por [NavigationSessionController.selectDestination] quando o
 /// lugar escolhido não tem nó roteável (POI/banheiro catalog-only).
@@ -71,6 +74,7 @@ class NavigationSessionController extends ChangeNotifier {
   NavigationSessionController({
     Future<Database> Function()? openDatabase,
     this.loader = const BaseEspacialLoader(),
+    this.routeService = const RecommendedRouteService(),
   }) : _openDatabase = openDatabase ?? _defaultOpenDatabase;
 
   /// Como abrir o banco de produção — caminho real do dispositivo via
@@ -87,6 +91,11 @@ class NavigationSessionController extends ChangeNotifier {
   /// Carrega e valida os CSVs da base espacial. Injetável para testes que
   /// precisam de um resultado controlado sem depender do asset bundle real.
   final BaseEspacialLoader loader;
+
+  /// Orquestra catálogo -> roteador -> instruções (Fase 4.4). O algoritmo
+  /// continua no domínio; este controller só pede o resultado e guarda o
+  /// estado da requisição.
+  final RecommendedRouteService routeService;
 
   NavigationSessionStatus _status = NavigationSessionStatus.idle;
   NavigationSessionStatus get status => _status;
@@ -123,6 +132,42 @@ class NavigationSessionController extends ChangeNotifier {
   /// Se origem e destino já foram escolhidos — a Fase 4.3 só habilita
   /// "Continuar" quando os dois existem.
   bool get hasOriginAndDestination => _origin != null && _destination != null;
+
+  RouteRequestStatus _routeStatus = RouteRequestStatus.idle;
+
+  /// Estado do cálculo da rota recomendada (Fase 4.4).
+  RouteRequestStatus get routeStatus => _routeStatus;
+
+  RecommendedRouteFound? _route;
+
+  /// Rota recomendada, quando [routeStatus] é `ready`.
+  RecommendedRouteFound? get route => _route;
+
+  RecommendedRouteUnavailableReason? _routeUnavailableReason;
+
+  /// Motivo **categórico** de não haver rota, quando [routeStatus] é
+  /// `unavailable`. A UI traduz para texto amigável; nunca há mensagem
+  /// interna do domínio aqui.
+  RecommendedRouteUnavailableReason? get routeUnavailableReason =>
+      _routeUnavailableReason;
+
+  Object? _routeError;
+
+  /// Falha inesperada do cálculo, para diagnóstico. **Não** é exibida ao
+  /// usuário: `routeStatus == error` já basta para a UI mostrar a mensagem
+  /// genérica e oferecer nova tentativa.
+  Object? get routeError => _routeError;
+
+  /// Identidade da requisição de rota corrente.
+  ///
+  /// Existe porque [RouteRequestStatus] é estado de **apresentação** e não
+  /// serve para dizer se uma operação assíncrona ainda é válida: um cálculo
+  /// já lançado continua vivo depois de `await`, mesmo que a origem ou o
+  /// destino tenham mudado no meio. Cada cálculo captura o valor atual e só
+  /// publica resultado se ele ainda for o corrente — qualquer mudança de
+  /// seleção ou novo cálculo incrementa o contador e torna os anteriores
+  /// obsoletos.
+  int _routeRequestGeneration = 0;
 
   Object? _error;
   Object? get error => _error;
@@ -200,6 +245,9 @@ class NavigationSessionController extends ChangeNotifier {
       );
     }
     _origin = place;
+    // Trocar a origem invalida uma rota já calculada: exibir a anterior
+    // seria mostrar um caminho que não parte mais de onde o usuário está.
+    _resetRouteState();
     notifyListeners();
   }
 
@@ -223,6 +271,92 @@ class NavigationSessionController extends ChangeNotifier {
       }
     }
     _destination = place;
+    // Mesmo motivo da origem: a rota anterior era para outro destino.
+    _resetRouteState();
     notifyListeners();
+  }
+
+  /// Calcula a rota recomendada entre a origem e o destino já escolhidos.
+  ///
+  /// Orquestração pura: delega a resolução dos nós candidatos, o
+  /// roteamento multicritério e a geração das instruções a
+  /// [routeService] — nenhuma parte do algoritmo vive aqui.
+  ///
+  /// Duas proteções distintas, de propósito:
+  ///
+  /// - **disparo concorrente**: um pedido enquanto outro está em andamento
+  ///   é ignorado;
+  /// - **resultado obsoleto**: cada cálculo carrega sua própria identidade
+  ///   ([_routeRequestGeneration]) e, depois do `await`, só publica se ela
+  ///   ainda for a corrente. Vale igualmente para o caminho de sucesso e o
+  ///   de erro — uma falha tardia de requisição vencida também não
+  ///   sobrescreve nada.
+  ///
+  /// Exige origem, destino e boot concluído — a UI só oferece esta ação
+  /// depois disso, então a ausência é erro de programação, não estado de
+  /// interface.
+  Future<void> calculateRoute() async {
+    if (_routeStatus == RouteRequestStatus.calculating) return;
+
+    final origin = _origin;
+    final destination = _destination;
+    if (origin == null || destination == null) {
+      throw StateError('calculateRoute exige origem e destino já selecionados');
+    }
+
+    final graph = _graph;
+    final catalog = placeCatalog;
+    if (graph == null || catalog == null) {
+      throw StateError('calculateRoute exige o boot da base concluído');
+    }
+
+    final generation = ++_routeRequestGeneration;
+
+    _routeStatus = RouteRequestStatus.calculating;
+    _route = null;
+    _routeUnavailableReason = null;
+    _routeError = null;
+    notifyListeners();
+
+    try {
+      final result = await routeService.plan(
+        graph: graph,
+        catalog: catalog,
+        origin: origin,
+        destination: destination,
+      );
+      // A seleção pode ter mudado — ou outro cálculo pode ter começado —
+      // enquanto este esperava. Publicar aqui seria mostrar uma rota que
+      // já não corresponde ao que o usuário escolheu.
+      if (generation != _routeRequestGeneration) return;
+
+      switch (result) {
+        case RecommendedRouteFound():
+          _route = result;
+          _routeStatus = RouteRequestStatus.ready;
+        case RecommendedRouteUnavailable(:final reason):
+          _routeUnavailableReason = reason;
+          _routeStatus = RouteRequestStatus.unavailable;
+      }
+    } catch (e) {
+      // Mesma checagem no caminho de erro: uma falha tardia de requisição
+      // vencida não pode derrubar o resultado da requisição atual.
+      if (generation != _routeRequestGeneration) return;
+      _routeError = e;
+      _routeStatus = RouteRequestStatus.error;
+    }
+
+    notifyListeners();
+  }
+
+  /// Zera o estado de rota **e** invalida qualquer cálculo pendente: o
+  /// incremento da geração é o que impede um resultado em voo de aterrissar
+  /// sobre a nova seleção.
+  void _resetRouteState() {
+    _routeRequestGeneration++;
+    _routeStatus = RouteRequestStatus.idle;
+    _route = null;
+    _routeUnavailableReason = null;
+    _routeError = null;
   }
 }

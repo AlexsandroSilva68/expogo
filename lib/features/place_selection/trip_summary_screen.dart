@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
+import '../route/recommended_route_screen.dart';
 
-/// Confirmação simples de origem e destino — limite da Fase 4.3.
+/// Confirmação de origem e destino antes de calcular a rota.
 ///
-/// "Continuar" **não calcula rota nenhuma**: só encaminha para um
-/// placeholder claramente marcado como pertencente à Fase 4.4
-/// (`MulticriteriaRouter`, `RoutePlan`, instruções e checkpoints entram
-/// lá, não aqui).
+/// "Continuar" encaminha para `RecommendedRouteScreen`, que dispara o
+/// cálculo real (Fase 4.4). A confirmação em si continua não calculando
+/// nada — e o avanço interativo por checkpoint segue fora do escopo
+/// (Fase 4.5).
 class TripSummaryScreen extends StatelessWidget {
   final NavigationSessionController controller;
 
@@ -43,7 +44,9 @@ class TripSummaryScreen extends StatelessWidget {
                   onPressed: controller.hasOriginAndDestination
                       ? () => Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => const _RoutePlaceholderScreen(),
+                            builder: (_) => RecommendedRouteScreen(
+                              controller: controller,
+                            ),
                           ),
                         )
                       : null,
@@ -54,28 +57,6 @@ class TripSummaryScreen extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-/// Placeholder explícito da Fase 4.4 — cálculo de rota real entra lá, não
-/// aqui.
-class _RoutePlaceholderScreen extends StatelessWidget {
-  const _RoutePlaceholderScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Rota')),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'O cálculo da rota chega na próxima fase.',
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
     );
   }
 }

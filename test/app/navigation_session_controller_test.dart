@@ -1,11 +1,22 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/app/navigation_session_status.dart';
+import 'package:expogo/app/recommended_route.dart';
+import 'package:expogo/app/recommended_route_service.dart';
+import 'package:expogo/app/route_request_status.dart';
 import 'package:expogo/data/base_espacial/base_espacial_loader.dart';
 import 'package:expogo/data/db/app_database.dart';
 import 'package:expogo/data/repositories/graph_repository.dart';
+import 'package:expogo/data/repositories/place_catalog.dart';
 import 'package:expogo/domain/catalog/place.dart';
+import 'package:expogo/domain/graph/graph_edge.dart';
+import 'package:expogo/domain/graph/graph_edge_type.dart';
+import 'package:expogo/domain/graph/graph_node.dart';
+import 'package:expogo/domain/graph/navigable_graph.dart';
+import 'package:expogo/domain/instructions/route_instruction_generator.dart';
+import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' show Database, Sqflite, databaseFactory;
@@ -581,6 +592,365 @@ void main() {
       expect(controller.destination, isNull);
     });
   });
+
+  group('Cálculo da rota recomendada (Fase 4.4)', () {
+    Future<NavigationSessionController> readyController({
+      RecommendedRouteService? routeService,
+    }) async {
+      final dbPath = await newTempDbPath();
+      final controller = NavigationSessionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: _PrebuiltLoader(realLoad),
+        routeService: routeService ?? const RecommendedRouteService(),
+      );
+      addTearDown(() => controller.database?.close());
+      await controller.initialize();
+      expect(controller.status, NavigationSessionStatus.ready);
+      return controller;
+    }
+
+    /// Seleciona origem e destino reais e devolve o controller pronto para
+    /// calcular.
+    Future<NavigationSessionController> withSelection(
+      NavigationSessionController controller, {
+      String originId = 'referencia:P|PA0003',
+      String destinationId = 'expositor:EXP001',
+    }) async {
+      final catalog = controller.placeCatalog!;
+      controller.selectOrigin((await catalog.placeById(originId))!);
+      await controller.selectDestination(
+        (await catalog.placeById(destinationId))!,
+      );
+      return controller;
+    }
+
+    test('estado inicial: idle, sem rota', () async {
+      final controller = await readyController();
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      expect(controller.route, isNull);
+      expect(controller.routeUnavailableReason, isNull);
+    });
+
+    test(
+      'calculateRoute() sobre a base real entrega rota com instruções',
+      () async {
+        final controller = await withSelection(await readyController());
+
+        await controller.calculateRoute();
+
+        expect(controller.routeStatus, RouteRequestStatus.ready);
+        final route = controller.route!;
+        // Nome amigável do destino, nunca o id cadastral.
+        expect(route.destination.displayName, '3UD PLASTIC');
+        expect(route.instructionTexts, isNotEmpty);
+        // O ponto de aproximação escolhido veio do roteador.
+        final approaches = await controller.placeCatalog!
+            .approachNodeIdsOfExpositor('EXP001');
+        expect(approaches, contains(route.plan.destinationNodeId));
+      },
+    );
+
+    test(
+      'calculateRoute() sem origem e destino é erro de programação',
+      () async {
+        final controller = await readyController();
+        await expectLater(
+          controller.calculateRoute(),
+          throwsA(isA<StateError>()),
+        );
+        expect(controller.routeStatus, RouteRequestStatus.idle);
+      },
+    );
+
+    test('destino sem nó roteável: unavailable, sem rota inventada', () async {
+      final stub = _StubRouteService(
+        (_, _) async => const RecommendedRouteUnavailable(
+          RecommendedRouteUnavailableReason.destinationNotRoutable,
+        ),
+      );
+      final controller = await withSelection(
+        await readyController(routeService: stub),
+      );
+
+      await controller.calculateRoute();
+
+      expect(controller.routeStatus, RouteRequestStatus.unavailable);
+      expect(
+        controller.routeUnavailableReason,
+        RecommendedRouteUnavailableReason.destinationNotRoutable,
+      );
+      expect(controller.route, isNull);
+    });
+
+    test('falha inesperada do cálculo cai em error, nunca em ready', () async {
+      final stub = _StubRouteService(
+        (_, _) async => throw StateError('falha simulada de roteamento'),
+      );
+      final controller = await withSelection(
+        await readyController(routeService: stub),
+      );
+
+      await controller.calculateRoute();
+
+      expect(controller.routeStatus, RouteRequestStatus.error);
+      expect(controller.route, isNull);
+      expect(controller.routeError, isA<StateError>());
+    });
+
+    test('cálculo concorrente: um segundo pedido durante o primeiro é '
+        'ignorado', () async {
+      final completer = Completer<RecommendedRouteResult>();
+      final stub = _StubRouteService((_, _) => completer.future);
+      final controller = await withSelection(
+        await readyController(routeService: stub),
+      );
+
+      final primeiro = controller.calculateRoute();
+      // `calculateRoute` chega a `calculating` de forma síncrona, antes
+      // do primeiro await interno.
+      expect(controller.routeStatus, RouteRequestStatus.calculating);
+      expect(stub.calls, 1);
+
+      await controller.calculateRoute();
+      expect(
+        stub.calls,
+        1,
+        reason: 'o segundo pedido não deveria iniciar outro cálculo',
+      );
+
+      completer.complete(
+        const RecommendedRouteUnavailable(
+          RecommendedRouteUnavailableReason.noRouteFound,
+        ),
+      );
+      await primeiro;
+
+      expect(controller.routeStatus, RouteRequestStatus.unavailable);
+      expect(stub.calls, 1);
+    });
+
+    test('requisição obsoleta: a seleção muda antes do fim e o resultado '
+        'antigo NÃO é publicado', () async {
+      final completer = Completer<RecommendedRouteResult>();
+      final stub = _StubRouteService((_, _) => completer.future);
+      final controller = await withSelection(
+        await readyController(routeService: stub),
+      );
+      final catalog = controller.placeCatalog!;
+      final rotaAntiga = _fakeRoute(
+        origin: (await catalog.placeById('referencia:P|PA0003'))!,
+        destination: (await catalog.placeById('expositor:EXP001'))!,
+      );
+
+      final calculoA = controller.calculateRoute();
+      expect(controller.routeStatus, RouteRequestStatus.calculating);
+
+      // A seleção muda no meio do caminho.
+      final outro = await catalog.placeById('expositor:EXP002');
+      await controller.selectDestination(outro!);
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+
+      // Só agora o cálculo antigo termina.
+      completer.complete(rotaAntiga);
+      await calculoA;
+
+      expect(
+        controller.routeStatus,
+        RouteRequestStatus.idle,
+        reason: 'o resultado obsoleto não pode reabrir o estado ready',
+      );
+      expect(controller.route, isNull);
+    });
+
+    test(
+      'requisição obsoleta: A termina DEPOIS de B e não sobrescreve B',
+      () async {
+        final completerA = Completer<RecommendedRouteResult>();
+        final completerB = Completer<RecommendedRouteResult>();
+        final gates = <Completer<RecommendedRouteResult>>[
+          completerA,
+          completerB,
+        ];
+        var chamada = 0;
+        final stub = _StubRouteService((_, _) => gates[chamada++].future);
+
+        final controller = await withSelection(
+          await readyController(routeService: stub),
+        );
+        final catalog = controller.placeCatalog!;
+        final origem = (await catalog.placeById('referencia:P|PA0003'))!;
+        final destinoA = (await catalog.placeById('expositor:EXP001'))!;
+        final destinoB = (await catalog.placeById('expositor:EXP002'))!;
+
+        // A começa.
+        final calculoA = controller.calculateRoute();
+        expect(chamada, 1);
+
+        // Seleção muda e B começa.
+        await controller.selectDestination(destinoB);
+        final calculoB = controller.calculateRoute();
+        expect(chamada, 2);
+
+        // B termina primeiro e publica.
+        completerB.complete(_fakeRoute(origin: origem, destination: destinoB));
+        await calculoB;
+        expect(controller.routeStatus, RouteRequestStatus.ready);
+        expect(controller.route!.destination, destinoB);
+
+        // A termina depois — obsoleta.
+        completerA.complete(_fakeRoute(origin: origem, destination: destinoA));
+        await calculoA;
+
+        expect(controller.routeStatus, RouteRequestStatus.ready);
+        expect(
+          controller.route!.destination,
+          destinoB,
+          reason: 'A terminou por último, mas B é a requisição corrente',
+        );
+      },
+    );
+
+    test(
+      'erro tardio de requisição obsoleta não substitui o resultado atual',
+      () async {
+        final completerA = Completer<RecommendedRouteResult>();
+        final completerB = Completer<RecommendedRouteResult>();
+        final gates = <Completer<RecommendedRouteResult>>[
+          completerA,
+          completerB,
+        ];
+        var chamada = 0;
+        final stub = _StubRouteService((_, _) => gates[chamada++].future);
+
+        final controller = await withSelection(
+          await readyController(routeService: stub),
+        );
+        final catalog = controller.placeCatalog!;
+        final origem = (await catalog.placeById('referencia:P|PA0003'))!;
+        final destinoB = (await catalog.placeById('expositor:EXP002'))!;
+
+        final calculoA = controller.calculateRoute();
+        await controller.selectDestination(destinoB);
+        final calculoB = controller.calculateRoute();
+
+        completerB.complete(_fakeRoute(origin: origem, destination: destinoB));
+        await calculoB;
+        expect(controller.routeStatus, RouteRequestStatus.ready);
+
+        // A falha depois que B já publicou.
+        completerA.completeError(StateError('falha tardia de A'));
+        await calculoA;
+
+        expect(
+          controller.routeStatus,
+          RouteRequestStatus.ready,
+          reason: 'um erro obsoleto não pode derrubar a rota corrente',
+        );
+        expect(controller.route!.destination, destinoB);
+        expect(controller.routeError, isNull);
+      },
+    );
+
+    test('trocar o destino invalida a rota já calculada', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+
+      final outro = await controller.placeCatalog!.placeById(
+        'expositor:EXP002',
+      );
+      await controller.selectDestination(outro!);
+
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      expect(
+        controller.route,
+        isNull,
+        reason: 'exibir a rota anterior seria mostrar outro destino',
+      );
+    });
+
+    test('trocar a origem invalida a rota já calculada', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+
+      final outra = await controller.placeCatalog!.placeById(
+        'referencia:P|PA0001',
+      );
+      controller.selectOrigin(outra!);
+
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      expect(controller.route, isNull);
+    });
+  });
+}
+
+/// Resultado de rota sintético, só para identificar *qual* requisição
+/// publicou estado. O conteúdo do plano não importa aqui — o roteamento
+/// real é coberto em `test/app/recommended_route_service_test.dart`.
+RecommendedRouteFound _fakeRoute({
+  required Place origin,
+  required Place destination,
+}) {
+  const origem = GraphNode(
+    id: 'O',
+    name: 'O',
+    x: 0,
+    y: 0,
+    type: GraphNodeType.crossing,
+  );
+  const destino = GraphNode(
+    id: 'D',
+    name: 'D',
+    x: 10,
+    y: 0,
+    type: GraphNodeType.exhibitorAccess,
+  );
+  const aresta = GraphEdge(
+    nodeAId: 'O',
+    nodeBId: 'D',
+    weight: 10,
+    type: GraphEdgeType.corridor,
+    via: 'Rua 1',
+    direction: GraphEdgeDirection.bidirectional,
+  );
+
+  return RecommendedRouteFound(
+    origin: origin,
+    destination: destination,
+    plan: const RoutePlanFound(
+      path: [origem, destino],
+      edges: [aresta],
+      totalWeight: 10,
+      viaChanges: 0,
+      destinationNodeId: 'D',
+      dminWeight: 10,
+      weightLimit: 10.2,
+    ),
+    instructions: const RouteInstructions(instructions: [], checkpoints: []),
+    instructionTexts: const ['Siga pela Rua 1 até o destino.'],
+  );
+}
+
+/// Substitui a orquestração de rota por um resultado controlado — para
+/// exercitar os estados do controller sem depender do roteamento real.
+class _StubRouteService extends RecommendedRouteService {
+  final Future<RecommendedRouteResult> Function(Place origin, Place destination)
+  handler;
+  int calls = 0;
+
+  _StubRouteService(this.handler);
+
+  @override
+  Future<RecommendedRouteResult> plan({
+    required NavigableGraph graph,
+    required PlaceCatalog catalog,
+    required Place origin,
+    required Place destination,
+  }) {
+    calls++;
+    return handler(origin, destination);
+  }
 }
 
 /// Devolve um `BaseEspacialLoadResult` já pronto, sem reler nem reparsear

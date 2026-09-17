@@ -1,5 +1,14 @@
+import 'dart:async';
+
 import 'package:expogo/app/navigation_session_controller.dart';
+import 'package:expogo/app/recommended_route.dart';
+import 'package:expogo/app/route_request_status.dart';
 import 'package:expogo/domain/catalog/place.dart';
+import 'package:expogo/domain/graph/graph_edge.dart';
+import 'package:expogo/domain/graph/graph_edge_type.dart';
+import 'package:expogo/domain/graph/graph_node.dart';
+import 'package:expogo/domain/instructions/route_instruction_generator.dart';
+import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:expogo/features/place_selection/trip_summary_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,9 +64,14 @@ void main() {
     expect(button.onPressed, isNull);
   });
 
-  testWidgets('"Continuar" habilita só quando origem e destino existem, e não '
-      'calcula rota — só encaminha ao placeholder da Fase 4.4', (tester) async {
-    final controller = NavigationSessionController();
+  testWidgets('"Continuar" habilita com origem e destino e encaminha para a '
+      'rota recomendada, que é quem dispara o cálculo', (tester) async {
+    // Controller de teste que **preserva a interação relevante**: como o
+    // real, `calculateRoute` muda o estado e chama `notifyListeners()` de
+    // forma síncrona, antes de qualquer `await`. É isso que reproduz o
+    // risco de "markNeedsBuild during build" na transição, já que a
+    // TripSummaryScreen continua montada observando o mesmo controller.
+    final controller = _NotifyingRouteController();
     controller.selectOrigin(origem);
     await controller.selectDestination(destino);
 
@@ -72,11 +86,116 @@ void main() {
     expect(button.onPressed, isNotNull);
 
     await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
+    // Pumps explícitos em vez de `pumpAndSettle`: a tela de rota abre no
+    // estado "calculando", cujo `CircularProgressIndicator` anima
+    // indefinidamente e nunca deixaria a árvore assentar.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
 
+    // A navegação ocorreu...
+    expect(find.text('Rota recomendada'), findsOneWidget);
+    // ...o cálculo foi disparado uma única vez...
     expect(
-      find.text('O cálculo da rota chega na próxima fase.'),
-      findsOneWidget,
+      controller.calculateCalls,
+      1,
+      reason: 'entrar na tela de rota é o que inicia o cálculo real',
     );
+    // ...e a notificação síncrona do controller não quebrou o build.
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'notifyListeners() síncrono não pode acontecer durante build',
+    );
+    expect(find.textContaining('Calculando'), findsOneWidget);
+
+    // Estado coerente ao final: o cálculo conclui e a rota aparece.
+    controller.concluir();
+    await tester.pump();
+
+    expect(find.text('Siga pela Rua 1 até 3UD PLASTIC.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+}
+
+/// Reproduz o contrato assíncrono real de `calculateRoute`: estado +
+/// `notifyListeners()` síncronos antes do primeiro `await`, conclusão
+/// controlada por `Completer` — sem SQLite e sem roteamento.
+class _NotifyingRouteController extends NavigationSessionController {
+  int calculateCalls = 0;
+  RouteRequestStatus _status = RouteRequestStatus.idle;
+  RecommendedRouteFound? _result;
+  final Completer<void> _gate = Completer<void>();
+
+  @override
+  RouteRequestStatus get routeStatus => _status;
+
+  @override
+  RecommendedRouteFound? get route => _result;
+
+  @override
+  Future<void> calculateRoute() async {
+    calculateCalls++;
+    _status = RouteRequestStatus.calculating;
+    notifyListeners();
+
+    await _gate.future;
+
+    _status = RouteRequestStatus.ready;
+    _result = _fakeRoute();
+    notifyListeners();
+  }
+
+  /// Libera a conclusão do cálculo, de forma determinística.
+  void concluir() => _gate.complete();
+
+  static RecommendedRouteFound _fakeRoute() {
+    const noOrigem = GraphNode(
+      id: 'O',
+      name: 'O',
+      x: 0,
+      y: 0,
+      type: GraphNodeType.crossing,
+    );
+    const noDestino = GraphNode(
+      id: 'D',
+      name: 'D',
+      x: 10,
+      y: 0,
+      type: GraphNodeType.exhibitorAccess,
+    );
+    const aresta = GraphEdge(
+      nodeAId: 'O',
+      nodeBId: 'D',
+      weight: 10,
+      type: GraphEdgeType.corridor,
+      via: 'Rua 1',
+      direction: GraphEdgeDirection.bidirectional,
+    );
+
+    return const RecommendedRouteFound(
+      origin: Place(
+        id: 'referencia:P|PA0001',
+        type: PlaceType.referencePoint,
+        displayName: 'Rua 11 — ao lado de ZEEK',
+        technicalId: 'P|PA0001',
+      ),
+      destination: Place(
+        id: 'expositor:EXP001',
+        type: PlaceType.expositor,
+        displayName: '3UD PLASTIC',
+        technicalId: 'EXP001',
+      ),
+      plan: RoutePlanFound(
+        path: [noOrigem, noDestino],
+        edges: [aresta],
+        totalWeight: 10,
+        viaChanges: 0,
+        destinationNodeId: 'D',
+        dminWeight: 10,
+        weightLimit: 10.2,
+      ),
+      instructions: RouteInstructions(instructions: [], checkpoints: []),
+      instructionTexts: ['Siga pela Rua 1 até 3UD PLASTIC.'],
+    );
+  }
 }
