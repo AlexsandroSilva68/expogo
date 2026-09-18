@@ -10,6 +10,8 @@ import '../data/repositories/graph_repository.dart';
 import '../data/repositories/place_catalog.dart';
 import '../domain/catalog/place.dart';
 import '../domain/graph/navigable_graph.dart';
+import '../domain/instructions/route_checkpoint.dart';
+import 'checkpoint_session.dart';
 import 'navigation_session_status.dart';
 import 'recommended_route.dart';
 import 'recommended_route_service.dart';
@@ -157,6 +159,15 @@ class NavigationSessionController extends ChangeNotifier {
   /// usuário: `routeStatus == error` já basta para a UI mostrar a mensagem
   /// genérica e oferecer nova tentativa.
   Object? get routeError => _routeError;
+
+  CheckpointSession? _checkpointSession;
+
+  /// Progresso da navegação por checkpoints (Fase 4.5), quando iniciada.
+  ///
+  /// `null` enquanto o usuário não começou a seguir a rota — e de novo
+  /// `null` sempre que a rota é invalidada: uma sessão pertence a **uma**
+  /// rota, nunca sobrevive à troca de origem, destino ou recálculo.
+  CheckpointSession? get checkpointSession => _checkpointSession;
 
   /// Identidade da requisição de rota corrente.
   ///
@@ -316,6 +327,9 @@ class NavigationSessionController extends ChangeNotifier {
     _route = null;
     _routeUnavailableReason = null;
     _routeError = null;
+    // Um recálculo (inclusive por retry) sempre produz uma rota nova: o
+    // progresso da anterior não pode sobreviver a ela.
+    _checkpointSession = null;
     notifyListeners();
 
     try {
@@ -349,14 +363,69 @@ class NavigationSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Inicia — ou retoma — a navegação por checkpoints da rota atual.
+  ///
+  /// Exige uma rota pronta; sem ela não há o que navegar. Se já existe uma
+  /// sessão para esta rota, ela é **mantida**, para que sair e voltar à
+  /// tela de navegação não jogue o progresso fora. Uma sessão nova começa
+  /// sempre na origem, com nada confirmado.
+  void startNavigation() {
+    // Lê pelos getters (mesmo valor dos campos em produção) para que um
+    // controller de teste possa fornecer uma rota pronta sem banco e ainda
+    // assim exercitar esta lógica de verdade.
+    final current = route;
+    if (current == null || routeStatus != RouteRequestStatus.ready) return;
+    if (_checkpointSession != null) return;
+
+    _checkpointSession = CheckpointSession.start(current);
+    notifyListeners();
+  }
+
+  /// Confirma que o usuário alcançou [checkpoint] — o "Cheguei aqui".
+  ///
+  /// Avança exatamente uma etapa, e só se [checkpoint] for **a instância**
+  /// do checkpoint pendente da sessão corrente (ver
+  /// `CheckpointSession.confirm`). Um checkpoint de uma rota anterior não
+  /// autoriza nada, mesmo tendo o mesmo índice; e um segundo toque
+  /// repetido, que carrega o checkpoint já confirmado, é ignorado sem
+  /// debounce por tempo. Nunca pula checkpoint e nunca avança além da
+  /// chegada.
+  void confirmCheckpoint(RouteCheckpoint checkpoint) {
+    final session = _checkpointSession;
+    if (session == null) return;
+
+    final advanced = session.confirm(checkpoint);
+    if (advanced == null) return;
+
+    _checkpointSession = advanced;
+    notifyListeners();
+  }
+
+  /// Volta uma etapa da navegação. Não passa da origem; voltando da
+  /// chegada, a sessão deixa de estar em estado de chegada.
+  void goBackOneCheckpoint() {
+    final session = _checkpointSession;
+    if (session == null) return;
+
+    final previous = session.goBack();
+    if (previous == null) return;
+
+    _checkpointSession = previous;
+    notifyListeners();
+  }
+
   /// Zera o estado de rota **e** invalida qualquer cálculo pendente: o
   /// incremento da geração é o que impede um resultado em voo de aterrissar
   /// sobre a nova seleção.
+  ///
+  /// Também descarta a sessão de checkpoints: progresso da rota anterior
+  /// nunca pode aparecer sobre uma rota nova (Fase 4.5).
   void _resetRouteState() {
     _routeRequestGeneration++;
     _routeStatus = RouteRequestStatus.idle;
     _route = null;
     _routeUnavailableReason = null;
     _routeError = null;
+    _checkpointSession = null;
   }
 }

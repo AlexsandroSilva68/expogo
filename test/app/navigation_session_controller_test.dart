@@ -15,6 +15,7 @@ import 'package:expogo/domain/graph/graph_edge.dart';
 import 'package:expogo/domain/graph/graph_edge_type.dart';
 import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/graph/navigable_graph.dart';
+import 'package:expogo/domain/instructions/route_checkpoint.dart';
 import 'package:expogo/domain/instructions/route_instruction_generator.dart';
 import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -868,6 +869,217 @@ void main() {
         reason: 'exibir a rota anterior seria mostrar outro destino',
       );
     });
+
+    test('navegação por checkpoints (Fase 4.5): inicia na origem, avança uma '
+        'etapa por confirmação e chega ao fim', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      expect(controller.checkpointSession, isNull, reason: 'antes de iniciar');
+
+      controller.startNavigation();
+      var session = controller.checkpointSession!;
+      expect(session.confirmedSteps, 0);
+      expect(session.logicalPosition.kind, RouteCheckpointKind.origin);
+      expect(session.logicalPosition.node.id, 'P|PA0003');
+      expect(session.totalSteps, controller.route!.instructionTexts.length);
+
+      // Avança uma etapa por confirmação, sempre pelo checkpoint pendente.
+      final pendente = session.pendingCheckpoint!;
+      controller.confirmCheckpoint(pendente);
+      session = controller.checkpointSession!;
+      expect(session.confirmedSteps, 1);
+      expect(session.logicalPosition.index, pendente.index);
+
+      // Repetir a confirmação do mesmo checkpoint não avança de novo.
+      controller.confirmCheckpoint(pendente);
+      expect(controller.checkpointSession!.confirmedSteps, 1);
+
+      // Até a chegada.
+      while (!controller.checkpointSession!.hasArrived) {
+        controller.confirmCheckpoint(
+          controller.checkpointSession!.pendingCheckpoint!,
+        );
+      }
+      final finalSession = controller.checkpointSession!;
+      expect(finalSession.hasArrived, isTrue);
+      expect(finalSession.logicalPosition.kind, RouteCheckpointKind.arrival);
+      expect(
+        finalSession.logicalPosition.node.id,
+        controller.route!.plan.destinationNodeId,
+      );
+
+      // Não passa da chegada.
+      controller.confirmCheckpoint(finalSession.checkpoints.last);
+      expect(
+        controller.checkpointSession!.confirmedSteps,
+        finalSession.confirmedSteps,
+      );
+    });
+
+    test('sem rota pronta não há navegação para iniciar nem avançar', () async {
+      final controller = await withSelection(await readyController());
+
+      controller.startNavigation();
+      expect(controller.checkpointSession, isNull);
+
+      // Confirmar sem sessão é inofensivo.
+      controller.confirmCheckpoint(
+        const RouteCheckpoint(
+          index: 1,
+          kind: RouteCheckpointKind.arrival,
+          node: GraphNode(
+            id: 'X',
+            name: 'X',
+            x: 0,
+            y: 0,
+            type: GraphNodeType.crossing,
+          ),
+          nextVia: null,
+          instructionIndex: null,
+        ),
+      );
+      expect(controller.checkpointSession, isNull);
+    });
+
+    test('trocar o destino descarta o progresso da navegação', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+      controller.confirmCheckpoint(
+        controller.checkpointSession!.pendingCheckpoint!,
+      );
+      expect(controller.checkpointSession!.confirmedSteps, 1);
+
+      final outro = await controller.placeCatalog!.placeById(
+        'expositor:EXP002',
+      );
+      await controller.selectDestination(outro!);
+
+      expect(
+        controller.checkpointSession,
+        isNull,
+        reason: 'progresso de uma rota não sobrevive à troca de destino',
+      );
+    });
+
+    test('trocar a origem descarta o progresso da navegação', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+      controller.confirmCheckpoint(
+        controller.checkpointSession!.pendingCheckpoint!,
+      );
+
+      final outra = await controller.placeCatalog!.placeById(
+        'referencia:P|PA0001',
+      );
+      controller.selectOrigin(outra!);
+
+      expect(controller.checkpointSession, isNull);
+    });
+
+    test('rota nova começa com sessão limpa e não reaproveita etapa da '
+        'anterior', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+      controller.confirmCheckpoint(
+        controller.checkpointSession!.pendingCheckpoint!,
+      );
+      expect(controller.checkpointSession!.confirmedSteps, 1);
+      final destinoAntigo = controller.destination!;
+
+      // Nova seleção + novo cálculo.
+      final outro = await controller.placeCatalog!.placeById(
+        'expositor:EXP002',
+      );
+      await controller.selectDestination(outro!);
+      await controller.calculateRoute();
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+      expect(controller.checkpointSession, isNull);
+
+      controller.startNavigation();
+      final nova = controller.checkpointSession!;
+      expect(nova.confirmedSteps, 0, reason: 'sessão limpa');
+      expect(nova.route.destination, outro);
+      expect(nova.route.destination, isNot(destinoAntigo));
+    });
+
+    test('checkpoint guardado da rota A não avança a sessão da rota B — '
+        'índice igual não autoriza', () async {
+      final controller = await withSelection(await readyController());
+
+      // Rota A e sua sessão.
+      await controller.calculateRoute();
+      controller.startNavigation();
+      final checkpointDaRotaA =
+          controller.checkpointSession!.pendingCheckpoint!;
+
+      // Troca de destino + rota B, com sessão nova.
+      //
+      // EXP003, e não EXP002: `P|PA0003` é um dos pontos de aproximação do
+      // próprio EXP002, então aquela rota teria custo zero (já chegada) e
+      // nenhum checkpoint pendente para o cenário exercitar.
+      final outro = await controller.placeCatalog!.placeById(
+        'expositor:EXP003',
+      );
+      await controller.selectDestination(outro!);
+      await controller.calculateRoute();
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+      controller.startNavigation();
+
+      final sessaoB = controller.checkpointSession!;
+      expect(
+        sessaoB.totalSteps,
+        greaterThan(0),
+        reason: 'a rota B precisa ter etapa a confirmar',
+      );
+      final pendenteB = sessaoB.pendingCheckpoint!;
+
+      // A colisão de índice é real: os dois checkpoints pendentes são o
+      // de índice 1 das respectivas rotas.
+      expect(checkpointDaRotaA.index, pendenteB.index);
+      expect(identical(checkpointDaRotaA, pendenteB), isFalse);
+
+      controller.confirmCheckpoint(checkpointDaRotaA);
+
+      // Nada da rota A é aplicado à sessão B.
+      final depois = controller.checkpointSession!;
+      expect(depois.confirmedSteps, 0);
+      expect(depois.logicalPosition.kind, RouteCheckpointKind.origin);
+      expect(
+        depois.logicalPosition.node.id,
+        sessaoB.logicalPosition.node.id,
+        reason: 'a posição lógica continua na origem da rota B',
+      );
+      expect(identical(depois.pendingCheckpoint, pendenteB), isTrue);
+      expect(depois.hasArrived, isFalse);
+      expect(depois.route.destination, outro);
+
+      // E a sessão B continua avançando normalmente com o SEU pendente.
+      controller.confirmCheckpoint(pendenteB);
+      expect(controller.checkpointSession!.confirmedSteps, 1);
+    });
+
+    test(
+      'recalcular a mesma seleção (retry) também zera o progresso',
+      () async {
+        final controller = await withSelection(await readyController());
+        await controller.calculateRoute();
+        controller.startNavigation();
+        controller.confirmCheckpoint(
+          controller.checkpointSession!.pendingCheckpoint!,
+        );
+        expect(controller.checkpointSession!.confirmedSteps, 1);
+
+        await controller.calculateRoute();
+
+        expect(controller.routeStatus, RouteRequestStatus.ready);
+        expect(controller.checkpointSession, isNull);
+        controller.startNavigation();
+        expect(controller.checkpointSession!.confirmedSteps, 0);
+      },
+    );
 
     test('trocar a origem invalida a rota já calculada', () async {
       final controller = await withSelection(await readyController());

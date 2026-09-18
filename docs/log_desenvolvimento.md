@@ -3763,3 +3763,222 @@ build acontece.
 Resultado final desta rodada: 378 testes passando; `flutter analyze` sem
 problemas. Nenhuma divergência de API encontrada, e nada das Fases 2 e 3
 precisou mudar.
+
+## [Fase 4.5] Navegação por checkpoints confirmados — 2026-09-18
+
+### O que foi implementado
+
+Objetivo: transformar a rota já calculada na Fase 4.4 em uma sessão de
+navegação por etapas, em que **o usuário confirma cada checkpoint**.
+
+- `lib/app/checkpoint_session.dart`: `CheckpointSession`, valor imutável
+  com a rota e quantos checkpoints já foram confirmados. Expõe
+  `totalSteps`, `currentStepNumber`, `currentInstruction(Text)`,
+  `logicalPosition`, `pendingCheckpoint`, `hasArrived`, e as transições
+  `confirm(checkpoint)` / `goBack()` (ambas devolvendo nova instância ou
+  `null` quando não se aplicam).
+- `NavigationSessionController`: `checkpointSession`, `startNavigation()`,
+  `confirmCheckpoint(checkpoint)` e `goBackOneCheckpoint()`.
+- `lib/features/route/checkpoint_navigation_screen.dart`: tela "Seguindo a
+  rota" com "Etapa X de Y", a instrução atual em destaque, o botão
+  "Cheguei aqui", estado de chegada e "Voltar uma etapa".
+- `RecommendedRouteScreen`: botão "Iniciar navegação" sobre a rota **já
+  calculada** — nada é recalculado ao começar a seguir.
+
+### Relação real entre instruções e checkpoints (verificada, não suposta)
+
+O `RouteInstructionGenerator` produz, para uma rota com N trechos de via,
+**N instruções e N+1 checkpoints**:
+
+```
+instruções   :  i0        i1        i2
+checkpoints  :  c0 ------ c1 ------ c2 ------ c3
+                origin    viaChange viaChange arrival
+```
+
+`instructions[k]` é o que se faz **a partir de** `checkpoints[k]`, e
+`checkpoints[k+1]` é onde aquele trecho termina. As listas **não têm o
+mesmo tamanho**, então `instruction[i] == checkpoint[i]` seria falso — a
+sessão navega pelos dois explicitamente. O checkpoint de origem não é
+confirmável (é onde o usuário já está), então os confirmáveis são `c1..cN`
+— exatamente N, que é o "de Y" de "Etapa X de Y". Isso foi confirmado
+contra uma rota real da ABCasa, não apenas contra fixture.
+
+`RouteCheckpoint` foi reutilizado como está; nenhum conceito paralelo novo
+foi criado. Como `RouteCheckpoint` não define igualdade de valor, a
+primeira versão desta fase usou o `index` como critério de comparação na
+confirmação — estratégia que a revisão independente mostrou ser
+**insuficiente** e que foi corrigida (ver "Correção após revisão
+independente da Fase 4.5", adiante). O estado final é:
+
+- `index` representa **ordem/posição** do checkpoint dentro da rota, e
+  segue em uso para progressão, ordenação e apresentação;
+- `index` sozinho **não comprova pertencimento à sessão** — ele reinicia
+  em cada rota;
+- a confirmação exige a **mesma instância** do `pendingCheckpoint` da
+  sessão atual;
+- a cadeia atual (gerador → `RecommendedRouteFound` → `CheckpointSession`
+  → UI → controller) preserva essa identidade de instância.
+
+### Posição lógica
+
+`logicalPosition = checkpoints[confirmedSteps]`: a origem antes da
+primeira confirmação, o último checkpoint confirmado durante o percurso, e
+o checkpoint de chegada no fim. Não existe posição interpolada entre
+checkpoints — o ExpoGo não sabe continuamente onde o usuário está
+(`CLAUDE.md` §14). Nada de sensor, pedômetro, timer ou heurística avança
+etapa.
+
+### "Cheguei aqui" e atomicidade
+
+A confirmação recebe **qual** checkpoint está sendo confirmado, não um
+"avançar". `confirm` só aceita o `pendingCheckpoint` corrente — e a
+autorização é por **identidade de instância**, não pelo índice (ver a
+correção pós-revisão abaixo). Um segundo toque no botão ainda não
+reconstruído carrega o checkpoint já confirmado e é ignorado. Isso dá
+atomicidade pelo próprio estado, sem debounce por tempo. Nunca pula
+checkpoint e nunca passa da chegada.
+
+### Chegada
+
+`hasArrived` é derivado (`confirmedSteps >= totalSteps`), não um flag
+separado. Na chegada não há instrução atual nem checkpoint pendente, o
+botão de confirmação desaparece e a tela mostra a chegada com o nome
+amigável do destino.
+
+### Origem igual ao destino
+
+A rota de custo zero da Fase 4.4 (nenhuma instrução, um único checkpoint
+de chegada) faz a sessão **nascer chegada**: `totalSteps == 0`, sem etapa
+fictícia para confirmar. A tela de rota, nesse caso, nem oferece "Iniciar
+navegação" — já diz que o usuário está no destino.
+
+### Invalidação da sessão
+
+A sessão pertence a **uma** rota. `_resetRouteState()` (acionado por troca
+de origem ou destino) passou a descartá-la, e `calculateRoute()` também a
+zera ao começar um novo cálculo — então um retry, ou qualquer recálculo,
+começa limpo. Nunca existe rota B com progresso da rota A. A proteção de
+geração da Fase 4.4 (`_routeRequestGeneration`) foi preservada.
+
+### Retrocesso
+
+Implementado: `goBack()` cabia naturalmente no modelo imutável (é
+`confirmedSteps - 1`), sem arquitetura adicional. Volta exatamente uma
+etapa, nunca antes da origem, e como `hasArrived` é derivado, voltar da
+chegada desmarca a chegada automaticamente.
+
+### Lifecycle
+
+A tela de navegação não inicializa nada por conta própria: quem chama
+`startNavigation()` é o botão da tela de rota, dentro de um handler de
+toque — fora do build. O disparo pós-frame da Fase 4.4 em
+`RecommendedRouteScreen` continua intacto.
+
+### Testes
+
+21 novos, 399 no total. `flutter analyze` sem problemas.
+
+- `test/app/checkpoint_session_test.dart` (11): início na origem, avanço
+  de uma etapa por confirmação, ordem exata dos checkpoints confirmados,
+  confirmação fora de ordem/repetida ignorada, limite da chegada, rota de
+  custo zero, retrocesso e desmarcação da chegada — e **dois testes sobre
+  a rota real da ABCasa** (`P|PA0003` → EXP001) provando a relação N/N+1 e
+  percorrendo a rota inteira até a chegada, com a instrução de cada etapa
+  vinda da estrutura (`same(...)` na instrução e `instructionIndex` do
+  checkpoint), não de um índice de lista de textos.
+- `test/app/navigation_session_controller_test.dart` (+6): iniciar/avançar/
+  chegar pelo controller, confirmação repetida sem efeito, sem rota não há
+  o que iniciar, troca de origem e de destino descartam o progresso, rota
+  nova não reaproveita etapa da anterior, retry zera o progresso.
+- `test/features/route/checkpoint_navigation_screen_test.dart` (4): fluxo
+  visível completo (iniciar → etapa 1 → etapa 2 → chegada, sem passar do
+  fim), dois toques rápidos avançando uma única etapa, retrocesso e rota
+  de custo zero. O controller de teste sobrescreve **apenas** `route` e
+  `routeStatus`: `startNavigation`/`confirmCheckpoint`/`goBackOneCheckpoint`
+  e `checkpointSession` são os de produção.
+
+### Adaptação necessária
+
+`startNavigation()` lê `route`/`routeStatus` pelos getters em vez dos
+campos privados. Em produção é o mesmo valor; a diferença é permitir que um
+controller de teste forneça uma rota pronta sem SQLite e ainda assim
+exercite a lógica real de sessão — em vez de o teste reimplementar a
+progressão num stub (problema que a revisão da 4.4 apontou em outro
+contexto).
+
+### Limitações conhecidas
+
+Sem detecção automática de checkpoint, desvio, reroute, voz/TTS, sensores,
+pedômetro, mapa, câmera e HUD — tudo fora desta fase. A sessão **não é
+persistida**: fechar o app perde o progresso. A implementação experimental
+do Módulo 5 continua fora do fluxo, sem integração e sem conversão de
+`weight` em distância física.
+
+### Correção após revisão independente da Fase 4.5
+
+A revisão (Codex, somente leitura) reprovou a primeira versão desta fase
+por **um bloqueador de gravidade alta**, corrigido nesta rodada.
+
+**Causa raiz.** `CheckpointSession.confirm()` autorizava a confirmação
+comparando `checkpoint.index != pending.index`. O índice de um
+`RouteCheckpoint` é **posição dentro da sua própria rota** e reinicia em 0
+a cada rota — ele não prova pertencimento à sessão. Consequência concreta:
+guardando o checkpoint pendente (índice 1) da rota A, trocando o destino,
+calculando a rota B e iniciando a sessão B — cujo pendente também é o de
+índice 1 —, uma chamada `confirmCheckpoint(checkpointDaRotaA)` era aceita e
+**avançava a sessão B**, por coincidência estrutural. A documentação
+anterior, que tratava o índice como "identidade estável dentro da rota",
+estava justificando exatamente esse erro.
+
+**Distinção que passou a valer explicitamente:**
+
+- `RouteCheckpoint.index` → **ordem/posição** da etapa na rota. Continua
+  em uso para progressão, ordenação e apresentação.
+- **identidade do checkpoint autorizado** → outra coisa, e é o que a
+  confirmação exige.
+
+**Mecanismo adotado.** A autorização passou a ser
+`identical(checkpoint, pendingCheckpoint)`. Isso funciona porque a cadeia
+inteira preserva as instâncias, o que foi verificado no código:
+`RouteInstructionGenerator` cria cada `RouteCheckpoint` uma única vez,
+`RecommendedRouteFound` guarda aquela lista, `CheckpointSession` a lê da
+própria rota (`route.instructions.checkpoints`) e a UI devolve ao
+controller exatamente o `pendingCheckpoint` que recebeu. Nada recria
+checkpoints no caminho, então não foi preciso introduzir `routeId`, UUID,
+hash de rota ou qualquer infraestrutura nova. A proteção contra toque duplo
+continua valendo pelo mesmo mecanismo: depois da primeira confirmação o
+pendente passa a ser **outra** instância, e a referência antiga do botão
+deixa de autorizar.
+
+**Testes acrescentados: 4, dos quais 3 distinguem as duas
+implementações** — reprovam a autorização antiga por índice e passam com a
+correção, verificado revertendo a linha:
+
+- checkpoint pendente da rota A contra a sessão da rota B, com colisão de
+  índice comprovada no próprio teste (`index` igual, `kind` igual, nó
+  igual, instâncias distintas): confirmação rejeitada, `confirmedSteps`,
+  posição lógica e pendente de B inalterados;
+- checkpoint **fabricado** fora da rota, com todos os campos iguais ao
+  pendente: rejeitado;
+- no `NavigationSessionController`, o cenário real A → B: guardar o
+  checkpoint da rota A, trocar destino, calcular e iniciar B, tentar
+  confirmar o antigo — sessão B intacta na origem —, e em seguida
+  confirmar o pendente **de B**, que avança normalmente.
+
+O quarto teste — confirmação válida usa a própria instância pendente
+(`identical` na posição lógica resultante) — passa nas **duas**
+implementações e por isso **não** conta como detector da regressão: ele
+existe para fixar o comportamento positivo, não para distinguir a
+autorização antiga da nova.
+
+**Achado de dado real durante o teste.** A primeira versão do teste A → B
+usava EXP002 como destino da rota B e falhou com `pendingCheckpoint` nulo:
+`P|PA0003` (a origem usada nos testes) **é um dos pontos de aproximação do
+próprio EXP002**, então aquela rota é de custo zero e nasce chegada — sem
+etapa pendente. O teste passou a usar EXP003, com uma asserção explícita
+de que a rota B tem etapa a confirmar. Nenhum dado foi alterado para
+acomodar o teste.
+
+Resultado desta rodada: 403 testes passando; `flutter analyze` sem
+problemas. Nada das Fases 2 e 3 precisou mudar.

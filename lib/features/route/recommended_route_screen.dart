@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/navigation_session_controller.dart';
 import '../../app/recommended_route.dart';
 import '../../app/route_request_status.dart';
+import 'checkpoint_navigation_screen.dart';
 
 /// "Rota recomendada" — fim do fluxo da Fase 4.4.
 ///
@@ -69,7 +70,20 @@ class _RecommendedRouteScreenState extends State<RecommendedRouteScreen> {
           return switch (controller.routeStatus) {
             RouteRequestStatus.idle ||
             RouteRequestStatus.calculating => const _CalculatingView(),
-            RouteRequestStatus.ready => _RouteView(route: controller.route!),
+            RouteRequestStatus.ready => _RouteView(
+              route: controller.route!,
+              onStartNavigation: () {
+                // Fora do build (dentro de um handler de toque): o
+                // `notifyListeners()` de `startNavigation` é seguro aqui.
+                controller.startNavigation();
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        CheckpointNavigationScreen(controller: controller),
+                  ),
+                );
+              },
+            ),
             RouteRequestStatus.unavailable => _RouteMessageView(
               message: _unavailableMessage(controller.routeUnavailableReason),
               onBack: () => Navigator.of(context).maybePop(),
@@ -121,7 +135,11 @@ class _CalculatingView extends StatelessWidget {
 class _RouteView extends StatelessWidget {
   final RecommendedRouteFound route;
 
-  const _RouteView({required this.route});
+  /// Inicia a navegação por etapas (Fase 4.5) sobre **esta** rota já
+  /// calculada — nada é recalculado ao começar a seguir.
+  final VoidCallback onStartNavigation;
+
+  const _RouteView({required this.route, required this.onStartNavigation});
 
   @override
   Widget build(BuildContext context) {
@@ -160,6 +178,11 @@ class _RouteView extends StatelessWidget {
                 ],
               ),
             ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: onStartNavigation,
+            child: const Text('Iniciar navegação'),
+          ),
         ],
       ],
     );
