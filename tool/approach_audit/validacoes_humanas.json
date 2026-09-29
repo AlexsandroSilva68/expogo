@@ -1,0 +1,14 @@
+{
+  "_descricao": "Evidências humanas de auditoria da base espacial. NÃO é regra espacial: a regra (rule.py) decide primeiro, a partir dos dados estruturais, que o ponto está num fim de via no lado físico do estande; só depois uma entrada daqui pode promover o caso a T real confirmado. Uma entrada cuja classificação estrutural não seja fim de via NÃO é promovida: vira conflito para revisão. 'm1_t_real_confirmado' = validado e ainda não aplicado na base; 'm1_t_real_ja_aplicado' = validado e já aplicado — o ponto precisa continuar coerente no cruzamento, senão vira conflito.",
+  "m1_t_real_confirmado": {},
+  "m1_t_real_ja_aplicado": {
+    "P|PA0302": "GS INTERNACIONAL — Rua 8 × Avenida G. Validado fisicamente e já corrigido na base (duas arestas de peso 1: Rua 8 e Avenida G). Controle de regressão: nunca deve gerar ação.",
+    "P|PA0725": "CORTBRÁS — Rua 13 × Avenida G. Validado na planta pelo responsável do projeto. Aplicado na Etapa B.",
+    "P|PA0726": "CORTBRÁS — Rua 12 × Avenida G. Validado na planta pelo responsável do projeto. Aplicado na Etapa B.",
+    "P|PA0244": "BY FABIO DIAS — Rua 10 × Avenida G. Validado na planta pelo responsável do projeto. Aplicado na Etapa B.",
+    "P|PA0381": "ROZAC — Avenida L × Rua 16. Validado na planta pelo responsável do projeto. Aplicado na Etapa B.",
+    "P|PA0538": "GP6 UTILIDADES — Avenida O × Rua 16. Validado na planta pelo responsável do projeto. Aplicado na Etapa B.",
+    "P|PA0206": "ZEIN IMPORTADORA / ART HOUSE — Avenida Q × Rua 4. Validado na planta pelo responsável do projeto. Aplicado na Etapa B.",
+    "P|PA0779": "INTERPONTE COMERCIAL — Avenida R × Rua 4. Validado na planta pelo responsável do projeto. Aplicado na Etapa B."
+  }
+}
