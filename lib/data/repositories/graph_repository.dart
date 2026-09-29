@@ -166,6 +166,11 @@ class GraphRepository {
         // Propaga a classificação cadastral do banheiro para o domínio. A
         // coluna já existia desde o schema v2; só não chegava até aqui.
         wcLayout: WcLayout.fromCsv(row['modelo_wc'] as String?),
+        // Mesmo caso de `rua`/`avenida`: colunas persistidas desde o v2,
+        // agora propagadas para que a orientação por referências use campo
+        // estruturado em vez de texto de rótulo.
+        rua: row['rua'] as String?,
+        avenida: row['avenida'] as String?,
       );
 
   static GraphEdge edgeFromRow(Map<String, Object?> row) => GraphEdge(

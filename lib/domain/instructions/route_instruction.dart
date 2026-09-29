@@ -1,5 +1,6 @@
 import '../graph/graph_edge.dart';
 import '../graph/graph_node.dart';
+import 'route_reference.dart';
 import 'turn_direction.dart';
 
 /// Natureza da ação em um ponto de decisão da rota.
@@ -69,6 +70,19 @@ class RouteInstruction {
   /// Nó de destino, quando [endsAtDestination] é `true`.
   final GraphNode? destinationNode;
 
+  /// Referências reconhecíveis do trecho — cruzamentos atravessados, onde
+  /// o trecho termina e de que lado se chega ao fim dele.
+  ///
+  /// Derivado do plano pelo `RouteInstructionGenerator`, nunca recalculado
+  /// na apresentação. É o que permite dizer "em direção à Rua 8" e "até o
+  /// cruzamento com a Rua 9" em vez de apenas "Siga pela Avenida L", que
+  /// não diz para que lado caminhar.
+  ///
+  /// `null` só em instruções construídas fora do gerador (fixtures de
+  /// teste antigas): o texto então cai na redação simples, sem inventar
+  /// referência nenhuma.
+  final RouteSegmentGuidance? guidance;
+
   const RouteInstruction({
     required this.index,
     required this.kind,
@@ -78,6 +92,7 @@ class RouteInstruction {
     required this.segmentEdges,
     required this.endsAtDestination,
     required this.destinationNode,
+    this.guidance,
   });
 
   /// Nó em que este trecho termina — o próximo ponto de decisão, ou o

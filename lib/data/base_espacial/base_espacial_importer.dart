@@ -251,6 +251,11 @@ class BaseEspacialImporter {
       y: domainY,
       type: nodeTypeOf(row.tipo),
       wcLayout: WcLayout.fromCsv(row.modeloWc),
+      // Campos estruturados de via: seguem para o domínio junto do nó, e
+      // continuam também nas colunas de `nodes` (que a persistência já
+      // gravava). Nenhuma das duas cópias é derivada de rótulo.
+      rua: row.rua,
+      avenida: row.avenida,
     );
   }
 

@@ -163,7 +163,14 @@ void main() {
       final texts = renderer.renderAll(result.instructions);
 
       expect(result.instructions, hasLength(1));
-      expect(texts.single, 'Siga pela Avenida J até o destino.');
+      // O que este teste protege é a ausência de curva/instrução extra —
+      // nenhum verbo de manobra aparece. A frase ganhou a referência de
+      // sentido da correção pós-teste físico (a rota atravessa a Rua 15),
+      // e isso não muda a contagem de instruções.
+      expect(texts.single, isNot(contains('Vire')));
+      expect(texts.single, isNot(contains('Continue')));
+      expect(texts.single, 'Siga pela Avenida J até o destino, que fica '
+          'depois da Rua 15.');
     });
   });
 

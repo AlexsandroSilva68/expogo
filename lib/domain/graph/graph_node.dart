@@ -78,6 +78,26 @@ class GraphNode {
   /// pontos que já construíam `GraphNode`.
   final WcLayout? wcLayout;
 
+  /// Rua cadastrada do nó (`nos.csv/rua`), quando existe.
+  ///
+  /// Preenchida em todos os 165 cruzamentos e em parte dos pontos de
+  /// aproximação; vazia em nós que não pertencem a uma rua nomeada.
+  ///
+  /// Chega ao domínio pelo mesmo caminho do [wcLayout] e pelo mesmo motivo
+  /// (decisão D2): o dado já estava persistido em `nodes.rua` desde o
+  /// schema v2, só não era propagado. Como parâmetro opcional, não exigiu
+  /// mudança de schema, migração nem alteração dos CSVs.
+  ///
+  /// **É campo estruturado, não texto de rótulo.** A orientação por
+  /// referências (`RouteSegmentGuidance`) usa [rua]/[avenida] justamente
+  /// porque `rotulo`/`rotulo_app` não são confiáveis como verdade
+  /// espacial — a auditoria encontrou rótulos que contradizem a geometria.
+  final String? rua;
+
+  /// Avenida cadastrada do nó (`nos.csv/avenida`), quando existe. Ver
+  /// [rua].
+  final String? avenida;
+
   const GraphNode({
     required this.id,
     required this.name,
@@ -85,6 +105,8 @@ class GraphNode {
     required this.y,
     required this.type,
     this.wcLayout,
+    this.rua,
+    this.avenida,
   });
 
   @override

@@ -1,7 +1,10 @@
 import '../graph/graph_edge.dart';
+import '../graph/graph_node.dart';
 import '../routing/route_plan.dart';
 import 'route_checkpoint.dart';
 import 'route_instruction.dart';
+import 'route_reference.dart';
+import 'spatial_evidence.dart';
 import 'turn_direction.dart';
 
 /// Instruções e checkpoints derivados de uma rota.
@@ -120,6 +123,7 @@ class RouteInstructionGenerator {
         segmentEdges: List.unmodifiable(segment.edges),
         endsAtDestination: isLast,
         destinationNode: isLast ? plan.path.last : null,
+        guidance: _guidanceOf(plan, segment),
       ));
 
       checkpoints.add(RouteCheckpoint(
@@ -144,6 +148,56 @@ class RouteInstructionGenerator {
     return RouteInstructions(
       instructions: List.unmodifiable(instructions),
       checkpoints: List.unmodifiable(checkpoints),
+    );
+  }
+
+  /// Referências reconhecíveis do trecho, lidas **da ordem do caminho**.
+  ///
+  /// O trecho vai de `path[startNodeIndex]` a
+  /// `path[startNodeIndex + edges.length]`. Os nós no meio são os que o
+  /// visitante atravessa; os que forem cruzamentos com as duas vias
+  /// cadastradas viram referência.
+  ///
+  /// O sentido sai de graça dessa ordem: o primeiro cruzamento da lista só
+  /// pode estar à frente de quem parte do início do trecho. Nenhuma
+  /// coordenada é comparada, nenhum rótulo é lido e nenhum vizinho fora do
+  /// caminho é consultado — um cruzamento atrás do visitante ou fora da
+  /// rota nunca entra aqui.
+  RouteSegmentGuidance _guidanceOf(RoutePlanFound plan, _ViaSegment segment) {
+    final start = segment.startNodeIndex;
+    final end = start + segment.edges.length;
+
+    final passed = <CrossingReference>[];
+    for (var i = start + 1; i < end; i++) {
+      final crossing = CrossingReference.of(plan.path[i]);
+      if (crossing != null) passed.add(crossing);
+    }
+
+    final endNode = plan.path[end];
+
+    // Recua **dentro do trecho** até achar um nó espacialmente separado do
+    // fim. O predecessor imediato pode ocupar a mesma coordenada (há 17
+    // destinos assim na base), e nesse caso ele não define sentido algum.
+    GraphNode? approachFrom;
+    for (var i = end - 1; i >= start; i--) {
+      final candidate = plan.path[i];
+      final relation = classifySpatialRelation(
+        destination: endNode,
+        reference: candidate,
+        approachFrom: null,
+      );
+      if (relation != SpatialRelation.coincident) {
+        approachFrom = candidate;
+        break;
+      }
+    }
+
+    return RouteSegmentGuidance(
+      passedCrossings: List.unmodifiable(passed),
+      endNode: endNode,
+      endCrossing: CrossingReference.of(endNode),
+      nodeBeforeEnd: end > 0 ? plan.path[end - 1] : null,
+      approachFrom: approachFrom,
     );
   }
 
