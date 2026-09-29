@@ -73,7 +73,8 @@ void main() {
       // de carregamento do `loading`.
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.textContaining('Carregando'), findsOneWidget);
-      expect(find.text('ExpoGo'), findsNothing);
+      // Ainda não é a Home.
+      expect(find.text('Olá, visitante!'), findsNothing);
       expect(controller.status, NavigationSessionStatus.idle);
 
       // Dispara o boot de verdade na zona real (fora do FakeAsync de
@@ -85,16 +86,18 @@ void main() {
       // basta para a árvore de widgets refletir o novo estado.
       await tester.pump();
 
+      // Boot pronto: a Home do produto entra em cena (Fase 4.6A).
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.text('ExpoGo'), findsOneWidget);
-      expect(find.textContaining('Base espacial carregada'), findsOneWidget);
-      // Contagens da base real — não do corredor fictício de 7 nós.
-      expect(find.textContaining('1099 pontos'), findsOneWidget);
-      expect(find.textContaining('2127 conexões'), findsOneWidget);
+      expect(find.text('Olá, visitante!'), findsOneWidget);
+      expect(find.text('Começar uma rota'), findsOneWidget);
 
+      // A garantia de que é a base REAL (e não o corredor fictício de 7
+      // nós) continua asserida no controller — a Home não expõe contagem
+      // técnica ao visitante.
       expect(controller.status, NavigationSessionStatus.ready);
       expect(controller.graph!.nodes, hasLength(1099));
       expect(controller.graph!.edges, hasLength(2127));
+      expect(controller.graph!.nodes.length, isNot(7));
     },
   );
 }

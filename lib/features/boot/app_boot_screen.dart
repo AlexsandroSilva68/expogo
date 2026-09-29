@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
 import '../../app/navigation_session_status.dart';
-import '../../domain/graph/navigable_graph.dart';
-import '../place_selection/origin_selection_screen.dart';
+import '../../core/design/expogo_colors.dart';
+import '../../core/design/expogo_dimensions.dart';
+import '../../core/design/expogo_wordmark.dart';
+import '../home/home_screen.dart';
 
 /// Entry point de produção do ExpoGo.
 ///
-/// Prova técnica de que o app está executando sobre a **base espacial
-/// real** — não a implementação final. Não navega para lugar nenhum depois
-/// de `ready`: seleção de origem/destino, rota, instruções e checkpoints
-/// pertencem às próximas fases.
+/// Responsável **apenas pelos estados do boot** da base espacial:
+/// carregando, erro (com nova tentativa) e pronto. Quando pronto, entrega
+/// a tela ao `HomeScreen`, que é a entrada do produto (Fase 4.6A) e leva
+/// ao fluxo de navegação das Fases 4.3–4.5.
 ///
 /// `RoutePlannerScreen` (dropdowns sobre 1.099 nós) deixou de ser o `home`
 /// do `MaterialApp` — continua no repositório para uso manual/testes, mas
@@ -65,8 +67,9 @@ class _AppBootScreenState extends State<AppBootScreen> {
         return switch (_controller.status) {
           NavigationSessionStatus.idle ||
           NavigationSessionStatus.loading => const _BootLoadingView(),
-          NavigationSessionStatus.ready => _BootReadyView(
-            graph: _controller.graph!,
+          // Boot pronto: entra na Home do produto (Fase 4.6A). Esta tela
+          // continua responsável só pelos estados do boot.
+          NavigationSessionStatus.ready => HomeScreen(
             controller: _controller,
           ),
           NavigationSessionStatus.error => _BootErrorView(
@@ -79,61 +82,47 @@ class _AppBootScreenState extends State<AppBootScreen> {
   }
 }
 
+/// Abertura do app: a marca aparece já no primeiro frame, enquanto a base
+/// espacial é carregada.
 class _BootLoadingView extends StatelessWidget {
   const _BootLoadingView();
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Carregando base espacial…'),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BootReadyView extends StatelessWidget {
-  final NavigableGraph graph;
-  final NavigationSessionController controller;
-
-  const _BootReadyView({required this.graph, required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    // Contagens lidas do grafo carregado, não hardcoded: uma futura
-    // regeneração da base não deve exigir editar este texto.
-    final nodeCount = graph.nodes.length;
-    final edgeCount = graph.edges.length;
-
     return Scaffold(
+      backgroundColor: ExpoGoColors.navy,
       body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.explore, size: 48),
-            const SizedBox(height: 16),
-            const Text('ExpoGo', style: TextStyle(fontSize: 24)),
-            const SizedBox(height: 8),
-            const Text('Base espacial carregada'),
-            const SizedBox(height: 4),
-            Text('$nodeCount pontos · $edgeCount conexões'),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => OriginSelectionScreen(controller: controller),
+        child: Padding(
+          padding: const EdgeInsets.all(ExpoGoSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ExpoGoWordmark(fontSize: 36, onDark: true),
+              const SizedBox(height: ExpoGoSpacing.sm),
+              Text(
+                'Navegue. Descubra. Conecte-se.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Colors.white70,
                 ),
               ),
-              child: const Text('Iniciar navegação'),
-            ),
-          ],
+              const SizedBox(height: ExpoGoSpacing.xxl),
+              const SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: ExpoGoSpacing.lg),
+              Text(
+                'Carregando base espacial…',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -148,28 +137,40 @@ class _BootErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.red),
-              const SizedBox(height: 16),
-              const Text('Não foi possível carregar a base espacial'),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: onRetry,
-                child: const Text('Tentar novamente'),
-              ),
-            ],
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(ExpoGoSpacing.screen),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: ExpoGoColors.error,
+                ),
+                const SizedBox(height: ExpoGoSpacing.lg),
+                Text(
+                  'Não foi possível carregar a base espacial',
+                  style: theme.textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: ExpoGoSpacing.sm),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: ExpoGoSpacing.lg),
+                ElevatedButton(
+                  onPressed: onRetry,
+                  child: const Text('Tentar novamente'),
+                ),
+              ],
+            ),
           ),
         ),
       ),

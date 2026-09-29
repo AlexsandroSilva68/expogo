@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/app_constants.dart';
+import 'core/design/expogo_theme.dart';
 import 'features/boot/app_boot_screen.dart';
 
 /// Nenhum `await` antes de `runApp()`: abrir o banco, garantir a base
@@ -19,9 +20,7 @@ class ExpoGoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: AppConstants.appName,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
+      theme: ExpoGoTheme.light(),
       home: const AppBootScreen(),
     );
   }
