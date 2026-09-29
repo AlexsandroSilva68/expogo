@@ -1,0 +1,10130 @@
+{
+ "descricao": "Lotes da Etapa C (M2_ALTA_CONFIANCA). Gerado na C.1 a partir da base inicial; valores antes/depois de cada ponto conferidos pelo aplicador antes de qualquer escrita.",
+ "total_candidatos": 244,
+ "ordem_lotes": [
+  "L0_CANARIO",
+  "L1_RUAS",
+  "L2_AVENIDAS_C_M",
+  "L3_AVENIDAS_N_R"
+ ],
+ "lotes": {
+  "L0_CANARIO": {
+   "criterio": "11 M2 com gabarito humano confirmado na planta",
+   "quantidade": 11,
+   "ids": [
+    "P|PA0001",
+    "P|PA0003",
+    "P|PA0280",
+    "P|PA0394",
+    "P|PA0445",
+    "P|PA0468",
+    "P|PA0501",
+    "P|PA0517",
+    "P|PA0591",
+    "P|PA0621",
+    "P|PA0854"
+   ]
+  },
+  "L1_RUAS": {
+   "criterio": "M2 em Rua (fração pos_fileira ou 0,5), exceto L0 e retidos",
+   "quantidade": 98,
+   "ids": [
+    "P|PA0012",
+    "P|PA0031",
+    "P|PA0036",
+    "P|PA0042",
+    "P|PA0044",
+    "P|PA0054",
+    "P|PA0071",
+    "P|PA0089",
+    "P|PA0091",
+    "P|PA0099",
+    "P|PA0103",
+    "P|PA0125",
+    "P|PA0127",
+    "P|PA0134",
+    "P|PA0138",
+    "P|PA0152",
+    "P|PA0162",
+    "P|PA0164",
+    "P|PA0168",
+    "P|PA0176",
+    "P|PA0178",
+    "P|PA0180",
+    "P|PA0182",
+    "P|PA0194",
+    "P|PA0212",
+    "P|PA0213",
+    "P|PA0222",
+    "P|PA0234",
+    "P|PA0239",
+    "P|PA0271",
+    "P|PA0296",
+    "P|PA0298",
+    "P|PA0323",
+    "P|PA0330",
+    "P|PA0332",
+    "P|PA0338",
+    "P|PA0342",
+    "P|PA0343",
+    "P|PA0350",
+    "P|PA0351",
+    "P|PA0364",
+    "P|PA0385",
+    "P|PA0386",
+    "P|PA0402",
+    "P|PA0414",
+    "P|PA0443",
+    "P|PA0451",
+    "P|PA0453",
+    "P|PA0470",
+    "P|PA0479",
+    "P|PA0480",
+    "P|PA0486",
+    "P|PA0491",
+    "P|PA0492",
+    "P|PA0502",
+    "P|PA0507",
+    "P|PA0511",
+    "P|PA0518",
+    "P|PA0542",
+    "P|PA0546",
+    "P|PA0548",
+    "P|PA0554",
+    "P|PA0568",
+    "P|PA0569",
+    "P|PA0593",
+    "P|PA0605",
+    "P|PA0607",
+    "P|PA0608",
+    "P|PA0630",
+    "P|PA0638",
+    "P|PA0641",
+    "P|PA0643",
+    "P|PA0654",
+    "P|PA0675",
+    "P|PA0677",
+    "P|PA0678",
+    "P|PA0683",
+    "P|PA0688",
+    "P|PA0709",
+    "P|PA0730",
+    "P|PA0737",
+    "P|PA0756",
+    "P|PA0761",
+    "P|PA0791",
+    "P|PA0795",
+    "P|PA0797",
+    "P|PA0799",
+    "P|PA0801",
+    "P|PA0815",
+    "P|PA0820",
+    "P|PA0822",
+    "P|PA0843",
+    "P|PA0846",
+    "P|PA0853",
+    "P|PA0860",
+    "P|PA0864",
+    "P|PA0871",
+    "P|PA0872"
+   ]
+  },
+  "L2_AVENIDAS_C_M": {
+   "criterio": "M2 em Avenida de C a M, exceto L0 e retidos (contém PA0208 e PA0006)",
+   "quantidade": 85,
+   "ids": [
+    "P|PA0006",
+    "P|PA0011",
+    "P|PA0016",
+    "P|PA0032",
+    "P|PA0045",
+    "P|PA0047",
+    "P|PA0048",
+    "P|PA0050",
+    "P|PA0051",
+    "P|PA0053",
+    "P|PA0055",
+    "P|PA0061",
+    "P|PA0062",
+    "P|PA0074",
+    "P|PA0090",
+    "P|PA0092",
+    "P|PA0171",
+    "P|PA0181",
+    "P|PA0197",
+    "P|PA0199",
+    "P|PA0208",
+    "P|PA0246",
+    "P|PA0250",
+    "P|PA0251",
+    "P|PA0259",
+    "P|PA0272",
+    "P|PA0281",
+    "P|PA0283",
+    "P|PA0297",
+    "P|PA0329",
+    "P|PA0331",
+    "P|PA0339",
+    "P|PA0341",
+    "P|PA0357",
+    "P|PA0358",
+    "P|PA0375",
+    "P|PA0383",
+    "P|PA0389",
+    "P|PA0399",
+    "P|PA0401",
+    "P|PA0410",
+    "P|PA0438",
+    "P|PA0458",
+    "P|PA0462",
+    "P|PA0464",
+    "P|PA0469",
+    "P|PA0471",
+    "P|PA0483",
+    "P|PA0495",
+    "P|PA0505",
+    "P|PA0506",
+    "P|PA0508",
+    "P|PA0512",
+    "P|PA0563",
+    "P|PA0583",
+    "P|PA0589",
+    "P|PA0592",
+    "P|PA0594",
+    "P|PA0603",
+    "P|PA0604",
+    "P|PA0627",
+    "P|PA0639",
+    "P|PA0646",
+    "P|PA0647",
+    "P|PA0659",
+    "P|PA0664",
+    "P|PA0689",
+    "P|PA0691",
+    "P|PA0692",
+    "P|PA0696",
+    "P|PA0697",
+    "P|PA0702",
+    "P|PA0728",
+    "P|PA0729",
+    "P|PA0755",
+    "P|PA0759",
+    "P|PA0760",
+    "P|PA0770",
+    "P|PA0789",
+    "P|PA0796",
+    "P|PA0800",
+    "P|PA0821",
+    "P|PA0836",
+    "P|PA0837",
+    "P|PA0847"
+   ]
+  },
+  "L3_AVENIDAS_N_R": {
+   "criterio": "M2 em Avenida de N a R, exceto L0 e retidos",
+   "quantidade": 46,
+   "ids": [
+    "P|PA0013",
+    "P|PA0037",
+    "P|PA0041",
+    "P|PA0067",
+    "P|PA0072",
+    "P|PA0113",
+    "P|PA0149",
+    "P|PA0150",
+    "P|PA0165",
+    "P|PA0225",
+    "P|PA0226",
+    "P|PA0237",
+    "P|PA0238",
+    "P|PA0248",
+    "P|PA0292",
+    "P|PA0337",
+    "P|PA0367",
+    "P|PA0384",
+    "P|PA0392",
+    "P|PA0405",
+    "P|PA0406",
+    "P|PA0412",
+    "P|PA0413",
+    "P|PA0448",
+    "P|PA0452",
+    "P|PA0485",
+    "P|PA0529",
+    "P|PA0530",
+    "P|PA0549",
+    "P|PA0606",
+    "P|PA0617",
+    "P|PA0619",
+    "P|PA0620",
+    "P|PA0655",
+    "P|PA0657",
+    "P|PA0665",
+    "P|PA0762",
+    "P|PA0767",
+    "P|PA0768",
+    "P|PA0784",
+    "P|PA0802",
+    "P|PA0808",
+    "P|PA0809",
+    "P|PA0825",
+    "P|PA0826",
+    "P|PA0863"
+   ]
+  }
+ },
+ "retidos": {
+  "P|PA0029": "topologia atual com uma aresta; a correção exigiria criar aresta",
+  "P|PA0309": "dados cadastrais incompletos; evidência insuficiente para aplicação automática",
+  "P|PA0391": "quarteirão cobre dois trechos; trecho interno sem confirmação suficiente",
+  "P|PA0790": "topologia atual com uma aresta; a correção exigiria criar aresta"
+ },
+ "fingerprint_campos_imutaveis": "c06084da7a76f534dc47bf20702d9bcb715cdbbd6bfc78ddd8ca9ec86806097b",
+ "divergencias_csv_xlsx": {
+  "quantidade": 2017,
+  "sha256": "ed9bf5f524e818604a2189245070f02a15b1e3f91bb6f18b4032a0b0d698aeb9",
+  "conteudo": "aba, id, campo, valor CSV, valor XLSX (canônicos)"
+ },
+ "pontos": {
+  "P|PA0001": {
+   "lote": "L0_CANARIO",
+   "via": "Rua 11",
+   "eixo": "x",
+   "expositor": "3UD PLASTIC",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2302.2",
+    "arestas": {
+     "E0295": [
+      "X|Rua 11|Avenida P",
+      "78.8"
+     ],
+     "E0294": [
+      "X|Rua 11|Avenida O",
+      "26.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2434.2",
+    "arestas": {
+     "E0295": [
+      "X|Rua 11|Avenida P",
+      "53.2"
+     ],
+     "E0294": [
+      "X|Rua 11|Avenida Q",
+      "159.8"
+     ]
+    }
+   }
+  },
+  "P|PA0003": {
+   "lote": "L0_CANARIO",
+   "via": "Rua 6",
+   "eixo": "x",
+   "expositor": "A5 IMPORTADORA",
+   "trecho_atual": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "trecho_proposto": [
+    "Avenida Q",
+    "Avenida R"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2434.2",
+    "arestas": {
+     "E0299": [
+      "X|Rua 6|Avenida Q",
+      "159.8"
+     ],
+     "E0298": [
+      "X|Rua 6|Avenida P",
+      "53.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2627.5",
+    "arestas": {
+     "E0299": [
+      "X|Rua 6|Avenida Q",
+      "33.5"
+     ],
+     "E0298": [
+      "X|Rua 6|Avenida R",
+      "100.5"
+     ]
+    }
+   }
+  },
+  "P|PA0006": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "AD VELAS",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0305": [
+      "X|Rua 9|Avenida I",
+      "107.0"
+     ],
+     "E0304": [
+      "X|Rua 10|Avenida I",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E0305": [
+      "X|Rua 9|Avenida I",
+      "127.0"
+     ],
+     "E0304": [
+      "X|Rua 8|Avenida I",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0011": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida F",
+   "eixo": "y",
+   "expositor": "AMAZÔNIA AROMAS",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E0315": [
+      "X|Rua 6|Avenida F",
+      "107.5"
+     ],
+     "E0314": [
+      "X|Rua 7|Avenida F",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2100.5",
+    "arestas": {
+     "E0315": [
+      "X|Rua 6|Avenida F",
+      "59.5"
+     ],
+     "E0314": [
+      "X|Rua 5|Avenida F",
+      "59.5"
+     ]
+    }
+   }
+  },
+  "P|PA0012": {
+   "lote": "L1_RUAS",
+   "via": "Rua 8",
+   "eixo": "x",
+   "expositor": "ANALENI",
+   "trecho_atual": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "trecho_proposto": [
+    "Avenida Q",
+    "Avenida R"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2434.2",
+    "arestas": {
+     "E0317": [
+      "X|Rua 8|Avenida Q",
+      "159.8"
+     ],
+     "E0316": [
+      "X|Rua 8|Avenida P",
+      "53.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2627.5",
+    "arestas": {
+     "E0317": [
+      "X|Rua 8|Avenida Q",
+      "33.5"
+     ],
+     "E0316": [
+      "X|Rua 8|Avenida R",
+      "100.5"
+     ]
+    }
+   }
+  },
+  "P|PA0013": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "ANALENI",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E0319": [
+      "X|Rua 8|Avenida Q",
+      "127.0"
+     ],
+     "E0318": [
+      "X|Rua 9|Avenida Q",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0319": [
+      "X|Rua 8|Avenida Q",
+      "80.5"
+     ],
+     "E0318": [
+      "X|Rua 7|Avenida Q",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0016": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "ARTE SANTA",
+   "trecho_atual": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "trecho_proposto": [
+    "Rua 3",
+    "Rua 2"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2466.0",
+    "arestas": {
+     "E0325": [
+      "X|Rua 3|Avenida D",
+      "86.0"
+     ],
+     "E0324": [
+      "X|Rua 4|Avenida D",
+      "86.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2641.0",
+    "arestas": {
+     "E0325": [
+      "X|Rua 3|Avenida D",
+      "89.0"
+     ],
+     "E0324": [
+      "X|Rua 2|Avenida D",
+      "89.0"
+     ]
+    }
+   }
+  },
+  "P|PA0031": {
+   "lote": "L1_RUAS",
+   "via": "Rua 11",
+   "eixo": "x",
+   "expositor": "BRISA ARTES",
+   "trecho_atual": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "trecho_proposto": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1544.5",
+    "arestas": {
+     "E0354": [
+      "X|Rua 11|Avenida K",
+      "91.5"
+     ],
+     "E0353": [
+      "X|Rua 11|Avenida J",
+      "30.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1681.5",
+    "arestas": {
+     "E0354": [
+      "X|Rua 11|Avenida K",
+      "45.5"
+     ],
+     "E0353": [
+      "X|Rua 11|Avenida L",
+      "136.5"
+     ]
+    }
+   }
+  },
+  "P|PA0032": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida K",
+   "eixo": "y",
+   "expositor": "BRISA ARTES",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E0356": [
+      "X|Rua 11|Avenida K",
+      "66.5"
+     ],
+     "E0355": [
+      "X|Rua 12|Avenida K",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0356": [
+      "X|Rua 11|Avenida K",
+      "133.5"
+     ],
+     "E0355": [
+      "X|Rua 10|Avenida K",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0036": {
+   "lote": "L1_RUAS",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "CAPITAL SIX / TALBERG",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2302.2",
+    "arestas": {
+     "E0364": [
+      "X|Rua 12|Avenida P",
+      "78.8"
+     ],
+     "E0363": [
+      "X|Rua 12|Avenida O",
+      "26.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2434.2",
+    "arestas": {
+     "E0364": [
+      "X|Rua 12|Avenida P",
+      "53.2"
+     ],
+     "E0363": [
+      "X|Rua 12|Avenida Q",
+      "159.8"
+     ]
+    }
+   }
+  },
+  "P|PA0037": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "CAPITAL SIX / TALBERG",
+   "trecho_atual": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "trecho_proposto": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "739.0",
+    "arestas": {
+     "E0366": [
+      "X|Rua 12|Avenida P",
+      "58.0"
+     ],
+     "E0365": [
+      "X|Rua 13|Avenida P",
+      "58.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "863.5",
+    "arestas": {
+     "E0366": [
+      "X|Rua 12|Avenida P",
+      "66.5"
+     ],
+     "E0365": [
+      "X|Rua 11|Avenida P",
+      "66.5"
+     ]
+    }
+   }
+  },
+  "P|PA0041": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "CERÂMICA ALLEANZA",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0374": [
+      "X|Rua 9|Avenida O",
+      "107.0"
+     ],
+     "E0373": [
+      "X|Rua 10|Avenida O",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E0374": [
+      "X|Rua 9|Avenida O",
+      "127.0"
+     ],
+     "E0373": [
+      "X|Rua 8|Avenida O",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0042": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "CHINA SHOPPING",
+   "trecho_atual": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "trecho_proposto": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1575.0",
+    "arestas": {
+     "E0376": [
+      "X|Rua 10|Avenida K",
+      "61.0"
+     ],
+     "E0375": [
+      "X|Rua 10|Avenida J",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1727.0",
+    "arestas": {
+     "E0376": [
+      "X|Rua 10|Avenida K",
+      "91.0"
+     ],
+     "E0375": [
+      "X|Rua 10|Avenida L",
+      "91.0"
+     ]
+    }
+   }
+  },
+  "P|PA0044": {
+   "lote": "L1_RUAS",
+   "via": "Rua 5",
+   "eixo": "x",
+   "expositor": "CIRANDA CULTURAL",
+   "trecho_atual": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "trecho_proposto": [
+    "Avenida F",
+    "Avenida G"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "724.5",
+    "arestas": {
+     "E0380": [
+      "X|Rua 5|Avenida F",
+      "75.5"
+     ],
+     "E0379": [
+      "X|Rua 5|Avenida E",
+      "75.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "915.0",
+    "arestas": {
+     "E0380": [
+      "X|Rua 5|Avenida F",
+      "115.0"
+     ],
+     "E0379": [
+      "X|Rua 5|Avenida G",
+      "115.0"
+     ]
+    }
+   }
+  },
+  "P|PA0045": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida F",
+   "eixo": "y",
+   "expositor": "CIRANDA CULTURAL",
+   "trecho_atual": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "trecho_proposto": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2100.5",
+    "arestas": {
+     "E0382": [
+      "X|Rua 5|Avenida F",
+      "59.5"
+     ],
+     "E0381": [
+      "X|Rua 6|Avenida F",
+      "59.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2270.0",
+    "arestas": {
+     "E0382": [
+      "X|Rua 5|Avenida F",
+      "110.0"
+     ],
+     "E0381": [
+      "X|Rua 4|Avenida F",
+      "110.0"
+     ]
+    }
+   }
+  },
+  "P|PA0047": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "COMERCIAL CARVALHO & SANTORINI",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E0386": [
+      "X|Rua 11|Avenida L",
+      "66.5"
+     ],
+     "E0385": [
+      "X|Rua 12|Avenida L",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0386": [
+      "X|Rua 11|Avenida L",
+      "133.5"
+     ],
+     "E0385": [
+      "X|Rua 10|Avenida L",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0048": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "COMERCIAL CARVALHO & SANTORINI",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E0388": [
+      "X|Rua 11|Avenida M",
+      "66.5"
+     ],
+     "E0387": [
+      "X|Rua 12|Avenida M",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0388": [
+      "X|Rua 11|Avenida M",
+      "133.5"
+     ],
+     "E0387": [
+      "X|Rua 10|Avenida M",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0050": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "CRISTAIS DI MURANO",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0392": [
+      "X|Rua 7|Avenida I",
+      "80.5"
+     ],
+     "E0391": [
+      "X|Rua 8|Avenida I",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E0392": [
+      "X|Rua 7|Avenida I",
+      "167.0"
+     ],
+     "E0391": [
+      "X|Rua 5|Avenida I",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0051": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "CRISTAIS DI MURANO",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0394": [
+      "X|Rua 7|Avenida J",
+      "80.5"
+     ],
+     "E0393": [
+      "X|Rua 8|Avenida J",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E0394": [
+      "X|Rua 7|Avenida J",
+      "167.0"
+     ],
+     "E0393": [
+      "X|Rua 5|Avenida J",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0053": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "CRISTALERIA CRYSTALIS",
+   "trecho_atual": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "trecho_proposto": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "739.0",
+    "arestas": {
+     "E0398": [
+      "X|Rua 12|Avenida H",
+      "58.0"
+     ],
+     "E0397": [
+      "X|Rua 13|Avenida H",
+      "58.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "863.5",
+    "arestas": {
+     "E0398": [
+      "X|Rua 12|Avenida H",
+      "66.5"
+     ],
+     "E0397": [
+      "X|Rua 11|Avenida H",
+      "66.5"
+     ]
+    }
+   }
+  },
+  "P|PA0054": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "DANI FERNANDES",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1681.5",
+    "arestas": {
+     "E0400": [
+      "X|Rua 10|Avenida L",
+      "136.5"
+     ],
+     "E0399": [
+      "X|Rua 10|Avenida K",
+      "45.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1855.8",
+    "arestas": {
+     "E0400": [
+      "X|Rua 10|Avenida L",
+      "37.8"
+     ],
+     "E0399": [
+      "X|Rua 10|Avenida M",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0055": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "DANI FERNANDES",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0402": [
+      "X|Rua 10|Avenida L",
+      "133.5"
+     ],
+     "E0401": [
+      "X|Rua 11|Avenida L",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0402": [
+      "X|Rua 10|Avenida L",
+      "107.0"
+     ],
+     "E0401": [
+      "X|Rua 9|Avenida L",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0061": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "DEVITRO E INTERIOR E ARTE",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0414": [
+      "X|Rua 7|Avenida H",
+      "80.5"
+     ],
+     "E0413": [
+      "X|Rua 8|Avenida H",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E0414": [
+      "X|Rua 7|Avenida H",
+      "167.0"
+     ],
+     "E0413": [
+      "X|Rua 5|Avenida H",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0062": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "DEVITRO E INTERIOR E ARTE",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0416": [
+      "X|Rua 7|Avenida I",
+      "80.5"
+     ],
+     "E0415": [
+      "X|Rua 8|Avenida I",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E0416": [
+      "X|Rua 7|Avenida I",
+      "167.0"
+     ],
+     "E0415": [
+      "X|Rua 5|Avenida I",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0067": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "DULER",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0426": [
+      "X|Rua 7|Avenida P",
+      "80.5"
+     ],
+     "E0425": [
+      "X|Rua 8|Avenida P",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1933.5",
+    "arestas": {
+     "E0426": [
+      "X|Rua 7|Avenida P",
+      "107.5"
+     ],
+     "E0425": [
+      "X|Rua 6|Avenida P",
+      "107.5"
+     ]
+    }
+   }
+  },
+  "P|PA0071": {
+   "lote": "L1_RUAS",
+   "via": "Rua 8",
+   "eixo": "x",
+   "expositor": "E-TAMER",
+   "trecho_atual": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "trecho_proposto": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2170.2",
+    "arestas": {
+     "E0434": [
+      "X|Rua 8|Avenida O",
+      "105.8"
+     ],
+     "E0433": [
+      "X|Rua 8|Avenida N",
+      "35.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2302.2",
+    "arestas": {
+     "E0434": [
+      "X|Rua 8|Avenida O",
+      "26.2"
+     ],
+     "E0433": [
+      "X|Rua 8|Avenida P",
+      "78.8"
+     ]
+    }
+   }
+  },
+  "P|PA0072": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "E-TAMER",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E0436": [
+      "X|Rua 8|Avenida O",
+      "127.0"
+     ],
+     "E0435": [
+      "X|Rua 9|Avenida O",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0436": [
+      "X|Rua 8|Avenida O",
+      "80.5"
+     ],
+     "E0435": [
+      "X|Rua 7|Avenida O",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0074": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida F",
+   "eixo": "y",
+   "expositor": "FACINATO IMPORTAÇÃO (RONG)",
+   "trecho_atual": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "trecho_proposto": [
+    "Rua 3",
+    "Rua 2"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2466.0",
+    "arestas": {
+     "E0440": [
+      "X|Rua 3|Avenida F",
+      "86.0"
+     ],
+     "E0439": [
+      "X|Rua 4|Avenida F",
+      "86.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2641.0",
+    "arestas": {
+     "E0440": [
+      "X|Rua 3|Avenida F",
+      "89.0"
+     ],
+     "E0439": [
+      "X|Rua 2|Avenida F",
+      "89.0"
+     ]
+    }
+   }
+  },
+  "P|PA0089": {
+   "lote": "L1_RUAS",
+   "via": "Rua 4",
+   "eixo": "x",
+   "expositor": "HK GIFT",
+   "trecho_atual": [
+    "Avenida C",
+    "Avenida D"
+   ],
+   "trecho_proposto": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "417.8",
+    "arestas": {
+     "E0470": [
+      "X|Rua 4|Avenida D",
+      "92.2"
+     ],
+     "E0469": [
+      "X|Rua 4|Avenida C",
+      "30.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "544.8",
+    "arestas": {
+     "E0470": [
+      "X|Rua 4|Avenida D",
+      "34.8"
+     ],
+     "E0469": [
+      "X|Rua 4|Avenida E",
+      "104.2"
+     ]
+    }
+   }
+  },
+  "P|PA0090": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "HK GIFT",
+   "trecho_atual": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "trecho_proposto": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2270.0",
+    "arestas": {
+     "E0472": [
+      "X|Rua 4|Avenida D",
+      "110.0"
+     ],
+     "E0471": [
+      "X|Rua 5|Avenida D",
+      "110.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2466.0",
+    "arestas": {
+     "E0472": [
+      "X|Rua 4|Avenida D",
+      "86.0"
+     ],
+     "E0471": [
+      "X|Rua 3|Avenida D",
+      "86.0"
+     ]
+    }
+   }
+  },
+  "P|PA0091": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "ICÔNICA VELAS",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E0474": [
+      "X|Rua 14|Avenida M",
+      "113.2"
+     ],
+     "E0473": [
+      "X|Rua 14|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0474": [
+      "X|Rua 14|Avenida M",
+      "41.5"
+     ],
+     "E0473": [
+      "X|Rua 14|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0092": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "ICÔNICA VELAS",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E0476": [
+      "X|Rua 14|Avenida M",
+      "69.0"
+     ],
+     "E0475": [
+      "X|Rua 15|Avenida M",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E0476": [
+      "X|Rua 14|Avenida M",
+      "65.0"
+     ],
+     "E0475": [
+      "X|Rua 13|Avenida M",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0099": {
+   "lote": "L1_RUAS",
+   "via": "Rua 16",
+   "eixo": "x",
+   "expositor": "ISTOK IMPORTADORA",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0490": [
+      "X|Rua 16|Avenida N",
+      "124.5"
+     ],
+     "E0489": [
+      "X|Rua 16|Avenida M",
+      "41.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2170.2",
+    "arestas": {
+     "E0490": [
+      "X|Rua 16|Avenida N",
+      "35.2"
+     ],
+     "E0489": [
+      "X|Rua 16|Avenida O",
+      "105.8"
+     ]
+    }
+   }
+  },
+  "P|PA0103": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "KI - CERÂMICA",
+   "trecho_atual": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "trecho_proposto": [
+    "Avenida Q",
+    "Avenida R"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2434.2",
+    "arestas": {
+     "E0498": [
+      "X|Rua 7|Avenida Q",
+      "159.8"
+     ],
+     "E0497": [
+      "X|Rua 7|Avenida P",
+      "53.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2627.5",
+    "arestas": {
+     "E0498": [
+      "X|Rua 7|Avenida Q",
+      "33.5"
+     ],
+     "E0497": [
+      "X|Rua 7|Avenida R",
+      "100.5"
+     ]
+    }
+   }
+  },
+  "P|PA0113": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida R",
+   "eixo": "y",
+   "expositor": "LP HOUSE",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0518": [
+      "X|Rua 10|Avenida R",
+      "133.5"
+     ],
+     "E0517": [
+      "X|Rua 11|Avenida R",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0518": [
+      "X|Rua 10|Avenida R",
+      "107.0"
+     ],
+     "E0517": [
+      "X|Rua 9|Avenida R",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0125": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "MEGAGIFT",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E0542": [
+      "X|Rua 13|Avenida P",
+      "52.5"
+     ],
+     "E0541": [
+      "X|Rua 13|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E0542": [
+      "X|Rua 13|Avenida P",
+      "106.5"
+     ],
+     "E0541": [
+      "X|Rua 13|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0127": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "MEV GLASS",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E0546": [
+      "X|Rua 10|Avenida M",
+      "113.2"
+     ],
+     "E0545": [
+      "X|Rua 10|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0546": [
+      "X|Rua 10|Avenida M",
+      "41.5"
+     ],
+     "E0545": [
+      "X|Rua 10|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0134": {
+   "lote": "L1_RUAS",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "NEW ART GLASS",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0560": [
+      "X|Rua 12|Avenida I",
+      "66.8"
+     ],
+     "E0559": [
+      "X|Rua 12|Avenida H",
+      "22.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1348.2",
+    "arestas": {
+     "E0560": [
+      "X|Rua 12|Avenida I",
+      "55.2"
+     ],
+     "E0559": [
+      "X|Rua 12|Avenida J",
+      "165.8"
+     ]
+    }
+   }
+  },
+  "P|PA0138": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "NSW DECOR",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0568": [
+      "X|Rua 10|Avenida I",
+      "66.8"
+     ],
+     "E0567": [
+      "X|Rua 10|Avenida H",
+      "22.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1348.2",
+    "arestas": {
+     "E0568": [
+      "X|Rua 10|Avenida I",
+      "55.2"
+     ],
+     "E0567": [
+      "X|Rua 10|Avenida J",
+      "165.8"
+     ]
+    }
+   }
+  },
+  "P|PA0149": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "PLASÚTIL",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E0590": [
+      "X|Rua 11|Avenida P",
+      "66.5"
+     ],
+     "E0589": [
+      "X|Rua 12|Avenida P",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0590": [
+      "X|Rua 11|Avenida P",
+      "133.5"
+     ],
+     "E0589": [
+      "X|Rua 10|Avenida P",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0150": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "PLASÚTIL",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E0592": [
+      "X|Rua 11|Avenida Q",
+      "66.5"
+     ],
+     "E0591": [
+      "X|Rua 12|Avenida Q",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0592": [
+      "X|Rua 11|Avenida Q",
+      "133.5"
+     ],
+     "E0591": [
+      "X|Rua 10|Avenida Q",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0152": {
+   "lote": "L1_RUAS",
+   "via": "Rua 9",
+   "eixo": "x",
+   "expositor": "RAE PLÁSTICOS",
+   "trecho_atual": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "trecho_proposto": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2170.2",
+    "arestas": {
+     "E0596": [
+      "X|Rua 9|Avenida O",
+      "105.8"
+     ],
+     "E0595": [
+      "X|Rua 9|Avenida N",
+      "35.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2302.2",
+    "arestas": {
+     "E0596": [
+      "X|Rua 9|Avenida O",
+      "26.2"
+     ],
+     "E0595": [
+      "X|Rua 9|Avenida P",
+      "78.8"
+     ]
+    }
+   }
+  },
+  "P|PA0162": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "SANTA RITA",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1893.5",
+    "arestas": {
+     "E0616": [
+      "X|Rua 13|Avenida M",
+      "75.5"
+     ],
+     "E0615": [
+      "X|Rua 13|Avenida L",
+      "75.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2052.0",
+    "arestas": {
+     "E0616": [
+      "X|Rua 13|Avenida M",
+      "83.0"
+     ],
+     "E0615": [
+      "X|Rua 13|Avenida N",
+      "83.0"
+     ]
+    }
+   }
+  },
+  "P|PA0164": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "SANXIA COMERCIAL",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2302.2",
+    "arestas": {
+     "E0620": [
+      "X|Rua 10|Avenida P",
+      "78.8"
+     ],
+     "E0619": [
+      "X|Rua 10|Avenida O",
+      "26.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2434.2",
+    "arestas": {
+     "E0620": [
+      "X|Rua 10|Avenida P",
+      "53.2"
+     ],
+     "E0619": [
+      "X|Rua 10|Avenida Q",
+      "159.8"
+     ]
+    }
+   }
+  },
+  "P|PA0165": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "SANXIA COMERCIAL",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0622": [
+      "X|Rua 10|Avenida P",
+      "133.5"
+     ],
+     "E0621": [
+      "X|Rua 11|Avenida P",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0622": [
+      "X|Rua 10|Avenida P",
+      "107.0"
+     ],
+     "E0621": [
+      "X|Rua 9|Avenida P",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0168": {
+   "lote": "L1_RUAS",
+   "via": "Rua 4",
+   "eixo": "x",
+   "expositor": "SHELEITON PRESENTES",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "544.8",
+    "arestas": {
+     "E0628": [
+      "X|Rua 4|Avenida E",
+      "104.2"
+     ],
+     "E0627": [
+      "X|Rua 4|Avenida D",
+      "34.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "686.8",
+    "arestas": {
+     "E0628": [
+      "X|Rua 4|Avenida E",
+      "37.8"
+     ],
+     "E0627": [
+      "X|Rua 4|Avenida F",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0171": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "SILVERLUX",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0634": [
+      "X|Rua 10|Avenida M",
+      "133.5"
+     ],
+     "E0633": [
+      "X|Rua 11|Avenida M",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0634": [
+      "X|Rua 10|Avenida M",
+      "107.0"
+     ],
+     "E0633": [
+      "X|Rua 9|Avenida M",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0176": {
+   "lote": "L1_RUAS",
+   "via": "Rua 16",
+   "eixo": "x",
+   "expositor": "TELLAIO",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E0644": [
+      "X|Rua 16|Avenida M",
+      "113.2"
+     ],
+     "E0643": [
+      "X|Rua 16|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0644": [
+      "X|Rua 16|Avenida M",
+      "41.5"
+     ],
+     "E0643": [
+      "X|Rua 16|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0178": {
+   "lote": "L1_RUAS",
+   "via": "Rua 5",
+   "eixo": "x",
+   "expositor": "TODOLIVRO",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "544.8",
+    "arestas": {
+     "E0648": [
+      "X|Rua 5|Avenida E",
+      "104.2"
+     ],
+     "E0647": [
+      "X|Rua 5|Avenida D",
+      "34.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "686.8",
+    "arestas": {
+     "E0648": [
+      "X|Rua 5|Avenida E",
+      "37.8"
+     ],
+     "E0647": [
+      "X|Rua 5|Avenida F",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0180": {
+   "lote": "L1_RUAS",
+   "via": "Rua 11",
+   "eixo": "x",
+   "expositor": "TOQUE DE ARTE COLCHAS E ALMOFADAS",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0652": [
+      "X|Rua 11|Avenida I",
+      "66.8"
+     ],
+     "E0651": [
+      "X|Rua 11|Avenida H",
+      "22.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1348.2",
+    "arestas": {
+     "E0652": [
+      "X|Rua 11|Avenida I",
+      "55.2"
+     ],
+     "E0651": [
+      "X|Rua 11|Avenida J",
+      "165.8"
+     ]
+    }
+   }
+  },
+  "P|PA0181": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "TOQUE DE ARTE COLCHAS E ALMOFADAS",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E0654": [
+      "X|Rua 11|Avenida I",
+      "66.5"
+     ],
+     "E0653": [
+      "X|Rua 12|Avenida I",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0654": [
+      "X|Rua 11|Avenida I",
+      "133.5"
+     ],
+     "E0653": [
+      "X|Rua 10|Avenida I",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0182": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "TREES & CO",
+   "trecho_atual": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "trecho_proposto": [
+    "Avenida F",
+    "Avenida G"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "724.5",
+    "arestas": {
+     "E0656": [
+      "X|Rua 7|Avenida F",
+      "75.5"
+     ],
+     "E0655": [
+      "X|Rua 7|Avenida E",
+      "75.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "915.0",
+    "arestas": {
+     "E0656": [
+      "X|Rua 7|Avenida F",
+      "115.0"
+     ],
+     "E0655": [
+      "X|Rua 7|Avenida G",
+      "115.0"
+     ]
+    }
+   }
+  },
+  "P|PA0194": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "VEMAX",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0680": [
+      "X|Rua 15|Avenida N",
+      "124.5"
+     ],
+     "E0679": [
+      "X|Rua 15|Avenida M",
+      "41.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2170.2",
+    "arestas": {
+     "E0680": [
+      "X|Rua 15|Avenida N",
+      "35.2"
+     ],
+     "E0679": [
+      "X|Rua 15|Avenida O",
+      "105.8"
+     ]
+    }
+   }
+  },
+  "P|PA0197": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida K",
+   "eixo": "y",
+   "expositor": "VIDROLUZ DECOR",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E0686": [
+      "X|Rua 14|Avenida K",
+      "69.0"
+     ],
+     "E0685": [
+      "X|Rua 15|Avenida K",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E0686": [
+      "X|Rua 14|Avenida K",
+      "65.0"
+     ],
+     "E0685": [
+      "X|Rua 13|Avenida K",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0199": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "W.BIBIANO QUADROS",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E0690": [
+      "X|Rua 13|Avenida I",
+      "65.0"
+     ],
+     "E0689": [
+      "X|Rua 14|Avenida I",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E0690": [
+      "X|Rua 13|Avenida I",
+      "58.0"
+     ],
+     "E0689": [
+      "X|Rua 12|Avenida I",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0208": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "5L TREVISAN",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0708": [
+      "X|Rua 7|Avenida L",
+      "80.5"
+     ],
+     "E0707": [
+      "X|Rua 8|Avenida L",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E0708": [
+      "X|Rua 7|Avenida L",
+      "167.0"
+     ],
+     "E0707": [
+      "X|Rua 5|Avenida L",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0212": {
+   "lote": "L1_RUAS",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "AGEM ARTE",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0716": [
+      "X|Rua 12|Avenida I",
+      "66.8"
+     ],
+     "E0715": [
+      "X|Rua 12|Avenida H",
+      "22.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1348.2",
+    "arestas": {
+     "E0716": [
+      "X|Rua 12|Avenida I",
+      "55.2"
+     ],
+     "E0715": [
+      "X|Rua 12|Avenida J",
+      "165.8"
+     ]
+    }
+   }
+  },
+  "P|PA0213": {
+   "lote": "L1_RUAS",
+   "via": "Rua 11",
+   "eixo": "x",
+   "expositor": "AGEM ARTE",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1248.5",
+    "arestas": {
+     "E0718": [
+      "X|Rua 11|Avenida I",
+      "44.5"
+     ],
+     "E0717": [
+      "X|Rua 11|Avenida H",
+      "44.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1403.5",
+    "arestas": {
+     "E0718": [
+      "X|Rua 11|Avenida I",
+      "110.5"
+     ],
+     "E0717": [
+      "X|Rua 11|Avenida J",
+      "110.5"
+     ]
+    }
+   }
+  },
+  "P|PA0222": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "ANATEX CORTINAS",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1727.0",
+    "arestas": {
+     "E0736": [
+      "X|Rua 15|Avenida L",
+      "91.0"
+     ],
+     "E0735": [
+      "X|Rua 15|Avenida K",
+      "91.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1893.5",
+    "arestas": {
+     "E0736": [
+      "X|Rua 15|Avenida L",
+      "75.5"
+     ],
+     "E0735": [
+      "X|Rua 15|Avenida M",
+      "75.5"
+     ]
+    }
+   }
+  },
+  "P|PA0225": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "ARIETE / DE LONGHI",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E0742": [
+      "X|Rua 13|Avenida O",
+      "65.0"
+     ],
+     "E0741": [
+      "X|Rua 14|Avenida O",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E0742": [
+      "X|Rua 13|Avenida O",
+      "58.0"
+     ],
+     "E0741": [
+      "X|Rua 12|Avenida O",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0226": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "ARIETE / DE LONGHI",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E0744": [
+      "X|Rua 13|Avenida P",
+      "65.0"
+     ],
+     "E0743": [
+      "X|Rua 14|Avenida P",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E0744": [
+      "X|Rua 13|Avenida P",
+      "58.0"
+     ],
+     "E0743": [
+      "X|Rua 12|Avenida P",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0234": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "BERNADETE CASA",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1727.0",
+    "arestas": {
+     "E0760": [
+      "X|Rua 14|Avenida L",
+      "91.0"
+     ],
+     "E0759": [
+      "X|Rua 14|Avenida K",
+      "91.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1893.5",
+    "arestas": {
+     "E0760": [
+      "X|Rua 14|Avenida L",
+      "75.5"
+     ],
+     "E0759": [
+      "X|Rua 14|Avenida M",
+      "75.5"
+     ]
+    }
+   }
+  },
+  "P|PA0237": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "BM36",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0766": [
+      "X|Rua 10|Avenida O",
+      "133.5"
+     ],
+     "E0765": [
+      "X|Rua 11|Avenida O",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0766": [
+      "X|Rua 10|Avenida O",
+      "107.0"
+     ],
+     "E0765": [
+      "X|Rua 9|Avenida O",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0238": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "BM36",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0768": [
+      "X|Rua 10|Avenida P",
+      "133.5"
+     ],
+     "E0767": [
+      "X|Rua 11|Avenida P",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0768": [
+      "X|Rua 10|Avenida P",
+      "107.0"
+     ],
+     "E0767": [
+      "X|Rua 9|Avenida P",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0239": {
+   "lote": "L1_RUAS",
+   "via": "Rua 16",
+   "eixo": "x",
+   "expositor": "BRANYL",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1681.5",
+    "arestas": {
+     "E0770": [
+      "X|Rua 16|Avenida L",
+      "136.5"
+     ],
+     "E0769": [
+      "X|Rua 16|Avenida K",
+      "45.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1855.8",
+    "arestas": {
+     "E0770": [
+      "X|Rua 16|Avenida L",
+      "37.8"
+     ],
+     "E0769": [
+      "X|Rua 16|Avenida M",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0246": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida F",
+   "eixo": "y",
+   "expositor": "CARTÕES GIGANTES",
+   "trecho_atual": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "trecho_proposto": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2270.0",
+    "arestas": {
+     "E0784": [
+      "X|Rua 4|Avenida F",
+      "110.0"
+     ],
+     "E0783": [
+      "X|Rua 5|Avenida F",
+      "110.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2466.0",
+    "arestas": {
+     "E0784": [
+      "X|Rua 4|Avenida F",
+      "86.0"
+     ],
+     "E0783": [
+      "X|Rua 3|Avenida F",
+      "86.0"
+     ]
+    }
+   }
+  },
+  "P|PA0248": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida R",
+   "eixo": "y",
+   "expositor": "CASART COMERCIO",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0788": [
+      "X|Rua 7|Avenida R",
+      "80.5"
+     ],
+     "E0787": [
+      "X|Rua 8|Avenida R",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1933.5",
+    "arestas": {
+     "E0788": [
+      "X|Rua 7|Avenida R",
+      "107.5"
+     ],
+     "E0787": [
+      "X|Rua 6|Avenida R",
+      "107.5"
+     ]
+    }
+   }
+  },
+  "P|PA0250": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "CERÂMICA ANA MARIA / LU BRASIL CERÂMICA E INTERIORES",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0792": [
+      "X|Rua 7|Avenida L",
+      "80.5"
+     ],
+     "E0791": [
+      "X|Rua 8|Avenida L",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E0792": [
+      "X|Rua 7|Avenida L",
+      "167.0"
+     ],
+     "E0791": [
+      "X|Rua 5|Avenida L",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0251": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "CERÂMICA ANA MARIA / LU BRASIL CERÂMICA E INTERIORES",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0794": [
+      "X|Rua 7|Avenida M",
+      "80.5"
+     ],
+     "E0793": [
+      "X|Rua 8|Avenida M",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E0794": [
+      "X|Rua 7|Avenida M",
+      "167.0"
+     ],
+     "E0793": [
+      "X|Rua 5|Avenida M",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0259": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "CRISTAIS LABONE",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E0810": [
+      "X|Rua 8|Avenida H",
+      "127.0"
+     ],
+     "E0809": [
+      "X|Rua 9|Avenida H",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0810": [
+      "X|Rua 8|Avenida H",
+      "80.5"
+     ],
+     "E0809": [
+      "X|Rua 7|Avenida H",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0271": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "DINÂMICA DE LEME",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0834": [
+      "X|Rua 13|Avenida I",
+      "66.8"
+     ],
+     "E0833": [
+      "X|Rua 13|Avenida H",
+      "22.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1348.2",
+    "arestas": {
+     "E0834": [
+      "X|Rua 13|Avenida I",
+      "55.2"
+     ],
+     "E0833": [
+      "X|Rua 13|Avenida J",
+      "165.8"
+     ]
+    }
+   }
+  },
+  "P|PA0272": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "DINÂMICA DE LEME",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E0836": [
+      "X|Rua 13|Avenida I",
+      "65.0"
+     ],
+     "E0835": [
+      "X|Rua 14|Avenida I",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E0836": [
+      "X|Rua 13|Avenida I",
+      "58.0"
+     ],
+     "E0835": [
+      "X|Rua 12|Avenida I",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0280": {
+   "lote": "L0_CANARIO",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "EMPÓRIO DE LUZ",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E0852": [
+      "X|Rua 12|Avenida H",
+      "130.5"
+     ],
+     "E0851": [
+      "X|Rua 12|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0852": [
+      "X|Rua 12|Avenida H",
+      "22.2"
+     ],
+     "E0851": [
+      "X|Rua 12|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0281": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "EMPÓRIO DE LUZ",
+   "trecho_atual": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "trecho_proposto": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "739.0",
+    "arestas": {
+     "E0854": [
+      "X|Rua 12|Avenida H",
+      "58.0"
+     ],
+     "E0853": [
+      "X|Rua 13|Avenida H",
+      "58.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "863.5",
+    "arestas": {
+     "E0854": [
+      "X|Rua 12|Avenida H",
+      "66.5"
+     ],
+     "E0853": [
+      "X|Rua 11|Avenida H",
+      "66.5"
+     ]
+    }
+   }
+  },
+  "P|PA0283": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "ESPAÇO MIL",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E0858": [
+      "X|Rua 10|Avenida H",
+      "133.5"
+     ],
+     "E0857": [
+      "X|Rua 11|Avenida H",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0858": [
+      "X|Rua 10|Avenida H",
+      "107.0"
+     ],
+     "E0857": [
+      "X|Rua 9|Avenida H",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0292": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "FOR-PLAST",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E0876": [
+      "X|Rua 15|Avenida O",
+      "61.0"
+     ],
+     "E0875": [
+      "X|Rua 16|Avenida O",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E0876": [
+      "X|Rua 15|Avenida O",
+      "69.0"
+     ],
+     "E0875": [
+      "X|Rua 14|Avenida O",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0296": {
+   "lote": "L1_RUAS",
+   "via": "Rua 9",
+   "eixo": "x",
+   "expositor": "GIOVANI ARTESANATOS",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E0884": [
+      "X|Rua 9|Avenida H",
+      "130.5"
+     ],
+     "E0883": [
+      "X|Rua 9|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0884": [
+      "X|Rua 9|Avenida H",
+      "22.2"
+     ],
+     "E0883": [
+      "X|Rua 9|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0297": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "GIOVANI ARTESANATOS",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E0886": [
+      "X|Rua 9|Avenida H",
+      "107.0"
+     ],
+     "E0885": [
+      "X|Rua 10|Avenida H",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E0886": [
+      "X|Rua 9|Avenida H",
+      "127.0"
+     ],
+     "E0885": [
+      "X|Rua 8|Avenida H",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0298": {
+   "lote": "L1_RUAS",
+   "via": "Rua 16",
+   "eixo": "x",
+   "expositor": "GP INOX",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0888": [
+      "X|Rua 16|Avenida N",
+      "124.5"
+     ],
+     "E0887": [
+      "X|Rua 16|Avenida M",
+      "41.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2170.2",
+    "arestas": {
+     "E0888": [
+      "X|Rua 16|Avenida N",
+      "35.2"
+     ],
+     "E0887": [
+      "X|Rua 16|Avenida O",
+      "105.8"
+     ]
+    }
+   }
+  },
+  "P|PA0323": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "LAGUIOLE LA TOUR",
+   "trecho_atual": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "trecho_proposto": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2170.2",
+    "arestas": {
+     "E0937": [
+      "X|Rua 7|Avenida O",
+      "105.8"
+     ],
+     "E0936": [
+      "X|Rua 7|Avenida N",
+      "35.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2302.2",
+    "arestas": {
+     "E0937": [
+      "X|Rua 7|Avenida O",
+      "26.2"
+     ],
+     "E0936": [
+      "X|Rua 7|Avenida P",
+      "78.8"
+     ]
+    }
+   }
+  },
+  "P|PA0329": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida E",
+   "eixo": "y",
+   "expositor": "LITA PRESENTES",
+   "trecho_atual": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "trecho_proposto": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2270.0",
+    "arestas": {
+     "E0949": [
+      "X|Rua 4|Avenida E",
+      "110.0"
+     ],
+     "E0948": [
+      "X|Rua 5|Avenida E",
+      "110.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2466.0",
+    "arestas": {
+     "E0949": [
+      "X|Rua 4|Avenida E",
+      "86.0"
+     ],
+     "E0948": [
+      "X|Rua 3|Avenida E",
+      "86.0"
+     ]
+    }
+   }
+  },
+  "P|PA0330": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "LU RODRIGUES DESIGNER",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E0951": [
+      "X|Rua 13|Avenida H",
+      "130.5"
+     ],
+     "E0950": [
+      "X|Rua 13|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E0951": [
+      "X|Rua 13|Avenida H",
+      "22.2"
+     ],
+     "E0950": [
+      "X|Rua 13|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0331": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "LU RODRIGUES DESIGNER",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E0953": [
+      "X|Rua 13|Avenida H",
+      "65.0"
+     ],
+     "E0952": [
+      "X|Rua 14|Avenida H",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E0953": [
+      "X|Rua 13|Avenida H",
+      "58.0"
+     ],
+     "E0952": [
+      "X|Rua 12|Avenida H",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0332": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "LWG HOME",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E0955": [
+      "X|Rua 14|Avenida M",
+      "113.2"
+     ],
+     "E0954": [
+      "X|Rua 14|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0955": [
+      "X|Rua 14|Avenida M",
+      "41.5"
+     ],
+     "E0954": [
+      "X|Rua 14|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0337": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "MARÍLIA DE OLIVEIRA",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E0965": [
+      "X|Rua 8|Avenida P",
+      "127.0"
+     ],
+     "E0964": [
+      "X|Rua 9|Avenida P",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E0965": [
+      "X|Rua 8|Avenida P",
+      "80.5"
+     ],
+     "E0964": [
+      "X|Rua 7|Avenida P",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0338": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "MAXXIMO",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E0967": [
+      "X|Rua 15|Avenida M",
+      "113.2"
+     ],
+     "E0966": [
+      "X|Rua 15|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E0967": [
+      "X|Rua 15|Avenida M",
+      "41.5"
+     ],
+     "E0966": [
+      "X|Rua 15|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0339": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "MAXXIMO",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E0969": [
+      "X|Rua 15|Avenida M",
+      "61.0"
+     ],
+     "E0968": [
+      "X|Rua 16|Avenida M",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E0969": [
+      "X|Rua 15|Avenida M",
+      "69.0"
+     ],
+     "E0968": [
+      "X|Rua 14|Avenida M",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0341": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "MEIA LUZ",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E0973": [
+      "X|Rua 13|Avenida H",
+      "65.0"
+     ],
+     "E0972": [
+      "X|Rua 14|Avenida H",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E0973": [
+      "X|Rua 13|Avenida H",
+      "58.0"
+     ],
+     "E0972": [
+      "X|Rua 12|Avenida H",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0342": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "MIMO STYLE",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E0975": [
+      "X|Rua 7|Avenida P",
+      "52.5"
+     ],
+     "E0974": [
+      "X|Rua 7|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E0975": [
+      "X|Rua 7|Avenida P",
+      "106.5"
+     ],
+     "E0974": [
+      "X|Rua 7|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0343": {
+   "lote": "L1_RUAS",
+   "via": "Rua 6",
+   "eixo": "x",
+   "expositor": "MIMO STYLE",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E0977": [
+      "X|Rua 6|Avenida P",
+      "52.5"
+     ],
+     "E0976": [
+      "X|Rua 6|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E0977": [
+      "X|Rua 6|Avenida P",
+      "106.5"
+     ],
+     "E0976": [
+      "X|Rua 6|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0350": {
+   "lote": "L1_RUAS",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "NEW BABY",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2052.0",
+    "arestas": {
+     "E0991": [
+      "X|Rua 12|Avenida N",
+      "83.0"
+     ],
+     "E0990": [
+      "X|Rua 12|Avenida M",
+      "83.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2205.5",
+    "arestas": {
+     "E0991": [
+      "X|Rua 12|Avenida N",
+      "70.5"
+     ],
+     "E0990": [
+      "X|Rua 12|Avenida O",
+      "70.5"
+     ]
+    }
+   }
+  },
+  "P|PA0351": {
+   "lote": "L1_RUAS",
+   "via": "Rua 11",
+   "eixo": "x",
+   "expositor": "NEW BABY",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2052.0",
+    "arestas": {
+     "E0993": [
+      "X|Rua 11|Avenida N",
+      "83.0"
+     ],
+     "E0992": [
+      "X|Rua 11|Avenida M",
+      "83.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2205.5",
+    "arestas": {
+     "E0993": [
+      "X|Rua 11|Avenida N",
+      "70.5"
+     ],
+     "E0992": [
+      "X|Rua 11|Avenida O",
+      "70.5"
+     ]
+    }
+   }
+  },
+  "P|PA0357": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida G",
+   "eixo": "y",
+   "expositor": "OFFICE BRAND",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1005": [
+      "X|Rua 9|Avenida G",
+      "107.0"
+     ],
+     "E1004": [
+      "X|Rua 10|Avenida G",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1005": [
+      "X|Rua 9|Avenida G",
+      "127.0"
+     ],
+     "E1004": [
+      "X|Rua 8|Avenida G",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0358": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "OFFICE BRAND",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1007": [
+      "X|Rua 9|Avenida H",
+      "107.0"
+     ],
+     "E1006": [
+      "X|Rua 10|Avenida H",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1007": [
+      "X|Rua 9|Avenida H",
+      "127.0"
+     ],
+     "E1006": [
+      "X|Rua 8|Avenida H",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0364": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "PLASDORTA",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2010.5",
+    "arestas": {
+     "E1019": [
+      "X|Rua 14|Avenida N",
+      "124.5"
+     ],
+     "E1018": [
+      "X|Rua 14|Avenida M",
+      "41.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2170.2",
+    "arestas": {
+     "E1019": [
+      "X|Rua 14|Avenida N",
+      "35.2"
+     ],
+     "E1018": [
+      "X|Rua 14|Avenida O",
+      "105.8"
+     ]
+    }
+   }
+  },
+  "P|PA0367": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "PLASTIFESTA",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E1025": [
+      "X|Rua 13|Avenida O",
+      "65.0"
+     ],
+     "E1024": [
+      "X|Rua 14|Avenida O",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E1025": [
+      "X|Rua 13|Avenida O",
+      "58.0"
+     ],
+     "E1024": [
+      "X|Rua 12|Avenida O",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0375": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "RAFIMEX",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1041": [
+      "X|Rua 11|Avenida H",
+      "66.5"
+     ],
+     "E1040": [
+      "X|Rua 12|Avenida H",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1041": [
+      "X|Rua 11|Avenida H",
+      "133.5"
+     ],
+     "E1040": [
+      "X|Rua 10|Avenida H",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0383": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "SAN FRANCIS",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1057": [
+      "X|Rua 8|Avenida M",
+      "127.0"
+     ],
+     "E1056": [
+      "X|Rua 9|Avenida M",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1057": [
+      "X|Rua 8|Avenida M",
+      "80.5"
+     ],
+     "E1056": [
+      "X|Rua 7|Avenida M",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0384": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "SAN FRANCIS",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1059": [
+      "X|Rua 8|Avenida N",
+      "127.0"
+     ],
+     "E1058": [
+      "X|Rua 9|Avenida N",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1059": [
+      "X|Rua 8|Avenida N",
+      "80.5"
+     ],
+     "E1058": [
+      "X|Rua 7|Avenida N",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0385": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "SANTANA ARTS",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1226.2",
+    "arestas": {
+     "E1061": [
+      "X|Rua 14|Avenida I",
+      "66.8"
+     ],
+     "E1060": [
+      "X|Rua 14|Avenida H",
+      "22.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1061": [
+      "X|Rua 14|Avenida I",
+      "55.2"
+     ],
+     "E1060": [
+      "X|Rua 14|Avenida J",
+      "165.8"
+     ]
+    }
+   }
+  },
+  "P|PA0386": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "SANTANA ARTS",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1248.5",
+    "arestas": {
+     "E1063": [
+      "X|Rua 13|Avenida I",
+      "44.5"
+     ],
+     "E1062": [
+      "X|Rua 13|Avenida H",
+      "44.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1403.5",
+    "arestas": {
+     "E1063": [
+      "X|Rua 13|Avenida I",
+      "110.5"
+     ],
+     "E1062": [
+      "X|Rua 13|Avenida J",
+      "110.5"
+     ]
+    }
+   }
+  },
+  "P|PA0389": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "SARA DECORAÇÕES",
+   "trecho_atual": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "trecho_proposto": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "739.0",
+    "arestas": {
+     "E1069": [
+      "X|Rua 12|Avenida J",
+      "58.0"
+     ],
+     "E1068": [
+      "X|Rua 13|Avenida J",
+      "58.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "863.5",
+    "arestas": {
+     "E1069": [
+      "X|Rua 12|Avenida J",
+      "66.5"
+     ],
+     "E1068": [
+      "X|Rua 11|Avenida J",
+      "66.5"
+     ]
+    }
+   }
+  },
+  "P|PA0392": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "SCALLA CERÂMICA",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1075": [
+      "X|Rua 6|Avenida P",
+      "107.5"
+     ],
+     "E1074": [
+      "X|Rua 7|Avenida P",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2210.5",
+    "arestas": {
+     "E1075": [
+      "X|Rua 6|Avenida P",
+      "169.5"
+     ],
+     "E1074": [
+      "X|Rua 4|Avenida P",
+      "169.5"
+     ]
+    }
+   }
+  },
+  "P|PA0394": {
+   "lote": "L0_CANARIO",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "SHOW HOUSE",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1079": [
+      "X|Rua 10|Avenida Q",
+      "133.5"
+     ],
+     "E1078": [
+      "X|Rua 11|Avenida Q",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1079": [
+      "X|Rua 10|Avenida Q",
+      "107.0"
+     ],
+     "E1078": [
+      "X|Rua 9|Avenida Q",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0399": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "STUDIO L",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E1089": [
+      "X|Rua 13|Avenida J",
+      "65.0"
+     ],
+     "E1088": [
+      "X|Rua 14|Avenida J",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E1089": [
+      "X|Rua 13|Avenida J",
+      "58.0"
+     ],
+     "E1088": [
+      "X|Rua 12|Avenida J",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0401": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida G",
+   "eixo": "y",
+   "expositor": "TATI & ARTE ARTESANATOS",
+   "trecho_atual": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "trecho_proposto": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "739.0",
+    "arestas": {
+     "E1093": [
+      "X|Rua 12|Avenida G",
+      "58.0"
+     ],
+     "E1092": [
+      "X|Rua 13|Avenida G",
+      "58.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "863.5",
+    "arestas": {
+     "E1093": [
+      "X|Rua 12|Avenida G",
+      "66.5"
+     ],
+     "E1092": [
+      "X|Rua 11|Avenida G",
+      "66.5"
+     ]
+    }
+   }
+  },
+  "P|PA0402": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "TERRA DO SOL",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1727.0",
+    "arestas": {
+     "E1095": [
+      "X|Rua 13|Avenida L",
+      "91.0"
+     ],
+     "E1094": [
+      "X|Rua 13|Avenida K",
+      "91.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1893.5",
+    "arestas": {
+     "E1095": [
+      "X|Rua 13|Avenida L",
+      "75.5"
+     ],
+     "E1094": [
+      "X|Rua 13|Avenida M",
+      "75.5"
+     ]
+    }
+   }
+  },
+  "P|PA0405": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "TOP ÚTIL",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1101": [
+      "X|Rua 10|Avenida Q",
+      "133.5"
+     ],
+     "E1100": [
+      "X|Rua 11|Avenida Q",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1101": [
+      "X|Rua 10|Avenida Q",
+      "107.0"
+     ],
+     "E1100": [
+      "X|Rua 9|Avenida Q",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0406": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida R",
+   "eixo": "y",
+   "expositor": "TOP ÚTIL",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1103": [
+      "X|Rua 10|Avenida R",
+      "133.5"
+     ],
+     "E1102": [
+      "X|Rua 11|Avenida R",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1103": [
+      "X|Rua 10|Avenida R",
+      "107.0"
+     ],
+     "E1102": [
+      "X|Rua 9|Avenida R",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0410": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "TRISOL",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E1111": [
+      "X|Rua 15|Avenida J",
+      "61.0"
+     ],
+     "E1110": [
+      "X|Rua 16|Avenida J",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E1111": [
+      "X|Rua 15|Avenida J",
+      "69.0"
+     ],
+     "E1110": [
+      "X|Rua 14|Avenida J",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0412": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "TUUT",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1115": [
+      "X|Rua 6|Avenida Q",
+      "107.5"
+     ],
+     "E1114": [
+      "X|Rua 7|Avenida Q",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2210.5",
+    "arestas": {
+     "E1115": [
+      "X|Rua 6|Avenida Q",
+      "169.5"
+     ],
+     "E1114": [
+      "X|Rua 4|Avenida Q",
+      "169.5"
+     ]
+    }
+   }
+  },
+  "P|PA0413": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida R",
+   "eixo": "y",
+   "expositor": "TUUT",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1117": [
+      "X|Rua 6|Avenida R",
+      "107.5"
+     ],
+     "E1116": [
+      "X|Rua 7|Avenida R",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2210.5",
+    "arestas": {
+     "E1117": [
+      "X|Rua 6|Avenida R",
+      "169.5"
+     ],
+     "E1116": [
+      "X|Rua 4|Avenida R",
+      "169.5"
+     ]
+    }
+   }
+  },
+  "P|PA0414": {
+   "lote": "L1_RUAS",
+   "via": "Rua 5",
+   "eixo": "x",
+   "expositor": "UNISO BRASIL",
+   "trecho_atual": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "trecho_proposto": [
+    "Avenida F",
+    "Avenida G"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "724.5",
+    "arestas": {
+     "E1119": [
+      "X|Rua 5|Avenida F",
+      "75.5"
+     ],
+     "E1118": [
+      "X|Rua 5|Avenida E",
+      "75.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "915.0",
+    "arestas": {
+     "E1119": [
+      "X|Rua 5|Avenida F",
+      "115.0"
+     ],
+     "E1118": [
+      "X|Rua 5|Avenida G",
+      "115.0"
+     ]
+    }
+   }
+  },
+  "P|PA0438": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "YANTRA COSMÉTICOS",
+   "trecho_atual": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "trecho_proposto": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2270.0",
+    "arestas": {
+     "E1167": [
+      "X|Rua 4|Avenida D",
+      "110.0"
+     ],
+     "E1166": [
+      "X|Rua 5|Avenida D",
+      "110.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2466.0",
+    "arestas": {
+     "E1167": [
+      "X|Rua 4|Avenida D",
+      "86.0"
+     ],
+     "E1166": [
+      "X|Rua 3|Avenida D",
+      "86.0"
+     ]
+    }
+   }
+  },
+  "P|PA0443": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "A REGIONAL PLÁSTICOS",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E1177": [
+      "X|Rua 15|Avenida M",
+      "113.2"
+     ],
+     "E1176": [
+      "X|Rua 15|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E1177": [
+      "X|Rua 15|Avenida M",
+      "41.5"
+     ],
+     "E1176": [
+      "X|Rua 15|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0445": {
+   "lote": "L0_CANARIO",
+   "via": "Rua 2",
+   "eixo": "x",
+   "expositor": "AÇOMÓVEIS",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "544.8",
+    "arestas": {
+     "E1181": [
+      "X|Rua 2|Avenida E",
+      "104.2"
+     ],
+     "E1180": [
+      "X|Rua 2|Avenida D",
+      "34.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "686.8",
+    "arestas": {
+     "E1181": [
+      "X|Rua 2|Avenida E",
+      "37.8"
+     ],
+     "E1180": [
+      "X|Rua 2|Avenida F",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0448": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "ÁKORA",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E1187": [
+      "X|Rua 15|Avenida N",
+      "61.0"
+     ],
+     "E1186": [
+      "X|Rua 16|Avenida N",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E1187": [
+      "X|Rua 15|Avenida N",
+      "69.0"
+     ],
+     "E1186": [
+      "X|Rua 14|Avenida N",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0451": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "AMILPLAST",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2302.2",
+    "arestas": {
+     "E1193": [
+      "X|Rua 14|Avenida P",
+      "78.8"
+     ],
+     "E1192": [
+      "X|Rua 14|Avenida O",
+      "26.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2434.2",
+    "arestas": {
+     "E1193": [
+      "X|Rua 14|Avenida P",
+      "53.2"
+     ],
+     "E1192": [
+      "X|Rua 14|Avenida Q",
+      "159.8"
+     ]
+    }
+   }
+  },
+  "P|PA0452": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "AMILPLAST",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E1195": [
+      "X|Rua 14|Avenida P",
+      "69.0"
+     ],
+     "E1194": [
+      "X|Rua 15|Avenida P",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E1195": [
+      "X|Rua 14|Avenida P",
+      "65.0"
+     ],
+     "E1194": [
+      "X|Rua 13|Avenida P",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0453": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "ANGELATO VIDROS",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1197": [
+      "X|Rua 15|Avenida J",
+      "165.8"
+     ],
+     "E1196": [
+      "X|Rua 15|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1197": [
+      "X|Rua 15|Avenida J",
+      "30.5"
+     ],
+     "E1196": [
+      "X|Rua 15|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0458": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida K",
+   "eixo": "y",
+   "expositor": "ARTVIDRO BRUNOR",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1207": [
+      "X|Rua 10|Avenida K",
+      "133.5"
+     ],
+     "E1206": [
+      "X|Rua 11|Avenida K",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1207": [
+      "X|Rua 10|Avenida K",
+      "107.0"
+     ],
+     "E1206": [
+      "X|Rua 9|Avenida K",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0462": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida K",
+   "eixo": "y",
+   "expositor": "BATUAN IMPORTADORA",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1215": [
+      "X|Rua 9|Avenida K",
+      "107.0"
+     ],
+     "E1214": [
+      "X|Rua 10|Avenida K",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1215": [
+      "X|Rua 9|Avenida K",
+      "127.0"
+     ],
+     "E1214": [
+      "X|Rua 8|Avenida K",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0464": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida G",
+   "eixo": "y",
+   "expositor": "BELCHIOR DECOR",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1219": [
+      "X|Rua 10|Avenida G",
+      "133.5"
+     ],
+     "E1218": [
+      "X|Rua 11|Avenida G",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1219": [
+      "X|Rua 10|Avenida G",
+      "107.0"
+     ],
+     "E1218": [
+      "X|Rua 9|Avenida G",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0468": {
+   "lote": "L0_CANARIO",
+   "via": "Rua 5",
+   "eixo": "x",
+   "expositor": "B-MAX, B-TOP",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "544.8",
+    "arestas": {
+     "E1227": [
+      "X|Rua 5|Avenida E",
+      "104.2"
+     ],
+     "E1226": [
+      "X|Rua 5|Avenida D",
+      "34.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "686.8",
+    "arestas": {
+     "E1227": [
+      "X|Rua 5|Avenida E",
+      "37.8"
+     ],
+     "E1226": [
+      "X|Rua 5|Avenida F",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0469": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida E",
+   "eixo": "y",
+   "expositor": "B-MAX, B-TOP",
+   "trecho_atual": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "trecho_proposto": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1229": [
+      "X|Rua 5|Avenida E",
+      "59.5"
+     ],
+     "E1228": [
+      "X|Rua 6|Avenida E",
+      "59.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2270.0",
+    "arestas": {
+     "E1229": [
+      "X|Rua 5|Avenida E",
+      "110.0"
+     ],
+     "E1228": [
+      "X|Rua 4|Avenida E",
+      "110.0"
+     ]
+    }
+   }
+  },
+  "P|PA0470": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "BRIGHT SIDE CANDLES",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1231": [
+      "X|Rua 14|Avenida J",
+      "165.8"
+     ],
+     "E1230": [
+      "X|Rua 14|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1231": [
+      "X|Rua 14|Avenida J",
+      "30.5"
+     ],
+     "E1230": [
+      "X|Rua 14|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0471": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "BRIGHT SIDE CANDLES",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E1233": [
+      "X|Rua 14|Avenida J",
+      "69.0"
+     ],
+     "E1232": [
+      "X|Rua 15|Avenida J",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E1233": [
+      "X|Rua 14|Avenida J",
+      "65.0"
+     ],
+     "E1232": [
+      "X|Rua 13|Avenida J",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0479": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "CADEIRA & CIA UNIQUE",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1893.5",
+    "arestas": {
+     "E1249": [
+      "X|Rua 13|Avenida M",
+      "75.5"
+     ],
+     "E1248": [
+      "X|Rua 13|Avenida L",
+      "75.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2052.0",
+    "arestas": {
+     "E1249": [
+      "X|Rua 13|Avenida M",
+      "83.0"
+     ],
+     "E1248": [
+      "X|Rua 13|Avenida N",
+      "83.0"
+     ]
+    }
+   }
+  },
+  "P|PA0480": {
+   "lote": "L1_RUAS",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "CADEIRA & CIA UNIQUE",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1893.5",
+    "arestas": {
+     "E1251": [
+      "X|Rua 12|Avenida M",
+      "75.5"
+     ],
+     "E1250": [
+      "X|Rua 12|Avenida L",
+      "75.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2052.0",
+    "arestas": {
+     "E1251": [
+      "X|Rua 12|Avenida M",
+      "83.0"
+     ],
+     "E1250": [
+      "X|Rua 12|Avenida N",
+      "83.0"
+     ]
+    }
+   }
+  },
+  "P|PA0483": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "CASA CRISTALLO E EMPORIUM CASA",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E1257": [
+      "X|Rua 14|Avenida J",
+      "69.0"
+     ],
+     "E1256": [
+      "X|Rua 15|Avenida J",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E1257": [
+      "X|Rua 14|Avenida J",
+      "65.0"
+     ],
+     "E1256": [
+      "X|Rua 13|Avenida J",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0485": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "CASAVITA UD",
+   "trecho_atual": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "trecho_proposto": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "739.0",
+    "arestas": {
+     "E1261": [
+      "X|Rua 12|Avenida Q",
+      "58.0"
+     ],
+     "E1260": [
+      "X|Rua 13|Avenida Q",
+      "58.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "863.5",
+    "arestas": {
+     "E1261": [
+      "X|Rua 12|Avenida Q",
+      "66.5"
+     ],
+     "E1260": [
+      "X|Rua 11|Avenida Q",
+      "66.5"
+     ]
+    }
+   }
+  },
+  "P|PA0486": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "CERÂMICA BURGUINA",
+   "trecho_atual": [
+    "Avenida A",
+    "Avenida B"
+   ],
+   "trecho_proposto": [
+    "Avenida B",
+    "Avenida C"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "146.5",
+    "arestas": {
+     "E1263": [
+      "X|Rua 7|Avenida B",
+      "109.5"
+     ],
+     "E1262": [
+      "X|Rua 7|Avenida A",
+      "36.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "288.8",
+    "arestas": {
+     "E1263": [
+      "X|Rua 7|Avenida B",
+      "32.8"
+     ],
+     "E1262": [
+      "X|Rua 7|Avenida C",
+      "98.2"
+     ]
+    }
+   }
+  },
+  "P|PA0491": {
+   "lote": "L1_RUAS",
+   "via": "Rua 8",
+   "eixo": "x",
+   "expositor": "COPA&CIA",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1272": [
+      "X|Rua 8|Avenida P",
+      "52.5"
+     ],
+     "E1271": [
+      "X|Rua 8|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1272": [
+      "X|Rua 8|Avenida P",
+      "106.5"
+     ],
+     "E1271": [
+      "X|Rua 8|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0492": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "COPA&CIA",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1274": [
+      "X|Rua 7|Avenida P",
+      "52.5"
+     ],
+     "E1273": [
+      "X|Rua 7|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1274": [
+      "X|Rua 7|Avenida P",
+      "106.5"
+     ],
+     "E1273": [
+      "X|Rua 7|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0495": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida G",
+   "eixo": "y",
+   "expositor": "CRISTAIS SÃO MARCOS",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1280": [
+      "X|Rua 11|Avenida G",
+      "66.5"
+     ],
+     "E1279": [
+      "X|Rua 12|Avenida G",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1280": [
+      "X|Rua 11|Avenida G",
+      "133.5"
+     ],
+     "E1279": [
+      "X|Rua 10|Avenida G",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0501": {
+   "lote": "L0_CANARIO",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "DCARTE",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1292": [
+      "X|Rua 11|Avenida J",
+      "66.5"
+     ],
+     "E1291": [
+      "X|Rua 12|Avenida J",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1292": [
+      "X|Rua 11|Avenida J",
+      "133.5"
+     ],
+     "E1291": [
+      "X|Rua 10|Avenida J",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0502": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "DECOR GLASS - LA HOME DECOR",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1681.5",
+    "arestas": {
+     "E1294": [
+      "X|Rua 10|Avenida L",
+      "136.5"
+     ],
+     "E1293": [
+      "X|Rua 10|Avenida K",
+      "45.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1855.8",
+    "arestas": {
+     "E1294": [
+      "X|Rua 10|Avenida L",
+      "37.8"
+     ],
+     "E1293": [
+      "X|Rua 10|Avenida M",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0505": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "DESIGAN",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1300": [
+      "X|Rua 8|Avenida L",
+      "127.0"
+     ],
+     "E1299": [
+      "X|Rua 9|Avenida L",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1300": [
+      "X|Rua 8|Avenida L",
+      "80.5"
+     ],
+     "E1299": [
+      "X|Rua 7|Avenida L",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0506": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "DESIGAN",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1302": [
+      "X|Rua 8|Avenida M",
+      "127.0"
+     ],
+     "E1301": [
+      "X|Rua 9|Avenida M",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1302": [
+      "X|Rua 8|Avenida M",
+      "80.5"
+     ],
+     "E1301": [
+      "X|Rua 7|Avenida M",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0507": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "DM PRESENTES / MADDU MAISON",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1304": [
+      "X|Rua 10|Avenida J",
+      "165.8"
+     ],
+     "E1303": [
+      "X|Rua 10|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1304": [
+      "X|Rua 10|Avenida J",
+      "30.5"
+     ],
+     "E1303": [
+      "X|Rua 10|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0508": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "DM PRESENTES / MADDU MAISON",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1306": [
+      "X|Rua 10|Avenida J",
+      "133.5"
+     ],
+     "E1305": [
+      "X|Rua 11|Avenida J",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1306": [
+      "X|Rua 10|Avenida J",
+      "107.0"
+     ],
+     "E1305": [
+      "X|Rua 9|Avenida J",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0511": {
+   "lote": "L1_RUAS",
+   "via": "Rua 3",
+   "eixo": "x",
+   "expositor": "EKILIBRIUM PRESENTES",
+   "trecho_atual": [
+    "Avenida C",
+    "Avenida D"
+   ],
+   "trecho_proposto": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "417.8",
+    "arestas": {
+     "E1312": [
+      "X|Rua 3|Avenida D",
+      "92.2"
+     ],
+     "E1311": [
+      "X|Rua 3|Avenida C",
+      "30.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "544.8",
+    "arestas": {
+     "E1312": [
+      "X|Rua 3|Avenida D",
+      "34.8"
+     ],
+     "E1311": [
+      "X|Rua 3|Avenida E",
+      "104.2"
+     ]
+    }
+   }
+  },
+  "P|PA0512": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "EKILIBRIUM PRESENTES",
+   "trecho_atual": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "trecho_proposto": [
+    "Rua 3",
+    "Rua 2"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2466.0",
+    "arestas": {
+     "E1314": [
+      "X|Rua 3|Avenida D",
+      "86.0"
+     ],
+     "E1313": [
+      "X|Rua 4|Avenida D",
+      "86.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2641.0",
+    "arestas": {
+     "E1314": [
+      "X|Rua 3|Avenida D",
+      "89.0"
+     ],
+     "E1313": [
+      "X|Rua 2|Avenida D",
+      "89.0"
+     ]
+    }
+   }
+  },
+  "P|PA0517": {
+   "lote": "L0_CANARIO",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "EURO HOME",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1324": [
+      "X|Rua 15|Avenida P",
+      "52.5"
+     ],
+     "E1323": [
+      "X|Rua 15|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1324": [
+      "X|Rua 15|Avenida P",
+      "106.5"
+     ],
+     "E1323": [
+      "X|Rua 15|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0518": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "EURO HOME",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1326": [
+      "X|Rua 14|Avenida P",
+      "52.5"
+     ],
+     "E1325": [
+      "X|Rua 14|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1326": [
+      "X|Rua 14|Avenida P",
+      "106.5"
+     ],
+     "E1325": [
+      "X|Rua 14|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0529": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "FORTAL IMPORT",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E1348": [
+      "X|Rua 15|Avenida O",
+      "61.0"
+     ],
+     "E1347": [
+      "X|Rua 16|Avenida O",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E1348": [
+      "X|Rua 15|Avenida O",
+      "69.0"
+     ],
+     "E1347": [
+      "X|Rua 14|Avenida O",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0530": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "FORTAL IMPORT",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E1350": [
+      "X|Rua 15|Avenida P",
+      "61.0"
+     ],
+     "E1349": [
+      "X|Rua 16|Avenida P",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E1350": [
+      "X|Rua 15|Avenida P",
+      "69.0"
+     ],
+     "E1349": [
+      "X|Rua 14|Avenida P",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0542": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "HUB.ME",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E1374": [
+      "X|Rua 7|Avenida M",
+      "113.2"
+     ],
+     "E1373": [
+      "X|Rua 7|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E1374": [
+      "X|Rua 7|Avenida M",
+      "41.5"
+     ],
+     "E1373": [
+      "X|Rua 7|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0546": {
+   "lote": "L1_RUAS",
+   "via": "Rua 10",
+   "eixo": "x",
+   "expositor": "IMPORTADORA KIMA",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1382": [
+      "X|Rua 10|Avenida J",
+      "165.8"
+     ],
+     "E1381": [
+      "X|Rua 10|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1382": [
+      "X|Rua 10|Avenida J",
+      "30.5"
+     ],
+     "E1381": [
+      "X|Rua 10|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0548": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "INJETEMP",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2010.5",
+    "arestas": {
+     "E1386": [
+      "X|Rua 15|Avenida N",
+      "124.5"
+     ],
+     "E1385": [
+      "X|Rua 15|Avenida M",
+      "41.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2170.2",
+    "arestas": {
+     "E1386": [
+      "X|Rua 15|Avenida N",
+      "35.2"
+     ],
+     "E1385": [
+      "X|Rua 15|Avenida O",
+      "105.8"
+     ]
+    }
+   }
+  },
+  "P|PA0549": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "INJETEMP",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E1388": [
+      "X|Rua 15|Avenida N",
+      "61.0"
+     ],
+     "E1387": [
+      "X|Rua 16|Avenida N",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E1388": [
+      "X|Rua 15|Avenida N",
+      "69.0"
+     ],
+     "E1387": [
+      "X|Rua 14|Avenida N",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0554": {
+   "lote": "L1_RUAS",
+   "via": "Rua 16",
+   "eixo": "x",
+   "expositor": "KOS ACRÍLICOS",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E1398": [
+      "X|Rua 16|Avenida M",
+      "113.2"
+     ],
+     "E1397": [
+      "X|Rua 16|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E1398": [
+      "X|Rua 16|Avenida M",
+      "41.5"
+     ],
+     "E1397": [
+      "X|Rua 16|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0563": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "LIVRARIA PAISAGEM",
+   "trecho_atual": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "trecho_proposto": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1416": [
+      "X|Rua 5|Avenida D",
+      "59.5"
+     ],
+     "E1415": [
+      "X|Rua 6|Avenida D",
+      "59.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2270.0",
+    "arestas": {
+     "E1416": [
+      "X|Rua 5|Avenida D",
+      "110.0"
+     ],
+     "E1415": [
+      "X|Rua 4|Avenida D",
+      "110.0"
+     ]
+    }
+   }
+  },
+  "P|PA0568": {
+   "lote": "L1_RUAS",
+   "via": "Rua 9",
+   "eixo": "x",
+   "expositor": "LYOR PRESENTES",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1426": [
+      "X|Rua 9|Avenida P",
+      "52.5"
+     ],
+     "E1425": [
+      "X|Rua 9|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1426": [
+      "X|Rua 9|Avenida P",
+      "106.5"
+     ],
+     "E1425": [
+      "X|Rua 9|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0569": {
+   "lote": "L1_RUAS",
+   "via": "Rua 8",
+   "eixo": "x",
+   "expositor": "LYOR PRESENTES",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1428": [
+      "X|Rua 8|Avenida P",
+      "52.5"
+     ],
+     "E1427": [
+      "X|Rua 8|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1428": [
+      "X|Rua 8|Avenida P",
+      "106.5"
+     ],
+     "E1427": [
+      "X|Rua 8|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0583": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "MB HOME",
+   "trecho_atual": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "trecho_proposto": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "739.0",
+    "arestas": {
+     "E1456": [
+      "X|Rua 12|Avenida I",
+      "58.0"
+     ],
+     "E1455": [
+      "X|Rua 13|Avenida I",
+      "58.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "863.5",
+    "arestas": {
+     "E1456": [
+      "X|Rua 12|Avenida I",
+      "66.5"
+     ],
+     "E1455": [
+      "X|Rua 11|Avenida I",
+      "66.5"
+     ]
+    }
+   }
+  },
+  "P|PA0589": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida F",
+   "eixo": "y",
+   "expositor": "MINAS DE PRESENTES",
+   "trecho_atual": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "trecho_proposto": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1468": [
+      "X|Rua 5|Avenida F",
+      "59.5"
+     ],
+     "E1467": [
+      "X|Rua 6|Avenida F",
+      "59.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2270.0",
+    "arestas": {
+     "E1468": [
+      "X|Rua 5|Avenida F",
+      "110.0"
+     ],
+     "E1467": [
+      "X|Rua 4|Avenida F",
+      "110.0"
+     ]
+    }
+   }
+  },
+  "P|PA0591": {
+   "lote": "L0_CANARIO",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "MULTIART",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1472": [
+      "X|Rua 9|Avenida L",
+      "107.0"
+     ],
+     "E1471": [
+      "X|Rua 10|Avenida L",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1472": [
+      "X|Rua 9|Avenida L",
+      "127.0"
+     ],
+     "E1471": [
+      "X|Rua 8|Avenida L",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0592": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "MULTIART",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1474": [
+      "X|Rua 9|Avenida M",
+      "107.0"
+     ],
+     "E1473": [
+      "X|Rua 10|Avenida M",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1474": [
+      "X|Rua 9|Avenida M",
+      "127.0"
+     ],
+     "E1473": [
+      "X|Rua 8|Avenida M",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0593": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "NATUARTE",
+   "trecho_atual": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "trecho_proposto": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1476": [
+      "X|Rua 7|Avenida K",
+      "91.5"
+     ],
+     "E1475": [
+      "X|Rua 7|Avenida J",
+      "30.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1681.5",
+    "arestas": {
+     "E1476": [
+      "X|Rua 7|Avenida K",
+      "45.5"
+     ],
+     "E1475": [
+      "X|Rua 7|Avenida L",
+      "136.5"
+     ]
+    }
+   }
+  },
+  "P|PA0594": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida K",
+   "eixo": "y",
+   "expositor": "NATUARTE",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1478": [
+      "X|Rua 7|Avenida K",
+      "80.5"
+     ],
+     "E1477": [
+      "X|Rua 8|Avenida K",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E1478": [
+      "X|Rua 7|Avenida K",
+      "167.0"
+     ],
+     "E1477": [
+      "X|Rua 5|Avenida K",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0603": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "OR DESIGN",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1496": [
+      "X|Rua 7|Avenida J",
+      "80.5"
+     ],
+     "E1495": [
+      "X|Rua 8|Avenida J",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E1496": [
+      "X|Rua 7|Avenida J",
+      "167.0"
+     ],
+     "E1495": [
+      "X|Rua 5|Avenida J",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0604": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida K",
+   "eixo": "y",
+   "expositor": "OR DESIGN",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1498": [
+      "X|Rua 7|Avenida K",
+      "80.5"
+     ],
+     "E1497": [
+      "X|Rua 8|Avenida K",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1993.0",
+    "arestas": {
+     "E1498": [
+      "X|Rua 7|Avenida K",
+      "167.0"
+     ],
+     "E1497": [
+      "X|Rua 5|Avenida K",
+      "167.0"
+     ]
+    }
+   }
+  },
+  "P|PA0605": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "PEDREIRA UTILIDADES",
+   "trecho_atual": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "trecho_proposto": [
+    "Avenida Q",
+    "Avenida R"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2434.2",
+    "arestas": {
+     "E1500": [
+      "X|Rua 7|Avenida Q",
+      "159.8"
+     ],
+     "E1499": [
+      "X|Rua 7|Avenida P",
+      "53.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2627.5",
+    "arestas": {
+     "E1500": [
+      "X|Rua 7|Avenida Q",
+      "33.5"
+     ],
+     "E1499": [
+      "X|Rua 7|Avenida R",
+      "100.5"
+     ]
+    }
+   }
+  },
+  "P|PA0606": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "PEDREIRA UTILIDADES",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1502": [
+      "X|Rua 7|Avenida Q",
+      "80.5"
+     ],
+     "E1501": [
+      "X|Rua 8|Avenida Q",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1502": [
+      "X|Rua 7|Avenida Q",
+      "107.5"
+     ],
+     "E1501": [
+      "X|Rua 6|Avenida Q",
+      "107.5"
+     ]
+    }
+   }
+  },
+  "P|PA0607": {
+   "lote": "L1_RUAS",
+   "via": "Rua 16",
+   "eixo": "x",
+   "expositor": "PLASDURAN",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1504": [
+      "X|Rua 16|Avenida P",
+      "52.5"
+     ],
+     "E1503": [
+      "X|Rua 16|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1504": [
+      "X|Rua 16|Avenida P",
+      "106.5"
+     ],
+     "E1503": [
+      "X|Rua 16|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0608": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "PLASDURAN",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1506": [
+      "X|Rua 15|Avenida P",
+      "52.5"
+     ],
+     "E1505": [
+      "X|Rua 15|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1506": [
+      "X|Rua 15|Avenida P",
+      "106.5"
+     ],
+     "E1505": [
+      "X|Rua 15|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0617": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida R",
+   "eixo": "y",
+   "expositor": "RELOBRAZ",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1524": [
+      "X|Rua 8|Avenida R",
+      "127.0"
+     ],
+     "E1523": [
+      "X|Rua 9|Avenida R",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1524": [
+      "X|Rua 8|Avenida R",
+      "80.5"
+     ],
+     "E1523": [
+      "X|Rua 7|Avenida R",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0619": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "RIO HOME",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1528": [
+      "X|Rua 11|Avenida N",
+      "66.5"
+     ],
+     "E1527": [
+      "X|Rua 12|Avenida N",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1528": [
+      "X|Rua 11|Avenida N",
+      "133.5"
+     ],
+     "E1527": [
+      "X|Rua 10|Avenida N",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0620": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "RIO HOME",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1530": [
+      "X|Rua 11|Avenida O",
+      "66.5"
+     ],
+     "E1529": [
+      "X|Rua 12|Avenida O",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1530": [
+      "X|Rua 11|Avenida O",
+      "133.5"
+     ],
+     "E1529": [
+      "X|Rua 10|Avenida O",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0621": {
+   "lote": "L0_CANARIO",
+   "via": "Rua 4",
+   "eixo": "x",
+   "expositor": "RUVOLO GLASS COMPANY",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2302.2",
+    "arestas": {
+     "E1532": [
+      "X|Rua 4|Avenida P",
+      "78.8"
+     ],
+     "E1531": [
+      "X|Rua 4|Avenida O",
+      "26.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2434.2",
+    "arestas": {
+     "E1532": [
+      "X|Rua 4|Avenida P",
+      "53.2"
+     ],
+     "E1531": [
+      "X|Rua 4|Avenida Q",
+      "159.8"
+     ]
+    }
+   }
+  },
+  "P|PA0627": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "SANTO DECOR ATELIÊ",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E1544": [
+      "X|Rua 14|Avenida I",
+      "69.0"
+     ],
+     "E1543": [
+      "X|Rua 15|Avenida I",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E1544": [
+      "X|Rua 14|Avenida I",
+      "65.0"
+     ],
+     "E1543": [
+      "X|Rua 13|Avenida I",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0630": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "SEAT & CO",
+   "trecho_atual": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "trecho_proposto": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1226.2",
+    "arestas": {
+     "E1550": [
+      "X|Rua 7|Avenida I",
+      "66.8"
+     ],
+     "E1549": [
+      "X|Rua 7|Avenida H",
+      "22.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1550": [
+      "X|Rua 7|Avenida I",
+      "55.2"
+     ],
+     "E1549": [
+      "X|Rua 7|Avenida J",
+      "165.8"
+     ]
+    }
+   }
+  },
+  "P|PA0638": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "TEAR DE MINAS",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1681.5",
+    "arestas": {
+     "E1566": [
+      "X|Rua 14|Avenida L",
+      "136.5"
+     ],
+     "E1565": [
+      "X|Rua 14|Avenida K",
+      "45.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1855.8",
+    "arestas": {
+     "E1566": [
+      "X|Rua 14|Avenida L",
+      "37.8"
+     ],
+     "E1565": [
+      "X|Rua 14|Avenida M",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0639": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "TEAR DE MINAS",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E1568": [
+      "X|Rua 14|Avenida L",
+      "69.0"
+     ],
+     "E1567": [
+      "X|Rua 15|Avenida L",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E1568": [
+      "X|Rua 14|Avenida L",
+      "65.0"
+     ],
+     "E1567": [
+      "X|Rua 13|Avenida L",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0641": {
+   "lote": "L1_RUAS",
+   "via": "Rua 16",
+   "eixo": "x",
+   "expositor": "TOPMAX",
+   "trecho_atual": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "trecho_proposto": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "fracao": 0.16666666666666666,
+   "antes": {
+    "coord": "1534.3",
+    "arestas": {
+     "E1572": [
+      "X|Rua 16|Avenida K",
+      "101.7"
+     ],
+     "E1571": [
+      "X|Rua 16|Avenida J",
+      "20.3"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1666.3",
+    "arestas": {
+     "E1572": [
+      "X|Rua 16|Avenida K",
+      "30.3"
+     ],
+     "E1571": [
+      "X|Rua 16|Avenida L",
+      "151.7"
+     ]
+    }
+   }
+  },
+  "P|PA0643": {
+   "lote": "L1_RUAS",
+   "via": "Rua 3",
+   "eixo": "x",
+   "expositor": "TOQUINHO JR",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "544.8",
+    "arestas": {
+     "E1576": [
+      "X|Rua 3|Avenida E",
+      "104.2"
+     ],
+     "E1575": [
+      "X|Rua 3|Avenida D",
+      "34.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "686.8",
+    "arestas": {
+     "E1576": [
+      "X|Rua 3|Avenida E",
+      "37.8"
+     ],
+     "E1575": [
+      "X|Rua 3|Avenida F",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0646": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida E",
+   "eixo": "y",
+   "expositor": "TROPICAL AROMAS",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1582": [
+      "X|Rua 6|Avenida E",
+      "107.5"
+     ],
+     "E1581": [
+      "X|Rua 7|Avenida E",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1582": [
+      "X|Rua 6|Avenida E",
+      "59.5"
+     ],
+     "E1581": [
+      "X|Rua 5|Avenida E",
+      "59.5"
+     ]
+    }
+   }
+  },
+  "P|PA0647": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida F",
+   "eixo": "y",
+   "expositor": "TROPICAL AROMAS",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1584": [
+      "X|Rua 6|Avenida F",
+      "107.5"
+     ],
+     "E1583": [
+      "X|Rua 7|Avenida F",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1584": [
+      "X|Rua 6|Avenida F",
+      "59.5"
+     ],
+     "E1583": [
+      "X|Rua 5|Avenida F",
+      "59.5"
+     ]
+    }
+   }
+  },
+  "P|PA0654": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "UTILAÇO",
+   "trecho_atual": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "trecho_proposto": [
+    "Avenida P",
+    "Avenida Q"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2328.5",
+    "arestas": {
+     "E1598": [
+      "X|Rua 13|Avenida P",
+      "52.5"
+     ],
+     "E1597": [
+      "X|Rua 13|Avenida O",
+      "52.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2487.5",
+    "arestas": {
+     "E1598": [
+      "X|Rua 13|Avenida P",
+      "106.5"
+     ],
+     "E1597": [
+      "X|Rua 13|Avenida Q",
+      "106.5"
+     ]
+    }
+   }
+  },
+  "P|PA0655": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "UTILAÇO",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E1600": [
+      "X|Rua 13|Avenida P",
+      "65.0"
+     ],
+     "E1599": [
+      "X|Rua 14|Avenida P",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E1600": [
+      "X|Rua 13|Avenida P",
+      "58.0"
+     ],
+     "E1599": [
+      "X|Rua 12|Avenida P",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0657": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "VASAP DESIGN",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1604": [
+      "X|Rua 11|Avenida N",
+      "66.5"
+     ],
+     "E1603": [
+      "X|Rua 12|Avenida N",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1604": [
+      "X|Rua 11|Avenida N",
+      "133.5"
+     ],
+     "E1603": [
+      "X|Rua 10|Avenida N",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0659": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida E",
+   "eixo": "y",
+   "expositor": "VIA AROMA",
+   "trecho_atual": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "trecho_proposto": [
+    "Rua 3",
+    "Rua 2"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2466.0",
+    "arestas": {
+     "E1608": [
+      "X|Rua 3|Avenida E",
+      "86.0"
+     ],
+     "E1607": [
+      "X|Rua 4|Avenida E",
+      "86.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2641.0",
+    "arestas": {
+     "E1608": [
+      "X|Rua 3|Avenida E",
+      "89.0"
+     ],
+     "E1607": [
+      "X|Rua 2|Avenida E",
+      "89.0"
+     ]
+    }
+   }
+  },
+  "P|PA0664": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "WE MAKE DESIGN",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1618": [
+      "X|Rua 9|Avenida M",
+      "107.0"
+     ],
+     "E1617": [
+      "X|Rua 10|Avenida M",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1618": [
+      "X|Rua 9|Avenida M",
+      "127.0"
+     ],
+     "E1617": [
+      "X|Rua 8|Avenida M",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0665": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "WE MAKE DESIGN",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1620": [
+      "X|Rua 9|Avenida N",
+      "107.0"
+     ],
+     "E1619": [
+      "X|Rua 10|Avenida N",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1620": [
+      "X|Rua 9|Avenida N",
+      "127.0"
+     ],
+     "E1619": [
+      "X|Rua 8|Avenida N",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0675": {
+   "lote": "L1_RUAS",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "A.L.P. HOME",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E1639": [
+      "X|Rua 12|Avenida H",
+      "130.5"
+     ],
+     "E1638": [
+      "X|Rua 12|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E1639": [
+      "X|Rua 12|Avenida H",
+      "22.2"
+     ],
+     "E1638": [
+      "X|Rua 12|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0677": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "ACQUA AROMA",
+   "trecho_atual": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "trecho_proposto": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1575.0",
+    "arestas": {
+     "E1643": [
+      "X|Rua 13|Avenida K",
+      "61.0"
+     ],
+     "E1642": [
+      "X|Rua 13|Avenida J",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1727.0",
+    "arestas": {
+     "E1643": [
+      "X|Rua 13|Avenida K",
+      "91.0"
+     ],
+     "E1642": [
+      "X|Rua 13|Avenida L",
+      "91.0"
+     ]
+    }
+   }
+  },
+  "P|PA0678": {
+   "lote": "L1_RUAS",
+   "via": "Rua 12",
+   "eixo": "x",
+   "expositor": "ACQUA AROMA",
+   "trecho_atual": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "trecho_proposto": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1575.0",
+    "arestas": {
+     "E1645": [
+      "X|Rua 12|Avenida K",
+      "61.0"
+     ],
+     "E1644": [
+      "X|Rua 12|Avenida J",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1727.0",
+    "arestas": {
+     "E1645": [
+      "X|Rua 12|Avenida K",
+      "91.0"
+     ],
+     "E1644": [
+      "X|Rua 12|Avenida L",
+      "91.0"
+     ]
+    }
+   }
+  },
+  "P|PA0683": {
+   "lote": "L1_RUAS",
+   "via": "Rua 8",
+   "eixo": "x",
+   "expositor": "AMANHÃ TE CONTO UM SEGREDO",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E1655": [
+      "X|Rua 8|Avenida H",
+      "130.5"
+     ],
+     "E1654": [
+      "X|Rua 8|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E1655": [
+      "X|Rua 8|Avenida H",
+      "22.2"
+     ],
+     "E1654": [
+      "X|Rua 8|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0688": {
+   "lote": "L1_RUAS",
+   "via": "Rua 5",
+   "eixo": "x",
+   "expositor": "ART LILLE",
+   "trecho_atual": [
+    "Avenida C",
+    "Avenida D"
+   ],
+   "trecho_proposto": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "417.8",
+    "arestas": {
+     "E1665": [
+      "X|Rua 5|Avenida D",
+      "92.2"
+     ],
+     "E1664": [
+      "X|Rua 5|Avenida C",
+      "30.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "544.8",
+    "arestas": {
+     "E1665": [
+      "X|Rua 5|Avenida D",
+      "34.8"
+     ],
+     "E1664": [
+      "X|Rua 5|Avenida E",
+      "104.2"
+     ]
+    }
+   }
+  },
+  "P|PA0689": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "ART LILLE",
+   "trecho_atual": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "trecho_proposto": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1667": [
+      "X|Rua 5|Avenida D",
+      "59.5"
+     ],
+     "E1666": [
+      "X|Rua 6|Avenida D",
+      "59.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2270.0",
+    "arestas": {
+     "E1667": [
+      "X|Rua 5|Avenida D",
+      "110.0"
+     ],
+     "E1666": [
+      "X|Rua 4|Avenida D",
+      "110.0"
+     ]
+    }
+   }
+  },
+  "P|PA0691": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "ASIA CONNECTION",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1671": [
+      "X|Rua 8|Avenida H",
+      "127.0"
+     ],
+     "E1670": [
+      "X|Rua 9|Avenida H",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1671": [
+      "X|Rua 8|Avenida H",
+      "80.5"
+     ],
+     "E1670": [
+      "X|Rua 7|Avenida H",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0692": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "ASIA CONNECTION",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1673": [
+      "X|Rua 8|Avenida I",
+      "127.0"
+     ],
+     "E1672": [
+      "X|Rua 9|Avenida I",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1673": [
+      "X|Rua 8|Avenida I",
+      "80.5"
+     ],
+     "E1672": [
+      "X|Rua 7|Avenida I",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0696": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida C",
+   "eixo": "y",
+   "expositor": "BAZAR ROSA",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1681": [
+      "X|Rua 6|Avenida C",
+      "107.5"
+     ],
+     "E1680": [
+      "X|Rua 7|Avenida C",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1681": [
+      "X|Rua 6|Avenida C",
+      "59.5"
+     ],
+     "E1680": [
+      "X|Rua 5|Avenida C",
+      "59.5"
+     ]
+    }
+   }
+  },
+  "P|PA0697": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "BAZAR ROSA",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1683": [
+      "X|Rua 6|Avenida D",
+      "107.5"
+     ],
+     "E1682": [
+      "X|Rua 7|Avenida D",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1683": [
+      "X|Rua 6|Avenida D",
+      "59.5"
+     ],
+     "E1682": [
+      "X|Rua 5|Avenida D",
+      "59.5"
+     ]
+    }
+   }
+  },
+  "P|PA0702": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida G",
+   "eixo": "y",
+   "expositor": "BIASA HOME",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1693": [
+      "X|Rua 8|Avenida G",
+      "127.0"
+     ],
+     "E1692": [
+      "X|Rua 9|Avenida G",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1693": [
+      "X|Rua 8|Avenida G",
+      "80.5"
+     ],
+     "E1692": [
+      "X|Rua 7|Avenida G",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0709": {
+   "lote": "L1_RUAS",
+   "via": "Rua 9",
+   "eixo": "x",
+   "expositor": "BUZZIOS CERÂMICA",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1707": [
+      "X|Rua 9|Avenida J",
+      "165.8"
+     ],
+     "E1706": [
+      "X|Rua 9|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1707": [
+      "X|Rua 9|Avenida J",
+      "30.5"
+     ],
+     "E1706": [
+      "X|Rua 9|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0728": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "CRISTAIS TAVARES",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1745": [
+      "X|Rua 11|Avenida H",
+      "66.5"
+     ],
+     "E1744": [
+      "X|Rua 12|Avenida H",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1745": [
+      "X|Rua 11|Avenida H",
+      "133.5"
+     ],
+     "E1744": [
+      "X|Rua 10|Avenida H",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0729": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "CRISTAIS TAVARES",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1747": [
+      "X|Rua 11|Avenida I",
+      "66.5"
+     ],
+     "E1746": [
+      "X|Rua 12|Avenida I",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1747": [
+      "X|Rua 11|Avenida I",
+      "133.5"
+     ],
+     "E1746": [
+      "X|Rua 10|Avenida I",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0730": {
+   "lote": "L1_RUAS",
+   "via": "Rua 14",
+   "eixo": "x",
+   "expositor": "DANI DECORAÇÕES",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E1749": [
+      "X|Rua 14|Avenida H",
+      "130.5"
+     ],
+     "E1748": [
+      "X|Rua 14|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E1749": [
+      "X|Rua 14|Avenida H",
+      "22.2"
+     ],
+     "E1748": [
+      "X|Rua 14|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0737": {
+   "lote": "L1_RUAS",
+   "via": "Rua 9",
+   "eixo": "x",
+   "expositor": "DETALHE ORIGINAL",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E1763": [
+      "X|Rua 9|Avenida H",
+      "130.5"
+     ],
+     "E1762": [
+      "X|Rua 9|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E1763": [
+      "X|Rua 9|Avenida H",
+      "22.2"
+     ],
+     "E1762": [
+      "X|Rua 9|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0755": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida C",
+   "eixo": "y",
+   "expositor": "FLORES CERVEIRA CHAVEIROS E PERSONALIZADOS",
+   "trecho_atual": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "trecho_proposto": [
+    "Rua 3",
+    "Rua 2"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2466.0",
+    "arestas": {
+     "E1799": [
+      "X|Rua 3|Avenida C",
+      "86.0"
+     ],
+     "E1798": [
+      "X|Rua 4|Avenida C",
+      "86.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2641.0",
+    "arestas": {
+     "E1799": [
+      "X|Rua 3|Avenida C",
+      "89.0"
+     ],
+     "E1798": [
+      "X|Rua 2|Avenida C",
+      "89.0"
+     ]
+    }
+   }
+  },
+  "P|PA0756": {
+   "lote": "L1_RUAS",
+   "via": "Rua 5",
+   "eixo": "x",
+   "expositor": "FRONTIER IMPORTADORA",
+   "trecho_atual": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "trecho_proposto": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1801": [
+      "X|Rua 5|Avenida K",
+      "91.5"
+     ],
+     "E1800": [
+      "X|Rua 5|Avenida J",
+      "30.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1681.5",
+    "arestas": {
+     "E1801": [
+      "X|Rua 5|Avenida K",
+      "45.5"
+     ],
+     "E1800": [
+      "X|Rua 5|Avenida L",
+      "136.5"
+     ]
+    }
+   }
+  },
+  "P|PA0759": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida H",
+   "eixo": "y",
+   "expositor": "G A CERÂMICA ARTÍSTICA",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1807": [
+      "X|Rua 10|Avenida H",
+      "133.5"
+     ],
+     "E1806": [
+      "X|Rua 11|Avenida H",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1807": [
+      "X|Rua 10|Avenida H",
+      "107.0"
+     ],
+     "E1806": [
+      "X|Rua 9|Avenida H",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0760": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida I",
+   "eixo": "y",
+   "expositor": "G A CERÂMICA ARTÍSTICA",
+   "trecho_atual": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "trecho_proposto": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1809": [
+      "X|Rua 10|Avenida I",
+      "133.5"
+     ],
+     "E1808": [
+      "X|Rua 11|Avenida I",
+      "133.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1809": [
+      "X|Rua 10|Avenida I",
+      "107.0"
+     ],
+     "E1808": [
+      "X|Rua 9|Avenida I",
+      "107.0"
+     ]
+    }
+   }
+  },
+  "P|PA0761": {
+   "lote": "L1_RUAS",
+   "via": "Rua 7",
+   "eixo": "x",
+   "expositor": "GOLDEN ARTEFATOS DE MADEIRA",
+   "trecho_atual": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "trecho_proposto": [
+    "Avenida O",
+    "Avenida P"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2170.2",
+    "arestas": {
+     "E1811": [
+      "X|Rua 7|Avenida O",
+      "105.8"
+     ],
+     "E1810": [
+      "X|Rua 7|Avenida N",
+      "35.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2302.2",
+    "arestas": {
+     "E1811": [
+      "X|Rua 7|Avenida O",
+      "26.2"
+     ],
+     "E1810": [
+      "X|Rua 7|Avenida P",
+      "78.8"
+     ]
+    }
+   }
+  },
+  "P|PA0762": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "GOLDEN ARTEFATOS DE MADEIRA",
+   "trecho_atual": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1813": [
+      "X|Rua 7|Avenida O",
+      "80.5"
+     ],
+     "E1812": [
+      "X|Rua 8|Avenida O",
+      "80.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1813": [
+      "X|Rua 7|Avenida O",
+      "107.5"
+     ],
+     "E1812": [
+      "X|Rua 6|Avenida O",
+      "107.5"
+     ]
+    }
+   }
+  },
+  "P|PA0767": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "HAÜSKRAFT / WESTERN",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1822": [
+      "X|Rua 6|Avenida P",
+      "107.5"
+     ],
+     "E1821": [
+      "X|Rua 7|Avenida P",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2210.5",
+    "arestas": {
+     "E1822": [
+      "X|Rua 6|Avenida P",
+      "169.5"
+     ],
+     "E1821": [
+      "X|Rua 4|Avenida P",
+      "169.5"
+     ]
+    }
+   }
+  },
+  "P|PA0768": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida Q",
+   "eixo": "y",
+   "expositor": "HAÜSKRAFT / WESTERN",
+   "trecho_atual": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "trecho_proposto": [
+    "Rua 6",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1824": [
+      "X|Rua 6|Avenida Q",
+      "107.5"
+     ],
+     "E1823": [
+      "X|Rua 7|Avenida Q",
+      "107.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2210.5",
+    "arestas": {
+     "E1824": [
+      "X|Rua 6|Avenida Q",
+      "169.5"
+     ],
+     "E1823": [
+      "X|Rua 4|Avenida Q",
+      "169.5"
+     ]
+    }
+   }
+  },
+  "P|PA0770": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida E",
+   "eixo": "y",
+   "expositor": "HWJ",
+   "trecho_atual": [
+    "Rua 6",
+    "Rua 5"
+   ],
+   "trecho_proposto": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2100.5",
+    "arestas": {
+     "E1828": [
+      "X|Rua 5|Avenida E",
+      "59.5"
+     ],
+     "E1827": [
+      "X|Rua 6|Avenida E",
+      "59.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2270.0",
+    "arestas": {
+     "E1828": [
+      "X|Rua 5|Avenida E",
+      "110.0"
+     ],
+     "E1827": [
+      "X|Rua 4|Avenida E",
+      "110.0"
+     ]
+    }
+   }
+  },
+  "P|PA0784": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida R",
+   "eixo": "y",
+   "expositor": "L&T IMPORTADORA",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "trecho_proposto": [
+    "Rua 8",
+    "Rua 7"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1856": [
+      "X|Rua 8|Avenida R",
+      "127.0"
+     ],
+     "E1855": [
+      "X|Rua 9|Avenida R",
+      "127.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1745.5",
+    "arestas": {
+     "E1856": [
+      "X|Rua 8|Avenida R",
+      "80.5"
+     ],
+     "E1855": [
+      "X|Rua 7|Avenida R",
+      "80.5"
+     ]
+    }
+   }
+  },
+  "P|PA0789": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida D",
+   "eixo": "y",
+   "expositor": "LILY DESIGN",
+   "trecho_atual": [
+    "Rua 9",
+    "Rua 7"
+   ],
+   "trecho_proposto": [
+    "Rua 7",
+    "Rua 6"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1618.5",
+    "arestas": {
+     "E1865": [
+      "X|Rua 7|Avenida D",
+      "207.5"
+     ],
+     "E1864": [
+      "X|Rua 9|Avenida D",
+      "207.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1933.5",
+    "arestas": {
+     "E1865": [
+      "X|Rua 7|Avenida D",
+      "107.5"
+     ],
+     "E1864": [
+      "X|Rua 6|Avenida D",
+      "107.5"
+     ]
+    }
+   }
+  },
+  "P|PA0791": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "LOS QUADROS",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1868": [
+      "X|Rua 13|Avenida J",
+      "165.8"
+     ],
+     "E1867": [
+      "X|Rua 13|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1868": [
+      "X|Rua 13|Avenida J",
+      "30.5"
+     ],
+     "E1867": [
+      "X|Rua 13|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0795": {
+   "lote": "L1_RUAS",
+   "via": "Rua 4",
+   "eixo": "x",
+   "expositor": "M.BRILHANTE",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "544.8",
+    "arestas": {
+     "E1876": [
+      "X|Rua 4|Avenida E",
+      "104.2"
+     ],
+     "E1875": [
+      "X|Rua 4|Avenida D",
+      "34.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "686.8",
+    "arestas": {
+     "E1876": [
+      "X|Rua 4|Avenida E",
+      "37.8"
+     ],
+     "E1875": [
+      "X|Rua 4|Avenida F",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0796": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida E",
+   "eixo": "y",
+   "expositor": "M.BRILHANTE",
+   "trecho_atual": [
+    "Rua 5",
+    "Rua 4"
+   ],
+   "trecho_proposto": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2270.0",
+    "arestas": {
+     "E1878": [
+      "X|Rua 4|Avenida E",
+      "110.0"
+     ],
+     "E1877": [
+      "X|Rua 5|Avenida E",
+      "110.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2466.0",
+    "arestas": {
+     "E1878": [
+      "X|Rua 4|Avenida E",
+      "86.0"
+     ],
+     "E1877": [
+      "X|Rua 3|Avenida E",
+      "86.0"
+     ]
+    }
+   }
+  },
+  "P|PA0797": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "MANUFADAS",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E1880": [
+      "X|Rua 13|Avenida H",
+      "130.5"
+     ],
+     "E1879": [
+      "X|Rua 13|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E1880": [
+      "X|Rua 13|Avenida H",
+      "22.2"
+     ],
+     "E1879": [
+      "X|Rua 13|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0799": {
+   "lote": "L1_RUAS",
+   "via": "Rua 15",
+   "eixo": "x",
+   "expositor": "MASTER COMFORT",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1681.5",
+    "arestas": {
+     "E1884": [
+      "X|Rua 15|Avenida L",
+      "136.5"
+     ],
+     "E1883": [
+      "X|Rua 15|Avenida K",
+      "45.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1855.8",
+    "arestas": {
+     "E1884": [
+      "X|Rua 15|Avenida L",
+      "37.8"
+     ],
+     "E1883": [
+      "X|Rua 15|Avenida M",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0800": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida L",
+   "eixo": "y",
+   "expositor": "MASTER COMFORT",
+   "trecho_atual": [
+    "Rua 16",
+    "Rua 15"
+   ],
+   "trecho_proposto": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "352.0",
+    "arestas": {
+     "E1886": [
+      "X|Rua 15|Avenida L",
+      "61.0"
+     ],
+     "E1885": [
+      "X|Rua 16|Avenida L",
+      "61.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "482.0",
+    "arestas": {
+     "E1886": [
+      "X|Rua 15|Avenida L",
+      "69.0"
+     ],
+     "E1885": [
+      "X|Rua 14|Avenida L",
+      "69.0"
+     ]
+    }
+   }
+  },
+  "P|PA0801": {
+   "lote": "L1_RUAS",
+   "via": "Rua 13",
+   "eixo": "x",
+   "expositor": "MCD",
+   "trecho_atual": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "trecho_proposto": [
+    "Avenida N",
+    "Avenida O"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "2010.5",
+    "arestas": {
+     "E1888": [
+      "X|Rua 13|Avenida N",
+      "124.5"
+     ],
+     "E1887": [
+      "X|Rua 13|Avenida M",
+      "41.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2170.2",
+    "arestas": {
+     "E1888": [
+      "X|Rua 13|Avenida N",
+      "35.2"
+     ],
+     "E1887": [
+      "X|Rua 13|Avenida O",
+      "105.8"
+     ]
+    }
+   }
+  },
+  "P|PA0802": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "MCD",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E1890": [
+      "X|Rua 13|Avenida N",
+      "65.0"
+     ],
+     "E1889": [
+      "X|Rua 14|Avenida N",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E1890": [
+      "X|Rua 13|Avenida N",
+      "58.0"
+     ],
+     "E1889": [
+      "X|Rua 12|Avenida N",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0808": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "MUNDIART",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1902": [
+      "X|Rua 9|Avenida O",
+      "107.0"
+     ],
+     "E1901": [
+      "X|Rua 10|Avenida O",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1902": [
+      "X|Rua 9|Avenida O",
+      "127.0"
+     ],
+     "E1901": [
+      "X|Rua 8|Avenida O",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0809": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida P",
+   "eixo": "y",
+   "expositor": "MUNDIART",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1904": [
+      "X|Rua 9|Avenida P",
+      "107.0"
+     ],
+     "E1903": [
+      "X|Rua 10|Avenida P",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1904": [
+      "X|Rua 9|Avenida P",
+      "127.0"
+     ],
+     "E1903": [
+      "X|Rua 8|Avenida P",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0815": {
+   "lote": "L1_RUAS",
+   "via": "Rua 6",
+   "eixo": "x",
+   "expositor": "NSA HOME & DECOR",
+   "trecho_atual": [
+    "Avenida A",
+    "Avenida B"
+   ],
+   "trecho_proposto": [
+    "Avenida B",
+    "Avenida C"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "183.0",
+    "arestas": {
+     "E1916": [
+      "X|Rua 6|Avenida B",
+      "73.0"
+     ],
+     "E1915": [
+      "X|Rua 6|Avenida A",
+      "73.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "321.5",
+    "arestas": {
+     "E1916": [
+      "X|Rua 6|Avenida B",
+      "65.5"
+     ],
+     "E1915": [
+      "X|Rua 6|Avenida C",
+      "65.5"
+     ]
+    }
+   }
+  },
+  "P|PA0820": {
+   "lote": "L1_RUAS",
+   "via": "Rua 3",
+   "eixo": "x",
+   "expositor": "ORIENTE HOME",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "544.8",
+    "arestas": {
+     "E1926": [
+      "X|Rua 3|Avenida E",
+      "104.2"
+     ],
+     "E1925": [
+      "X|Rua 3|Avenida D",
+      "34.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "686.8",
+    "arestas": {
+     "E1926": [
+      "X|Rua 3|Avenida E",
+      "37.8"
+     ],
+     "E1925": [
+      "X|Rua 3|Avenida F",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0821": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida E",
+   "eixo": "y",
+   "expositor": "ORIENTE HOME",
+   "trecho_atual": [
+    "Rua 4",
+    "Rua 3"
+   ],
+   "trecho_proposto": [
+    "Rua 3",
+    "Rua 2"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "2466.0",
+    "arestas": {
+     "E1928": [
+      "X|Rua 3|Avenida E",
+      "86.0"
+     ],
+     "E1927": [
+      "X|Rua 4|Avenida E",
+      "86.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2641.0",
+    "arestas": {
+     "E1928": [
+      "X|Rua 3|Avenida E",
+      "89.0"
+     ],
+     "E1927": [
+      "X|Rua 2|Avenida E",
+      "89.0"
+     ]
+    }
+   }
+  },
+  "P|PA0822": {
+   "lote": "L1_RUAS",
+   "via": "Rua 3",
+   "eixo": "x",
+   "expositor": "PERFUMARIA BRASIL",
+   "trecho_atual": [
+    "Avenida C",
+    "Avenida D"
+   ],
+   "trecho_proposto": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "417.8",
+    "arestas": {
+     "E1930": [
+      "X|Rua 3|Avenida D",
+      "92.2"
+     ],
+     "E1929": [
+      "X|Rua 3|Avenida C",
+      "30.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "544.8",
+    "arestas": {
+     "E1930": [
+      "X|Rua 3|Avenida D",
+      "34.8"
+     ],
+     "E1929": [
+      "X|Rua 3|Avenida E",
+      "104.2"
+     ]
+    }
+   }
+  },
+  "P|PA0825": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida N",
+   "eixo": "y",
+   "expositor": "PLAST.CO",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E1936": [
+      "X|Rua 14|Avenida N",
+      "69.0"
+     ],
+     "E1935": [
+      "X|Rua 15|Avenida N",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E1936": [
+      "X|Rua 14|Avenida N",
+      "65.0"
+     ],
+     "E1935": [
+      "X|Rua 13|Avenida N",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0826": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida O",
+   "eixo": "y",
+   "expositor": "PLAST.CO",
+   "trecho_atual": [
+    "Rua 15",
+    "Rua 14"
+   ],
+   "trecho_proposto": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "482.0",
+    "arestas": {
+     "E1938": [
+      "X|Rua 14|Avenida O",
+      "69.0"
+     ],
+     "E1937": [
+      "X|Rua 15|Avenida O",
+      "69.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "616.0",
+    "arestas": {
+     "E1938": [
+      "X|Rua 14|Avenida O",
+      "65.0"
+     ],
+     "E1937": [
+      "X|Rua 13|Avenida O",
+      "65.0"
+     ]
+    }
+   }
+  },
+  "P|PA0836": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "RESIMETAL",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E1958": [
+      "X|Rua 13|Avenida J",
+      "65.0"
+     ],
+     "E1957": [
+      "X|Rua 14|Avenida J",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E1958": [
+      "X|Rua 13|Avenida J",
+      "58.0"
+     ],
+     "E1957": [
+      "X|Rua 12|Avenida J",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0837": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida K",
+   "eixo": "y",
+   "expositor": "RESIMETAL",
+   "trecho_atual": [
+    "Rua 14",
+    "Rua 13"
+   ],
+   "trecho_proposto": [
+    "Rua 13",
+    "Rua 12"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "616.0",
+    "arestas": {
+     "E1960": [
+      "X|Rua 13|Avenida K",
+      "65.0"
+     ],
+     "E1959": [
+      "X|Rua 14|Avenida K",
+      "65.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "739.0",
+    "arestas": {
+     "E1960": [
+      "X|Rua 13|Avenida K",
+      "58.0"
+     ],
+     "E1959": [
+      "X|Rua 12|Avenida K",
+      "58.0"
+     ]
+    }
+   }
+  },
+  "P|PA0843": {
+   "lote": "L1_RUAS",
+   "via": "Rua 8",
+   "eixo": "x",
+   "expositor": "SANTA CECÍLIA IMPORT",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1972": [
+      "X|Rua 8|Avenida J",
+      "165.8"
+     ],
+     "E1971": [
+      "X|Rua 8|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1972": [
+      "X|Rua 8|Avenida J",
+      "30.5"
+     ],
+     "E1971": [
+      "X|Rua 8|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0846": {
+   "lote": "L1_RUAS",
+   "via": "Rua 9",
+   "eixo": "x",
+   "expositor": "SCABURI MÓVEIS",
+   "trecho_atual": [
+    "Avenida I",
+    "Avenida J"
+   ],
+   "trecho_proposto": [
+    "Avenida J",
+    "Avenida K"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1348.2",
+    "arestas": {
+     "E1978": [
+      "X|Rua 9|Avenida J",
+      "165.8"
+     ],
+     "E1977": [
+      "X|Rua 9|Avenida I",
+      "55.2"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1544.5",
+    "arestas": {
+     "E1978": [
+      "X|Rua 9|Avenida J",
+      "30.5"
+     ],
+     "E1977": [
+      "X|Rua 9|Avenida K",
+      "91.5"
+     ]
+    }
+   }
+  },
+  "P|PA0847": {
+   "lote": "L2_AVENIDAS_C_M",
+   "via": "Avenida J",
+   "eixo": "y",
+   "expositor": "SCABURI MÓVEIS",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E1980": [
+      "X|Rua 9|Avenida J",
+      "107.0"
+     ],
+     "E1979": [
+      "X|Rua 10|Avenida J",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E1980": [
+      "X|Rua 9|Avenida J",
+      "127.0"
+     ],
+     "E1979": [
+      "X|Rua 8|Avenida J",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0853": {
+   "lote": "L1_RUAS",
+   "via": "Rua 11",
+   "eixo": "x",
+   "expositor": "TAFONA MÓVEIS",
+   "trecho_atual": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "trecho_proposto": [
+    "Avenida M",
+    "Avenida N"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1855.8",
+    "arestas": {
+     "E1992": [
+      "X|Rua 11|Avenida M",
+      "113.2"
+     ],
+     "E1991": [
+      "X|Rua 11|Avenida L",
+      "37.8"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "2010.5",
+    "arestas": {
+     "E1992": [
+      "X|Rua 11|Avenida M",
+      "41.5"
+     ],
+     "E1991": [
+      "X|Rua 11|Avenida N",
+      "124.5"
+     ]
+    }
+   }
+  },
+  "P|PA0854": {
+   "lote": "L0_CANARIO",
+   "via": "Avenida M",
+   "eixo": "y",
+   "expositor": "TAFONA MÓVEIS",
+   "trecho_atual": [
+    "Rua 12",
+    "Rua 11"
+   ],
+   "trecho_proposto": [
+    "Rua 11",
+    "Rua 10"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "863.5",
+    "arestas": {
+     "E1994": [
+      "X|Rua 11|Avenida M",
+      "66.5"
+     ],
+     "E1993": [
+      "X|Rua 12|Avenida M",
+      "66.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1063.5",
+    "arestas": {
+     "E1994": [
+      "X|Rua 11|Avenida M",
+      "133.5"
+     ],
+     "E1993": [
+      "X|Rua 10|Avenida M",
+      "133.5"
+     ]
+    }
+   }
+  },
+  "P|PA0860": {
+   "lote": "L1_RUAS",
+   "via": "Rua 11",
+   "eixo": "x",
+   "expositor": "TRANSFORMARTE ATELIÊ",
+   "trecho_atual": [
+    "Avenida G",
+    "Avenida H"
+   ],
+   "trecho_proposto": [
+    "Avenida H",
+    "Avenida I"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1073.5",
+    "arestas": {
+     "E2006": [
+      "X|Rua 11|Avenida H",
+      "130.5"
+     ],
+     "E2005": [
+      "X|Rua 11|Avenida G",
+      "43.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1226.2",
+    "arestas": {
+     "E2006": [
+      "X|Rua 11|Avenida H",
+      "22.2"
+     ],
+     "E2005": [
+      "X|Rua 11|Avenida I",
+      "66.8"
+     ]
+    }
+   }
+  },
+  "P|PA0863": {
+   "lote": "L3_AVENIDAS_N_R",
+   "via": "Avenida R",
+   "eixo": "y",
+   "expositor": "TT BRASIL",
+   "trecho_atual": [
+    "Rua 10",
+    "Rua 9"
+   ],
+   "trecho_proposto": [
+    "Rua 9",
+    "Rua 8"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "1304.0",
+    "arestas": {
+     "E2012": [
+      "X|Rua 9|Avenida R",
+      "107.0"
+     ],
+     "E2011": [
+      "X|Rua 10|Avenida R",
+      "107.0"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1538.0",
+    "arestas": {
+     "E2012": [
+      "X|Rua 9|Avenida R",
+      "127.0"
+     ],
+     "E2011": [
+      "X|Rua 8|Avenida R",
+      "127.0"
+     ]
+    }
+   }
+  },
+  "P|PA0864": {
+   "lote": "L1_RUAS",
+   "via": "Rua 9",
+   "eixo": "x",
+   "expositor": "UMBRA",
+   "trecho_atual": [
+    "Avenida K",
+    "Avenida L"
+   ],
+   "trecho_proposto": [
+    "Avenida L",
+    "Avenida M"
+   ],
+   "fracao": 0.25,
+   "antes": {
+    "coord": "1681.5",
+    "arestas": {
+     "E2014": [
+      "X|Rua 9|Avenida L",
+      "136.5"
+     ],
+     "E2013": [
+      "X|Rua 9|Avenida K",
+      "45.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "1855.8",
+    "arestas": {
+     "E2014": [
+      "X|Rua 9|Avenida L",
+      "37.8"
+     ],
+     "E2013": [
+      "X|Rua 9|Avenida M",
+      "113.2"
+     ]
+    }
+   }
+  },
+  "P|PA0871": {
+   "lote": "L1_RUAS",
+   "via": "Rua 2",
+   "eixo": "x",
+   "expositor": "VELAS GLIMM",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "579.5",
+    "arestas": {
+     "E2028": [
+      "X|Rua 2|Avenida E",
+      "69.5"
+     ],
+     "E2027": [
+      "X|Rua 2|Avenida D",
+      "69.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "724.5",
+    "arestas": {
+     "E2028": [
+      "X|Rua 2|Avenida E",
+      "75.5"
+     ],
+     "E2027": [
+      "X|Rua 2|Avenida F",
+      "75.5"
+     ]
+    }
+   }
+  },
+  "P|PA0872": {
+   "lote": "L1_RUAS",
+   "via": "Rua 1",
+   "eixo": "x",
+   "expositor": "VELAS GLIMM",
+   "trecho_atual": [
+    "Avenida D",
+    "Avenida E"
+   ],
+   "trecho_proposto": [
+    "Avenida E",
+    "Avenida F"
+   ],
+   "fracao": 0.5,
+   "antes": {
+    "coord": "579.5",
+    "arestas": {
+     "E2030": [
+      "X|Rua 1|Avenida E",
+      "69.5"
+     ],
+     "E2029": [
+      "X|Rua 1|Avenida D",
+      "69.5"
+     ]
+    }
+   },
+   "depois": {
+    "coord": "724.5",
+    "arestas": {
+     "E2030": [
+      "X|Rua 1|Avenida E",
+      "75.5"
+     ],
+     "E2029": [
+      "X|Rua 1|Avenida F",
+      "75.5"
+     ]
+    }
+   }
+  }
+ }
+}
