@@ -92,8 +92,13 @@ void main() {
           .where((count) => count > 1)
           .fold(0, (sum, count) => sum + count);
 
-      expect(parallelPairs, 15, reason: 'característica da base atual');
-      expect(parallelEdges, 30, reason: 'característica da base atual');
+      // Oito pares são intencionais: cada ponto de aproximação que ocupa a
+      // coordenada de um cruzamento tem uma aresta de peso 1 para cada via
+      // dele — P|PA0302 (GS INTERNACIONAL) e os 7 M1 com T real confirmado
+      // aplicados na Etapa B (PA0725, PA0726, PA0244, PA0381, PA0538, PA0206,
+      // PA0779). 15 pares anteriores + 1 (GS) + 7 (Etapa B) = 23.
+      expect(parallelPairs, 23, reason: 'característica da base atual');
+      expect(parallelEdges, 46, reason: 'característica da base atual');
 
       // O que o roteador precisa: cada alternativa continua acessível a
       // partir dos dois extremos.

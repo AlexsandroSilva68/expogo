@@ -190,7 +190,9 @@ void main() {
       final comDecimal =
           load.edges.where((e) => e.peso != e.peso.roundToDouble()).length;
 
-      expect(comDecimal, 1021, reason: 'de 2127 arestas');
+      // 1021 até a Etapa B; E0703/E0704 (ZEIN) e E1845/E1846 (INTERPONTE)
+      // eram 169,5 e viraram 1 ao levar os pontos para o cruzamento.
+      expect(comDecimal, 1017, reason: 'de 2127 arestas');
     });
 
     test(
