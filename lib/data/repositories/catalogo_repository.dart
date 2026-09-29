@@ -1,5 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 
+import '../../domain/catalog/crossing.dart';
+import '../../domain/graph/graph_node.dart';
 import '../base_espacial/catalogo_rows.dart';
 
 /// Leitura do catálogo de apresentação persistido (expositores, POIs e
@@ -110,6 +112,34 @@ class CatalogoRepository {
       orderBy: 'id_ponto',
     );
     return rows.map(_referenciaFromRow).toList();
+  }
+
+  /// Todos os cruzamentos da malha, lidos dos **campos estruturados** dos
+  /// nós (`nodes.rua`/`nodes.avenida`), nunca do rótulo.
+  ///
+  /// Lê de `nodes` pelo mesmo motivo de [approachNodeIdsOf]: a relação já
+  /// existe no grafo e duplicá-la no catálogo criaria uma segunda verdade.
+  /// Continua sendo leitura de apresentação — nada aqui participa do
+  /// roteamento.
+  ///
+  /// Um cruzamento sem `rua` ou sem `avenida` preenchida é ignorado em vez
+  /// de ganhar texto inventado. Na base atual os 165 têm os dois campos.
+  Future<List<Crossing>> allCruzamentos() async {
+    final rows = await _db.query(
+      'nodes',
+      columns: ['id', 'rua', 'avenida'],
+      where: 'tipo = ?',
+      whereArgs: [GraphNodeType.crossing.name],
+    );
+    return [
+      for (final row in rows)
+        if (row['rua'] != null && row['avenida'] != null)
+          Crossing(
+            nodeId: row['id'] as String,
+            rua: row['rua'] as String,
+            avenida: row['avenida'] as String,
+          ),
+    ];
   }
 
   Future<int> countReferencias() async =>

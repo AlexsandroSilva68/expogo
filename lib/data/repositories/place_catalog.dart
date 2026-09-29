@@ -1,3 +1,5 @@
+import '../../domain/catalog/crossing.dart';
+import '../../domain/catalog/expositor_approach_point.dart';
 import '../../domain/catalog/place.dart';
 import '../base_espacial/catalogo_rows.dart';
 import 'catalogo_repository.dart';
@@ -84,6 +86,134 @@ class PlaceCatalog {
     }
   }
 
+  /// Pontos de aproximação **próprios** de um expositor, prontos para a
+  /// pergunta "por qual lado você está?" (Fase 4.6A.1).
+  ///
+  /// O pertencimento é **estrutural**: vem de
+  /// `catalogo_referencias.id_expositor`. Nunca de `contains` no rótulo.
+  /// Essa distinção é o conserto de um problema real observado no
+  /// aparelho — buscar `ZEEK` na lista plana de referências trazia também
+  /// pontos da 3UD PLASTIC, cujo `rotulo_app` menciona ZEEK como vizinho.
+  ///
+  /// Nenhum ponto é colapsado: a lista tem **uma entrada por nó**, mesmo
+  /// quando dois lados do estande caem na mesma via. Quando isso acontece,
+  /// os pontos daquela via recebem o rótulo completo do cadastro como
+  /// contexto, para que o visitante consiga diferenciá-los sem que a
+  /// identidade seja trocada por texto.
+  ///
+  /// Ordenado por `id_ponto` (ordem do cadastro), não por texto: é a ordem
+  /// em que os lados foram levantados na planta.
+  Future<List<ExpositorApproachPoint>> approachPointsOfExpositor(
+    String idExpositor,
+  ) async {
+    final rows = await _catalogo.referenciasOfExpositor(idExpositor);
+
+    // Quantos pontos próprios deste expositor caem em cada via — é o que
+    // decide se o nome da via basta como rótulo curto.
+    final pointsPerVia = <String, int>{};
+    for (final row in rows) {
+      final via = row.via;
+      if (via != null) {
+        pointsPerVia[via] = (pointsPerVia[via] ?? 0) + 1;
+      }
+    }
+
+    return [
+      for (final row in rows)
+        () {
+          final via = row.via;
+          final ambiguous = via == null || (pointsPerVia[via] ?? 0) > 1;
+          return ExpositorApproachPoint(
+            nodeId: row.idNo,
+            via: via,
+            fullLabel: row.rotuloApp,
+            label: ambiguous ? row.rotuloApp : via,
+            needsContext: ambiguous,
+          );
+        }(),
+    ];
+  }
+
+  /// Cruzamentos da malha como origens reconhecíveis, agrupados por rua.
+  ///
+  /// Só os pares que a planta desenha entram — a estrutura já responde
+  /// "quais avenidas cruzam esta rua?", sem que a UI precise oferecer
+  /// combinação inexistente.
+  ///
+  /// As chaves saem em ordem natural (`Rua 2` antes de `Rua 10`) e as
+  /// avenidas em ordem alfabética. Isso é ordenação de apresentação sobre
+  /// um campo **já estruturado** — não é extrair estrutura de um rótulo.
+  Future<Map<String, List<Crossing>>> crossingsByRua() async {
+    final crossings = await _catalogo.allCruzamentos();
+
+    final grouped = <String, List<Crossing>>{};
+    for (final crossing in crossings) {
+      grouped.putIfAbsent(crossing.rua, () => []).add(crossing);
+    }
+    for (final list in grouped.values) {
+      list.sort((a, b) => a.avenida.compareTo(b.avenida));
+    }
+
+    final ruas = grouped.keys.toList()..sort(compareViaNames);
+    return {for (final rua in ruas) rua: grouped[rua]!};
+  }
+
+  /// Cruzamento de [rua] com [avenida], ou `null` quando esse par não
+  /// existe na planta.
+  ///
+  /// `null` é resposta legítima e obrigatória: `Rua 11 × Avenida A` não é
+  /// um cruzamento da ABCasa, e nenhum nó é fabricado para atendê-lo.
+  Future<Crossing?> crossingOf({
+    required String rua,
+    required String avenida,
+  }) async {
+    final crossings = await _catalogo.allCruzamentos();
+    for (final crossing in crossings) {
+      if (crossing.rua == rua && crossing.avenida == avenida) return crossing;
+    }
+    return null;
+  }
+
+  /// POIs que **podem** ser origem: os que têm nó roteável.
+  ///
+  /// POI catalog-only (parte da zona pública, cuja circulação a planta não
+  /// desenha) fica fora da lista em vez de ser oferecido e recusado
+  /// depois. A recusa amigável continua existindo em
+  /// `NavigationSessionController.selectOrigin`, para o caso de o lugar
+  /// chegar por outro caminho.
+  Future<List<Place>> listRoutableOriginPois() async {
+    final pois = await listPois();
+    final routable = <Place>[];
+    for (final poi in pois) {
+      if (await routableNodeIdOfPoi(poi.technicalId) != null) {
+        routable.add(poi);
+      }
+    }
+    return routable;
+  }
+
+  /// Nó navegável que representa [place] como **origem** ("onde você
+  /// está"). `null` quando o lugar não tem um ponto navegável próprio.
+  ///
+  /// Fonte única desta resolução — usada tanto pela seleção (para recusar
+  /// amigavelmente na hora) quanto por `RecommendedRouteService` (para
+  /// montar a busca). Duas implementações separadas poderiam divergir.
+  ///
+  /// - **referência de ponto** e **cruzamento**: o `technicalId` **já é** o
+  ///   id do nó;
+  /// - **POI/banheiro**: o nó roteável, quando existe;
+  /// - **expositor**: `null` de propósito. Um expositor não é um ponto —
+  ///   tem até 7 lados na base atual —, e escolher um deles aqui seria
+  ///   adivinhar de qual lado o visitante está. Quem escolhe é ele, em
+  ///   `approachPointsOfExpositor`.
+  Future<String?> originNodeIdOf(Place place) async {
+    return switch (place.type) {
+      PlaceType.referencePoint || PlaceType.crossing => place.technicalId,
+      PlaceType.poi || PlaceType.wc => routableNodeIdOfPoi(place.technicalId),
+      PlaceType.expositor => null,
+    };
+  }
+
   /// Todos os nós de aproximação de um expositor — nunca escolhe um único
   /// destino antecipadamente. Delega a `CatalogoRepository`, que deriva a
   /// relação do grafo em vez de duplicá-la.
@@ -126,4 +256,31 @@ class PlaceCatalog {
         : nomesPorExpositor[row.idExpositor],
     technicalId: row.idNo,
   );
+}
+
+/// Compara nomes de via em ordem natural: `Rua 2` antes de `Rua 10`.
+///
+/// Presentacional. Compara o prefixo textual e, quando ele é igual, o
+/// sufixo numérico como número. Sem número reconhecível de um dos lados,
+/// cai na comparação textual — nunca lança e nunca descarta a via.
+int compareViaNames(String a, String b) {
+  final numberA = _trailingNumber(a);
+  final numberB = _trailingNumber(b);
+  if (numberA == null || numberB == null) return a.compareTo(b);
+
+  final prefixComparison = numberA.prefix.compareTo(numberB.prefix);
+  if (prefixComparison != 0) return prefixComparison;
+  return numberA.value.compareTo(numberB.value);
+}
+
+class _TrailingNumber {
+  final String prefix;
+  final int value;
+  const _TrailingNumber(this.prefix, this.value);
+}
+
+_TrailingNumber? _trailingNumber(String value) {
+  final match = RegExp(r'^(.*?)(\d+)$').firstMatch(value.trim());
+  if (match == null) return null;
+  return _TrailingNumber(match.group(1)!, int.parse(match.group(2)!));
 }

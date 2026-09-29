@@ -37,29 +37,35 @@ class RecommendedRouteService {
 
   /// Produz a rota recomendada de [origin] até [destination].
   ///
-  /// [origin] precisa ser um `Place` de [PlaceType.referencePoint] — a
-  /// origem é sempre uma escolha explícita do usuário sobre um ponto
-  /// reconhecível do catálogo (CLAUDE.md §9); nunca GPS, sensor ou
-  /// pedômetro. Outro tipo é erro de programação, não estado de UI.
+  /// [origin] é sempre uma escolha explícita do usuário sobre um lugar
+  /// reconhecível (CLAUDE.md §9) — nunca GPS, sensor ou pedômetro. Desde a
+  /// Fase 4.6A.1 pode ser um lado de expositor, um cruzamento ou um POI
+  /// roteável; um **expositor** não é origem válida, porque não é um ponto,
+  /// e um `Place` desse tipo é erro de programação, não estado de UI.
+  ///
+  /// A resolução do nó de origem é delegada a
+  /// `PlaceCatalog.originNodeIdOf` — a mesma usada pela seleção, para que
+  /// as duas não possam divergir.
   Future<RecommendedRouteResult> plan({
     required NavigableGraph graph,
     required PlaceCatalog catalog,
     required Place origin,
     required Place destination,
   }) async {
-    if (origin.type != PlaceType.referencePoint) {
+    if (origin.type == PlaceType.expositor) {
       throw ArgumentError.value(
         origin,
         'origin',
-        'origem precisa ser um Place do tipo referencePoint',
+        'origem precisa ser um ponto (referência, cruzamento ou POI '
+            'roteável), não um expositor',
       );
     }
 
-    // O `technicalId` de uma referência de ponto **já é** o id do nó
-    // (`referencias_ponto.id_no`, Fase 4.2). Nada de pedir id técnico ao
+    // Para referência de ponto e cruzamento, o `technicalId` **já é** o id
+    // do nó; para POI, o catálogo resolve. Nada de pedir id técnico ao
     // usuário nem de guardar `GraphNode` dentro do modelo de apresentação.
-    final originNodeId = origin.technicalId;
-    if (graph.nodeById(originNodeId) == null) {
+    final originNodeId = await catalog.originNodeIdOf(origin);
+    if (originNodeId == null || graph.nodeById(originNodeId) == null) {
       return const RecommendedRouteUnavailable(
         RecommendedRouteUnavailableReason.originNotInGraph,
       );
@@ -114,7 +120,7 @@ class RecommendedRouteService {
   /// - **POI/banheiro**: o nó roteável, se existir
   ///   (`routableNodeIdOfPoi`). Catalog-only devolve conjunto vazio: sem nó
   ///   fabricado e sem rota falsa.
-  /// - **referência de ponto**: o próprio nó.
+  /// - **referência de ponto** e **cruzamento**: o próprio nó.
   Future<Set<String>> _destinationNodeIdsOf(
     PlaceCatalog catalog,
     Place destination,
@@ -128,7 +134,10 @@ class RecommendedRouteService {
           destination.technicalId,
         );
         return nodeId == null ? const {} : {nodeId};
+      // Cruzamento não é oferecido como destino na UI desta fase, mas o
+      // contrato é o mesmo de uma referência: o `technicalId` é o nó.
       case PlaceType.referencePoint:
+      case PlaceType.crossing:
         return {destination.technicalId};
     }
   }

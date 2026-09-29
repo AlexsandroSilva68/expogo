@@ -8,6 +8,7 @@ import 'package:expogo/app/recommended_route_service.dart';
 import 'package:expogo/app/route_request_status.dart';
 import 'package:expogo/data/base_espacial/base_espacial_loader.dart';
 import 'package:expogo/data/db/app_database.dart';
+import 'package:expogo/data/repositories/catalogo_repository.dart';
 import 'package:expogo/data/repositories/graph_repository.dart';
 import 'package:expogo/data/repositories/place_catalog.dart';
 import 'package:expogo/domain/catalog/place.dart';
@@ -415,24 +416,70 @@ void main() {
       expect(controller.placeCatalog, isNull);
     });
 
-    test('origem só aceita Place do tipo referencePoint', () async {
+    test('origem aceita ponto de referência, cruzamento e POI roteável', () async {
+      final controller = await readyController();
+      final catalog = controller.placeCatalog!;
+
+      final referencia = await catalog.placeById('referencia:P|PA0883');
+      expect(referencia, isNotNull);
+      await controller.selectOrigin(referencia!);
+      expect(controller.origin, referencia);
+
+      // Cruzamento (Fase 4.6A.1): vem do grafo, não de
+      // `referencias_ponto.csv`, e o `technicalId` já é o nó.
+      final cruzamento = await catalog.crossingOf(
+        rua: 'Rua 11',
+        avenida: 'Avenida Q',
+      );
+      expect(cruzamento, isNotNull);
+      await controller.selectOrigin(cruzamento!.asOriginPlace);
+      expect(controller.origin!.type, PlaceType.crossing);
+      expect(controller.origin!.technicalId, 'X|Rua 11|Avenida Q');
+
+      // POI roteável.
+      final poi = await catalog.placeById('poi:POI003');
+      await controller.selectOrigin(poi!);
+      expect(controller.origin, poi);
+    });
+
+    test('origem recusa expositor: escolher o lado é do usuário, não do '
+        'controller', () async {
       final controller = await readyController();
       final origem = await controller.placeCatalog!.placeById(
         'referencia:P|PA0001',
       );
-      expect(origem, isNotNull);
-
-      controller.selectOrigin(origem!);
-      expect(controller.origin, origem);
+      await controller.selectOrigin(origem!);
 
       final expositor = await controller.placeCatalog!.placeById(
         'expositor:EXP001',
       );
-      expect(
-        () => controller.selectOrigin(expositor!),
+      // `expectLater` sobre o Future: `selectOrigin` é assíncrono, e um
+      // lançamento síncrono dentro de um corpo `async` chega como Future
+      // rejeitado — `expect(() => ..., throwsA(...))` não o veria.
+      await expectLater(
+        controller.selectOrigin(expositor!),
         throwsA(isA<ArgumentError>()),
       );
       // A tentativa inválida não substitui a origem já escolhida.
+      expect(controller.origin, origem);
+    });
+
+    test('origem recusa POI catalog-only com PlaceNotRoutableException, sem '
+        'fabricar nó', () async {
+      final controller = await readyController();
+      final origem = await controller.placeCatalog!.placeById(
+        'referencia:P|PA0001',
+      );
+      await controller.selectOrigin(origem!);
+
+      // WC033 é catalog-only — confirmado por inspeção direta dos CSVs em
+      // fases anteriores, não pela resposta do método em teste.
+      final catalogOnly = await controller.placeCatalog!.placeById('wc:WC033');
+      expect(catalogOnly, isNotNull);
+      await expectLater(
+        controller.selectOrigin(catalogOnly!),
+        throwsA(isA<PlaceNotRoutableException>()),
+      );
       expect(controller.origin, origem);
     });
 
@@ -499,12 +546,12 @@ void main() {
         );
         final destinoB = await controller.placeCatalog!.placeById('wc:WC001');
 
-        controller.selectOrigin(origemA!);
+        await controller.selectOrigin(origemA!);
         await controller.selectDestination(destinoA!);
         expect(controller.origin, origemA);
         expect(controller.destination, destinoA);
 
-        controller.selectOrigin(origemB!);
+        await controller.selectOrigin(origemB!);
         await controller.selectDestination(destinoB!);
         expect(controller.origin, origemB);
         expect(controller.destination, destinoB);
@@ -520,7 +567,7 @@ void main() {
         'expositor:EXP001',
       );
 
-      controller.selectOrigin(origem!);
+      await controller.selectOrigin(origem!);
       await controller.selectDestination(destino!);
 
       expect(controller.status, NavigationSessionStatus.ready);
@@ -534,7 +581,7 @@ void main() {
       final origem = await controller.placeCatalog!.placeById(
         'referencia:P|PA0001',
       );
-      controller.selectOrigin(origem!);
+      await controller.selectOrigin(origem!);
       expect(controller.hasOriginAndDestination, isFalse);
 
       final destino = await controller.placeCatalog!.placeById(
@@ -618,7 +665,7 @@ void main() {
       String destinationId = 'expositor:EXP001',
     }) async {
       final catalog = controller.placeCatalog!;
-      controller.selectOrigin((await catalog.placeById(originId))!);
+      await controller.selectOrigin((await catalog.placeById(originId))!);
       await controller.selectDestination(
         (await catalog.placeById(destinationId))!,
       );
@@ -761,6 +808,38 @@ void main() {
         reason: 'o resultado obsoleto não pode reabrir o estado ready',
       );
       expect(controller.route, isNull);
+    });
+
+    test('cálculo obsoleto não publica o TEXTO de instrução antigo', () async {
+      // A orientação por referências vive dentro de `instructionTexts`, e
+      // um resultado vencido carrega o texto da viagem anterior. Publicá-lo
+      // mostraria ao visitante uma frase com cruzamentos de outra rota.
+      final completer = Completer<RecommendedRouteResult>();
+      final stub = _StubRouteService((_, _) => completer.future);
+      final controller = await withSelection(
+        await readyController(routeService: stub),
+      );
+      final catalog = controller.placeCatalog!;
+      const textoAntigo = 'Siga pela Avenida OBSOLETA em direção à Rua 99.';
+      final rotaAntiga = _fakeRoute(
+        origin: (await catalog.placeById('referencia:P|PA0003'))!,
+        destination: (await catalog.placeById('expositor:EXP001'))!,
+        texts: const [textoAntigo],
+      );
+
+      final calculo = controller.calculateRoute();
+      await controller.selectDestination(
+        (await catalog.placeById('expositor:EXP002'))!,
+      );
+
+      completer.complete(rotaAntiga);
+      await calculo;
+
+      expect(controller.route, isNull);
+      expect(
+        controller.route?.instructionTexts ?? const <String>[],
+        isNot(contains(textoAntigo)),
+      );
     });
 
     test(
@@ -973,7 +1052,7 @@ void main() {
       final outra = await controller.placeCatalog!.placeById(
         'referencia:P|PA0001',
       );
-      controller.selectOrigin(outra!);
+      await controller.selectOrigin(outra!);
 
       expect(controller.checkpointSession, isNull);
     });
@@ -1089,12 +1168,488 @@ void main() {
       final outra = await controller.placeCatalog!.placeById(
         'referencia:P|PA0001',
       );
-      controller.selectOrigin(outra!);
+      await controller.selectOrigin(outra!);
 
       expect(controller.routeStatus, RouteRequestStatus.idle);
       expect(controller.route, isNull);
     });
+
+    // ------------------------------------------------------------------
+    // Fase 4.6A.1 — encerramento explícito da viagem
+    // ------------------------------------------------------------------
+
+    test('finishNavigation limpa a viagem inteira: sessão, rota, origem e '
+        'destino', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+
+      // Anda até a chegada, o estado em que o problema aparecia.
+      while (!controller.checkpointSession!.hasArrived) {
+        controller.confirmCheckpoint(
+          controller.checkpointSession!.pendingCheckpoint!,
+        );
+      }
+      expect(controller.checkpointSession!.hasArrived, isTrue);
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+
+      controller.finishNavigation();
+
+      expect(controller.checkpointSession, isNull);
+      expect(controller.route, isNull);
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      expect(controller.routeUnavailableReason, isNull);
+      expect(controller.routeError, isNull);
+      expect(controller.origin, isNull);
+      expect(controller.destination, isNull);
+      expect(controller.hasOriginAndDestination, isFalse);
+    });
+
+    test('finishNavigation notifica a UI uma vez', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+
+      var notificacoes = 0;
+      controller.addListener(() => notificacoes++);
+
+      controller.finishNavigation();
+
+      expect(notificacoes, 1);
+    });
+
+    test('depois de finalizar, a sessão concluída não pode ser reaproveitada',
+        () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+      while (!controller.checkpointSession!.hasArrived) {
+        controller.confirmCheckpoint(
+          controller.checkpointSession!.pendingCheckpoint!,
+        );
+      }
+      final sessaoConcluida = controller.checkpointSession!;
+
+      controller.finishNavigation();
+
+      // `startNavigation` sem rota não ressuscita nada.
+      controller.startNavigation();
+      expect(controller.checkpointSession, isNull);
+
+      // Nem confirmar um checkpoint da rota encerrada.
+      controller.confirmCheckpoint(sessaoConcluida.checkpoints.last);
+      expect(controller.checkpointSession, isNull);
+
+      // Nem voltar uma etapa.
+      controller.goBackOneCheckpoint();
+      expect(controller.checkpointSession, isNull);
+    });
+
+    test('depois de finalizar, calcular rota exige nova origem e destino',
+        () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+      controller.finishNavigation();
+
+      // Sem origem/destino, calcular é erro de programação — a UI não
+      // oferece a ação. O importante é que a viagem antiga não recomece
+      // sozinha.
+      expect(() => controller.calculateRoute(), throwsStateError);
+      expect(controller.route, isNull);
+    });
+
+    test('uma nova viagem depois de finalizar começa limpa e funciona',
+        () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+      controller.startNavigation();
+      final rotaAntiga = controller.route!;
+      controller.finishNavigation();
+
+      // Segunda viagem, destino diferente.
+      await withSelection(controller, destinationId: 'expositor:EXP002');
+      await controller.calculateRoute();
+
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+      expect(controller.route, isNotNull);
+      expect(controller.route, isNot(same(rotaAntiga)));
+      expect(controller.destination!.technicalId, 'EXP002');
+      expect(
+        controller.checkpointSession,
+        isNull,
+        reason: 'a nova viagem começa sem progresso',
+      );
+
+      controller.startNavigation();
+      expect(controller.checkpointSession!.confirmedSteps, 0);
+    });
+
+    test('um cálculo em voo da viagem encerrada não aterrissa depois de '
+        'finishNavigation', () async {
+      // Reproduz a corrida real: o cálculo é liberado só depois de a
+      // viagem ter sido encerrada.
+      final gate = Completer<RecommendedRouteResult>();
+      final stub = _StubRouteService((_, _) => gate.future);
+      final controller = await withSelection(
+        await readyController(routeService: stub),
+      );
+
+      final calculo = controller.calculateRoute();
+      expect(controller.routeStatus, RouteRequestStatus.calculating);
+
+      controller.finishNavigation();
+      gate.complete(
+        const RecommendedRouteUnavailable(
+          RecommendedRouteUnavailableReason.noRouteFound,
+        ),
+      );
+      await calculo;
+
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      expect(controller.route, isNull);
+      expect(controller.origin, isNull);
+      expect(controller.destination, isNull);
+    });
+
+    test('finishNavigation não desfaz o boot: base e grafo continuam '
+        'carregados', () async {
+      final controller = await withSelection(await readyController());
+      await controller.calculateRoute();
+
+      controller.finishNavigation();
+
+      expect(controller.status, NavigationSessionStatus.ready);
+      expect(controller.graph, isNotNull);
+      expect(controller.placeCatalog, isNotNull);
+    });
+
+    test('rota de custo zero: finalizar também limpa, sem etapa fictícia',
+        () async {
+      // `P|PA0003` é, ele mesmo, ponto de aproximação de EXP002 — origem e
+      // destino resolvem para o mesmo nó. Constatação da base real, não
+      // dado alterado para o teste.
+      final controller = await withSelection(
+        await readyController(),
+        originId: 'referencia:P|PA0003',
+        destinationId: 'expositor:EXP002',
+      );
+      await controller.calculateRoute();
+      expect(controller.route!.arrivesWithoutMoving, isTrue);
+
+      controller.startNavigation();
+      final session = controller.checkpointSession!;
+      expect(session.totalSteps, 0);
+      expect(session.hasArrived, isTrue);
+      expect(
+        session.pendingCheckpoint,
+        isNull,
+        reason: 'nenhuma etapa fictícia é criada',
+      );
+
+      controller.finishNavigation();
+
+      expect(controller.checkpointSession, isNull);
+      expect(controller.route, isNull);
+      expect(controller.origin, isNull);
+      expect(controller.destination, isNull);
+    });
   });
+
+  group('Seleção assíncrona obsoleta (Fase 4.6A.1, pós-review)', () {
+    /// Controller pronto cujo catálogo tem a resolução de POI **sob
+    /// controle do teste**: `originNodeIdOf`/`routableNodeIdOfPoi` só
+    /// terminam quando o teste libera.
+    ///
+    /// A proteção verificada aqui é a do **controller**, não a de
+    /// `mounted` de uma tela: nenhum widget participa destes testes.
+    Future<_GatedSelectionController> gatedController() async {
+      final dbPath = await newTempDbPath();
+      final controller = _GatedSelectionController(
+        openDatabase: () async => AppDatabase.open(dbPath),
+        loader: _PrebuiltLoader(realLoad),
+      );
+      addTearDown(() => controller.database?.close());
+      await controller.initialize();
+      expect(controller.status, NavigationSessionStatus.ready);
+      // Só agora existe banco para o catálogo controlado envolver.
+      controller.installGate();
+      return controller;
+    }
+
+    /// Lugares reais da base, resolvidos pelo catálogo de verdade (fora do
+    /// portão) antes de o teste começar.
+    Future<Place> placeOf(
+      _GatedSelectionController controller,
+      String id,
+    ) async => (await controller.realPlaceCatalog.placeById(id))!;
+
+    test('CASO A — POI A pendente; origem B conclui; A termina depois e NÃO '
+        'sobrescreve B', () async {
+      final controller = await gatedController();
+      final poiA = await placeOf(controller, 'poi:POI003');
+      // Ponto de referência: resolve de forma síncrona, sem passar pelo
+      // portão — é a seleção "B" que conclui primeiro.
+      final origemB = await placeOf(controller, 'referencia:P|PA0883');
+
+      // 1. A começa e fica pendente.
+      final selecaoA = controller.selectOrigin(poiA);
+      expect(controller.gate.pendingOrigins, 1);
+      expect(controller.origin, isNull);
+
+      // 2. B conclui.
+      await controller.selectOrigin(origemB);
+      expect(controller.origin, origemB);
+
+      // 3. A termina depois.
+      controller.gate.completeOrigin('N|QUALQUER');
+      await selecaoA;
+
+      // 4. A origem final continua sendo B.
+      expect(
+        controller.origin,
+        origemB,
+        reason: 'resolução vencida não pode publicar origem',
+      );
+    });
+
+    test('CASO A (variação) — a resolução vencida também não zera a rota da '
+        'seleção mais nova', () async {
+      final controller = await gatedController();
+      final poiA = await placeOf(controller, 'poi:POI003');
+      final origemB = await placeOf(controller, 'referencia:P|PA0003');
+      final destino = await placeOf(controller, 'expositor:EXP001');
+
+      final selecaoA = controller.selectOrigin(poiA);
+
+      await controller.selectOrigin(origemB);
+      await controller.selectDestination(destino);
+      await controller.calculateRoute();
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+      final rotaDeB = controller.route;
+      expect(rotaDeB, isNotNull);
+
+      // A resolução vencida volta agora: se ela chamasse
+      // `_resetRouteState()`, derrubaria a rota que pertence a B.
+      controller.gate.completeOrigin('N|QUALQUER');
+      await selecaoA;
+
+      expect(controller.origin, origemB);
+      expect(controller.routeStatus, RouteRequestStatus.ready);
+      expect(controller.route, same(rotaDeB));
+    });
+
+    test('CASO B — POI A pendente; finishNavigation(); A termina e NÃO '
+        'ressuscita a viagem encerrada', () async {
+      final controller = await gatedController();
+      final poiA = await placeOf(controller, 'poi:POI003');
+      final origem = await placeOf(controller, 'referencia:P|PA0003');
+      final destino = await placeOf(controller, 'expositor:EXP001');
+
+      // Uma viagem completa, para haver o que encerrar.
+      await controller.selectOrigin(origem);
+      await controller.selectDestination(destino);
+      await controller.calculateRoute();
+      controller.startNavigation();
+      expect(controller.checkpointSession, isNotNull);
+
+      // 1. Nova seleção de origem começa e fica pendente.
+      final selecaoA = controller.selectOrigin(poiA);
+      expect(controller.gate.pendingOrigins, 1);
+
+      // 2. A viagem é encerrada.
+      controller.finishNavigation();
+      expect(controller.origin, isNull);
+
+      // 3. A resolução pendente volta.
+      controller.gate.completeOrigin('N|QUALQUER');
+      await selecaoA;
+
+      // 4/5. Nada ressuscitou.
+      expect(
+        controller.origin,
+        isNull,
+        reason: 'seleção pendente não pode reviver origem após finalizar',
+      );
+      expect(controller.destination, isNull);
+      expect(controller.route, isNull);
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      expect(controller.checkpointSession, isNull);
+      expect(controller.hasOriginAndDestination, isFalse);
+    });
+
+    test('CASO C — duas seleções assíncronas: B conclui, A termina depois e '
+        'B permanece', () async {
+      final controller = await gatedController();
+      final poiA = await placeOf(controller, 'poi:POI003');
+      final poiB = await placeOf(controller, 'poi:POI002');
+
+      // 1 e 2: as duas ficam pendentes no portão.
+      final selecaoA = controller.selectOrigin(poiA);
+      final selecaoB = controller.selectOrigin(poiB);
+      expect(controller.gate.pendingOrigins, 2);
+
+      // 3. B (a mais nova) termina primeiro.
+      controller.gate.completeOrigin('N|B', index: 1);
+      await selecaoB;
+      expect(controller.origin, poiB);
+
+      // 4. A (a mais antiga) termina depois.
+      controller.gate.completeOrigin('N|A', index: 0);
+      await selecaoA;
+
+      // 5. B permanece.
+      expect(
+        controller.origin,
+        poiB,
+        reason: 'a seleção mais nova é a que vale, qualquer que seja a ordem '
+            'de conclusão',
+      );
+    });
+
+    test('uma resolução obsoleta descartada não notifica a UI', () async {
+      final controller = await gatedController();
+      final poiA = await placeOf(controller, 'poi:POI003');
+      final origemB = await placeOf(controller, 'referencia:P|PA0883');
+
+      final selecaoA = controller.selectOrigin(poiA);
+      await controller.selectOrigin(origemB);
+
+      var notificacoes = 0;
+      controller.addListener(() => notificacoes++);
+
+      controller.gate.completeOrigin('N|QUALQUER');
+      await selecaoA;
+
+      expect(
+        notificacoes,
+        0,
+        reason: 'descartar uma operação vencida não muda estado nenhum',
+      );
+    });
+
+    test('o destino tem a mesma proteção: POI pendente não sobrescreve um '
+        'destino mais novo', () async {
+      final controller = await gatedController();
+      final poiA = await placeOf(controller, 'poi:POI003');
+      final destinoB = await placeOf(controller, 'expositor:EXP001');
+
+      final selecaoA = controller.selectDestination(poiA);
+      expect(controller.gate.pendingDestinations, 1);
+
+      await controller.selectDestination(destinoB);
+      expect(controller.destination, destinoB);
+
+      controller.gate.completeDestination('N|QUALQUER');
+      await selecaoA;
+
+      expect(controller.destination, destinoB);
+    });
+
+    test('um recálculo de rota NÃO invalida uma seleção pendente — as duas '
+        'proteções são independentes', () async {
+      final controller = await gatedController();
+      final origem = await placeOf(controller, 'referencia:P|PA0003');
+      final destino = await placeOf(controller, 'expositor:EXP001');
+      final poiNovo = await placeOf(controller, 'poi:POI003');
+
+      await controller.selectOrigin(origem);
+      await controller.selectDestination(destino);
+
+      // Seleção de origem em voo...
+      final selecaoPendente = controller.selectOrigin(poiNovo);
+      // ...e um cálculo de rota acontecendo no meio (que chama
+      // `_resetRouteState`, incrementando a geração **de rota**).
+      await controller.calculateRoute();
+
+      controller.gate.completeOrigin(
+        (await controller.realPlaceCatalog.routableNodeIdOfPoi('POI003'))!,
+      );
+      await selecaoPendente;
+
+      expect(
+        controller.origin,
+        poiNovo,
+        reason: 'o cálculo de rota não pode descartar a seleção do usuário',
+      );
+    });
+  });
+}
+
+/// Portão das resoluções assíncronas de catálogo usadas pela seleção.
+///
+/// Mantém a primeira resolução **realmente pendente** até o teste liberar,
+/// em vez de confiar em ordenação de microtasks — é o que permite
+/// reproduzir a janela entre o `await` e a publicação.
+class _SelectionGate {
+  final List<Completer<String?>> _origins = [];
+  final List<Completer<String?>> _destinations = [];
+
+  int get pendingOrigins => _origins.where((c) => !c.isCompleted).length;
+  int get pendingDestinations =>
+      _destinations.where((c) => !c.isCompleted).length;
+
+  /// Conclui a i-ésima resolução de origem registrada (ordem de chamada).
+  void completeOrigin(String? nodeId, {int index = 0}) =>
+      _origins[index].complete(nodeId);
+
+  void completeDestination(String? nodeId, {int index = 0}) =>
+      _destinations[index].complete(nodeId);
+}
+
+/// Catálogo real cujas resoluções de POI passam pelo [_SelectionGate].
+///
+/// Só as consultas que a seleção usa são interceptadas; todo o resto
+/// continua sendo o catálogo de verdade sobre a base importada.
+class _GatedCatalog extends PlaceCatalog {
+  final _SelectionGate gate;
+
+  _GatedCatalog(super.catalogo, this.gate);
+
+  @override
+  Future<String?> originNodeIdOf(Place place) {
+    if (place.type == PlaceType.poi || place.type == PlaceType.wc) {
+      final completer = Completer<String?>();
+      gate._origins.add(completer);
+      return completer.future;
+    }
+    return super.originNodeIdOf(place);
+  }
+
+  @override
+  Future<String?> routableNodeIdOfPoi(String idPoi) {
+    final completer = Completer<String?>();
+    gate._destinations.add(completer);
+    return completer.future;
+  }
+}
+
+/// Controller real cujo [placeCatalog] pode ser trocado pelo catálogo com
+/// portão, depois do boot.
+///
+/// Nada da lógica de seleção é sobrescrito: `selectOrigin`,
+/// `selectDestination`, `calculateRoute` e `finishNavigation` são os de
+/// produção — é justamente a proteção deles que está sob teste.
+class _GatedSelectionController extends NavigationSessionController {
+  _GatedSelectionController({super.openDatabase, super.loader});
+
+  final _SelectionGate gate = _SelectionGate();
+  PlaceCatalog? _gated;
+
+  /// Passa a servir o catálogo com portão. Chamado depois de
+  /// [initialize], quando já existe banco.
+  void installGate() => _gated = _GatedCatalog(
+    CatalogoRepository(database!),
+    gate,
+  );
+
+  /// O catálogo sem portão, para o teste montar `Place`s reais e conferir
+  /// ids de nó sem ficar preso no próprio portão.
+  PlaceCatalog get realPlaceCatalog =>
+      PlaceCatalog(CatalogoRepository(database!));
+
+  @override
+  PlaceCatalog? get placeCatalog => _gated ?? super.placeCatalog;
 }
 
 /// Resultado de rota sintético, só para identificar *qual* requisição
@@ -1103,6 +1658,7 @@ void main() {
 RecommendedRouteFound _fakeRoute({
   required Place origin,
   required Place destination,
+  List<String> texts = const ['Siga pela Rua 1 até o destino.'],
 }) {
   const origem = GraphNode(
     id: 'O',
@@ -1140,7 +1696,7 @@ RecommendedRouteFound _fakeRoute({
       weightLimit: 10.2,
     ),
     instructions: const RouteInstructions(instructions: [], checkpoints: []),
-    instructionTexts: const ['Siga pela Rua 1 até o destino.'],
+    instructionTexts: texts,
   );
 }
 

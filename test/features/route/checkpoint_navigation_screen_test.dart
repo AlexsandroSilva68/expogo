@@ -1,6 +1,7 @@
 import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/app/recommended_route.dart';
 import 'package:expogo/app/route_request_status.dart';
+import 'package:expogo/core/design/expogo_colors.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/domain/graph/graph_edge.dart';
 import 'package:expogo/domain/graph/graph_edge_type.dart';
@@ -8,24 +9,26 @@ import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/instructions/route_checkpoint.dart';
 import 'package:expogo/domain/instructions/route_instruction.dart';
 import 'package:expogo/domain/instructions/route_instruction_generator.dart';
+import 'package:expogo/domain/instructions/route_reference.dart';
 import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:expogo/features/route/checkpoint_navigation_screen.dart';
 import 'package:expogo/features/route/recommended_route_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Fluxo visível da Fase 4.5: rota recomendada -> iniciar navegação ->
-/// etapa atual -> confirmar -> chegada.
+/// Fluxo visível da Fase 4.5, refinado na 4.6A.1: rota recomendada ->
+/// iniciar navegação -> etapa atual -> confirmar -> chegada -> finalizar.
 ///
 /// Usa um controller de teste com a rota já pronta (sem SQLite e sem
 /// roteamento), mas com a **sessão real** (`CheckpointSession`) e os
-/// métodos reais de confirmação do controller — a progressão testada aqui é
-/// a de produção.
+/// métodos reais de confirmação e de encerramento do controller — a
+/// progressão testada aqui é a de produção.
 void main() {
   const origem = Place(
     id: 'referencia:P|PA0001',
     type: PlaceType.referencePoint,
-    displayName: 'Rua 11 — ao lado de ZEEK',
+    displayName: 'ZEEK',
+    subtitle: 'Avenida Q',
     technicalId: 'P|PA0001',
   );
   const destino = Place(
@@ -38,10 +41,28 @@ void main() {
   GraphNode no(String id) =>
       GraphNode(id: id, name: id, x: 0, y: 0, type: GraphNodeType.crossing);
 
+  /// Cruzamento com os campos estruturados preenchidos, como os 165 da
+  /// base real. É deles que sai o nome exibido ao visitante.
+  GraphNode cruzamento(String id, String rua, String avenida) => GraphNode(
+    id: id,
+    // Nome técnico propositalmente diferente do par rua/avenida: se a tela
+    // usasse o rótulo, este teste acusaria.
+    name: 'rotulo tecnico $id',
+    x: 0,
+    y: 0,
+    type: GraphNodeType.crossing,
+    rua: rua,
+    avenida: avenida,
+  );
+
   /// Rota com dois trechos: 2 instruções e 3 checkpoints, como o gerador da
   /// Fase 3 produz.
-  RecommendedRouteFound rotaDeDuasEtapas() {
-    final nodes = [no('N0'), no('N1'), no('N2')];
+  RecommendedRouteFound rotaDeDuasEtapas({bool comViasCadastradas = true}) {
+    final nodes = [
+      no('N0'),
+      comViasCadastradas ? cruzamento('N1', 'Rua 9', 'Avenida L') : no('N1'),
+      no('N2'),
+    ];
     final edges = [
       GraphEdge(
         nodeAId: 'N0',
@@ -176,13 +197,21 @@ void main() {
       await tester.tap(find.text('Cheguei aqui'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Você chegou a 3UD PLASTIC.'), findsOneWidget);
+      expect(find.text('Você chegou!'), findsOneWidget);
+      expect(find.text('Rota concluída'), findsOneWidget);
+      // O destino aparece no cabeçalho e no card de chegada.
+      expect(find.text('3UD PLASTIC'), findsNWidgets(2));
       expect(find.text('Cheguei aqui'), findsNothing);
       expect(find.textContaining('Etapa'), findsNothing);
       expect(controller.checkpointSession!.hasArrived, isTrue);
-      // Nenhum id técnico na tela.
+      // Encerramento explícito — e correção ainda possível.
+      expect(find.text('Finalizar navegação'), findsOneWidget);
+      expect(find.text('Voltar uma etapa'), findsOneWidget);
+      // Nenhum id técnico e nenhuma distância física na tela.
       expect(find.textContaining('N2'), findsNothing);
       expect(find.textContaining('EXP001'), findsNothing);
+      expect(find.textContaining('metros'), findsNothing);
+      expect(find.textContaining('minutos'), findsNothing);
     },
   );
 
@@ -276,25 +305,388 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Você chegou a 3UD PLASTIC.'), findsOneWidget);
+    expect(find.text('Você chegou!'), findsOneWidget);
     expect(find.text('Cheguei aqui'), findsNothing);
     expect(find.textContaining('Etapa'), findsNothing);
+    // Já chegou sem andar: não há confirmação a desfazer.
+    expect(find.text('Voltar uma etapa'), findsNothing);
+    // Mas ainda é preciso encerrar a viagem explicitamente.
+    expect(find.text('Finalizar navegação'), findsOneWidget);
+  });
+
+  // --------------------------------------------------------------------
+  // Fase 4.6A.1 — progresso visual, semântica das setas e finalização
+  // --------------------------------------------------------------------
+
+  /// Cores dos marcadores circulares do progresso, na ordem da árvore.
+  /// Preenchido = etapa cumprida.
+  Iterable<Color?> marcadores(WidgetTester tester) => tester
+      .widgetList<Container>(find.byType(Container))
+      .map((container) => container.decoration)
+      .whereType<BoxDecoration>()
+      .where((decoration) => decoration.shape == BoxShape.circle)
+      .map((decoration) => decoration.color);
+
+  testWidgets('o progresso visual acompanha confirmedSteps — e nada mais', (
+    tester,
+  ) async {
+    final controller = _RouteReadyController(rotaDeDuasEtapas());
+    controller.startNavigation();
+
+    await tester.pumpWidget(
+      MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    // 2 etapas -> 3 marcadores (partida + 2 checkpoints confirmáveis).
+    expect(marcadores(tester), hasLength(3));
+    expect(
+      marcadores(tester).where((cor) => cor == ExpoGoColors.primary).length,
+      1,
+      reason: 'nada confirmado: só a partida está cumprida',
+    );
+
+    await tester.tap(find.text('Cheguei aqui'));
+    await tester.pumpAndSettle();
+
+    expect(
+      marcadores(tester).where((cor) => cor == ExpoGoColors.primary).length,
+      2,
+      reason: 'uma etapa confirmada',
+    );
+    expect(controller.checkpointSession!.confirmedSteps, 1);
+
+    // Voltar uma etapa também desfaz o progresso visual.
+    await tester.tap(find.text('Voltar uma etapa'));
+    await tester.pumpAndSettle();
+    expect(
+      marcadores(tester).where((cor) => cor == ExpoGoColors.primary).length,
+      1,
+    );
+
+    // E o progresso nunca afirma distância nem percentual.
+    expect(find.textContaining('%'), findsNothing);
+    expect(find.textContaining('metros'), findsNothing);
+  });
+
+  testWidgets('esquerda/direita vêm da semântica estrutural da instrução, '
+      'não do texto', (tester) async {
+    // A tabela é a ligação direta entre `RouteInstructionKind` e o glifo.
+    expect(
+      ManeuverIcon.iconOf(RouteInstructionKind.turnLeft),
+      Icons.turn_left_rounded,
+    );
+    expect(
+      ManeuverIcon.iconOf(RouteInstructionKind.turnRight),
+      Icons.turn_right_rounded,
+    );
+    // Partida e continuação usam representação neutra: o app não sabe para
+    // onde o aparelho aponta, então não afirma uma direção absoluta.
+    expect(
+      ManeuverIcon.iconOf(RouteInstructionKind.departure),
+      Icons.signpost_rounded,
+    );
+    expect(
+      ManeuverIcon.iconOf(RouteInstructionKind.continueAhead),
+      Icons.signpost_rounded,
+    );
+    // Nenhuma seta de orientação absoluta para nenhum tipo de instrução.
+    for (final kind in RouteInstructionKind.values) {
+      expect(ManeuverIcon.iconOf(kind), isNot(Icons.arrow_upward_rounded));
+      expect(ManeuverIcon.iconOf(kind), isNot(Icons.navigation_rounded));
+    }
+
+    // E a tela usa essa tabela: a rota começa em `departure`, e a segunda
+    // etapa é `turnRight` — sem que nada leia o texto da instrução.
+    final controller = _RouteReadyController(rotaDeDuasEtapas());
+    controller.startNavigation();
+
+    await tester.pumpWidget(
+      MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.signpost_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.turn_right_rounded), findsNothing);
+
+    await tester.tap(find.text('Cheguei aqui'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.turn_right_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.turn_left_rounded), findsNothing);
+  });
+
+  testWidgets('"Voltar uma etapa" continua possível depois da chegada, antes '
+      'de finalizar', (tester) async {
+    final controller = _RouteReadyController(rotaDeDuasEtapas());
+    controller.startNavigation();
+
+    await tester.pumpWidget(
+      MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cheguei aqui'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cheguei aqui'));
+    await tester.pumpAndSettle();
+    expect(find.text('Você chegou!'), findsOneWidget);
+
+    // Confirmação acidental na chegada: dá para voltar.
+    await tester.tap(find.text('Voltar uma etapa'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Etapa 2 de 2'), findsOneWidget);
+    expect(find.text('Você chegou!'), findsNothing);
+    expect(find.text('Finalizar navegação'), findsNothing);
+    expect(controller.checkpointSession!.confirmedSteps, 1);
+  });
+
+  testWidgets('"Finalizar navegação" limpa o estado da viagem e só então '
+      'volta à Home', (tester) async {
+    final controller = _RouteReadyController(rotaDeDuasEtapas());
+    controller.startNavigation();
+    var voltouParaHome = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CheckpointNavigationScreen(
+          controller: controller,
+          onFinished: (_) => voltouParaHome++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    while (!controller.checkpointSession!.hasArrived) {
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('Finalizar navegação'));
+    await tester.pumpAndSettle();
+
+    // O estado foi limpo pelo controller — não só a pilha de navegação.
+    expect(controller.finishCalls, 1);
+    expect(controller.checkpointSession, isNull);
+    expect(controller.origin, isNull);
+    expect(controller.destination, isNull);
+    // E o retorno à Home aconteceu uma vez.
+    expect(voltouParaHome, 1);
+  });
+
+  testWidgets('finalizar de verdade remove as telas da viagem da pilha', (
+    tester,
+  ) async {
+    final controller = _RouteReadyController(rotaDeDuasEtapas());
+    controller.startNavigation();
+
+    // Home como raiz, com a tela de navegação empilhada em cima — o mesmo
+    // arranjo de produção (`AppBootScreen` monta a Home na raiz).
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        CheckpointNavigationScreen(controller: controller),
+                  ),
+                ),
+                child: const Text('Home de teste'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home de teste'));
+    await tester.pumpAndSettle();
+    expect(find.text('Seguindo a rota'), findsOneWidget);
+
+    while (!controller.checkpointSession!.hasArrived) {
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Finalizar navegação'));
+    await tester.pumpAndSettle();
+
+    // Voltou à raiz, e a tela de navegação saiu da pilha.
+    expect(find.text('Home de teste'), findsOneWidget);
+    expect(find.text('Seguindo a rota'), findsNothing);
+    expect(controller.checkpointSession, isNull);
+  });
+
+  // --------------------------------------------------------------------
+  // Correção pós-teste físico — o alvo da confirmação fica visível
+  // --------------------------------------------------------------------
+
+  group('O que o "Cheguei aqui" confirma', () {
+    test('o rótulo do alvo usa os campos estruturados, não o rótulo do nó',
+        () {
+      // Prova direta da regra, sem widget: um cruzamento cujo `name` mente
+      // continua sendo nomeado pela `rua`/`avenida`.
+      const mentiroso = GraphNode(
+        id: 'X|mentiroso',
+        name: 'Rua 99 × Avenida Z',
+        x: 0,
+        y: 0,
+        type: GraphNodeType.crossing,
+        rua: 'Rua 9',
+        avenida: 'Avenida L',
+      );
+      expect(CrossingReference.of(mentiroso)!.fullName, 'Rua 9 × Avenida L');
+    });
+
+    testWidgets('a etapa intermediária nomeia o cruzamento em que a etapa '
+        'termina', (tester) async {
+      final controller = _RouteReadyController(rotaDeDuasEtapas());
+      controller.startNavigation();
+
+      await tester.pumpWidget(
+        MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Confirme quando chegar: Rua 9 × Avenida L'),
+        findsOneWidget,
+      );
+      // E o id técnico continua fora da tela.
+      expect(find.textContaining('X|'), findsNothing);
+    });
+
+    testWidgets('na última etapa, o alvo da confirmação é o próprio destino',
+        (tester) async {
+      final controller = _RouteReadyController(rotaDeDuasEtapas());
+      controller.startNavigation();
+
+      await tester.pumpWidget(
+        MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Confirme quando chegar: 3UD PLASTIC'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('sem via cadastrada no nó, nenhum nome é inventado', (
+      tester,
+    ) async {
+      final controller = _RouteReadyController(
+        rotaDeDuasEtapas(comViasCadastradas: false),
+      );
+      controller.startNavigation();
+
+      await tester.pumpWidget(
+        MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Confirme quando chegar: ao ponto indicado acima'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('×'), findsNothing);
+      expect(find.textContaining('N1'), findsNothing);
+    });
+
+    testWidgets('o rótulo e o botão falam do MESMO checkpoint — a '
+        'autorização por identidade continua valendo', (tester) async {
+      final controller = _RouteReadyController(rotaDeDuasEtapas());
+      controller.startNavigation();
+      final pendenteAntes = controller.checkpointSession!.pendingCheckpoint!;
+
+      await tester.pumpWidget(
+        MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+
+      // O nome exibido é o do checkpoint pendente...
+      expect(
+        find.text('Confirme quando chegar: Rua 9 × Avenida L'),
+        findsOneWidget,
+      );
+      // ...e tocar no botão confirma exatamente aquela instância (se a
+      // tela tivesse recriado um checkpoint para exibir, `identical`
+      // falharia e a sessão não avançaria).
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+
+      expect(controller.checkpointSession!.confirmedSteps, 1);
+      expect(
+        identical(pendenteAntes, controller.checkpointSession!.checkpoints[1]),
+        isTrue,
+      );
+    });
+  });
+
+  group('Prévia e navegação mostram a MESMA instrução', () {
+    testWidgets('o texto da etapa ativa é o mesmo texto listado na prévia', (
+      tester,
+    ) async {
+      final rota = rotaDeDuasEtapas();
+      final controller = _RouteReadyController(rota);
+
+      // Prévia.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RecommendedRouteScreen(
+            controller: controller,
+            autoCalculate: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final texto in rota.instructionTexts) {
+        expect(find.text(texto), findsOneWidget);
+      }
+
+      // Navegação: a etapa ativa é a primeira frase, sem nenhuma redação
+      // própria da tela.
+      await tester.tap(find.text('Iniciar navegação'));
+      await tester.pumpAndSettle();
+      expect(find.text(rota.instructionTexts.first), findsOneWidget);
+
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+      expect(find.text(rota.instructionTexts[1]), findsOneWidget);
+    });
   });
 }
 
 /// Controller de teste que só **fornece uma rota pronta** sem banco.
 ///
-/// `startNavigation`, `confirmCheckpoint`, `goBackOneCheckpoint` e
-/// `checkpointSession` não são sobrescritos: a progressão exercitada por
-/// estes testes é exatamente a de produção.
+/// `startNavigation`, `confirmCheckpoint`, `goBackOneCheckpoint`,
+/// `checkpointSession` e `finishNavigation` usam o comportamento real: a
+/// progressão e o encerramento exercitados por estes testes são os de
+/// produção. O único acréscimo é a contagem de finalizações e o fato de a
+/// rota deixar de ser oferecida depois do encerramento — que é o que o
+/// controller real faz ao limpar `_route`.
 class _RouteReadyController extends NavigationSessionController {
   final RecommendedRouteFound _ready;
 
   _RouteReadyController(this._ready);
 
-  @override
-  RouteRequestStatus get routeStatus => RouteRequestStatus.ready;
+  int finishCalls = 0;
+  bool _finished = false;
 
   @override
-  RecommendedRouteFound? get route => _ready;
+  RouteRequestStatus get routeStatus =>
+      _finished ? RouteRequestStatus.idle : RouteRequestStatus.ready;
+
+  @override
+  RecommendedRouteFound? get route => _finished ? null : _ready;
+
+  @override
+  void finishNavigation() {
+    finishCalls++;
+    _finished = true;
+    super.finishNavigation();
+  }
 }

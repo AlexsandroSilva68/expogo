@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
+import '../../core/search/search_text.dart';
 import '../../domain/catalog/place.dart';
-import 'trip_summary_screen.dart';
+import '../route/recommended_route_screen.dart';
 
 /// Estado explícito do carregamento dos destinos — nunca um spinner preso
 /// para sempre se a fonte falhar.
@@ -16,6 +17,26 @@ enum _LoadStatus { loading, loaded, error }
 /// continua fora desta fase, é responsabilidade do `MulticriteriaRouter`
 /// (Fase 4.4). Nunca deixa um POI sem nó roteável prosseguir como destino
 /// (ver [_DestinationSelectionScreenState._select]).
+///
+/// ## Nenhuma escolha por proximidade (Fase 4.6A.1)
+///
+/// Quando a busca devolve vários locais equivalentes, **todos** aparecem
+/// individualmente e o visitante escolhe. Nada é decidido em silêncio —
+/// nem o primeiro da lista, nem o de menor id, nem o "mais próximo", nem o
+/// de menor custo de rota. Escolher pelo custo seria especialmente ruim:
+/// exigiria rotear antes de o usuário pedir e transformaria uma decisão
+/// dele numa otimização invisível.
+///
+/// Na base atual existe um único "AGUA E CAFÉ ABCasa Fair" cadastrado, e
+/// nenhum POI novo foi criado nesta fase. A lista simplesmente continua
+/// correta se um dia houver mais de um.
+///
+/// ## Fluxo
+///
+/// Escolher o destino leva direto para `RecommendedRouteScreen`. A antiga
+/// `TripSummaryScreen` saiu do caminho: ela repetia origem e destino numa
+/// tela só para pedir "Continuar", e a tela de rota já mostra as duas
+/// coisas junto do resultado.
 class DestinationSelectionScreen extends StatefulWidget {
   final NavigationSessionController controller;
 
@@ -135,13 +156,13 @@ class _DestinationSelectionScreenState
     }
 
     if (!mounted) return;
-    // `_selecting` continua true enquanto a confirmação está no topo —
+    // `_selecting` continua true enquanto a tela de rota está no topo —
     // só volta a false quando o usuário retorna a esta tela (`push`
     // resolve no pop), o que também evita reentrância no intervalo entre
     // o fim do `await select(place)` e o `push` em si.
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => TripSummaryScreen(controller: widget.controller),
+        builder: (_) => RecommendedRouteScreen(controller: widget.controller),
       ),
     );
     if (!mounted) return;
@@ -190,12 +211,12 @@ class _DestinationList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Busca tolerante a caixa e acento: parte dos nomes cadastrados tem
+    // acento ("Praça de Alimentação") e parte não ("AGUA E CAFÉ ABCasa
+    // Fair"), então nenhuma das grafias pode ser exigida do visitante.
     final filtered = destinations.where((place) {
       if (typeFilter != null && place.type != typeFilter) return false;
-      if (query.isEmpty) return true;
-      final normalized = query.toLowerCase();
-      return place.displayName.toLowerCase().contains(normalized) ||
-          (place.subtitle?.toLowerCase().contains(normalized) ?? false);
+      return matchesAnySearch([place.displayName, place.subtitle], query);
     }).toList();
 
     return Column(
@@ -208,7 +229,7 @@ class _DestinationList extends StatelessWidget {
           child: TextField(
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
-              hintText: 'Buscar expositor, banheiro ou POI…',
+              hintText: 'Buscar expositor, banheiro ou local…',
               border: OutlineInputBorder(),
             ),
             onChanged: onQueryChanged,
@@ -234,8 +255,11 @@ class _DestinationList extends StatelessWidget {
                 selected: typeFilter == PlaceType.wc,
                 onSelected: () => onTypeFilterChanged(PlaceType.wc),
               ),
+              // "Outros locais", não "POIs": ponto de interesse é termo
+              // interno do catálogo, não vocabulário de visitante. O
+              // conceito interno (`PlaceType.poi`) continua o mesmo.
               _TypeFilterChip(
-                label: 'POIs',
+                label: 'Outros locais',
                 selected: typeFilter == PlaceType.poi,
                 onSelected: () => onTypeFilterChanged(PlaceType.poi),
               ),
@@ -267,8 +291,9 @@ class _DestinationList extends StatelessWidget {
   static IconData _iconOf(PlaceType type) => switch (type) {
     PlaceType.expositor => Icons.storefront_outlined,
     PlaceType.wc => Icons.wc_outlined,
-    PlaceType.poi => Icons.place_outlined,
+    PlaceType.poi => Icons.local_cafe_outlined,
     PlaceType.referencePoint => Icons.place_outlined,
+    PlaceType.crossing => Icons.signpost_outlined,
   };
 }
 

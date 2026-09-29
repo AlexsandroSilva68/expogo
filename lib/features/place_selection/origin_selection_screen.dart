@@ -1,195 +1,174 @@
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
-import '../../domain/catalog/place.dart';
-import 'destination_selection_screen.dart';
+import '../../core/design/expogo_colors.dart';
+import '../../core/design/expogo_dimensions.dart';
+import 'crossing_origin_screen.dart';
+import 'expositor_origin_screen.dart';
+import 'poi_origin_screen.dart';
 
-/// Estado explícito do carregamento das origens — nunca um spinner preso
-/// para sempre se a fonte falhar.
-enum _LoadStatus { loading, loaded, error }
-
-/// "Onde você está?" — escolha da origem entre os pontos de referência
-/// reconhecíveis do catálogo (Fase 4.2, `PlaceCatalog.listOrigins`).
+/// Como o visitante prefere dizer onde está.
 ///
-/// Nunca mostra id técnico (`P|PAxxxx`) como informação principal; nunca
-/// infere a posição por GPS, sensor ou pedômetro — a origem continua
-/// sendo sempre uma escolha explícita do usuário (CLAUDE.md §9).
-class OriginSelectionScreen extends StatefulWidget {
+/// Três formas, porque são três coisas diferentes que uma pessoa
+/// reconhece numa feira: o estande em que está, o cruzamento em que está,
+/// ou um ponto de interesse. A Fase 4.3 oferecia só uma lista plana das
+/// 885 referências, e isso misturava as três perguntas numa busca textual.
+enum OriginKind { expositor, pointOfInterest, street }
+
+/// "Onde você está?" — primeiro passo da seleção de origem.
+///
+/// ## Por que esta tela mudou (Fase 4.6A.1)
+///
+/// No teste no aparelho, buscar `ZEEK` na lista única de referências
+/// trazia também pontos vizinhos, porque o `rotulo_app` da 3UD PLASTIC
+/// menciona ZEEK ("Avenida P — entre a Rua 12 e a Rua 11 — ao lado de
+/// ZEEK"). O visitante via "Avenida P" como se fosse um lado da ZEEK, que
+/// não é. O conserto não foi filtrar melhor o texto: foi separar a
+/// pergunta "qual lugar eu reconheço?" da pergunta "qual ponto navegável
+/// representa minha posição?".
+///
+/// Aqui só se escolhe a **forma**. Cada caminho resolve o ponto real por
+/// relação estrutural, nunca por texto de rótulo.
+///
+/// Nada infere posição por GPS, sensor ou pedômetro: a origem continua
+/// sendo sempre escolha explícita do usuário (CLAUDE.md §9/§13).
+class OriginSelectionScreen extends StatelessWidget {
   final NavigationSessionController controller;
 
-  /// Fonte das origens. Por padrão usa
-  /// `controller.placeCatalog!.listOrigins()` (base real); testes de
-  /// widget injetam uma lista pronta, sem tocar em SQLite.
-  final Future<List<Place>> Function()? loadOrigins;
-
-  /// Chamado ao escolher uma origem. Por padrão delega a
-  /// `controller.selectOrigin`; testes de widget podem injetar um espião
-  /// sem precisar de um controller com banco real aberto.
-  final void Function(Place)? onSelect;
+  /// Abre a etapa correspondente à forma escolhida. Por padrão empurra a
+  /// tela real; testes de widget injetam um espião para verificar o
+  /// encaminhamento sem montar as telas seguintes.
+  final void Function(BuildContext context, OriginKind kind)? onKindSelected;
 
   const OriginSelectionScreen({
     super.key,
     required this.controller,
-    this.loadOrigins,
-    this.onSelect,
+    this.onKindSelected,
   });
 
-  @override
-  State<OriginSelectionScreen> createState() => _OriginSelectionScreenState();
-}
-
-class _OriginSelectionScreenState extends State<OriginSelectionScreen> {
-  _LoadStatus _status = _LoadStatus.loading;
-  List<Place> _origins = const [];
-  String _query = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
+  void _select(BuildContext context, OriginKind kind) {
+    final handler = onKindSelected ?? _pushDefault;
+    handler(context, kind);
   }
 
-  /// Carrega as origens. Reexecutado pelo "Tentar novamente" — nunca deixa
-  /// a tela presa em carregamento indefinido se a fonte falhar, e nunca
-  /// expõe a exceção técnica ao usuário.
-  Future<void> _load() async {
-    // Só chama `setState` aqui numa reexecução (retry): na primeira
-    // chamada, disparada por `initState`, `_status` já nasce `loading` —
-    // chamar `setState` nesse momento seria durante a construção do
-    // widget.
-    if (_status != _LoadStatus.loading) {
-      setState(() => _status = _LoadStatus.loading);
-    }
-
-    final loader =
-        widget.loadOrigins ??
-        () => widget.controller.placeCatalog!.listOrigins();
-    try {
-      final origins = await loader();
-      if (!mounted) return;
-      setState(() {
-        _origins = origins;
-        _status = _LoadStatus.loaded;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _status = _LoadStatus.error);
-    }
-  }
-
-  void _select(Place place) {
-    (widget.onSelect ?? widget.controller.selectOrigin)(place);
+  void _pushDefault(BuildContext context, OriginKind kind) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            DestinationSelectionScreen(controller: widget.controller),
+        builder: (_) => switch (kind) {
+          OriginKind.expositor => ExpositorOriginScreen(controller: controller),
+          OriginKind.pointOfInterest => PoiOriginScreen(controller: controller),
+          OriginKind.street => CrossingOriginScreen(controller: controller),
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Onde você está?')),
-      body: switch (_status) {
-        _LoadStatus.loading => const Center(child: CircularProgressIndicator()),
-        _LoadStatus.error => _LoadErrorView(onRetry: _load),
-        _LoadStatus.loaded => _OriginList(
-          origins: _origins,
-          query: _query,
-          onQueryChanged: (value) => setState(() => _query = value),
-          onSelect: _select,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(ExpoGoSpacing.screen),
+          children: [
+            Text(
+              'Escolha a referência que você reconhece agora.',
+              style: theme.textTheme.bodyLarge,
+            ),
+            const SizedBox(height: ExpoGoSpacing.xl),
+            _KindOption(
+              icon: Icons.storefront_outlined,
+              title: 'Estou em um expositor',
+              description:
+                  'Busque pelo nome do estande e escolha por qual lado você '
+                  'está.',
+              onTap: () => _select(context, OriginKind.expositor),
+            ),
+            const SizedBox(height: ExpoGoSpacing.md),
+            _KindOption(
+              icon: Icons.local_cafe_outlined,
+              title: 'Estou em um ponto de interesse',
+              description:
+                  'Praça de alimentação, lounge, banheiro e outros locais da '
+                  'feira.',
+              onTap: () => _select(context, OriginKind.pointOfInterest),
+            ),
+            const SizedBox(height: ExpoGoSpacing.md),
+            _KindOption(
+              icon: Icons.signpost_outlined,
+              title: 'Estou em uma rua ou avenida',
+              description: 'Escolha o cruzamento em que você está.',
+              onTap: () => _select(context, OriginKind.street),
+            ),
+          ],
         ),
-      },
+      ),
     );
   }
 }
 
-class _OriginList extends StatelessWidget {
-  final List<Place> origins;
-  final String query;
-  final ValueChanged<String> onQueryChanged;
-  final ValueChanged<Place> onSelect;
+class _KindOption extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
 
-  const _OriginList({
-    required this.origins,
-    required this.query,
-    required this.onQueryChanged,
-    required this.onSelect,
+  const _KindOption({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final filtered = origins.where((place) {
-      if (query.isEmpty) return true;
-      final normalized = query.toLowerCase();
-      return place.displayName.toLowerCase().contains(normalized) ||
-          (place.subtitle?.toLowerCase().contains(normalized) ?? false);
-    }).toList();
+    final theme = Theme.of(context);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: TextField(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Buscar por rua, avenida ou expositor…',
-              border: OutlineInputBorder(),
-            ),
-            onChanged: onQueryChanged,
+    return Material(
+      color: ExpoGoColors.surface,
+      borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: ExpoGoTouch.minHeight,
           ),
-        ),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Center(child: Text('Nenhum ponto encontrado.'))
-              : ListView.builder(
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final place = filtered[index];
-                    return ListTile(
-                      leading: const Icon(Icons.place_outlined),
-                      title: Text(place.displayName),
-                      subtitle: place.subtitle == null
-                          ? null
-                          : Text(place.subtitle!),
-                      onTap: () => onSelect(place),
-                    );
-                  },
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
+            border: Border.all(color: ExpoGoColors.border),
+          ),
+          padding: const EdgeInsets.all(ExpoGoSpacing.lg),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                decoration: BoxDecoration(
+                  color: ExpoGoColors.primarySoft,
+                  borderRadius: BorderRadius.circular(ExpoGoRadius.md),
                 ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Estado de erro de carregamento — mensagem amigável e "Tentar novamente",
-/// nunca a exceção técnica (mesmo padrão de `_BootErrorView`, Fase 4.1).
-class _LoadErrorView extends StatelessWidget {
-  final VoidCallback onRetry;
-
-  const _LoadErrorView({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline, size: 48, color: Colors.red),
-            const SizedBox(height: 16),
-            const Text(
-              'Não foi possível carregar as opções.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: onRetry,
-              child: const Text('Tentar novamente'),
-            ),
-          ],
+                padding: const EdgeInsets.all(ExpoGoSpacing.sm),
+                child: Icon(icon, color: ExpoGoColors.primary),
+              ),
+              const SizedBox(width: ExpoGoSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.titleMedium),
+                    const SizedBox(height: ExpoGoSpacing.xs),
+                    Text(description, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right,
+                color: ExpoGoColors.textSecondary,
+              ),
+            ],
+          ),
         ),
       ),
     );

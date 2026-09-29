@@ -22,6 +22,19 @@ enum PlaceType {
   /// Banheiro — um POI cujo `modelo_wc` está preenchido. Classificação
   /// cadastral, nunca derivada de `nome_curto`/`rotulo`/geometria.
   wc,
+
+  /// Cruzamento de rua com avenida (`CRUZAMENTO` em `nos.csv`),
+  /// reconhecível pelo visitante como origem ("estou na Rua 11 com a
+  /// Avenida Q").
+  ///
+  /// Diferente de [referencePoint] por procedência, não por conveniência:
+  /// um cruzamento vem do grafo, com `rua`/`avenida` estruturados, e não
+  /// existe em `referencias_ponto.csv`. Tratá-lo como referência de ponto
+  /// faria `PlaceCatalog.placeById` prometer uma linha de catálogo que não
+  /// existe.
+  ///
+  /// Nunca é destino nesta fase — só origem (Fase 4.6A.1).
+  crossing,
 }
 
 /// Projeção de apresentação de um lugar do catálogo — expositor, ponto de

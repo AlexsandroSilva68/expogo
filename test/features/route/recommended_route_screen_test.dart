@@ -7,6 +7,7 @@ import 'package:expogo/domain/graph/graph_edge_type.dart';
 import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/instructions/route_instruction_generator.dart';
 import 'package:expogo/domain/routing/route_plan.dart';
+import 'package:expogo/features/place_selection/destination_selection_screen.dart';
 import 'package:expogo/features/route/recommended_route_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,11 +19,16 @@ import 'package:flutter_test/flutter_test.dart';
 /// (catálogo -> roteador -> instruções) é coberto em
 /// `test/app/recommended_route_service_test.dart` sobre a base da ABCasa.
 void main() {
+  // Origem como a Fase 4.6A.1 a monta: o expositor é o nome, e o lado
+  // escolhido é o detalhe curto. O rótulo longo do cadastro
+  // ("Avenida Q — entre a Rua 12 e a Rua 11 — ao lado de 3UD PLASTIC") não
+  // chega mais a esta tela.
   const origem = Place(
-    id: 'referencia:P|PA0001',
+    id: 'referencia:P|PA0883',
     type: PlaceType.referencePoint,
-    displayName: 'Rua 11 — entre a Avenida P e a Avenida Q — ao lado de ZEEK',
-    technicalId: 'P|PA0001',
+    displayName: 'ZEEK',
+    subtitle: 'Avenida Q',
+    technicalId: 'P|PA0883',
   );
   const destino = Place(
     id: 'expositor:EXP001',
@@ -33,7 +39,7 @@ void main() {
   );
 
   const noOrigem = GraphNode(
-    id: 'P|PA0001',
+    id: 'P|PA0883',
     name: 'PA0001',
     x: 0,
     y: 0,
@@ -47,7 +53,7 @@ void main() {
     type: GraphNodeType.exhibitorAccess,
   );
   const aresta = GraphEdge(
-    nodeAId: 'P|PA0001',
+    nodeAId: 'P|PA0883',
     nodeBId: 'P|PA0050',
     weight: 10,
     type: GraphEdgeType.corridor,
@@ -69,7 +75,7 @@ void main() {
         edges: semDeslocamento ? const [] : const [aresta],
         totalWeight: semDeslocamento ? 0 : 10,
         viaChanges: 0,
-        destinationNodeId: semDeslocamento ? 'P|PA0001' : 'P|PA0050',
+        destinationNodeId: semDeslocamento ? 'P|PA0883' : 'P|PA0050',
         dminWeight: semDeslocamento ? 0 : 10,
         weightLimit: semDeslocamento ? 0 : 10.2,
       ),
@@ -118,19 +124,82 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Rota recomendada'), findsWidgets);
-    expect(find.textContaining(origem.displayName), findsOneWidget);
-    expect(find.textContaining('3UD PLASTIC'), findsWidgets);
+
+    // As duas pontas da viagem, rotuladas e com o detalhe do lugar.
+    expect(find.text('ORIGEM'), findsOneWidget);
+    expect(find.text('ZEEK'), findsOneWidget);
+    expect(find.text('Avenida Q'), findsOneWidget);
+    expect(find.text('DESTINO'), findsOneWidget);
+    expect(find.text('3UD PLASTIC'), findsOneWidget);
+    expect(find.text('Utilidades'), findsOneWidget);
+
+    // As instruções reais, numeradas.
     expect(find.text('Siga pela Rua 11 até a Avenida P.'), findsOneWidget);
     expect(
       find.text('Vire à direita na Avenida P e siga até 3UD PLASTIC.'),
       findsOneWidget,
     );
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+
+    // A ação principal.
+    expect(find.text('Iniciar navegação'), findsOneWidget);
 
     // Nada de id técnico nem de distância física na tela.
-    expect(find.textContaining('P|PA0001'), findsNothing);
+    expect(find.textContaining('P|PA0883'), findsNothing);
     expect(find.textContaining('EXP001'), findsNothing);
     expect(find.textContaining('metros'), findsNothing);
+    expect(find.textContaining('minutos'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a origem não repete o rótulo longo do cadastro', (
+    tester,
+  ) async {
+    final controller = _StubController(
+      statusValue: RouteRequestStatus.ready,
+      route: rota(textos: const ['Siga pela Avenida Q até 3UD PLASTIC.']),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RecommendedRouteScreen(
+          controller: controller,
+          autoCalculate: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('entre a Rua 12'), findsNothing);
+    expect(find.textContaining('ao lado de'), findsNothing);
+  });
+
+  testWidgets('"Iniciar navegação" inicia a sessão e navega uma única vez', (
+    tester,
+  ) async {
+    final controller = _StubController(
+      statusValue: RouteRequestStatus.ready,
+      route: rota(textos: const ['Siga pela Avenida Q até 3UD PLASTIC.']),
+    );
+    final observer = _PushCountingObserver();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [observer],
+        home: RecommendedRouteScreen(
+          controller: controller,
+          autoCalculate: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final antes = observer.pushed.length;
+
+    await tester.tap(find.text('Iniciar navegação'));
+
+    expect(controller.startCalls, 1);
+    expect(observer.pushed.length - antes, 1);
   });
 
   testWidgets(
@@ -153,7 +222,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Você já está no destino.'), findsOneWidget);
-      expect(find.text('1. '), findsNothing);
+      // Nenhuma instrução numerada — e nenhuma ação de navegar, que não
+      // teria etapa alguma.
+      expect(find.text('1'), findsNothing);
+      expect(find.text('Iniciar navegação'), findsNothing);
     },
   );
 
@@ -234,6 +306,121 @@ void main() {
       expect(controller.calculateCalls, 1);
     },
   );
+
+  group('Custo zero: encerramento explícito (pós-review)', () {
+    // Por que este grupo percorre o fluxo real, em vez de montar a tela
+    // de chegada:
+    //
+    // No caso de custo zero o visitante **nunca** abre a navegação por
+    // etapas — não há etapa para confirmar —, então a tela de chegada e o
+    // seu "Finalizar navegação" ficavam inalcançáveis. A viagem ficava
+    // presa com origem, destino e rota ainda escolhidos. Provar o conserto
+    // exige entrar pelo caminho que o usuário realmente faz.
+
+    /// Origem e destino reais, com o destino resolvendo para o mesmo nó da
+    /// origem — é o que `arrivesWithoutMoving` representa.
+    _ZeroCostController controllerDeCustoZero() =>
+        _ZeroCostController(rota(textos: const [], semDeslocamento: true));
+
+    /// Árvore igual à de produção: a Home é a rota raiz, e as telas da
+    /// viagem são empilhadas sobre ela.
+    Widget appComHome(_ZeroCostController controller) => MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => DestinationSelectionScreen(
+                    controller: controller,
+                    loadDestinations: () async => [destino],
+                  ),
+                ),
+              ),
+              child: const Text('Home de teste'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('do destino até a finalização: a viagem de custo zero '
+        'termina e volta à Home', (tester) async {
+      final controller = controllerDeCustoZero();
+      // Origem escolhida antes, como no fluxo real (a tela de origem já
+      // ficou atrás quando o destino é escolhido).
+      await controller.selectOrigin(origem);
+
+      await tester.pumpWidget(appComHome(controller));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home de teste'));
+      await tester.pumpAndSettle();
+
+      // Escolhe o destino pelo `selectDestination` real (expositor não
+      // consulta o catálogo), e a tela de rota abre em seguida.
+      await tester.tap(find.text(destino.displayName));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('Rota recomendada'), findsOneWidget);
+      expect(find.text('Você já está no destino.'), findsOneWidget);
+      // Nenhuma etapa inventada para chegar ao encerramento.
+      expect(find.text('Iniciar navegação'), findsNothing);
+      expect(find.text('Cheguei aqui'), findsNothing);
+      expect(find.textContaining('Etapa'), findsNothing);
+      // O estado da viagem existe de verdade neste ponto.
+      expect(controller.origin, origem);
+      expect(controller.destination, destino);
+
+      // A ação que faltava.
+      expect(find.text('Finalizar navegação'), findsOneWidget);
+      await tester.tap(find.text('Finalizar navegação'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      // Passou pela API real de encerramento...
+      expect(controller.finishCalls, 1);
+      // ...o estado ficou limpo...
+      expect(controller.origin, isNull);
+      expect(controller.destination, isNull);
+      expect(controller.route, isNull);
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      expect(controller.checkpointSession, isNull);
+      expect(controller.hasOriginAndDestination, isFalse);
+      // ...e as telas da viagem saíram da pilha.
+      expect(find.text('Home de teste'), findsOneWidget);
+      expect(find.text('Rota recomendada'), findsNothing);
+      expect(find.text('Para onde você quer ir?'), findsNothing);
+    });
+
+    testWidgets('a rota de custo zero encerrada não é reaproveitável', (
+      tester,
+    ) async {
+      final controller = controllerDeCustoZero();
+      await controller.selectOrigin(origem);
+
+      await tester.pumpWidget(appComHome(controller));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home de teste'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(destino.displayName));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Finalizar navegação'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      // Sem rota, `startNavigation` não ressuscita sessão nenhuma.
+      controller.startNavigation();
+      expect(controller.checkpointSession, isNull);
+      expect(controller.route, isNull);
+      expect(controller.routeStatus, RouteRequestStatus.idle);
+      // E nada sobrou para reiniciar a viagem por acidente. (Que
+      // `calculateRoute` passe a exigir nova seleção é verificado no
+      // controller, em navigation_session_controller_test.dart.)
+      expect(controller.hasOriginAndDestination, isFalse);
+    });
+  });
 }
 
 /// Controller de teste: expõe o estado de rota desejado e conta os pedidos
@@ -262,5 +449,54 @@ class _StubController extends NavigationSessionController {
   @override
   Future<void> calculateRoute() async {
     calculateCalls++;
+  }
+
+  int startCalls = 0;
+
+  @override
+  void startNavigation() {
+    startCalls++;
+  }
+}
+
+/// Registra as rotas empurradas — prova objetiva de "exatamente uma
+/// navegação".
+class _PushCountingObserver extends NavigatorObserver {
+  final List<MaterialPageRoute<dynamic>> pushed = [];
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is MaterialPageRoute) pushed.add(route);
+    super.didPush(route, previousRoute);
+  }
+}
+
+/// Controller de custo zero: entrega uma rota sem deslocamento e usa o
+/// `finishNavigation` **real**, que é o que limpa origem, destino, rota e
+/// sessão. `calculateRoute` é neutralizado porque esta suíte não tem banco
+/// nem grafo — a tela já abre com a rota pronta.
+class _ZeroCostController extends NavigationSessionController {
+  final RecommendedRouteFound _ready;
+
+  _ZeroCostController(this._ready);
+
+  int finishCalls = 0;
+  bool _finished = false;
+
+  @override
+  RouteRequestStatus get routeStatus =>
+      _finished ? RouteRequestStatus.idle : RouteRequestStatus.ready;
+
+  @override
+  RecommendedRouteFound? get route => _finished ? null : _ready;
+
+  @override
+  Future<void> calculateRoute() async {}
+
+  @override
+  void finishNavigation() {
+    finishCalls++;
+    _finished = true;
+    super.finishNavigation();
   }
 }

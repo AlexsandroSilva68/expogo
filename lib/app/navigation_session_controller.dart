@@ -122,8 +122,8 @@ class NavigationSessionController extends ChangeNotifier {
 
   Place? _origin;
 
-  /// Ponto de referência escolhido como origem ("onde você está"). Sempre
-  /// [PlaceType.referencePoint] — ver [selectOrigin].
+  /// Lugar escolhido como origem ("onde você está") — um lado de
+  /// expositor, um cruzamento ou um POI roteável. Ver [selectOrigin].
   Place? get origin => _origin;
 
   Place? _destination;
@@ -179,6 +179,34 @@ class NavigationSessionController extends ChangeNotifier {
   /// seleção ou novo cálculo incrementa o contador e torna os anteriores
   /// obsoletos.
   int _routeRequestGeneration = 0;
+
+  /// Identidade da **seleção de viagem** corrente (origem/destino).
+  ///
+  /// Responsabilidade distinta de [_routeRequestGeneration], e por isso um
+  /// contador separado: aquele diz se um *cálculo de rota* em voo ainda é
+  /// válido; este diz se uma *seleção* em voo ainda é válida. Misturar os
+  /// dois faria um recálculo de rota descartar uma seleção legítima que
+  /// ainda estava resolvendo, e vice-versa.
+  ///
+  /// Existe porque [selectOrigin] e [selectDestination] são assíncronos:
+  /// resolver a roteabilidade de um POI é uma consulta ao catálogo, e
+  /// depois desse `await` o mundo pode ter mudado. Sem este token havia
+  /// uma janela real:
+  ///
+  /// ```
+  /// selectOrigin(POI A)   -> começa, fica pendente no catálogo
+  /// selectOrigin(B)       -> conclui e publica B
+  /// (resolução de A volta) -> publicava A por cima de B
+  /// ```
+  ///
+  /// e a mesma janela permitia a uma seleção pendente **ressuscitar** uma
+  /// viagem já encerrada por [finishNavigation], ou zerar (via
+  /// `_resetRouteState`) uma rota que pertencia a uma seleção mais nova.
+  ///
+  /// Cada seleção captura o valor no início e só publica se ele ainda for
+  /// o corrente. Toda seleção nova e todo encerramento de viagem
+  /// incrementam o contador.
+  int _selectionGeneration = 0;
 
   Object? _error;
   Object? get error => _error;
@@ -243,18 +271,62 @@ class NavigationSessionController extends ChangeNotifier {
   /// outro). Reaproveita a conexão já aberta, se houver.
   Future<void> retry() => initialize();
 
-  /// Define a origem ("onde você está"). Só aceita pontos de referência
-  /// reconhecíveis do catálogo (Fase 4.2) — nunca uma coordenada livre
-  /// nem uma posição inferida por GPS/sensor/pedômetro (CLAUDE.md §9/§13).
-  /// A origem continua sendo sempre uma escolha explícita do usuário.
-  void selectOrigin(Place place) {
-    if (place.type != PlaceType.referencePoint) {
+  /// Define a origem ("onde você está") — sempre uma escolha explícita do
+  /// usuário sobre um lugar reconhecível, nunca uma coordenada livre nem
+  /// uma posição inferida por GPS/sensor/pedômetro (CLAUDE.md §9/§13).
+  ///
+  /// Aceita as três formas que a Fase 4.6A.1 oferece na tela "Onde você
+  /// está?":
+  ///
+  /// - **ponto de referência** (um lado próprio de um expositor);
+  /// - **cruzamento** de rua com avenida;
+  /// - **POI roteável**.
+  ///
+  /// Um **expositor** é recusado com [ArgumentError]: ele não é um ponto —
+  /// na base atual chega a ter 7 lados — e escolher um deles aqui seria
+  /// adivinhar de onde o visitante está olhando. A tela pede o lado antes
+  /// de chamar este método, então receber um expositor é erro de
+  /// programação, não estado de interface.
+  ///
+  /// Um **POI catalog-only** é recusado com [PlaceNotRoutableException],
+  /// exatamente como no destino: nenhum nó é fabricado para contornar a
+  /// ausência. A tela traduz isso numa mensagem amigável.
+  ///
+  /// Assíncrono por simetria com [selectDestination] e pelo mesmo motivo
+  /// dele: resolver a roteabilidade de um POI é uma consulta ao catálogo.
+  /// Por ser assíncrono, carrega a proteção de obsolescência descrita em
+  /// [_selectionGeneration] — uma resolução tardia nunca publica origem.
+  Future<void> selectOrigin(Place place) async {
+    if (place.type == PlaceType.expositor) {
       throw ArgumentError.value(
         place,
         'place',
-        'origem precisa ser um Place do tipo referencePoint',
+        'origem precisa ser um ponto: escolha um lado do expositor, um '
+            'cruzamento ou um POI roteável',
       );
     }
+
+    // Tira o ticket **depois** do guarda de erro de programação (um
+    // expositor aqui é bug, não intenção do usuário) e **antes** de
+    // qualquer `await`.
+    final generation = ++_selectionGeneration;
+
+    if (place.type == PlaceType.poi || place.type == PlaceType.wc) {
+      final catalog = placeCatalog;
+      if (catalog == null) {
+        throw StateError('selectOrigin chamado antes do boot abrir o banco');
+      }
+      final nodeId = await catalog.originNodeIdOf(place);
+      // Obsoleta: outra seleção aconteceu, ou a viagem foi encerrada,
+      // enquanto esta resolvia. Descarta em silêncio — sem publicar, sem
+      // zerar a rota da seleção mais nova e sem `notifyListeners()`, que
+      // reconstruiria a UI sem nenhuma mudança de estado.
+      if (generation != _selectionGeneration) return;
+      if (nodeId == null) {
+        throw PlaceNotRoutableException(place);
+      }
+    }
+
     _origin = place;
     // Trocar a origem invalida uma rota já calculada: exibir a anterior
     // seria mostrar um caminho que não parte mais de onde o usuário está.
@@ -268,7 +340,13 @@ class NavigationSessionController extends ChangeNotifier {
   /// `MulticriteriaRouter` (Fase 4.4). POI e banheiro só são aceitos
   /// quando têm nó roteável; sem ele, lança [PlaceNotRoutableException]
   /// em vez de fabricar um nó ou promover o lugar silenciosamente.
+  ///
+  /// Carrega a mesma proteção de obsolescência de [selectOrigin] (ver
+  /// [_selectionGeneration]): a janela entre o `await` do catálogo e a
+  /// publicação é idêntica nos dois.
   Future<void> selectDestination(Place place) async {
+    final generation = ++_selectionGeneration;
+
     if (place.type == PlaceType.poi || place.type == PlaceType.wc) {
       final catalog = placeCatalog;
       if (catalog == null) {
@@ -277,6 +355,8 @@ class NavigationSessionController extends ChangeNotifier {
         );
       }
       final nodeId = await catalog.routableNodeIdOfPoi(place.technicalId);
+      // Mesma regra da origem: resolução vencida é descartada em silêncio.
+      if (generation != _selectionGeneration) return;
       if (nodeId == null) {
         throw PlaceNotRoutableException(place);
       }
@@ -414,12 +494,56 @@ class NavigationSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Encerra a viagem atual por inteiro — o "Finalizar navegação" da tela
+  /// de chegada.
+  ///
+  /// ## Por que existe uma API explícita, e não só `Navigator.pop()`
+  ///
+  /// O problema é real e foi observado no aparelho: ao chegar ao destino, a
+  /// sessão continuava concluída, a rota continuava `ready` e origem e
+  /// destino continuavam escolhidos. Sair das telas com `pop` devolvia o
+  /// usuário à rota recomendada de uma viagem **já terminada**, cujo
+  /// "Iniciar navegação" reaproveitava a sessão concluída — abrindo
+  /// direto na tela de chegada, como se ele tivesse acabado de andar tudo
+  /// outra vez. Pilha de navegação e estado de viagem são coisas
+  /// diferentes; limpar só a pilha não limpa o estado.
+  ///
+  /// ## Pós-condição
+  ///
+  /// Depois desta chamada: nenhuma sessão de checkpoints, nenhuma rota
+  /// pronta, nenhum motivo/erro de rota pendente e nenhuma origem ou
+  /// destino escolhidos. `hasOriginAndDestination` volta a `false`, então
+  /// nada consegue reiniciar a viagem anterior por acidente e a próxima
+  /// começa limpa.
+  ///
+  /// O boot **não** é desfeito: banco, grafo e catálogo continuam
+  /// carregados. Finalizar uma viagem não é reiniciar o app.
+  void finishNavigation() {
+    // Invalida seleção **e** cálculo em voo, que são coisas diferentes:
+    // sem o primeiro, uma resolução de POI pendente voltaria depois e
+    // republicaria origem/destino de uma viagem já encerrada — o estado
+    // "ressuscitaria" sem nenhum toque do usuário.
+    _selectionGeneration++;
+    _origin = null;
+    _destination = null;
+    // Incrementa a geração de rota junto: um cálculo em voo da viagem
+    // encerrada não pode aterrissar depois e deixar uma rota "pronta" sem
+    // origem nem destino.
+    _resetRouteState();
+    notifyListeners();
+  }
+
   /// Zera o estado de rota **e** invalida qualquer cálculo pendente: o
   /// incremento da geração é o que impede um resultado em voo de aterrissar
   /// sobre a nova seleção.
   ///
   /// Também descarta a sessão de checkpoints: progresso da rota anterior
   /// nunca pode aparecer sobre uma rota nova (Fase 4.5).
+  ///
+  /// **Não** toca em [_selectionGeneration]: este método é chamado também
+  /// por [calculateRoute], e um recálculo não deve invalidar uma seleção
+  /// que ainda está resolvendo. As duas proteções permanecem
+  /// independentes de propósito.
   void _resetRouteState() {
     _routeRequestGeneration++;
     _routeStatus = RouteRequestStatus.idle;
