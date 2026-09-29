@@ -3982,3 +3982,1396 @@ acomodar o teste.
 
 Resultado desta rodada: 403 testes passando; `flutter analyze` sem
 problemas. Nada das Fases 2 e 3 precisou mudar.
+
+## [Fase 4.6A] Identidade visual, Design System e primeira Home — 2026-09-18
+
+### Objetivo
+
+Dar ao ExpoGo a primeira identidade visual consistente e uma fundação de
+Design System reutilizável, além de uma Home que substitua a sensação de
+"tela técnica de protótipo" por uma entrada de produto. Fase
+predominantemente de **apresentação**: nenhuma semântica de domínio,
+roteamento, instruções ou checkpoints foi alterada.
+
+### Referência visual
+
+O usuário forneceu uma imagem conceitual do ExpoGo junto do prompt, usada
+como **direção** (paleta azul-marinho + azul vivo + branco, aparência de
+produto B2B, cards, hierarquia limpa, marca em destaque), **não** como
+especificação pixel-perfect. A imagem **não está no repositório** — nenhum
+caminho foi inventado para ela e nenhum arquivo externo foi copiado.
+Recomendação registrada no relatório: se for mantida, guardar em
+`docs/referencias/`.
+
+### Identidade escolhida
+
+- azul-marinho `#0B2545` como base institucional (cabeçalho, splash, card
+  de destaque);
+- azul vivo `#1A66F0` como cor primária/interativa;
+- branco nas superfícies, `#F4F6FA` como fundo de tela, `#E1E6EF` nas
+  bordas;
+- texto `#0E1726` / secundário `#5A6478`;
+- semânticas para sucesso, atenção e erro.
+
+Contrastes verificados nas combinações realmente usadas: branco sobre
+primária ≈ 5:1, branco sobre navy ≈ 15:1, texto secundário sobre branco
+≈ 6:1 — todos acima de 4,5:1.
+
+Marca: wordmark **Expo**+**Go** em texto, com o "Go" diferenciado em peso e
+cor, mais um ícone de navegação (`near_me_rounded`). Nenhuma dependência
+nova, nenhum asset gráfico, nenhum SVG — apenas widgets do Flutter. A
+tipografia usa a fonte padrão da plataforma; nenhuma fonte externa foi
+adicionada.
+
+### Componentes criados
+
+- `lib/core/design/expogo_colors.dart` — paleta (fonte única das cores);
+- `lib/core/design/expogo_dimensions.dart` — espaçamentos, raios e alvo
+  mínimo de toque;
+- `lib/core/design/expogo_theme.dart` — `ThemeData` completo (color
+  scheme, hierarquia tipográfica, `AppBar`, botões, campos, chips,
+  divisores, snackbar, progresso);
+- `lib/core/design/expogo_wordmark.dart` — `ExpoGoWordmark` e
+  `ExpoGoWordmarkWithTagline`;
+- `lib/core/design/expogo_card.dart` — `ExpoGoCard` (superfície, raio,
+  borda e sombra sutil num lugar só);
+- `lib/features/home/home_screen.dart` — a Home.
+
+Componentes foram criados apenas onde há reuso real: o wordmark aparece na
+Home e na abertura do boot; o card, no destaque e na seção "Como
+funciona". Não houve botão customizado — a identidade dos botões vem do
+tema (`ElevatedButtonThemeData`), o que a aplica de uma vez em todas as
+telas das Fases 4.3–4.5 sem tocar nelas.
+
+### Home
+
+Estrutura: marca + assinatura "Navegue. Descubra. Conecte-se." →
+"Olá, visitante!" com uma linha de contexto → card navy de destaque
+"Navegar pela feira" com a CTA **"Começar uma rota"** → seção "Como
+funciona" em três passos.
+
+A CTA empurra `OriginSelectionScreen`, exatamente o fluxo já existente
+(origem → destino → resumo → rota recomendada → navegação por
+checkpoints). Nenhuma lógica desse fluxo foi duplicada na Home.
+
+A seção "Como funciona" é texto descrevendo o fluxo real — é o que dá
+corpo à tela sem inventar recurso.
+
+`AppBootScreen` continua responsável só pelos estados do boot; no estado
+`ready` ele passou a entregar a `HomeScreen`. A tela de carregamento
+ganhou a marca sobre fundo navy, e a de erro foi restilizada (mesma
+mensagem e mesmo botão de nova tentativa).
+
+### Decisões tomadas
+
+**As contagens técnicas saíram da tela.** A antiga view de boot pronto
+mostrava "1099 pontos · 2127 conexões" — informação de protótipo, não de
+produto. A garantia de que a base carregada é a **real** (e não o corredor
+fictício de 7 nós) continua asserida no teste, agora no nível do
+controller, que é onde ela realmente pertence. Nenhuma asserção foi
+enfraquecida.
+
+**Nenhum controle de funcionalidade futura.** Sem campo de busca, card de
+mapa, favoritos, "Minha visita", notificações ou perfil — nem desabilitado,
+nem decorativo. Um controle com aparência de pronto é uma promessa falsa. A
+busca global fica para uma fase posterior, como o próprio prompt permite.
+
+**Sem navegação inferior.** Nenhuma bottom bar com destinos vazios. A
+Home é uma coluna rolável, então introduzir abas depois não exige
+redesenho. "Orçamento" continua fora do produto; a direção futura
+(Favoritos / Lista de visitas / Visitados) não foi bloqueada por nenhuma
+decisão visual.
+
+**Sem distância e sem localização.** Nada de metros, km, ETA ou tempo
+estimado — `weight` é custo geométrico relativo (`CLAUDE.md` §7.1). Nada
+de "você está aqui" automático: a posição continua vindo do checkpoint que
+o usuário confirma (§14).
+
+### Problema real encontrado
+
+Com a fonte do sistema ampliada (1,6×) em tela pequena, a marca estourava
+a linha — `RenderFlex overflowed by 20 pixels`, capturado pelo teste de
+responsividade, não por inspeção visual. Corrigido envolvendo o wordmark em
+`FittedBox(fit: scaleDown)`: a marca reduz para caber, como elemento
+gráfico, enquanto o texto de conteúdo continua escalando normalmente.
+
+### Fora do escopo (confirmado)
+
+Mapa, câmera/HUD, AR, TTS/voz, sensores, pedômetro, favoritos, lista de
+visitas, visitados, orçamento, perfil/login, notificações, histórico,
+relatório de stands, busca global, filtros avançados, ranking/proximidade,
+reroute, backend e sincronização — nada disso foi implementado, nem
+simulado.
+
+### Testes
+
+407 passando (403 antes desta fase, +4). `flutter analyze` sem problemas.
+
+`test/features/home/home_screen_test.dart` (4): marca/saudação/CTA
+presentes; a CTA empurra `OriginSelectionScreen` **exatamente uma vez**
+(verificado por `NavigatorObserver`, sem montar a tela de destino — que
+sem boot consultaria o catálogo real); nenhuma funcionalidade futura
+aparece como ação, nenhum campo de busca, nenhuma bottom bar, nenhuma
+distância em metros, e uma única ação na tela; e a marca não estoura em
+tela pequena com fonte 1,6×.
+
+`test/widget_test.dart` foi ajustado ao novo estado pronto: em vez de
+procurar "Base espacial carregada" e as contagens, verifica que a Home
+aparece ("Olá, visitante!", "Começar uma rota") e mantém — no controller —
+as asserções de 1.099 nós / 2.127 arestas que provam a base real.
+
+### Limitações
+
+Primeira versão visual, a ser avaliada no aparelho físico e possivelmente
+refinada. Só tema claro nesta fase. Sem otimização para tablet.
+
+---
+
+## [Fase 4.6A.1] — Correções de UX e de encerramento após o teste físico — 2026-09-18
+
+### O que motivou esta fase
+
+A Fase 4.6A foi validada tecnicamente e instalada no aparelho físico
+(Android 16). O teste de uso real expôs três problemas que nenhum teste
+automatizado tinha como pegar, porque eram problemas de **desenho**, não de
+implementação:
+
+1. **Origem contaminada por texto de vizinhança.** A tela "Onde você está?"
+   pesquisava direto nas 885 linhas de `referencias_ponto.csv`, filtrando
+   pelo `rotulo_app`. Buscar `ZEEK` trazia também pontos de estandes
+   vizinhos, porque o rótulo deles menciona ZEEK como referência
+   ("Avenida P — entre a Rua 12 e a Rua 11 — ao lado de ZEEK"). O visitante
+   via "Avenida P" como se fosse um lado da ZEEK.
+2. **Duas telas dizendo a mesma coisa.** `TripSummaryScreen` mostrava
+   origem e destino e pedia "Continuar"; `RecommendedRouteScreen` repetia
+   as duas linhas logo em seguida, agora com a rota. Um toque a mais para
+   ver a mesma informação duas vezes.
+3. **A viagem não terminava.** Ao chegar ao destino, a sessão continuava
+   concluída, a rota continuava `ready` e origem/destino continuavam
+   escolhidos. A única ação oferecida era "Voltar uma etapa"; voltar com o
+   gesto do sistema devolvia à rota recomendada de uma viagem já
+   terminada, cujo "Iniciar navegação" reaproveitava a sessão concluída e
+   abria direto na tela de chegada.
+
+A auditoria do código somou dois achados relacionados: a busca não
+normalizava acentos, e o rótulo visível "POIs" é vocabulário interno de
+catálogo, não de visitante.
+
+### O que foi implementado
+
+#### Busca tolerante a acento — `lib/core/search/search_text.dart` (novo)
+
+`normalizeForSearch`, `matchesSearch` e `matchesAnySearch`. Minúsculas +
+dobra de diacríticos por mapa explícito (o Dart não expõe decomposição
+canônica Unicode, e um mapa fechado é auditável).
+
+O problema é real no catálogo da ABCasa, não hipotético: parte dos nomes
+tem acento (`Praça de Alimentação`) e parte não (`AGUA E CAFÉ ABCasa
+Fair`). Nenhuma das duas grafias pode ser exigida do visitante. **Os nomes
+canônicos não foram alterados** — a normalização existe só na comparação.
+
+#### Origem redesenhada: três formas, cada uma estrutural
+
+`OriginSelectionScreen` deixou de ser uma lista e passou a escolher a
+**forma** de dizer a posição:
+
+```
+Onde você está?
+├── Estou em um expositor         -> ExpositorOriginScreen
+│                                    -> ExpositorSideSelectionScreen
+├── Estou em um ponto de interesse -> PoiOriginScreen
+└── Estou em uma rua ou avenida    -> CrossingOriginScreen
+                                     -> CrossingAvenueSelectionScreen
+```
+
+**Origem por expositor.** A busca inicial é sobre
+`catalogo_expositores.nome`, não sobre `rotulo_app`. Escolhido o expositor,
+`PlaceCatalog.approachPointsOfExpositor` devolve os pontos **próprios**
+dele, derivados de `catalogo_referencias.id_expositor` — relação
+estrutural, sem `contains`, sem parsing e sem nome de vizinho.
+
+**Origem por rua/avenida.** `CatalogoRepository.allCruzamentos()` lê os 165
+nós `CRUZAMENTO` pelos campos **estruturados** `nodes.rua`/`nodes.avenida`.
+`PlaceCatalog.crossingsByRua()` agrupa; escolhida a rua, só as avenidas que
+formam cruzamento real com ela são oferecidas. `crossingOf(rua, avenida)`
+devolve `null` para um par inexistente — nenhum nó é fabricado, nenhuma
+coordenada é criada e o schema não mudou.
+
+**Origem por POI.** `selectOrigin` passou a aceitar POI roteável, e
+`PoiOriginScreen` lista apenas os que têm nó (`listRoutableOriginPois`),
+para não convidar a escolher algo que seria recusado depois. A recusa
+amigável continua existindo como rede de segurança. Um POI roteável
+resolve **direto** para o seu nó: nenhum "lado" de POI foi inventado,
+porque a base não representa isso.
+
+#### `PlaceType.crossing` e a resolução única da origem
+
+Um cruzamento vem do grafo, com `rua`/`avenida` estruturados, e não existe
+em `referencias_ponto.csv` — tratá-lo como `referencePoint` faria
+`placeById` prometer uma linha de catálogo inexistente. Daí o novo valor de
+enum.
+
+`PlaceCatalog.originNodeIdOf(place)` é a **fonte única** da resolução
+"lugar -> nó de origem", usada tanto pela seleção (para recusar na hora)
+quanto por `RecommendedRouteService.plan` (para montar a busca). Duas
+implementações separadas poderiam divergir.
+
+`selectOrigin` virou `Future<void>`, por simetria com `selectDestination` e
+pelo mesmo motivo: resolver a roteabilidade de um POI é consulta ao
+catálogo. Passou a recusar **expositor** com `ArgumentError` (um expositor
+não é um ponto — há casos com 7 lados na base; escolher um deles seria
+adivinhar de onde o visitante olha) e **POI catalog-only** com
+`PlaceNotRoutableException`.
+
+#### `TripSummaryScreen` fora do fluxo
+
+O destino agora leva direto a `RecommendedRouteScreen`, que assumiu as duas
+responsabilidades de apresentação: confirmar a viagem (origem/destino, com
+rótulo e detalhe) e mostrar a rota calculada.
+
+O arquivo e o teste foram **removidos**, não mantidos inertes: uma tela
+inalcançável mais a sua suíte é peso morto que apodrece. A garantia
+valiosa daquele teste — a proteção contra "markNeedsBuild during build" na
+transição — foi **portada** para
+`test/features/place_selection/destination_selection_screen_test.dart`,
+onde o risco agora mora: é a tela de destino que continua montada
+observando o controller quando a de rota dispara o cálculo.
+
+Preservados integralmente: o disparo pós-frame de `calculateRoute()`, o
+`mounted` check, o disparo único e a proteção de resultado obsoleto por
+`_routeRequestGeneration`.
+
+#### Navegação por checkpoints: apresentação refinada
+
+A lógica de sessão (`CheckpointSession`, `identical(checkpoint, pending)`,
+proteção de toque duplo) **não foi tocada**. Mudou só a apresentação:
+destino em destaque, "Etapa X de Y", instrução principal grande, "Cheguei
+aqui" como ação primária e "Voltar uma etapa" como secundária.
+
+**Progresso visual discreto**, derivado exclusivamente de
+`confirmedSteps`/`totalSteps`: marcadores ligados por traço (até 8 etapas)
+ou barra equivalente acima disso. Nunca metros, nunca percentual de
+distância física, nunca posição contínua.
+
+**Ícone da manobra** derivado de `RouteInstruction.kind`, que a Fase 3 já
+classificou pela geometria (`classifyTurn`). A UI não recalcula geometria e
+não lê o texto para decidir o lado. Curva à esquerda e à direita ganham
+seta de manobra, porque "esquerda" e "direita" são relativas ao sentido de
+deslocamento na rota — o que a instrução realmente afirma. Partida e
+continuação ganham uma **placa de sinalização**, não uma seta: o ExpoGo não
+sabe para onde o corpo ou o aparelho do visitante estão apontando (sem
+sensor nesta fase, e a orientação é sempre relativa à última calibração,
+`CLAUDE.md` §12). Uma seta "para cima" afirmaria conhecer essa direção.
+Nenhum sensor foi integrado.
+
+#### Encerramento explícito da viagem
+
+`NavigationSessionController.finishNavigation()` limpa sessão, rota,
+motivo/erro, origem e destino, e incrementa a geração da requisição (um
+cálculo em voo da viagem encerrada não pode aterrissar depois). O boot
+**não** é desfeito: banco, grafo e catálogo continuam carregados —
+finalizar uma viagem não é reiniciar o app.
+
+A tela de chegada mostra ✓ / "Você chegou!" / destino / "Rota concluída" /
+**[Finalizar navegação]**, e mantém "Voltar uma etapa" — uma confirmação
+acidental precisa ser corrigível antes do encerramento.
+
+Ordem que importa: **primeiro o estado, depois a pilha**. `finishNavigation`
+garante a pós-condição; o `popUntil((route) => route.isFirst)` só reflete
+isso na navegação (a Home é a raiz da árvore, montada por
+`AppBootScreen`). Resolver só com `pop` era exatamente o bug.
+
+#### Outros ajustes
+
+- Filtro de destino "POIs" -> **"Outros locais"**; dica de busca "expositor,
+  banheiro ou local". Os conceitos internos (`PlaceType.poi`) não foram
+  renomeados.
+- `SearchablePicker` (novo) concentra carregamento, erro com "Tentar
+  novamente", busca normalizada e trava de seleção concorrente. Existe
+  porque esta fase criou quatro listas com o mesmo comportamento, e
+  repetir isso quatro vezes garantiria que uma ficasse sem uma proteção.
+- Home: nenhum redesenho, conforme o escopo desta correção.
+
+### Decisões técnicas e por quê
+
+**Pertencimento estrutural, não textual.** `referenciasOfExpositor` já
+existia desde a Fase 4.2 e consulta `id_expositor`. O conserto foi usá-la,
+não filtrar melhor o rótulo. Qualquer heurística de texto erraria de novo
+na próxima base regenerada.
+
+**Nenhum ponto colapsado por nome de via.** Há 8 pares (expositor, via) com
+dois pontos próprios na base atual — por exemplo EXP201 com dois pontos na
+`Rua 8` e EXP163 com dois na `Avenida R`. Tratar "mesma via" como "mesmo
+lugar" esconderia um lado real do estande. A lista tem uma entrada por nó;
+quando a via se repete dentro do expositor, aqueles pontos recebem o
+`rotulo_app` completo como contexto de desempate. A identidade (`nodeId`)
+nunca é substituída por texto.
+
+Curiosidade útil encontrada na base: o campo `lado` **não** desempata
+sozinho — EXP163 tem dois pontos na `Avenida R` com `lado` idêntico
+("Oeste (voltado para a Avenida R)"), e só o `rotulo_app` os distingue
+("entre a Rua 7 e a Rua 6" vs. "entre a Rua 6 e a Rua 4"). Por isso o
+desempate usa o rótulo completo, não o `lado`.
+
+**Apresentação da origem: expositor como nome, lado como detalhe.** O
+`Place` de origem de um lado de expositor recebe `displayName` = nome do
+expositor e `subtitle` = o lado, mantendo `technicalId` = nó. Isso produz
+"ZEEK / Avenida Q" sem nenhum campo novo no modelo, e o rótulo longo do
+cadastro deixa de aparecer na tela de rota.
+
+**Ordenação natural das vias.** As ruas saem como `Rua 1 … Rua 16`, não
+`Rua 1, Rua 10, Rua 11…`. É ordenação de apresentação sobre um campo já
+estruturado, com fallback textual se o sufixo numérico não existir — não é
+extrair estrutura de um rótulo.
+
+**Nenhuma escolha por proximidade.** Se a busca devolver vários locais
+equivalentes, todos aparecem individualmente. Nada é decidido em silêncio:
+nem o primeiro, nem o de menor id, nem o "mais próximo", nem o de menor
+custo de rota. Escolher pelo custo seria especialmente ruim — exigiria
+rotear antes de o usuário pedir e transformaria a decisão dele numa
+otimização invisível.
+
+**Nenhum POI novo cadastrado.** A base atual tem **um único** "AGUA E CAFÉ
+ABCasa Fair" (POI003). Nada foi acrescentado aos CSVs. O teste de
+múltiplos resultados usa dois POIs sintéticos passados ao componente, só
+para provar que a arquitetura continua correta se um dia houver mais.
+
+**Mapa continua fora.** Nenhum placeholder falso de mapa foi criado. A
+planta 2D com a rota desenhada segue sendo a Fase 4.7.
+
+### Divergências e verificações contra a base real
+
+Todos os pressupostos do prompt foram confirmados na base, por inspeção
+direta com o módulo `csv` do Python (nunca separação por vírgula na mão,
+que já causou conclusão errada em fases anteriores):
+
+- **ZEEK = EXP371**, com exatamente dois pontos próprios: `P|PA0882`
+  (`Rua 11`) e `P|PA0883` (`Avenida Q`). Confere com o prompt.
+- **`Avenida P` não é lado da ZEEK.** O ponto `P|PA0002` está na
+  `Avenida P`, menciona ZEEK no rótulo e pertence a **EXP001 = 3UD
+  PLASTIC**. Simetricamente, os dois pontos da ZEEK mencionam
+  "3UD PLASTIC" no rótulo — as duas vizinhas se citam. É a confirmação de
+  que o filtro textual estava lendo vizinhança como pertencimento.
+- **`Rua 11 + Avenida Q` = `X|Rua 11|Avenida Q`.** Confere.
+- **Combinações inexistentes existem de fato**: dos 16 × 18 = 288 pares
+  teóricos, só 165 são cruzamentos reais. A `Rua 11` cruza da `Avenida G` à
+  `Avenida R`; `Rua 11 × Avenida A` não existe.
+- **POIs roteáveis são um subconjunto estrito**: 70 POIs cadastrados, dos
+  quais os da zona pública (POI001, POI005–POI008, POI011–POI019 e os três
+  depósitos) não têm nó navegável. 32 dos 39 banheiros são roteáveis.
+
+Nenhum pressuposto teve de ser forçado, e **nada na base espacial foi
+alterado**.
+
+Sobre `docs/requisitos_v2.md`: **não há contradição a corrigir**. RF03
+("solicitar o lado/ponto de referência quando a origem possuir múltiplas
+frentes") e RN02 ("uma origem com múltiplas frentes não pode ser utilizada
+sem a identificação do lado") descrevem exatamente o que a nova seleção por
+expositor passou a fazer — antes desta fase o app, na prática, não cumpria
+o RF03. Nenhuma revisão documental geral foi feita.
+
+### Como testar
+
+```
+flutter test
+flutter analyze
+```
+
+Suítes novas ou mais relevantes:
+
+```
+flutter test test/core/search/search_text_test.dart
+flutter test test/data/repositories/place_catalog_test.dart
+flutter test test/features/place_selection
+flutter test test/features/route
+flutter test test/app/navigation_session_controller_test.dart
+```
+
+### Resultados dos testes
+
+**469 passando** (407 antes; −3 da suíte removida da `TripSummaryScreen`,
++65 novos). `flutter analyze`: "No issues found!". `git diff --check`: sem
+problemas de espaço em branco.
+
+Distribuição dos acréscimos:
+
+- `test/core/search/search_text_test.dart` (12): as quatro grafias de
+  "água" encontram tanto `Praça da Água` quanto `AGUA E CAFÉ ABCasa Fair`;
+  "praca" encontra "Praça de Alimentação"; consulta vazia é "sem filtro" e
+  não "nada encontrado"; campo nulo não casa nem quebra.
+- `test/data/repositories/place_catalog_test.dart` (+15, sobre a base
+  real): ZEEK resolve para EXP371 com `{Rua 11, Avenida Q}` e
+  `{P|PA0882, P|PA0883}`; `Avenida P` não é oferecida **e** o teste prova
+  independentemente que o ponto da Avenida P que menciona ZEEK pertence à
+  3UD PLASTIC; buscar "zeek" na lista de expositores devolve um só
+  resultado; a identidade do nó sobrevive ao `asOriginPlace`; dois pontos
+  na mesma via não são colapsados (o caso é **descoberto pelas referências
+  cruas**, não pelo método em teste, para não haver circularidade);
+  `Rua 11 + Avenida Q` resolve e `Rua 11 + Avenida A` devolve `null`; os
+  165 cruzamentos entram, em ordem natural (`Rua 2` antes de `Rua 10`);
+  POI003 resolve para nó, POI001 não (verificado direto no grafo, não pela
+  resposta do método); `listRoutableOriginPois` é subconjunto estrito.
+- `test/app/navigation_session_controller_test.dart` (+9): origem aceita
+  referência, cruzamento e POI roteável; recusa expositor
+  (`ArgumentError`) e POI catalog-only (`PlaceNotRoutableException`), sem
+  substituir a origem já escolhida — as duas recusas verificadas com
+  `expectLater` sobre o `Future`, porque um `throw` síncrono dentro de um
+  corpo `async` chega como Future rejeitado e `expect(() => …)` não o
+  veria; `finishNavigation` limpa tudo e notifica uma vez; sessão
+  concluída não é reaproveitável; nova viagem começa limpa e funciona;
+  cálculo em voo não aterrissa depois do encerramento; o boot sobrevive; e
+  a rota de custo zero (`P|PA0003` é, ele mesmo, ponto de aproximação de
+  EXP002) finaliza corretamente sem etapa fictícia.
+- `test/features/place_selection/` (37 no total): o seletor de forma
+  oferece as três opções e cada uma empurra a tela real exatamente uma vez
+  (um teste por forma, porque depois de um `tap` que empurra rota a
+  transição já começou e um segundo toque na mesma árvore não chega ao
+  cartão de baixo); busca de expositor não traz a vizinhança; os lados da
+  ZEEK não incluem Avenida P; escolher um lado produz `technicalId`
+  `P|PA0883` com apresentação "ZEEK / Avenida Q"; dois lados na mesma via
+  continuam sendo duas entradas distinguíveis e cada uma leva ao seu nó;
+  só avenidas válidas são oferecidas; destino navega **direto** para
+  `RecommendedRouteScreen` (verificado pelo builder da rota, não só pelo
+  texto) e não há "Confirmar"/"Continuar" no caminho; a busca de destino
+  ignora acento nos dois sentidos; dois locais homônimos aparecem
+  individualmente e nada é escolhido sozinho.
+- `test/features/route/` (17 no total): origem e destino amigáveis com
+  rótulo `ORIGEM`/`DESTINO` e sem o rótulo longo do cadastro; "Iniciar
+  navegação" inicia a sessão e navega uma única vez; o progresso visual
+  acompanha `confirmedSteps` (1 marcador preenchido no início, 2 após uma
+  confirmação, de volta a 1 ao voltar uma etapa) e não exibe percentual
+  nem metros; a tabela `RouteInstructionKind -> ícone` é verificada
+  diretamente, inclusive que **nenhum** tipo usa seta de orientação
+  absoluta; a tela usa essa tabela (placa na partida, seta à direita na
+  segunda etapa); toque duplo continua avançando uma etapa só; "Voltar uma
+  etapa" funciona e continua disponível **depois** da chegada; "Finalizar
+  navegação" limpa o estado antes de voltar à Home, e o retorno à raiz
+  remove de fato as telas da viagem da pilha.
+
+### Problemas encontrados e como foram resolvidos
+
+**`selectOrigin` assíncrono e os testes existentes.** Tornar o método
+`Future<void>` quebrou o teste que verificava a recusa de expositor:
+`expect(() => controller.selectOrigin(x), throwsArgumentError)` não falha
+mais, porque o lançamento síncrono dentro de um corpo `async` volta como
+Future rejeitado. Mesmo erro já corrigido na Fase 4.3 — a solução é
+`await expectLater(future, throwsA(...))`. Os 9 pontos de chamada foram
+ajustados para `await`.
+
+**Onde colocar a proteção contra `notifyListeners()` durante build.**
+Removendo a `TripSummaryScreen`, o teste que provava essa proteção ficaria
+sem tela. Em vez de descartá-lo, o controller de teste
+`_NotifyingRouteController` migrou para a suíte da tela de destino, que é
+a nova tela anterior — a proteção continua sendo exercitada exatamente
+onde o risco existe.
+
+**Contagem de navegações e a rota raiz.** Um `NavigatorObserver` registra
+também o push da rota `/`. Os testes passaram a guardar a contagem antes da
+ação e a medir a diferença, em vez de esperar `hasLength(1)`.
+
+**Um `tap` por árvore quando o toque empurra rota.** Tocar nas três opções
+do seletor em sequência, na mesma árvore, registrava só a primeira
+navegação: depois do primeiro `tap` a transição já começou e o toque
+seguinte não alcança mais o cartão de baixo. O teste foi dividido em um
+caso por forma, com a árvore recém-montada.
+
+### Pendências / próximos passos
+
+- Avaliar no aparelho físico o novo fluxo completo (origem em três formas,
+  rota, navegação, chegada e finalização) e refinar o visual conforme a
+  observação real.
+- Home: evolução visual maior, deliberadamente fora desta correção.
+- **Fase 4.7**: planta 2D, `RoutePlan` desenhado sobre ela, origem/destino
+  e eventualmente a posição lógica por checkpoint.
+- Atalhos para alterar origem/destino a partir da tela de rota: só
+  "Mudar o destino" (voltar uma tela) foi oferecido. Um atalho que pulasse
+  direto para a origem teria de desmontar telas intermediárias e reordenar
+  a pilha — complexidade sem retorno nesta fase, deliberadamente deixada
+  de fora.
+- Continua fora: mapa, TTS, câmera/HUD, sensores, pedômetro, backend,
+  favoritos/Minha Visita/orçamento e proximidade automática.
+
+---
+
+## [Fase 4.6A.1 — pós-review] Correções após revisão independente #1 — 2026-09-18
+
+A revisão read-only do Codex retornou **NÃO APROVADO** com quatro achados
+concretos. Esta entrada registra só as correções; o histórico anterior da
+fase permanece como estava.
+
+### 1. Race condition na seleção assíncrona de origem (severidade alta)
+
+**O problema.** `selectOrigin` virou `Future<void>` nesta fase, e para POI
+ele consulta o catálogo antes de publicar. Isso abriu uma janela real entre
+o `await` e a publicação:
+
+```
+selectOrigin(POI A)    -> começa, fica pendente no catálogo
+selectOrigin(B)        -> conclui e publica B
+(resolução de A volta) -> publicava A por cima de B
+```
+
+A mesma janela permitia dois estragos piores: uma seleção pendente
+**ressuscitar** uma viagem já encerrada por `finishNavigation()`, e uma
+resolução vencida chamar `_resetRouteState()` e **derrubar a rota** que
+pertencia a uma seleção mais nova.
+
+`_routeRequestGeneration` não cobria isso, e não deveria: ele responde "este
+*cálculo de rota* em voo ainda vale?", não "esta *seleção* em voo ainda
+vale?".
+
+**A proteção.** Um token próprio, `_selectionGeneration`, deliberadamente
+**separado** de `_routeRequestGeneration`. Cada seleção tira um ticket antes
+de qualquer `await` e só publica se ele ainda for o corrente. Incrementam o
+contador: `selectOrigin`, `selectDestination` e `finishNavigation`.
+
+`_resetRouteState()` **não** toca nele, de propósito: ele também é chamado
+por `calculateRoute`, e um recálculo não pode descartar uma seleção que o
+usuário acabou de fazer e que ainda está resolvendo. As duas
+responsabilidades permanecem independentes — misturá-las trocaria um bug
+por outro.
+
+Uma resolução vencida é descartada **em silêncio**: não publica, não zera
+rota e não chama `notifyListeners()`, que reconstruiria a UI sem nenhuma
+mudança de estado.
+
+O ticket é tirado **depois** do guarda de `ArgumentError` para expositor
+(que é erro de programação, não intenção do usuário) e **antes** do `await`.
+
+`selectDestination` recebeu a mesma proteção: a janela entre o `await` do
+catálogo e a publicação é idêntica nos dois, e deixar só um protegido seria
+arbitrário.
+
+### 2. Custo zero ficava sem saída (severidade média)
+
+**O problema.** Quando origem e destino resolvem para o mesmo nó, a
+`RecommendedRouteScreen` diz "Você já está no destino" e — corretamente —
+não abre a navegação por etapas, porque não há etapa para confirmar. Só que
+o "Finalizar navegação" implementado na Fase 4.6A.1 mora justamente na tela
+de chegada, dentro da navegação por etapas. Resultado: a viagem de custo
+zero ficava presa com origem, destino e rota ainda escolhidos, sem nenhuma
+forma de encerrar.
+
+**A correção.** O estado de custo zero passou a oferecer **Finalizar
+navegação**, com a mesma semântica do encerramento normal. Nenhum checkpoint
+fictício foi criado e a tela de navegação por etapas não é aberta só para
+dar acesso ao botão.
+
+A regra de ordem ("primeiro o estado, depois a pilha") foi extraída para
+`lib/features/route/trip_exit.dart` — `finishTripAndReturnHome` —, usada
+agora pelas duas telas que encerram viagem. Duplicá-la abriria a porta para
+uma das duas esquecer a ordem, que foi exatamente o bug original.
+
+### 3. Teste pós-frame não reproduzia a regressão (severidade média)
+
+**O problema.** Ao remover a `TripSummaryScreen`, o teste de "notifyListeners
+durante build" migrou para a suíte da tela de destino. Mas
+`DestinationSelectionScreen` **não observa o controller**: não havia ninguém
+montado para sofrer a notificação síncrona, então o teste ficaria verde mesmo
+se o `addPostFrameCallback` fosse removido. Um `expect(takeException(),
+isNull)` sobre uma árvore sem observador não prova nada.
+
+**A correção.** Em produção quem observa é a Home envolvida pelo
+`ListenableBuilder` de `AppBootScreen`, que continua montada enquanto
+origem, destino e rota são empilhadas. Os testes passaram a reproduzir essa
+montagem (`_AppComHomeObservadora` + `_HomeObservadora`), e o grupo tem dois
+casos que se contrastam:
+
+- uma tela **deliberadamente errada** (`_RotaSemPosFrame`, que chama
+  `calculateRoute()` direto no `initState`) é aberta nessa montagem, e o
+  teste exige que a exceção ocorra e contenha `markNeedsBuild` — é a prova
+  de que a montagem detecta a regressão;
+- a tela real, na **mesma** montagem e pelo fluxo real, não lança nada, e o
+  observador ancestral é visto reconstruindo (`rota: idle` ->
+  `rota: calculating` -> `rota: ready`) — prova de que a notificação chegou
+  nele, só num momento seguro.
+
+A implementação não foi alterada: pós-frame, `mounted`, disparo único e
+proteção de requisição obsoleta seguem como estavam.
+
+### 4. Teste de POIs homônimos era fraco (severidade média)
+
+**O problema.** O teste mostrava dois POIs de mesmo nome e terminava em
+`expect(selecionados, isEmpty)` — sem tocar em nenhum. Uma implementação que
+sempre selecionasse o primeiro passaria.
+
+**A correção.** O teste agora localiza o **segundo** pelo seu contexto
+amigável (`find.ancestor` do subtítulo até o `ListTile`), toca nele e exige:
+exatamente uma seleção, `technicalId` igual a `POI901`, `id` igual ao do
+segundo, e exatamente uma navegação. O `technicalId` continua fora da UI —
+a desambiguação visível é o contexto cadastral, não o id.
+
+### Como testar
+
+```
+flutter test
+flutter analyze
+```
+
+Suítes diretamente afetadas:
+
+```
+flutter test test/app/navigation_session_controller_test.dart
+flutter test test/features/place_selection/destination_selection_screen_test.dart
+flutter test test/features/route/recommended_route_screen_test.dart
+```
+
+### Resultados dos testes
+
+**480 passando** (469 antes; +11). `flutter analyze`: "No issues found!".
+`git diff --check`: sem problemas de espaço em branco.
+
+Testes acrescentados:
+
+- **Race de seleção (7)**, todos com `Completer` mantendo a primeira
+  resolução realmente pendente, e com a proteção verificada **no
+  controller** (nenhum widget participa):
+  - CASO A — POI A pendente, origem B conclui, A termina depois: a origem
+    final continua sendo B;
+  - CASO A (variação) — a resolução vencida também não zera a rota que
+    pertence a B;
+  - CASO B — POI A pendente, `finishNavigation()`, A termina: `origin`,
+    `destination`, `route` e `checkpointSession` continuam nulos;
+  - CASO C — duas seleções assíncronas, B conclui primeiro, A depois: B
+    permanece;
+  - descartar uma resolução vencida não gera nenhuma notificação;
+  - o destino tem a mesma proteção;
+  - um recálculo de rota **não** invalida uma seleção pendente (controle
+    positivo das proteções independentes).
+- **Custo zero (2)**, pelo caminho real (Home raiz -> destino -> rota):
+  a tela mostra "Você já está no destino" sem "Iniciar navegação" nem
+  "Etapa"; "Finalizar navegação" chama a API real, deixa origem, destino,
+  rota e sessão limpos e volta à Home removendo as telas da viagem; e a
+  rota encerrada não é reaproveitável.
+- **Pós-frame (2)**, o par contrastante descrito acima.
+- **Homônimos (1)**, reescrito conforme o item 4.
+
+### Verificação por mutação
+
+Cada correção foi conferida revertendo temporariamente a implementação e
+confirmando que os testes **falham**:
+
+- removendo as duas linhas `if (generation != _selectionGeneration) return;`
+  -> **6 testes falham**, incluindo os quatro casos exigidos (A, A-variação,
+  B e C). O controle positivo ("recálculo não invalida seleção") continua
+  passando nas duas versões, como esperado — por isso ele não conta como
+  detecção;
+- removendo o botão "Finalizar navegação" do estado de custo zero -> **2
+  testes falham**;
+- fazendo a lista de destino selecionar sempre `filtered.first` -> o teste
+  de homônimos **falha**;
+- o par pós-frame já é autoverificável: o primeiro caso do grupo exige que
+  a versão errada quebre.
+
+### Problemas encontrados e como foram resolvidos
+
+**Como manter uma resolução de POI realmente pendente num teste.** Ordenação
+de microtasks não serve — a consulta ao catálogo completa sozinha. A solução
+foi um `_GatedCatalog`, subclasse do `PlaceCatalog` real que intercepta
+apenas `originNodeIdOf`/`routableNodeIdOfPoi` e devolve o `Future` de um
+`Completer` que o teste controla, mais um controller que passa a servir esse
+catálogo depois do boot. Todo o resto continua sendo o catálogo de verdade
+sobre a base importada, e nenhum método de seleção é sobrescrito: a
+proteção sob teste é a de produção.
+
+**O silêncio do descarte e a tela que chamou.** Uma seleção descartada
+completa o `Future` sem publicar, então, em teoria, a tela que fez
+`await selectOrigin(...)` poderia navegar adiante com a origem errada. Na
+prática não pode, e vale registrar por quê: só duas coisas invalidam uma
+seleção pendente — outra seleção, que a trava `_selecting` do
+`SearchablePicker` impede de acontecer na mesma tela; e
+`finishNavigation()`, que volta à raiz e desmonta as telas de seleção,
+fazendo o `if (!context.mounted) return` barrar a navegação tardia. Um
+retorno booleano de `selectOrigin` resolveria isso de forma mais explícita,
+mas mudaria a assinatura dos quatro seams de tela sem ganho concreto hoje —
+fica anotado como possibilidade se o fluxo passar a ter mais pontos de
+seleção concorrente.
+
+### Pendências / próximos passos
+
+Nada novo além do que a entrada da Fase 4.6A.1 já registra. A fase segue
+aguardando nova revisão independente, sem commit e sem push.
+
+---
+
+## [Fase 4.6A.1 — orientação] Instruções por referências estruturadas — 2026-09-19
+
+### Problema observado no teste físico
+
+A rota **5L TREVISAN (lado Avenida L) → AD VELAS** produziu, no aparelho:
+
+```
+1. Siga pela Avenida L.
+2. Vire à esquerda na Rua 9 e siga até AD VELAS.
+```
+
+Duas lacunas concretas, e nenhuma delas é erro de roteamento:
+
+1. **A primeira frase não diz para que lado caminhar.** Quem está parado na
+   Avenida L tem dois sentidos possíveis e o texto não desempata.
+2. **A segunda não diz onde parar.** O AD VELAS fica no meio de um
+   quarteirão da Rua 9; sem referência, o visitante só descobre que passou
+   quando já passou.
+
+O fluxo em si — seleção, rota, checkpoints, chegada e finalização —
+funcionou corretamente.
+
+### Causa
+
+As instruções eram redigidas a partir de **apenas dois dados**: a ação
+(partir/virar/continuar) e o nome da via. Tudo o que daria sentido ao
+percurso — quais cruzamentos são atravessados, em que ordem, onde a etapa
+termina, o que vem logo depois do destino — já existia no `RoutePlan`, mas
+nunca chegava ao texto.
+
+Não era falta de dado; era falta de **modelo**. O gerador produzia o trecho
+e descartava o contexto dele.
+
+### Solução: contexto estrutural derivado do plano
+
+Duas peças novas em `lib/domain/instructions/route_reference.dart`:
+
+- **`CrossingReference`** — um cruzamento reconhecível, construído a partir
+  dos campos **estruturados** do nó (`rua`/`avenida`). `nameAlong(via)`
+  resolve como citá-lo para quem já está numa das duas vias: quem anda pela
+  Avenida L reconhece `Rua 9 × Avenida L` como "a Rua 9".
+- **`RouteSegmentGuidance`** — o contexto de um trecho: os cruzamentos
+  atravessados **na ordem do caminho**, o nó em que o trecho termina, esse
+  nó como cruzamento quando for um, e o nó imediatamente anterior ao fim.
+
+O `RouteInstructionGenerator` passou a anexar a guidance a cada
+`RouteInstruction`, lendo `plan.path` entre o início e o fim do trecho. O
+`RouteInstructionRenderer` passou a usá-la na redação.
+
+O resultado real, gerado pelo roteador de verdade:
+
+```
+caminho: P|PA0208 -> X|Rua 8|Avenida L -> X|Rua 9|Avenida L
+         -> X|Rua 9|Avenida K -> X|Rua 9|Avenida J -> X|Rua 9|Avenida I
+         -> P|PA0005
+
+1. Siga pela Avenida L em direção à Rua 8 e continue até o cruzamento com
+   a Rua 9.
+2. Vire à esquerda na Rua 9 em direção à Avenida K e siga até AD VELAS,
+   que fica depois da Avenida I e antes da Avenida H.
+```
+
+E pelo sentido oposto, partindo do cruzamento Rua 9 × Avenida G:
+
+```
+Siga pela Rua 9 até AD VELAS, que fica depois da Avenida H e antes da
+Avenida I.
+```
+
+### Decisões técnicas e por quê
+
+**O sentido vem da ordem do caminho, não da coordenada.** O primeiro
+cruzamento atravessado num trecho só pode estar à frente de quem parte do
+início dele. Isso dispensa comparar coordenadas, projetar vetores ou
+adivinhar orientação — e, por construção, nunca cita um cruzamento atrás do
+visitante nem fora da rota.
+
+**Os campos `rua`/`avenida` subiram para o domínio.** `GraphNode` ganhou os
+dois como opcionais, preenchidos por `GraphRepository.nodeFromRow` a partir
+de colunas que a persistência **já gravava** desde o schema v2. Mesmo
+caminho e mesma justificativa do `wcLayout` (decisão D2): sem mudança de
+schema, sem migração e sem tocar nos CSVs.
+
+**O rótulo não é fonte espacial — e a base prova isso.** `P|PA0208` tem
+`rotulo_app` "Avenida L — entre a Rua 7 e a Rua 5", mas está ligado a
+`X|Rua 8|Avenida L` e `X|Rua 7|Avenida L`, e sua coordenada (y=1745,5)
+fica entre a Rua 8 (1665) e a Rua 7 (1826). `P|PA0001` diz "entre a Avenida
+P e a Avenida Q" e está entre a O (2276) e a P (2381), em x=2302,2.
+Orientar por esse texto mandaria o visitante para o lado errado. Registrado
+abaixo como questão cadastral; **nenhuma correção especulativa foi feita nos
+dados**.
+
+> **Atualização posterior (2026-09-28).** A leitura acima estava invertida: o
+> `rotulo_app` concorda com o cadastro, e o que diverge é a **coordenada**. A
+> auditoria da base espacial mostrou que `P|PA0001` (3UD PLASTIC, face da
+> Rua 11) é um caso M2: o gerador original o pôs no trecho Av O → Av P, e o
+> correto é Av P → Av Q — confirmado depois pelo responsável do projeto na
+> planta. `P|PA0208` está no mesmo grupo (M2 de alta confiança, conferido na
+> planta durante a auditoria). Nenhum dos dois foi corrigido ainda: os M2
+> pertencem à futura Etapa C.
+
+**A referência-limite é limite, nunca alvo.** O cruzamento logo depois do
+destino é encontrado por adjacência: vizinhos do destino por arestas da
+**mesma via de aproximação**, descartando aquele de onde o visitante veio
+(`nodeBeforeEnd`). É esse descarte que faz a referência trocar quando a
+aproximação muda de sentido. O texto diz que o destino "fica antes da
+Avenida H" e em nenhuma formulação manda alcançá-la.
+
+**Sem certeza, o texto cala.** Zero ou mais de um candidato além do destino
+→ nenhuma referência. Cruzamento sem as duas vias → não é referência. Sem
+grafo → sem limite posterior. Trecho sem cruzamento intermediário → sem
+frase de sentido. Em todos esses casos sai a redação simples da Fase 3, que
+continua verdadeira.
+
+**Legibilidade no celular.** A frase cita a referência de saída e a de
+aproximação, não a lista inteira de cruzamentos. Num trecho longo da Rua 9
+isso é a diferença entre duas linhas e um parágrafo.
+
+**Nada de lado físico do estande.** O texto não diz "à sua esquerda" nem
+indica entrada: a base cadastra o *lado da via* a que o ponto pertence, não
+de que lado ele fica para quem caminha num sentido ou noutro.
+
+### Contratos preservados
+
+Intocados: `MulticriteriaRouter`, `Dmin` global + 2%, `RoutePlan` e suas
+arestas exatas, `GraphEdge.weight` como custo relativo,
+`SpatialCoordinateTransform`, `compassAngleToMathAngle`, política de
+trânsito por POIs, M5 experimental isolado e a base espacial.
+
+**Checkpoints: nenhum acrescentado.** Continua valendo N instruções ↔ N+1
+checkpoints, posição lógica no último checkpoint confirmado, avanço só por
+"Cheguei aqui", retrocesso, chegada,
+`identical(checkpoint, pendingCheckpoint)` e proteção contra toque duplo.
+
+**Referência textual e checkpoint confirmável são coisas diferentes.** Um
+cruzamento citado como referência (a Rua 8, a Avenida K) é informação de
+leitura: o visitante passa por ele sem confirmar nada. Só os checkpoints da
+Fase 3 pedem confirmação. Há teste que percorre rotas reais e verifica que
+nenhum cruzamento apenas atravessado virou checkpoint.
+
+A tela de navegação ganhou uma linha dizendo **qual lugar** o botão
+confirma ("Confirme quando chegar: Rua 9 × Avenida L"). Ela lê o
+`pendingCheckpoint` **uma única vez** e usa a mesma instância no rótulo e no
+botão — recriar um checkpoint para exibir quebraria a autorização por
+identidade.
+
+As duas telas consomem `route.instructionTexts`, o mesmo texto: não há
+lógica geométrica duplicada na UI.
+
+### Como testar
+
+```
+flutter test test/domain/instructions/route_guidance_real_base_test.dart
+flutter test test/domain/instructions/route_guidance_test.dart
+flutter test test/features/route/checkpoint_navigation_screen_test.dart
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+
+**519 passando** (480 antes; +39). `flutter analyze`: "No issues found!".
+`git diff --check`: sem problemas de espaço em branco.
+
+- **`route_guidance_real_base_test.dart` (18)** — sobre a base real, com
+  rotas do `MulticriteriaRouter` de verdade: a geometria pressuposta
+  confere e o rótulo cadastral a contradiz; a primeira instrução indica o
+  sentido (Rua 8) e o ponto de decisão (Rua 9), sem confundir uma com a
+  outra; a chegada ao AD VELAS fica entre a I e a H e nenhuma formulação
+  manda alcançar a H; a aproximação pelo sentido oposto troca a referência
+  posterior, e os dois sentidos produzem textos diferentes; a referência
+  acompanha o approach e as arestas que o plano escolheu; via única longa
+  funciona sem depender da instrução seguinte; destino antes do próximo
+  cruzamento não ganha referência anterior inventada; sem grafo não há
+  limite posterior; custo zero não produz instrução nem direção; N/N+1
+  preservado e nenhum cruzamento atravessado virou checkpoint; caminho
+  empatado (as duas saídas da origem têm peso idêntico) não depende de id
+  de aresta.
+- **`route_guidance_test.dart` (14)** — fixtures para os casos-limite: o
+  mesmo trecho invertido inverte as referências; rótulo mentiroso não
+  determina o nome; cruzamento sem avenida, approach intermediário e
+  conector sem via não viram referência; coordenadas idênticas não quebram
+  nem inventam sentido; dois candidatos além do destino silenciam a
+  referência; arestas paralelas contam como um candidato; vizinho por outra
+  via não é limite.
+- **`checkpoint_navigation_screen_test.dart` (+6)** — o alvo da confirmação
+  é nomeado pelos campos estruturados; na última etapa é o destino; sem via
+  cadastrada nada é inventado; rótulo e botão falam do mesmo checkpoint e a
+  confirmação continua avançando; prévia e etapa ativa mostram o mesmo
+  texto.
+- **`navigation_session_controller_test.dart` (+1)** — um cálculo obsoleto
+  não publica o texto de instrução antigo.
+
+### Verificação por mutação
+
+Cada regra foi conferida revertendo a implementação e confirmando que os
+testes acusam:
+
+- orientar pelo **último** cruzamento em vez do primeiro → **4 testes
+  falham**;
+- procurar o limite **sem descartar o nó de onde se veio** → **6 testes
+  falham**;
+- nomear o cruzamento pelo **rótulo** do nó → **11 testes falham**;
+- a tela **recriar** o checkpoint para exibir → a suíte não passa: a
+  confirmação vira no-op e o teste que anda até a chegada nunca termina, o
+  que é o sintoma esperado de `identical` deixando de valer.
+
+### Problemas encontrados e como foram resolvidos
+
+**A primeira redação perdeu o verbo de progressão.** A versão inicial saía
+como "Vire à esquerda na Avenida I. Praça de Alimentação fica depois da Rua
+15." — dizia onde o destino estava, mas não mandava caminhar até ele, e
+quebrava o contrato de a instrução final conter "até". Também produzia "O o
+destino fica" quando não havia nome de apresentação. Resolvido mantendo o
+"siga até $destino" e anexando as referências como oração relativa.
+
+**Um teste âncora do eixo Y comparava a frase inteira.** O teste protege a
+ausência de curva/instrução extra ao seguir reto pela Avenida J; a
+expectativa por igualdade literal quebrou com a frase nova. Atualizado para
+a frase atual **e** reforçado com as asserções que expressam a intenção real
+(nenhum verbo de manobra no texto).
+
+**`GraphEdge` exige peso positivo.** A fixture de geometria degenerada usava
+peso 0; o degenerado ali é a coordenada, não o custo. Trocado por 0,001.
+
+### Limitações
+
+**Divergências cadastrais de `rotulo_app` (questão separada).** Pelo menos
+dois pontos de aproximação têm rótulo incompatível com a geometria —
+`P|PA0208` e `P|PA0001`. A implementação não depende deles, mas o rótulo
+continua visível em telas que o exibem como nome de referência. Corrigir os
+CSVs é decisão de cadastro e **não foi feita aqui**: exigiria revisão da
+planta, não inferência.
+
+**Sem validação física.** As frases foram verificadas contra a estrutura da
+base, não caminhando pelo pavilhão. Se a sinalização real da feira nomear
+ruas e avenidas de forma diferente da planta, a referência fica correta no
+grafo e inútil no local.
+
+**Sem lado do estande e sem entrada.** Continua fora do que a base sustenta.
+
+**A referência-limite depende de o destino ter exatamente um vizinho além
+dele na via.** Em nós com topologia mais rica o texto simplesmente omite o
+limite — correto, porém menos informativo.
+
+### Pendências / próximos passos
+
+- Validar as novas frases no aparelho, na mesma rota do teste físico.
+- Fase 4.7: planta 2D com o `RoutePlan` desenhado, onde as mesmas
+  referências podem virar marcações visuais.
+- Revisão cadastral dos `rotulo_app` divergentes, fora desta tarefa.
+
+---
+
+## [Fase 4.6A.1 — orientação, pós-review] Evidência geométrica para relações espaciais — 2026-09-19
+
+A revisão independente do Codex retornou **NÃO APROVADO** com dois findings
+funcionais nas instruções enriquecidas. Ambos têm a mesma raiz: a
+implementação tratava **ordem no caminho** e **relação espacial** como se
+fossem a mesma coisa. Não são.
+
+### Finding 1 (alta) — "depois de" em coordenadas coincidentes
+
+**O problema.** O Água e Café (`I|POI003`) ocupa exatamente a coordenada
+`(1636, 930)` do cruzamento `X|Rua 11|Avenida K`. Chegando pela Rua 11, o
+cruzamento era identificado como `lastCrossingBeforeEnd` — corretamente, ele
+*antecede* o destino no caminho — e a frase afirmava "depois da Avenida K".
+Falso: o visitante não ultrapassa cruzamento nenhum, ele chega **no**
+cruzamento.
+
+O teste que existia era cúmplice do erro: montava justamente uma fixture com
+coordenadas coincidentes e **exigia** a expressão errada.
+
+**Quantos casos.** Não é exceção isolada. Varrendo as 1.831 adjacências
+entre um destino (aproximação/POI/banheiro) e um cruzamento da mesma via, a
+base tem **27 arestas com separação exatamente 0**, correspondendo a **17
+pares de nós distintos** — POIs e banheiros sentados sobre cruzamentos
+(`I|POI003`, `I|POI004`, `W|WC015`, `W|WC023`…).
+
+### Finding 2 (média) — o vizinho que sobrou não está necessariamente adiante
+
+**O problema.** O limite posterior era escolhido assim: vizinhos do destino
+na mesma via, descarta-se aquele de onde se veio, e aceita-se o único que
+restar. Sobrar não é prova de estar à frente. Com `I` em `(0,0)`, destino em
+`(10,0)` e `H` em `(5,0)`, chegando de `I`, a regra antiga produzia "antes
+da Avenida H" — e `H` está **atrás** do destino.
+
+### Correção: uma camada de evidência geométrica
+
+Novo `lib/domain/instructions/spatial_evidence.dart`, com
+`classifySpatialRelation` devolvendo quatro respostas distintas —
+`behindDestination`, `aheadOfDestination`, `coincident` e `undetermined`.
+
+**Regra de coincidência.** Referência e destino separados por até
+`kCoincidentPositionTolerance` = **1,0 unidade de planta** são o mesmo
+ponto. O limiar não é palpite: as duas populações da base não têm zona
+cinzenta — separação 0 nos 17 pares coincidentes, e **nenhuma separação real
+abaixo de 17,5** entre as demais. 1,0 fica duas ordens de grandeza abaixo da
+menor separação legítima e muito acima do ruído de ponto flutuante da
+transformação de eixo. Não é distância física e não vira metro.
+
+**Regra do limite posterior.** Um candidato só é aceito com **cinco**
+condições simultâneas: mesma via de aproximação; identidade estrutural de
+cruzamento (`rua` e `avenida` cadastradas); não ser nó já percorrido no
+trecho; progressão no sentido de chegada com separação mensurável; e
+**compatibilidade direcional** — o desvio angular entre o vetor de
+aproximação e o vetor destino→candidato precisa caber em **15°**, a mesma
+tolerância que a Fase 3 já usa para separar "seguir reto" de "virar"
+(`TurnGeometryConstants.turnSineThreshold`). Reusar a constante existente
+evita inventar um segundo critério angular no projeto.
+
+A condição angular é o que impede tratar qualquer produto escalar positivo
+como prova de corredor contínuo: num T, o vizinho lateral tem projeção
+positiva e mesmo assim não está adiante no corredor por onde se caminha.
+
+**Predecessor utilizável (`approachFrom`).** `nodeBeforeEnd` continua sendo a
+identidade estrutural da chegada — é ele que precisa ser descartado na busca
+por vizinhos. Mas ele nem sempre dá vetor: nos 17 casos coincidentes,
+`endNode - nodeBeforeEnd` é o vetor nulo. `RouteSegmentGuidance` ganhou
+`approachFrom`, o nó mais próximo do fim que está espacialmente separado
+dele, achado recuando **dentro do trecho**. É leitura de `plan.path` na
+ordem que o roteador entregou: não reconstrói rota, não toca na identidade
+das arestas e não atravessa mudança de via (o vetor do corredor anterior
+teria outra direção). Sem nó utilizável no trecho, `approachFrom` é `null` e
+nenhuma direção é afirmada.
+
+**Política de omissão.** Quando a evidência não sustenta a relação, o texto
+**cala**. Zero ou mais de um candidato aprovado, desvio angular relevante,
+coincidência entre candidato e destino, vetor de aproximação degenerado,
+ausência de grafo — em todos, a frase perde a oração relativa e fica na
+redação simples da Fase 3. Mais curta, nunca mentirosa.
+
+### Comportamento efetivo
+
+```
+Rua 11 × Avenida H -> Água e Café
+  Siga pela Rua 11 em direção à Avenida I até Água e Café,
+  no cruzamento com a Avenida K.
+
+5L TREVISAN (Avenida L) -> AD VELAS
+  1. Siga pela Avenida L em direção à Rua 8 e continue até o cruzamento
+     com a Rua 9.
+  2. Vire à esquerda na Rua 9 em direção à Avenida K e siga até AD VELAS,
+     que fica depois da Avenida I e antes da Avenida H.
+
+Rua 9 × Avenida G -> AD VELAS (sentido oposto)
+  Siga pela Rua 9 até AD VELAS, que fica depois da Avenida H e antes da
+  Avenida I.
+```
+
+O caso do teste físico ficou intacto nos dois sentidos, e o Água e Café
+deixou de afirmar ultrapassagem que não existe.
+
+### Contratos preservados
+
+`MulticriteriaRouter`, `Dmin` global + 2%, `RoutePlan` e suas arestas
+exatas, `plan.destinationNodeId`, pesos relativos, `SpatialCoordinateTransform`,
+sensores/M5, política de POIs, CSVs e schema do banco: **intocados**.
+`CrossingReference`, `RouteSegmentGuidance`, referências de sentido e de
+decisão, instruções compartilhadas entre prévia e checkpoints, custo zero e
+o fallback de texto simples: preservados.
+
+**Checkpoints:** N ↔ N+1, identidade por `identical`, confirmação manual,
+retrocesso, chegada e proteção contra toque duplo continuam iguais. Nenhum
+checkpoint intermediário foi acrescentado — referências continuam sendo
+texto, não pontos de confirmação.
+
+A deduplicação de arestas paralelas na **busca por vizinhos** foi mantida e
+não colapsa as arestas do `RoutePlan`: o Água e Café é ligado ao seu
+cruzamento por duas arestas paralelas, com vias diferentes, e o teste real
+cobre isso.
+
+### Como testar
+
+```
+flutter test test/domain/instructions/route_guidance_real_base_test.dart
+flutter test test/domain/instructions/route_guidance_test.dart
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+
+**533 passando** (519 antes; +14, dos quais 2 são testes anteriores
+corrigidos). `flutter analyze`: "No issues found!". `git diff --check`: sem
+problemas de espaço em branco.
+
+Corrigidos:
+
+- o teste degenerado que exigia "depois da Avenida K" passou a exigir
+  exatamente o oposto, mais a formulação "no cruzamento com a Avenida K";
+- o teste de "dois candidatos" usava um T, cuja perna lateral agora é
+  reprovada pela regra angular; virou dois testes — um de vizinho lateral
+  rejeitado e outro com dois candidatos genuinamente alinhados à frente.
+
+Acrescentados — base real: coincidência e arestas paralelas do Água e Café
+conferidas na base; chegada pela Rua 11 nunca diz "depois da Avenida K"; o
+cruzamento coincidente também não vira limite; a guidance identifica a
+precedência topológica mas a relação continua sendo coincidência; o recuo do
+`approachFrom` encontra `X|Rua 11|Avenida J` em vez do cruzamento
+coincidente; e uma varredura confirma que **todos os 17** destinos
+coincidentes da base ficam livres de "depois"/"antes" do cruzamento em que
+estão.
+
+Acrescentados — fixtures: vizinho atrás do destino (o cenário exato do
+finding), vizinho lateral em T, vizinho coincidente com o destino, dois
+candidatos realmente adiante, aproximação degenerada sem direção inventada,
+e cinco testes diretos de `classifySpatialRelation` (coincidência vence sem
+vetor; atrás/à frente dependem do sentido; 45° e 90° são indeterminados;
+~5,7° continua sendo o mesmo corredor; sem vetor utilizável nada é
+afirmado).
+
+### Verificação por mutação
+
+- remover a detecção de coincidência → **4 testes falham**, entre eles a
+  regressão real do Água e Café e a varredura dos 17 pares;
+- aceitar o vizinho que sobrou sem prova de progressão → **4 testes
+  falham** (atrás, lateral, coincidente e aproximação degenerada);
+- usar o predecessor imediato como `approachFrom`, sem recuo → **2 testes
+  falham**, um deles na base real.
+
+### Limitações remanescentes
+
+**A coincidência é de cadastro, não de realidade física.** Dizer "no
+cruzamento com a Avenida K" é o mais honesto que os dados permitem, mas na
+feira o Água e Café ocupa área, não um ponto. Se o estande ficar visivelmente
+deslocado do cruzamento, a frase fica correta no grafo e imprecisa no local.
+
+**A tolerância de 1,0 unidade depende desta edição da base.** O vão entre 0
+e 17,5 é característica dos dados atuais. Uma regeneração que introduza
+separações de fração de unidade exigiria revisitar o limiar — ele está
+isolado numa constante documentada justamente por isso.
+
+**O critério angular de 15° é conservador por escolha.** Corredores reais
+com curvatura suave podem ter o limite posterior omitido. Preferiu-se perder
+informação a afirmar continuidade que a geometria não mostra.
+
+**O limite posterior continua exigindo exatamente um candidato aprovado.**
+Topologias mais ricas omitem o limite.
+
+**As divergências de `rotulo_app`** (`P|PA0208`, `P|PA0001`) seguem como
+questão cadastral aberta, sem correção especulativa.
+
+> **Atualização posterior (2026-09-28).** Não é questão cadastral: é erro de
+> coordenada/trecho gerado pelo `grafo.py` original (casos M2). Ver a nota
+> na entrada "[Fase 4.6A.1 — orientação]" e as entradas da Etapa A abaixo.
+
+### Pendências / próximos passos
+
+- Validar no aparelho as duas rotas: 5L TREVISAN → AD VELAS e qualquer rota
+  até o Água e Café.
+- Fase 4.7: planta 2D com o `RoutePlan` desenhado.
+- Revisão cadastral dos rótulos divergentes, fora desta tarefa.
+
+## [Base espacial] Correção isolada do acesso da GS INTERNACIONAL pela Rua 8 (PA0302) — 2026-09-28
+
+### O que foi implementado
+- `assets/base_espacial/nos.csv`: `P|PA0302` passou de (1117,0; 1665) para
+  (1030,0; 1665) — a mesma coordenada de `X|Rua 8|Avenida G`. Nenhum outro
+  campo mudou (rua, lado, rótulo, expositor, tipo).
+- `assets/base_espacial/arestas.csv`: `E0895` (PA0302 ↔ Rua 8 × Av G, via
+  Rua 8) peso 87,0 → 1; `E0896` reaproveitada: deixou de ligar à
+  Rua 8 × Av H e passou a ligar PA0302 ↔ Rua 8 × Av G, via Avenida G, peso 1.
+- `docs/base_espacial/ExpoGo_Grafo.xlsx`: as mesmas três células de dado
+  espelhadas (edição pontual do XML das planilhas; o resto do arquivo
+  intacto).
+- Teste novo: `test/domain/instructions/gs_internacional_rua8_real_base_test.dart`.
+
+### Decisões técnicas e por quê
+- **Problema físico confirmado.** No aparelho, pela Rua 8 a rota parava no
+  quarteirão Av G–Av H, em frente à TUUT, com o texto "…que fica antes da
+  Avenida G". O PA0302 estava no trecho errado — mesmo mecanismo do gerador
+  visto na auditoria (âncora sem trecho do lado certo → ponto posto no trecho
+  oposto). Roteador e texto estavam corretos para o dado que receberam.
+- **Validação humana.** O acesso fica no fim da Rua 8, no encontro com a
+  Avenida G, com a GS de frente para quem chega, do outro lado da avenida.
+- **Representação (opção C).** O ponto fica sobre o cruzamento, com uma
+  aresta de peso 1 por via do cruzamento (Rua 8 e Avenida G) — o padrão já
+  usado pelos POIs em cruzamento (`I|POI003`, Água e Café). Chegar por
+  qualquer das duas vias já é chegar: nenhuma mudança de via artificial e
+  nenhuma continuação falsa da Rua 8. Rejeitadas: uma aresta só com via
+  "Rua 8" (cria "Continue pela Rua 8" quando se chega pela Av G) e conector
+  sem via (reservado às arestas de portão, contrato travado em teste).
+- **Peso 1** é o piso positivo já usado nas 40 arestas de nós coincidentes
+  com cruzamentos; não é distância nem metro.
+- **Exceção registrada:** o PA0302 é o primeiro ponto de aproximação com uma
+  aresta numa via diferente da sua via cadastral (Rua 8); a própria VALIDADA
+  associa o ponto ao cruzamento Rua 8 × Avenida G.
+- `Lado do Stand` não foi alterado; a antiga hipótese Sul → Norte segue
+  refutada (partia de premissa espacial errada e o campo não é lido pelo
+  roteador nem pelo texto).
+
+### Como testar
+`flutter test test/domain/instructions/gs_internacional_rua8_real_base_test.dart`
+e a suíte completa (`flutter test`, `flutter analyze`).
+
+### Resultados dos testes
+O SDK Flutter/Dart não estava disponível na máquina no momento da correção
+(o caminho registrado no projeto não existe mais). Os testes Dart foram
+escritos mas **ainda não executados**. Verificação feita por ports Python do
+roteador e do renderer (já validados contra saídas reais do Dart):
+Rua 8 × Av I → PA0302, 0 mudanças, "Siga pela Rua 8 em direção à Avenida H
+até GS INTERNACIONAL, no cruzamento com a Avenida G."; Rua 9 × Av G →
+PA0302, 0 mudanças, "Siga pela Avenida G até GS INTERNACIONAL, no cruzamento
+com a Rua 8."; Rua 7 × Av F → PA0301; Rua 7 × Av G e Rua 7 × Av H → PA0300.
+Comparando todas as 62.496 rotas (168 origens × 372 expositores) antes e
+depois, só mudaram 134 rotas, todas com destino GS; o PA0302 não aparece
+como nó intermediário em nenhuma. Contagens mantidas: 1.099 nós, 2.127
+arestas, 1.763 ACESSO, 2.124 com via, 3 sem via (portões).
+
+**Atualização posterior (mesma data, depois da reinstalação do SDK).** Com o
+Flutter 3.47.5 / Dart 3.13.4, o teste específico passou (11/11). A primeira
+execução da suíte completa teve 1 falha: `multicriteria_router_real_base_test`
+esperava 15 pares de arestas paralelas e encontrou 16 — o par novo é
+justamente PA0302 ↔ X|Rua 8|Avenida G. Com autorização, a expectativa foi
+atualizada (15 → 16 pares, 30 → 32 arestas) com comentário explicando o par.
+Depois disso: `flutter test` 544/544 e `flutter analyze` sem issues. A versão
+foi instalada no aparelho, e a correção foi validada fisicamente no app pelo
+responsável do projeto.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum durante a edição. O `ExpoGo_Grafo.xlsx` já divergia dos CSVs em
+registros não relacionados (defasagem conhecida da auditoria); essa
+divergência não foi tocada.
+
+### Pendências / próximos passos
+- Executar os testes novos e a suíte completa com o SDK Dart real.
+- Validar no aparelho a chegada à GS pela Rua 8 e pela Avenida G.
+- Os demais casos da auditoria seguem fora do escopo.
+
+## [Base espacial — Etapa A] Ferramenta determinística de auditoria dos pontos de aproximação — 2026-09-28
+
+### O que foi implementado
+- `tool/approach_audit/` (Python 3 + openpyxl, fora do runtime Flutter):
+  `sources.py` (leitura), `rule.py` (regra estrutural), `audit.py` (diff e
+  CLI), `validacoes_humanas.json`, `test_approach_audit.py`, `README.md`.
+- Modo único: **dry-run**. Não existe modo de escrita na base.
+
+### Decisões técnicas e por quê
+- **Causa-raiz.** O código original do `grafo.py` foi recuperado da conversa
+  que gerou a base: quando a âncora do ponto coincidia com um cruzamento
+  (`a == b`), o desempate escolhia sempre o trecho de coordenada menor
+  (oeste nas ruas, norte nas avenidas), sem consultar o lado do estande. A
+  reprodução desse algoritmo sobre a VALIDADA gera as 885 coordenadas atuais.
+  Duas classes de erro: **M1** (a via termina na âncora do lado do estande —
+  caso da GS) e **M2** (o trecho certo existe, mas o ponto foi para o vizinho).
+- **Sem raciocínio circular.** A regra decide o trecho só com dados anteriores
+  às coordenadas: colunas Rua/Avenida/Quarteirão do ponto, Lado dos pontos
+  **irmãos**, ORDEM_QUARTEIRAO, cruzamentos, arestas CORREDOR e BARREIRAS.
+  Coordenada, arestas ACESSO e pesos atuais dos pontos são lidos só para o
+  diff. O Lado do próprio ponto não decide nada.
+- **T real só com validação humana.** Os dados provam "fim de via no lado do
+  estande", mas não distinguem T de corredor curto; a promoção a
+  `M1_T_REAL_CONFIRMADO` depende de `validacoes_humanas.json`, fora da regra.
+- **Posição dentro do trecho (`pos_fileira` / 0,5) fora do escopo.**
+
+### Como testar
+`python -m unittest discover -s tool/approach_audit -p "test_*.py"` e
+`python tool/approach_audit/audit.py` (resumo por classe).
+
+### Resultados dos testes
+Classificação dos 885: COERENTE 570, COERENTE_CRUZAMENTO 1 (GS),
+M1_T_REAL_CONFIRMADO 7, M1_CORREDOR_CURTO 20, M1_INDETERMINADO 15,
+M1_BARREIRA 2, M2_ALTA_CONFIANCA 244, M2_VALIDAR 10, AMBIGUO 7, BARREIRA 8,
+TRECHO_MULTISEGMENTO 1 — mesmos conjuntos, por ID, da investigação anterior.
+Gabaritos: 11/11 M2 (3UD PLASTIC e 10 casos conferidos pelo responsável na
+planta, 10 de 10 corretos) e 7/7 M1. Ferramenta 21/21; `flutter test`
+544/544; `flutter analyze` sem issues; base oficial com hash inalterado.
+
+### Problemas encontrados e como foram resolvidos
+- Quarteirão com uma via só de um lado era lido como borda oeste: corrigido
+  (uma via só não informa lado).
+- A aba BARREIRAS tem dois formatos (trecho de rua e faixa entre ruas); a
+  primeira versão os confundia e marcava PA0064 como barreira. Corrigido.
+- PA0299 (GP INOX) foi pedido como controle coerente, mas é M1 (corredor
+  curto). Tirado da lista de coerentes e testado à parte: nunca é movido.
+
+### Pendências / próximos passos
+Primeira revisão do Codex: **não aprovado** — três achados, tratados na A.1.
+
+## [Base espacial — Etapa A.1] Correções da ferramenta após revisão do Codex — 2026-09-28
+
+### O que foi implementado
+- `--output`: nova `resolve_output` valida a localização canônica **antes**
+  de abrir o arquivo (`realpath` estrito do pai e do próprio arquivo,
+  comparação por identidade com os arquivos oficiais, contenção no projeto);
+  falha fechado em qualquer dúvida. Resolve aliases 8.3 do Windows.
+- Perpendiculares: todas as referências são validadas; duplicata vira
+  `TRECHO_DIVERGENTE`; ordem pela topologia da via; mais de um trecho vira
+  `TRECHO_MULTISEGMENTO`.
+- Continuidade: TRECHO, BLOCO e LADO exigem aresta CORREDOR entre os
+  cruzamentos; sem corredor, `BARREIRA` se uma barreira cadastrada cobre o
+  trecho inteiro, senão `TRECHO_DIVERGENTE`.
+
+### Decisões técnicas e por quê
+Correções cirúrgicas; arquitetura preservada. A classificação dos 885 não
+mudou (nenhum ponto real tinha 3+ perpendiculares ou duplicata; os 8 casos de
+barreira são todos explicados por barreira cadastrada).
+
+### Como testar
+Mesmos comandos da Etapa A.
+
+### Resultados dos testes
+Ferramenta 37/37 (16 testes novos, incluindo alias 8.3 real);
+`flutter test` 544/544; `flutter analyze` sem issues; hashes da base
+inalterados. Segunda revisão do Codex: **aprovado**.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum além dos três achados. Teste com junction real não foi feito por
+risco de apagar arquivos do projeto; ela é resolvida pelo mesmo `realpath`.
+
+### Pendências / próximos passos
+Etapa B autorizada: aplicar somente os 7 M1 T reais confirmados.
+
+## [Base espacial — Etapa B] Aplicação dos 7 M1 com T real confirmado — 2026-09-28
+
+### O que foi implementado
+- `nos.csv`, `arestas.csv` e `ExpoGo_Grafo.xlsx`: PA0725 (CORTBRÁS, Rua 13 ×
+  Av G), PA0726 (CORTBRÁS, Rua 12 × Av G), PA0244 (BY FABIO DIAS, Rua 10 ×
+  Av G), PA0381 (ROZAC, Av L × Rua 16), PA0538 (GP6, Av O × Rua 16), PA0206
+  (ZEIN, Av Q × Rua 4) e PA0779 (INTERPONTE, Av R × Rua 4) passam para a
+  coordenada exata do cruzamento, como nós próprios, com duas arestas ACESSO
+  de peso 1 (uma por via do cruzamento).
+- 14 IDs de aresta reaproveitados; nenhum criado, nenhum removido. XLSX com
+  as mesmas 7 + 14 linhas espelhadas.
+- `validacoes_humanas.json`: os 7 passam para "já aplicado" (texto da
+  validação preservado).
+- Teste novo `m1_t_real_real_base_test.dart` (28 testes).
+
+### Decisões técnicas e por quê
+Mesmo padrão da GS: igualdade geométrica sem fusão lógica; chegar por
+qualquer via do cruzamento já é chegar. Aplicação feita por script avulso
+fora do repositório, depois de um pré-diff validado (exatamente 7 pontos,
+todos confirmados, cruzamento esperado). GS preservada. **Os 244 M2 não foram
+aplicados e o `pos_fileira` não foi alterado.**
+
+### Como testar
+`flutter test test/domain/instructions/m1_t_real_real_base_test.dart`, a
+suíte completa, `flutter analyze` e os testes da ferramenta.
+
+### Resultados dos testes
+28/28 específicos; `flutter test` 572/572; `flutter analyze` sem issues;
+ferramenta 37/37. Invariantes mantidas: 1.099 nós, 2.127 arestas, 885
+pontos, 165 cruzamentos, 1.763 ACESSO. Pares paralelos 16 → 23 (32 → 46
+arestas); pesos decimais 1021 → 1017 (quatro arestas de 169,5 viraram 1).
+Todas as chegadas geram "… no cruzamento com a …", sem mudança de via
+artificial; nenhum dos pontos vira atalho. A ferramenta passa a mostrar os
+7 como COERENTE_CRUZAMENTO.
+
+### Problemas encontrados e como foram resolvidos
+- O teste de pesos decimais não estava previsto no pré-diff; a suíte
+  completa apontou, a causa foi conferida e a expectativa atualizada.
+- Um destino do teste de atalho (`X|Rua 5|Avenida R`) não existia; trocado por
+  um cruzamento existente, com verificação de existência.
+
+### Pendências / próximos passos
+Revisão do Codex: **aprovado com ressalvas** (uma ressalva de cobertura).
+
+## [Base espacial — Etapa B.1] Ressalva de cobertura da Etapa B — 2026-09-29
+
+### O que foi implementado
+`m1_t_real_real_base_test.dart`: assertion explícita `plan.viaChanges == 0`
+nos 17 cenários de chegada representativa, com mensagem que identifica
+expositor, origem, ponto e sequência de vias.
+
+### Decisões técnicas e por quê
+Nenhuma correção espacial era necessária; só proteger a propriedade contra
+regressão.
+
+### Como testar
+`flutter test test/domain/instructions/m1_t_real_real_base_test.dart`.
+
+### Resultados dos testes
+28/28 específicos; `flutter test` 572/572; `flutter analyze` sem issues.
+Ressalva do Codex resolvida.
+
+### Pendências / próximos passos
+- Etapa C (244 M2 de alta confiança): **não iniciada**.
+- M1 com corredor curto, indeterminados, M2 a validar, ambíguos e barreiras
+  seguem para decisão humana.
+- `pos_fileira` / posição dentro do trecho: fora do escopo até a fase do mapa.
