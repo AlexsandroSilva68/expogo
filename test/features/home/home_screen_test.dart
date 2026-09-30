@@ -2,6 +2,7 @@ import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/core/design/expogo_wordmark.dart';
 import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/features/home/home_screen.dart';
+import 'package:expogo/features/map/explore_map_screen.dart';
 import 'package:expogo/features/place_selection/origin_selection_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,7 @@ void main() {
     expect(find.text('Navegue. Descubra. Conecte-se.'), findsOneWidget);
     expect(find.text('Olá, visitante!'), findsOneWidget);
     expect(find.text('Começar uma rota'), findsOneWidget);
+    expect(find.text('Explorar a feira'), findsOneWidget);
     expect(find.text('COMO FUNCIONA'), findsOneWidget);
   });
 
@@ -67,11 +69,11 @@ void main() {
       await tester.pumpWidget(app(NavigationSessionController()));
       await tester.pumpAndSettle();
 
-      // Nada de mapa, busca global, favoritos, "Minha visita" ou perfil
-      // nesta fase — nem como botão desabilitado.
+      // Nada de busca global, favoritos, "Minha visita" ou perfil — nem
+      // como botão desabilitado. ("Explorar a feira" existe desde o M3.1 e
+      // é testado abaixo como ação real.)
       for (final ausente in [
         'Abrir mapa',
-        'Explorar a feira',
         'Favoritos',
         'Minha visita',
         'Lista de visitas',
@@ -94,8 +96,45 @@ void main() {
       expect(find.textContaining('metros'), findsNothing);
       expect(find.textContaining('minutos'), findsNothing);
 
-      // A única ação da Home é a CTA real.
+      // As únicas ações da Home são as reais: a CTA da rota e o mapa.
       expect(find.byType(ElevatedButton), findsOneWidget);
+      expect(find.byType(OutlinedButton), findsOneWidget);
+      expect(find.byType(TextButton), findsNothing);
+    },
+  );
+
+  testWidgets(
+    '"Explorar a feira" empurra a tela do mapa exatamente uma vez (M3.1)',
+    (tester) async {
+      final controller = NavigationSessionController();
+      final observer = _PushCountingObserver();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ExpoGoTheme.light(),
+          navigatorObservers: [observer],
+          home: HomeScreen(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final antes = observer.pushes.length;
+
+      await tester.tap(find.text('Explorar a feira'));
+
+      final novas = observer.pushes.skip(antes).toList();
+      expect(novas, hasLength(1), reason: 'um toque, uma navegação');
+      expect(
+        novas.single.builder(tester.element(find.byType(HomeScreen))),
+        isA<ExploreMapScreen>(),
+      );
+
+      // E a tela abre e volta para a Home normalmente.
+      await tester.pumpAndSettle();
+      expect(find.text('Mapa da feira'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(find.text('Mapa da feira'), findsNothing);
     },
   );
 

@@ -85,6 +85,9 @@ flutter:
   # deliberadamente fora do APK (ver docs/ExpoGo_Decisoes_A_B_C.md).
   assets:
     - assets/base_espacial/
+    # Planta do mapa: pasta rastreada, imagem local e opcional
+    # (assets/map/README.md).
+    - assets/map/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

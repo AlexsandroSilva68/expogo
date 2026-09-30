@@ -162,7 +162,12 @@ MVP.
 A base espacial da ABCasa é a fonte dos dados do grafo:
 
 - `assets/base_espacial/` — `nos.csv` (1.099 nós) e `arestas.csv` (2.127
-  arestas). São os únicos declarados no `pubspec.yaml`; viajam no APK.
+  arestas). São os assets da base espacial declarados no `pubspec.yaml`;
+  viajam no APK. Além deles, só `assets/map/` (infraestrutura visual do
+  mapa, M3) está declarado: a pasta é versionada, mas a planta oficial que
+  vai nela é cópia local, fora do git — declarar a pasta não torna a planta
+  versionável nem publicável. `assets/reference/` continua fora do
+  repositório.
 - `docs/base_espacial/` — as 4 planilhas `.xlsx`, fonte de desenvolvimento
   e validação, **deliberadamente fora do APK**. Se o app precisar de outros
   dados em runtime, gerar CSV/JSON a partir delas — nunca embutir Excel.

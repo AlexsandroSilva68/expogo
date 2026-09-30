@@ -5,6 +5,7 @@ import '../../core/design/expogo_card.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
+import '../map/explore_map_screen.dart';
 import '../place_selection/origin_selection_screen.dart';
 
 /// Primeira Home do ExpoGo (Fase 4.6A).
@@ -15,8 +16,9 @@ import '../place_selection/origin_selection_screen.dart';
 ///
 /// ## O que esta tela deliberadamente NÃO tem
 ///
-/// Só existe aqui o que o app realmente faz hoje. Sem mapa, busca global,
-/// favoritos, "Minha visita", notificações ou perfil — nem como botão
+/// Só existe aqui o que o app realmente faz hoje: a rota e, desde o M3.1, o
+/// mapa da feira. Sem busca global, favoritos, "Minha visita",
+/// notificações ou perfil — nem como botão
 /// desabilitado ou card decorativo, porque um controle com aparência de
 /// funcionalidade pronta é uma promessa falsa. A seção "Como funciona"
 /// descreve o fluxo real, e é isso que dá corpo à tela sem inventar
@@ -50,6 +52,8 @@ class HomeScreen extends StatelessWidget {
             const _Greeting(),
             const SizedBox(height: ExpoGoSpacing.lg),
             _StartRouteCard(controller: controller),
+            const SizedBox(height: ExpoGoSpacing.md),
+            _ExploreMapCard(controller: controller),
             const SizedBox(height: ExpoGoSpacing.xl),
             const _HowItWorks(),
           ],
@@ -133,6 +137,47 @@ class _StartRouteCard extends StatelessWidget {
               ),
             ),
             child: const Text('Começar uma rota'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Entrada do mapa da feira (M3.1): só abre a planta — sem rota nem
+/// posição do visitante.
+class _ExploreMapCard extends StatelessWidget {
+  final NavigationSessionController controller;
+
+  const _ExploreMapCard({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ExpoGoCard(
+      padding: const EdgeInsets.all(ExpoGoSpacing.lg),
+      child: Row(
+        children: [
+          const Icon(Icons.map_outlined, color: ExpoGoColors.primary),
+          const SizedBox(width: ExpoGoSpacing.md),
+          Expanded(
+            child: Text(
+              'Veja a planta da feira com zoom.',
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+          const SizedBox(width: ExpoGoSpacing.sm),
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ExploreMapScreen(
+                  graph: controller.graph,
+                  transform: controller.spatialTransform,
+                ),
+              ),
+            ),
+            child: const Text('Explorar a feira'),
           ),
         ],
       ),

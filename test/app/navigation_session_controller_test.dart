@@ -129,6 +129,34 @@ void main() {
       expect(controller.graph!.nodes.length, isNot(7));
       expect(controller.error, isNull);
     });
+
+    test(
+      'ready expõe a transformação de eixo persistida na importação (M3.1)',
+      () async {
+        final dbPath = await newTempDbPath();
+        final controller = NavigationSessionController(
+          openDatabase: () async => AppDatabase.open(dbPath),
+          loader: _PrebuiltLoader(realLoad),
+        );
+        addTearDown(() => controller.database?.close());
+
+        expect(controller.spatialTransform, isNull);
+
+        await controller.initialize();
+
+        final transform = controller.spatialTransform!;
+        // Eixo de reflexão = maior y da base (2820), não a altura da planta.
+        expect(transform.maxImageY, 2820);
+        expect(
+          transform.maxImageY,
+          await GraphRepository(controller.database!).readMaxImageY(),
+        );
+        // Voltar à coordenada da planta devolve o y do CSV.
+        final node = controller.graph!.nodeById('X|Rua 10|Avenida G')!;
+        expect(node.x, 1030);
+        expect(transform.toImageY(node.y), 1197);
+      },
+    );
   });
 
   group('Erro', () {
@@ -165,6 +193,7 @@ void main() {
 
       expect(controller.status, NavigationSessionStatus.error);
       expect(controller.graph, isNull);
+      expect(controller.spatialTransform, isNull);
       expect(controller.errorMessage, contains('disco cheio'));
     });
   });

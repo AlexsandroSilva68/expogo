@@ -11,6 +11,7 @@ import '../data/repositories/place_catalog.dart';
 import '../domain/catalog/place.dart';
 import '../domain/graph/navigable_graph.dart';
 import '../domain/instructions/route_checkpoint.dart';
+import '../domain/spatial/spatial_coordinate_transform.dart';
 import 'checkpoint_session.dart';
 import 'navigation_session_status.dart';
 import 'recommended_route.dart';
@@ -104,6 +105,13 @@ class NavigationSessionController extends ChangeNotifier {
 
   NavigableGraph? _graph;
   NavigableGraph? get graph => _graph;
+
+  SpatialCoordinateTransform? _spatialTransform;
+
+  /// Transformação de eixo da base carregada, reconstruída do `maxImageY`
+  /// persistido na importação — o mapa (M3) a usa para voltar à coordenada
+  /// da planta. Só leitura; `null` fora de `ready`, junto com [graph].
+  SpatialCoordinateTransform? get spatialTransform => _spatialTransform;
 
   /// Conexão aberta durante o boot, reaproveitada por fases futuras — para
   /// que elas não precisem reabrir o banco nem recriar o controller a cada
@@ -256,10 +264,22 @@ class NavigationSessionController extends ChangeNotifier {
         );
       }
 
+      // Sem eixo de reflexão persistido não há como voltar à coordenada da
+      // planta; um valor padrão deslocaria o mapa inteiro sem erro visível.
+      final maxImageY = await repository.readMaxImageY();
+      if (maxImageY == null) {
+        throw StateError(
+          'maxImageY ausente no banco — a base não pode ser projetada na '
+          'planta.',
+        );
+      }
+
       _graph = graph;
+      _spatialTransform = SpatialCoordinateTransform(maxImageY: maxImageY);
       _status = NavigationSessionStatus.ready;
     } catch (e) {
       _graph = null;
+      _spatialTransform = null;
       _error = e;
       _status = NavigationSessionStatus.error;
     }

@@ -5430,3 +5430,80 @@ escrita. Hashes pós-L3:
 - **Lotes padrão M2 encerrados.** Os quatro retidos (PA0029, PA0309, PA0391,
   PA0790) seguem para análise excepcional separada.
 - Dívida técnica registrada, não bloqueante: achado LOW sobre `GIT_CONFIG_COUNT`.
+
+## [M3.0 / M3.1] Mapa no MVP e fundação do mapa visual (M3.1 concluído) — 2026-09-30
+
+### O que foi implementado
+- **M3.0 (commit `eaeb748`):** o `CLAUDE.md` passou a tratar Mapa e
+  Câmera/HUD como dois modos de acompanhamento da mesma navegação, ambos no
+  MVP (§0.2, §11.1), com o roteiro M2–M7 (§23.2).
+- **M3.1 (concluído):** planta da ABCasa integrada localmente ao modo mapa.
+  - `lib/domain/map/map_frame.dart`: `MapFrame` (referencial da planta,
+    2918 × 3040) projeta nós do grafo para o pixel da planta pela
+    `SpatialCoordinateTransform` existente; `MapPoint` e `MapSegment` sem
+    dependência de Flutter.
+  - `lib/domain/map/map_diagnostics.dart`: cruzamentos e corredores do grafo
+    real, projetados, para a camada de validação.
+  - `NavigationSessionController.spatialTransform`: getter só de leitura,
+    reconstruído do `maxImageY` persistido na importação.
+  - `lib/features/map/`: `ExpoMapView` (planta + `InteractiveViewer` +
+    camadas), `MapControls` (aproximar, afastar, enquadrar) e
+    `ExploreMapScreen` ("Mapa da feira", com "Pontos de validação").
+  - Home: card "Explorar a feira".
+
+### Decisões técnicas e por quê
+- **Planta como asset local, fora do git:** não há autorização para
+  redistribuí-la. `assets/map/` é rastreada só com um `README.md` e está
+  declarada no `pubspec.yaml`; a imagem (`planta_abcasa_2026.png`) é copiada
+  localmente e ignorada pelo `.gitignore`. Sem ela o app compila e o mapa
+  mostra o traçado dos corredores com um aviso de diagnóstico, nunca uma
+  planta falsa.
+- `maxImageY` (2820, eixo de reflexão) e a altura da planta (3040) são
+  números diferentes; o mapa só desfaz a reflexão da importação.
+- Sem dependência nova: `InteractiveViewer`, `Image` e `CustomPainter`.
+
+### Como testar
+`flutter test`, `flutter analyze` e
+`python -B -m unittest discover -s tool/approach_audit -p "test_*.py"`.
+
+### Resultados dos testes
+`flutter test` 589/589 (572 anteriores + 17 novos); `flutter analyze` sem
+issues; Python 219/219. Os 1.099 nós projetados voltam exatamente ao x/y do
+CSV e cabem na planta; a camada de validação tem exatamente os 165
+cruzamentos. Base espacial e os 4 retidos inalterados.
+
+Após a revisão independente: `flutter test` 596/596 (7 testes novos de
+mapa, com gestos reais de pinça, imagem realmente decodificada e asset
+ausente), `flutter analyze` sem issues, Python 219/219.
+
+**Validação física inicial aprovada** (2409BRN2CA, Android 16): a planta real
+abriu; zoom, pan e controles funcionaram; os 165 pontos acompanharam a malha
+da planta, sem erro global de escala, espelhamento ou deslocamento.
+
+### Problemas encontrados e como foram resolvidos
+- O teste da Home listava "Explorar a feira" como funcionalidade que não
+  podia aparecer; a ação passou a existir de verdade, então saiu da lista e
+  ganhou teste próprio.
+- A revisão independente (Codex) apontou dois achados MEDIUM, os dois
+  reproduzidos por teste antes da correção e corrigidos:
+  - a matriz de enquadramento/zoom escalava x e y mas deixava z em 1; o
+    `InteractiveViewer` mede a escala por `getMaxScaleOnAxis()` (x, y, z) e
+    lia 1 com a planta enquadrada, então a pinça escapava dos limites
+    (chegou a 0,03 com mínimo de 0,18). Agora z acompanha a escala;
+  - o listener auxiliar que detecta falha da planta recebia um clone da
+    imagem e não o descartava (um handle a mais por tela aberta). Agora
+    descarta.
+- `CLAUDE.md` §7.4 dizia que os CSVs eram os únicos assets declarados;
+  corrigido para incluir `assets/map/`, sem tornar a planta versionável.
+
+O fallback com `AssetImage` apontando para arquivo inexistente (clone
+limpo) foi testado: aviso de diagnóstico, traçado de corredores e controles
+funcionando, sem exceção. Revisão técnica final independente: "APROVADO —
+M3.1 PODE SER CHECKPOINTADO".
+
+### Pendências / próximos passos
+- **M3.1 concluído:** planta local (fora do git) ou traçado de corredores,
+  referencial 2918 × 3040, zoom/pan/reenquadramento e camada de diagnóstico
+  dos 165 cruzamentos.
+- O mapa ainda **não desenha rota nem acompanha navegação**: isso começa no
+  M3.2, ainda não iniciado.
