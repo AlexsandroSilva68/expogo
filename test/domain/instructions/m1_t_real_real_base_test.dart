@@ -244,22 +244,32 @@ void main() {
         {'Rua 8', 'Avenida G'});
   });
 
-  test('J) os M2 continuam sem aplicação (gabaritos no trecho antigo)', () {
-    const antigos = {
-      'P|PA0001': {'X|Rua 11|Avenida O', 'X|Rua 11|Avenida P'},
-      'P|PA0445': {'X|Rua 2|Avenida D', 'X|Rua 2|Avenida E'},
-      'P|PA0468': {'X|Rua 5|Avenida D', 'X|Rua 5|Avenida E'},
-      'P|PA0280': {'X|Rua 12|Avenida G', 'X|Rua 12|Avenida H'},
-      'P|PA0517': {'X|Rua 15|Avenida O', 'X|Rua 15|Avenida P'},
-      'P|PA0621': {'X|Rua 4|Avenida O', 'X|Rua 4|Avenida P'},
-      'P|PA0003': {'X|Rua 6|Avenida P', 'X|Rua 6|Avenida Q'},
-      'P|PA0501': {'X|Rua 12|Avenida J', 'X|Rua 11|Avenida J'},
-      'P|PA0854': {'X|Rua 12|Avenida M', 'X|Rua 11|Avenida M'},
-      'P|PA0394': {'X|Rua 11|Avenida Q', 'X|Rua 10|Avenida Q'},
-      'P|PA0591': {'X|Rua 10|Avenida L', 'X|Rua 9|Avenida L'},
+  test('J) os 11 M2 do L0 estão no trecho confirmado pela validação humana '
+      '(base oficial pós-L0)', () {
+    // Lote canário L0 da Etapa C: cada ponto saiu do trecho vizinho gerado pelo
+    // desempate defeituoso e foi para o trecho conferido na planta. Continua
+    // um ponto de aproximação no meio do trecho (duas ACESSO na própria via),
+    // nunca no cruzamento.
+    const confirmados = {
+      'P|PA0001': {'X|Rua 11|Avenida P', 'X|Rua 11|Avenida Q'},
+      'P|PA0445': {'X|Rua 2|Avenida E', 'X|Rua 2|Avenida F'},
+      'P|PA0468': {'X|Rua 5|Avenida E', 'X|Rua 5|Avenida F'},
+      'P|PA0280': {'X|Rua 12|Avenida H', 'X|Rua 12|Avenida I'},
+      'P|PA0517': {'X|Rua 15|Avenida P', 'X|Rua 15|Avenida Q'},
+      'P|PA0621': {'X|Rua 4|Avenida P', 'X|Rua 4|Avenida Q'},
+      'P|PA0003': {'X|Rua 6|Avenida Q', 'X|Rua 6|Avenida R'},
+      'P|PA0501': {'X|Rua 11|Avenida J', 'X|Rua 10|Avenida J'},
+      'P|PA0854': {'X|Rua 11|Avenida M', 'X|Rua 10|Avenida M'},
+      'P|PA0394': {'X|Rua 10|Avenida Q', 'X|Rua 9|Avenida Q'},
+      'P|PA0591': {'X|Rua 9|Avenida L', 'X|Rua 8|Avenida L'},
     };
-    antigos.forEach((ponto, esperado) {
+    confirmados.forEach((ponto, esperado) {
       expect(vizinhos(ponto), esperado, reason: ponto);
+      final arestas = graph.edgesFrom(ponto).toList();
+      expect(arestas, hasLength(2), reason: ponto);
+      final no = graph.nodeById(ponto)!;
+      final via = no.rua ?? no.avenida;
+      expect(arestas.every((e) => e.via == via), isTrue, reason: ponto);
     });
   });
 }

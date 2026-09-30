@@ -3,6 +3,13 @@
 Toda escrita acontece em CÓPIAS temporárias fora do projeto. A base oficial é
 conferida por hash no início e no fim: nenhum teste pode alterá-la.
 
+Dois estados, nunca confundidos:
+- transformação (aplicar L0, rollback, recovery, conflito, precondições...): parte
+  SEMPRE da fixture PRE-L0 materializada do commit auditado (pre_l0_fixture.py),
+  independente do estado da working tree;
+- estado oficial vigente (classe EstadoOficialVigente): lê a base do projeto, que
+  muda a cada lote aplicado.
+
     python -m unittest discover -s tool/approach_audit -p "test_*.py" -v
 """
 from __future__ import annotations
@@ -26,6 +33,7 @@ sys.path.insert(0, HERE)
 
 import apply_m2 as A  # noqa: E402
 import audit  # noqa: E402
+import pre_l0_fixture as PRE  # noqa: E402
 import sources  # noqa: E402
 
 OFFICIAL = A.Paths(sources.PROJECT_ROOT)
@@ -44,17 +52,46 @@ def official_hashes():
     return {p: sha(p) for p in OFFICIAL.official()}
 
 
+def content_hashes(paths) -> dict:
+    """SHA-256 dos três oficiais com chave LÓGICA (nome do arquivo), para comparar
+    conteúdo entre raízes diferentes sem que o caminho absoluto pese na comparação."""
+    return {os.path.basename(p): sha(p) for p in paths.official()}
+
+
+# Metadados ZIP que fazem parte do contrato do XLSX: o aplicador copia o ZipInfo
+# original (nome, data, atributos, método) e o conteúdo; CRC e tamanho
+# descompactado decorrem do conteúdo. NÃO entram: tamanho comprimido e bytes do
+# stream comprimido (dependem da versão do zlib/runtime — divergência observada
+# entre Python 3.14 local e 3.12/zlib 1.3.2 na revisão), offsets e cabeçalhos.
+ZIP_META = ('filename', 'date_time', 'compress_type', 'external_attr', 'CRC', 'file_size')
+
+
+def xlsx_differences(a: bytes, b: bytes) -> list:
+    """Contrato estrutural de dois XLSX (pacotes ZIP): mesmas entradas, na mesma
+    ordem, com conteúdo DESCOMPACTADO byte a byte igual e metadados de ZIP_META
+    iguais. Devolve a lista de diferenças (vazia = equivalentes)."""
+    za, zb = zipfile.ZipFile(io.BytesIO(a)), zipfile.ZipFile(io.BytesIO(b))
+    na, nb = [i.filename for i in za.infolist()], [i.filename for i in zb.infolist()]
+    out = []
+    if set(na) - set(nb):
+        out.append('membro ausente: %s' % sorted(set(na) - set(nb)))
+    if set(nb) - set(na):
+        out.append('membro extra: %s' % sorted(set(nb) - set(na)))
+    if not out and na != nb:
+        out.append('ordem das entradas difere')
+    for name in [n for n in na if n in nb]:
+        ia, ib = za.getinfo(name), zb.getinfo(name)
+        if za.read(name) != zb.read(name):
+            out.append('conteúdo descompactado difere: %s' % name)
+        for m in ZIP_META:
+            if getattr(ia, m) != getattr(ib, m):
+                out.append('metadado %s difere em %s' % (m, name))
+    return out
+
+
 def make_copy() -> str:
-    """Cópia mínima da raiz: assets/base_espacial + docs/base_espacial."""
-    root = tempfile.mkdtemp(prefix='expogo_m2_')
-    for sub in (('assets', 'base_espacial'), ('docs', 'base_espacial')):
-        dst = os.path.join(root, *sub)
-        os.makedirs(dst)
-        srcdir = os.path.join(sources.PROJECT_ROOT, *sub)
-        for name in os.listdir(srcdir):
-            if name.endswith(('.csv', '.xlsx')):
-                shutil.copy2(os.path.join(srcdir, name), dst)
-    return root
+    """Cópia PRE-L0 (fixture central materializada do commit auditado, hashes conferidos)."""
+    return PRE.make_copy()
 
 
 def write(path, data):
@@ -75,15 +112,19 @@ def run_cli(*args):
 
 
 class Base(unittest.TestCase):
+    """Testes do aplicador sobre a fixture PRE-L0 (todos os lotes pendentes)."""
+
     @classmethod
     def setUpClass(cls):
         cls.hashes = official_hashes()
-        cls.ld = A.load()
+        cls.pre_root = make_copy()
+        cls.ld = A.load(cls.pre_root)
         cls.man = A.load_manifest()
         cls.src = cls.ld.src
 
     @classmethod
     def tearDownClass(cls):
+        shutil.rmtree(cls.pre_root, ignore_errors=True)
         assert official_hashes() == cls.hashes, 'BASE OFICIAL ALTERADA POR TESTE'
 
     def row(self, pid):
@@ -124,9 +165,10 @@ class ManifestoELotes(Base):
             self.assertEqual(A.lot_of(pid, self.row(pid)['via']), A.RETIDOS_KEY)
 
     def test_manifesto_nao_foi_editado_a_mao(self):
+        # O manifesto é recalculável a partir do estado PRE-L0 (fixture), onde todos os
+        # lotes estão pendentes — não depende mais do estado da base oficial.
         states = A.lot_states(self.src, self.man)
-        if set(states.values()) != {'PENDENTE'}:
-            self.skipTest('base oficial já tem lote aplicado')
+        self.assertEqual(set(states.values()), {'PENDENTE'})
         self.assertEqual(A.build_manifest(self.ld), self.man)
 
     def test_pa0208_e_pa0006_estao_no_l2(self):
@@ -374,20 +416,21 @@ class Calculo(Base):
     def test_19_pos_fileira_nao_e_escrito(self):
         # O aplicador não tem caminho de escrita para as planilhas-fonte.
         plan = A.prepare(self.ld, 'L0_CANARIO', self.man)
-        self.assertEqual(set(plan.new_bytes), set(OFFICIAL.official()))
+        self.assertEqual(set(plan.new_bytes), set(self.ld.paths.official()))
         self.assertNotIn('VALIDADA', ' '.join(plan.new_bytes))
 
 
 # ---------------------------------------------------------------------------
 class PreviewECli(Base):
     def test_01_dry_run_nao_escreve(self):
-        before = official_hashes()
-        rc, out = run_cli('--lote', 'L0_CANARIO')
+        before, fixture = official_hashes(), {p: sha(p) for p in self.ld.paths.official()}
+        rc, out = run_cli('--raiz', self.pre_root, '--lote', 'L0_CANARIO')
         self.assertEqual(rc, 0, out)
         self.assertIn('DRY-RUN', out)
+        self.assertEqual({p: sha(p) for p in self.ld.paths.official()}, fixture)
         self.assertEqual(official_hashes(), before)
-        for p in OFFICIAL.official():
-            self.assertFalse(os.path.exists(p + A.TMP_SUFFIX) or os.path.exists(p + A.BAK_SUFFIX))
+        self.assertEqual(self.ld.paths.residues(), [])
+        self.assertEqual(OFFICIAL.residues(), [])
 
     def test_02_apply_sem_lote_falha(self):
         rc, out = run_cli('--apply')
@@ -410,7 +453,7 @@ class PreviewECli(Base):
         self.assertIn('RETIDOS', out)
 
     def test_lote_fora_de_ordem_recusado(self):
-        rc, out = run_cli('--lote', 'L1_RUAS')
+        rc, out = run_cli('--raiz', self.pre_root, '--lote', 'L1_RUAS')
         self.assertEqual(rc, 3)
         self.assertIn('L0_CANARIO ainda pendente', out)
 
@@ -2054,6 +2097,268 @@ class C14LockInvalido(CopyCase):
                 self.assertEqual(A._read(self.paths.lock), raw)
                 self.assertEqual(self.current_sha(), self.before_sha)
         os.remove(self.paths.lock)
+
+
+# ===========================================================================
+# C.2.1 — fixture PRE-L0 × estado oficial vigente
+# ===========================================================================
+class FixturePreL0(unittest.TestCase):
+    """A fixture de transformação é PRE-L0 e não é contaminada pela working tree."""
+
+    def test_fixture_tem_os_hashes_pre_l0(self):
+        root = make_copy()
+        try:
+            for rel, expected in PRE.PRE_L0_SHA256.items():
+                self.assertEqual(sha(os.path.join(root, *rel.split('/'))), expected, rel)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_fixture_adulterada_e_recusada(self):
+        root = make_copy()
+        try:
+            write(os.path.join(root, 'assets', 'base_espacial', 'nos.csv'), b'adulterado')
+            with self.assertRaisesRegex(AssertionError, 'fixture PRE-L0'):
+                PRE.verify(root)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_working_tree_nao_contamina_a_fixture(self):
+        # A base oficial pode estar em qualquer estado pós-lote; a fixture continua PRE-L0.
+        official = official_hashes()
+        root = make_copy()
+        try:
+            ld = A.load(root)
+            man = A.load_manifest()
+            self.assertEqual(set(A.lot_states(ld.src, man).values()), {'PENDENTE'})
+            self.assertEqual(sum(r['acao'] == audit.ACTION_MOVE_SEGMENT for r in ld.rows.values()), 244)
+            for pid, conf in A.GABARITOS_L0.items():
+                self.assertEqual(ld.rows[pid]['classificacao'], 'M2_ALTA_CONFIANCA', pid)
+            ld_off = A.load()
+            if set(A.lot_states(ld_off.src, man).values()) != {'PENDENTE'}:
+                # Conteúdo, não caminho: com lote aplicado, os TRÊS oficiais diferem da fixture.
+                off, fix = content_hashes(OFFICIAL), content_hashes(ld.paths)
+                self.assertEqual(set(off), set(fix))
+                self.assertEqual({k for k in off if off[k] != fix[k]},
+                                 {'nos.csv', 'arestas.csv', 'ExpoGo_Grafo.xlsx'})
+                self.assertEqual(fix, {os.path.basename(k): v for k, v in PRE.PRE_L0_SHA256.items()})
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+        self.assertEqual(official_hashes(), official)
+
+    def test_pre_l0_mais_l0_da_os_11_gabaritos(self):
+        root = make_copy()
+        try:
+            plan = A.prepare(A.load(root), 'L0_CANARIO')
+            A.commit_plan(plan)
+            ld = A.load(root)
+            before = A.load(PRE.template())
+            changed_nodes = [p for p in ld.src.nodes if ld.src.nodes[p] != before.src.nodes[p]]
+            e0 = {e['id']: e for e in before.src.edges}
+            changed_edges = [e['id'] for e in ld.src.edges if e != e0[e['id']]]
+            self.assertEqual(sorted(changed_nodes), sorted(A.GABARITOS_L0))
+            self.assertEqual(len(changed_edges), 22)
+            for pid, conf in A.GABARITOS_L0.items():
+                self.assertEqual(ld.rows[pid]['classificacao'], 'COERENTE', pid)
+                self.assertEqual(tuple(ld.rows[pid]['trecho_atual'].split(' -> ')), conf, pid)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+
+class EstadoOficialVigente(unittest.TestCase):
+    """CHECKPOINT DA BASE OFICIAL — único lugar que muda a cada lote aplicado.
+    Estado vigente: L0 aplicado; L1, L2 e L3 pendentes (233 M2)."""
+
+    APLICADOS = ('L0_CANARIO',)
+    # SHA-256 dos artefatos oficiais neste estado (checkpoint do artefato em disco).
+    SHA256_OFICIAL = {
+        'nos.csv': 'c694f803ddc943c547f123ea27bf9db3de3026db0c0ee905b72f748f2ceeed5e',
+        'arestas.csv': 'f314ef6868a33a20bee30ccaaa4b1b83fb8d3a079d17abfd3359f167d8170627',
+        'ExpoGo_Grafo.xlsx': 'f18dc8090c2057da5f8de0fc9742d86a15ff2aab87955a00111b7148fd2663ee',
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        cls.hashes = official_hashes()
+        cls.ld = A.load()
+        cls.man = A.load_manifest()
+
+    @classmethod
+    def tearDownClass(cls):
+        assert official_hashes() == cls.hashes, 'BASE OFICIAL ALTERADA POR TESTE'
+
+    def test_lotes_e_contagens_vigentes(self):
+        states = A.lot_states(self.ld.src, self.man)
+        self.assertEqual(states, {n: ('APLICADO' if n in self.APLICADOS else 'PENDENTE') for n in A.LOT_ORDER})
+        A.check_membership(self.ld, self.man, states)        # aplicados conferidos pela estrutura real
+        from collections import Counter
+        c = Counter(r['classificacao'] for r in self.ld.rows.values())
+        a = Counter(r['acao'] for r in self.ld.rows.values())
+        self.assertEqual((c['M2_ALTA_CONFIANCA'], a['MOVE_SEGMENT_CANDIDATE'], c['COERENTE'],
+                          c['COERENTE_CRUZAMENTO']), (233, 233, 581, 8))
+        self.assertEqual(self.ld.paths.residues(), [])
+
+    def test_gabaritos_l0_no_trecho_confirmado(self):
+        for pid, conf in A.GABARITOS_L0.items():
+            r = self.ld.rows[pid]
+            with self.subTest(pid=pid):
+                self.assertEqual(r['classificacao'], 'COERENTE')
+                self.assertEqual(r['acao'], audit.ACTION_NONE)
+                self.assertEqual(tuple(r['trecho_atual'].split(' -> ')), conf)
+                self.assertEqual(tuple(r['trecho_proposto'].split(' -> ')), conf)
+
+    def test_invariantes_campos_imutaveis_e_fotografia(self):
+        src = self.ld.src
+        self.assertEqual((len(src.nodes), len(src.edges)), (1099, 2127))
+        self.assertEqual(A.immutable_fingerprint(src, self.man), self.man['fingerprint_campos_imutaveis'])
+        div = A.divergences(A._parse_csv_bytes(self.ld.raw[self.ld.paths.nos]),
+                            A._parse_csv_bytes(self.ld.raw[self.ld.paths.arestas]),
+                            A.xlsx_tables(self.ld.raw[self.ld.paths.xlsx]))
+        self.assertEqual(A.divergence_digest(div), self.man['divergencias_csv_xlsx']['sha256'])
+
+    def test_artefatos_oficiais_tem_o_sha_do_checkpoint(self):
+        self.assertEqual(content_hashes(OFFICIAL), self.SHA256_OFICIAL)
+
+    def test_base_oficial_e_fixture_pre_l0_mais_os_lotes_aplicados(self):
+        # A base oficial é o PRE-L0 auditado + os lotes aplicados: CSVs byte a byte;
+        # XLSX pelo contrato estrutural (entradas, ordem, conteúdo descompactado,
+        # metadados) — o container ZIP recomprimido pode variar com o zlib do runtime.
+        root = make_copy()
+        try:
+            for lote in self.APLICADOS:
+                A.commit_plan(A.prepare(A.load(root), lote))
+            fix = A.Paths(root)
+            self.assertEqual(sha(fix.nos), sha(OFFICIAL.nos))
+            self.assertEqual(sha(fix.arestas), sha(OFFICIAL.arestas))
+            self.assertEqual(xlsx_differences(A._read(OFFICIAL.xlsx), A._read(fix.xlsx)), [])
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_reaplicar_lote_aplicado_e_recusado_sem_escrita(self):
+        before = official_hashes()
+        for lote in self.APLICADOS:
+            rc, out = run_cli('--lote', lote)                      # dry-run: nunca --apply aqui
+            self.assertEqual(rc, 3, out)
+            self.assertIn('já aplicado', out)
+        self.assertEqual(official_hashes(), before)
+
+
+
+# ===========================================================================
+# C.2.2 — contrato do XLSX, comparação por conteúdo, fixture independente do checkout
+# ===========================================================================
+def _rezip(data: bytes, transform=None, order=None, extra=None, drop=None, level=None) -> bytes:
+    """Reempacota um XLSX em memória com a variação pedida (nada é gravado em disco)."""
+    zin = zipfile.ZipFile(io.BytesIO(data))
+    infos = zin.infolist()
+    if order:
+        infos = order(infos)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w') as z:
+        for info in infos:
+            if drop and info.filename == drop:
+                continue
+            payload = zin.read(info.filename)
+            if transform:
+                payload = transform(info.filename, payload)
+            kw = {'compress_type': info.compress_type}
+            if level is not None:
+                kw['compresslevel'] = level
+            z.writestr(info, payload, **kw)
+        if extra:
+            z.writestr(extra, b'<extra/>')
+    return out.getvalue()
+
+
+class ContratoXlsx(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = A._read(os.path.join(PRE.template(), 'docs', 'base_espacial', 'ExpoGo_Grafo.xlsx'))
+        cls.sheet = A._sheet_paths(zipfile.ZipFile(io.BytesIO(cls.data)))['NOS']
+
+    def test_A_mesmo_conteudo_com_compressao_diferente_passa(self):
+        for level in (1, 9):
+            other = _rezip(self.data, level=level)
+            self.assertNotEqual(hashlib.sha256(other).hexdigest(), hashlib.sha256(self.data).hexdigest())
+            self.assertEqual(xlsx_differences(self.data, other), [], level)
+
+    def test_B_xml_interno_alterado_falha(self):
+        other = _rezip(self.data, transform=lambda n, b: b.replace(b'930', b'931', 1) if n == self.sheet else b)
+        self.assertEqual(xlsx_differences(self.data, other), ['conteúdo descompactado difere: %s' % self.sheet]
+                         + ['metadado %s difere em %s' % (m, self.sheet) for m in ('CRC',)])
+
+    def test_C_entrada_extra_falha(self):
+        diffs = xlsx_differences(self.data, _rezip(self.data, extra='xl/extra.xml'))
+        self.assertTrue(any(d.startswith('membro extra') for d in diffs), diffs)
+
+    def test_D_entrada_ausente_falha(self):
+        diffs = xlsx_differences(self.data, _rezip(self.data, drop='docProps/app.xml'))
+        self.assertTrue(any(d.startswith('membro ausente') for d in diffs), diffs)
+
+    def test_E_ordem_diferente_falha(self):
+        diffs = xlsx_differences(self.data, _rezip(self.data, order=lambda i: list(reversed(i))))
+        self.assertEqual(diffs, ['ordem das entradas difere'])
+
+    def test_metadado_relevante_alterado_falha(self):
+        def older(infos):
+            for i in infos:
+                if i.filename == self.sheet:
+                    i.date_time = (2000, 1, 1, 0, 0, 0)
+            return infos
+        diffs = xlsx_differences(self.data, _rezip(self.data, order=older))
+        self.assertEqual(diffs, ['metadado date_time difere em %s' % self.sheet])
+
+
+class ComparacaoPorConteudo(unittest.TestCase):
+    def test_raizes_diferentes_com_mesmo_conteudo_sao_iguais(self):
+        a, b = make_copy(), make_copy()
+        try:
+            self.assertNotEqual(a, b)
+            pa, pb = A.Paths(a), A.Paths(b)
+            # o assert antigo (chaves absolutas) veria diferença onde não há
+            self.assertNotEqual({p: sha(p) for p in pa.official()}, {p: sha(p) for p in pb.official()})
+            self.assertEqual(content_hashes(pa), content_hashes(pb))
+        finally:
+            shutil.rmtree(a, ignore_errors=True)
+            shutil.rmtree(b, ignore_errors=True)
+
+    def test_conteudo_diferente_e_detectado_pelo_arquivo(self):
+        a, b = make_copy(), make_copy()
+        try:
+            write(A.Paths(b).arestas, A._read(A.Paths(b).arestas) + b'x')
+            ca, cb = content_hashes(A.Paths(a)), content_hashes(A.Paths(b))
+            self.assertEqual({k for k in ca if ca[k] != cb[k]}, {'arestas.csv'})
+        finally:
+            shutil.rmtree(a, ignore_errors=True)
+            shutil.rmtree(b, ignore_errors=True)
+
+
+class FixtureIndependenteDoCheckout(unittest.TestCase):
+    def test_autocrlf_externo_true_false_input(self):
+        for value in ('true', 'false', 'input'):
+            with self.subTest(core_autocrlf=value):
+                env = dict(os.environ, GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='core.autocrlf',
+                           GIT_CONFIG_VALUE_0=value)
+                seen = subprocess.run(['git', 'config', 'core.autocrlf'], capture_output=True, text=True,
+                                      env=env).stdout.strip()
+                self.assertEqual(seen, value)                     # o ambiente simulado vale
+                root = tempfile.mkdtemp(prefix='expogo_pre_l0_cfg_')
+                try:
+                    shutil.rmtree(root)
+                    os.makedirs(root)
+                    PRE.materialize(root, env=env)                # verify() interno: hashes PRE-L0
+                    self.assertEqual(content_hashes(A.Paths(root)),
+                                     {os.path.basename(k): v for k, v in PRE.PRE_L0_SHA256.items()})
+                finally:
+                    shutil.rmtree(root, ignore_errors=True)
+
+    def test_commit_indisponivel_falha_fechado(self):
+        root = tempfile.mkdtemp(prefix='expogo_pre_l0_missing_')
+        try:
+            with mock.patch.object(PRE, 'PRE_L0_COMMIT', 'f' * 40):
+                with self.assertRaisesRegex(AssertionError, 'indisponível'):
+                    PRE.materialize(root)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
 
 
 if __name__ == '__main__':

@@ -192,19 +192,25 @@ void main() {
 
       // 1021 até a Etapa B; E0703/E0704 (ZEIN) e E1845/E1846 (INTERPONTE)
       // eram 169,5 e viraram 1 ao levar os pontos para o cruzamento.
-      expect(comDecimal, 1017, reason: 'de 2127 arestas');
+      // 1017 até o L0 da Etapa C; E1078/E1079 (SHOW HOUSE, PA0394) eram
+      // 133,5 e viraram 107 no trecho confirmado. Valor da base oficial
+      // pós-L0: muda a cada lote M2 aplicado.
+      expect(comDecimal, 1015, reason: 'de 2127 arestas');
     });
 
     test(
       'pesos decimais reais chegam ao domínio sem truncamento nem '
       'arredondamento (CSV → DTO → SQLite → domínio)',
       () async {
-        // Valores conferidos diretamente no CSV.
+        // Valores conferidos diretamente no CSV. Arestas escolhidas FORA da
+        // campanha M2 (nenhum lote L0-L3, nenhum retido, nem GS/T reais):
+        // ACESSO de pontos coerentes com confiança alta, que as migrações não
+        // tocam — AD VELAS (PA0005) e ARTE SANTA (PA0015).
         const esperado = <String, double>{
-          'E0294': 26.2,
-          'E0295': 78.8,
-          'E0299': 159.8,
+          'E0302': 66.8,
           'E0303': 22.2,
+          'E0322': 92.2,
+          'E0323': 30.8,
         };
 
         for (final entry in esperado.entries) {

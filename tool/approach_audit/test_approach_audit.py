@@ -6,6 +6,11 @@ Executar a partir da raiz do projeto:
 
 Os testes rodam sobre a base REAL (CSVs e XLSX do projeto), em memória.
 Nenhum teste escreve em arquivo do projeto.
+
+A base oficial muda a cada lote M2 aplicado. Os testes da REGRA M2 (gabaritos,
+candidatos) usam a fixture PRE-L0 (pre_l0_fixture.py, materializada do commit
+auditado); os testes do ESTADO OFICIAL derivam o esperado da transição
+PRE-L0 -> base atual, sem fixar um lote específico.
 """
 import copy
 import hashlib
@@ -18,6 +23,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import audit  # noqa: E402
+import pre_l0_fixture as PRE  # noqa: E402
 import rule  # noqa: E402
 import sources  # noqa: E402
 
@@ -99,9 +105,16 @@ class AuditTest(unittest.TestCase):
         cls.src = sources.load()
         cls.human = audit.load_human()
         cls.rows = {r['pa']: r for r in audit.run(cls.src, cls.human)}
+        # Estado PRE-L0 (fixture) para os testes da regra M2.
+        cls.pre_root = PRE.make_copy()
+        cls.pre_src = sources.load(os.path.join(cls.pre_root, 'assets', 'base_espacial'),
+                                   os.path.join(cls.pre_root, 'docs', 'base_espacial'))
+        cls.pre_rows = {r['pa']: r for r in audit.run(cls.pre_src, cls.human)}
 
     @classmethod
     def tearDownClass(cls):
+        import shutil
+        shutil.rmtree(cls.pre_root, ignore_errors=True)
         # H) nenhuma execução alterou a base oficial.
         for p, h in cls.hashes.items():
             assert sha256(p) == h, 'arquivo oficial alterado: %s' % p
@@ -122,8 +135,9 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(len(self.rows), 885)
 
     def test_totais_por_classe(self):
+        # Totais do estado PRE-L0 (fixture auditada): exatos.
         from collections import Counter
-        c = Counter(r['classificacao'] for r in self.rows.values())
+        c = Counter(r['classificacao'] for r in self.pre_rows.values())
         self.assertEqual(c['M2_ALTA_CONFIANCA'], 244)
         self.assertEqual(c['M2_VALIDAR'], 10)
         self.assertEqual(c['AMBIGUO'], 7)
@@ -137,10 +151,35 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(c['CONFLITO_VALIDACAO_HUMANA'], 0)
         self.assertEqual(c['COERENTE'], 570)
 
+    def test_totais_da_base_oficial_derivados_da_transicao_m2(self):
+        # Base oficial = PRE-L0 + lotes M2 aplicados. Todo M2 do PRE-L0 continua M2
+        # idêntico ou virou COERENTE no próprio trecho proposto; nada mais muda.
+        from collections import Counter
+        movidos = 0
+        for pid, pre in self.pre_rows.items():
+            cur = self.rows[pid]
+            if pre['classificacao'] == 'M2_ALTA_CONFIANCA' and cur['classificacao'] == 'COERENTE':
+                movidos += 1
+                with self.subTest(pid=pid):
+                    self.assertEqual(cur['trecho_atual'], pre['trecho_proposto'])
+                    self.assertEqual(cur['trecho_proposto'], pre['trecho_proposto'])
+            else:
+                with self.subTest(pid=pid):
+                    self.assertEqual(cur['classificacao'], pre['classificacao'])
+                    self.assertEqual(cur['trecho_atual'], pre['trecho_atual'])
+        c = Counter(r['classificacao'] for r in self.rows.values())
+        c_pre = Counter(r['classificacao'] for r in self.pre_rows.values())
+        self.assertEqual(c['M2_ALTA_CONFIANCA'], c_pre['M2_ALTA_CONFIANCA'] - movidos)
+        self.assertEqual(c['COERENTE'], c_pre['COERENTE'] + movidos)
+        self.assertEqual({k: v for k, v in c.items() if k not in ('M2_ALTA_CONFIANCA', 'COERENTE')},
+                         {k: v for k, v in c_pre.items() if k not in ('M2_ALTA_CONFIANCA', 'COERENTE')})
+        self.assertGreaterEqual(movidos, len(M2_GABARITO))        # o L0 (canário) já foi aplicado
+
     # ------------------------------------------------------------ A) gabaritos M2
     def test_gabaritos_m2(self):
+        # A regra sobre o estado PRE-L0 (fixture): os 11 casos humanos são M2 no trecho antigo.
         for pid, (via, atual, correto) in M2_GABARITO.items():
-            r = self.rows[pid]
+            r = self.pre_rows[pid]
             with self.subTest(pid=pid):
                 self.assertEqual(r['via'], via)
                 self.assertEqual(r['trecho_atual'], ' -> '.join(atual))
@@ -148,6 +187,17 @@ class AuditTest(unittest.TestCase):
                 self.assertEqual(r['classificacao'], 'M2_ALTA_CONFIANCA')
                 self.assertEqual(r['acao'], audit.ACTION_MOVE_SEGMENT)
                 self.assertEqual(r['lado_quarteirao'], r['lado_irmaos'])
+
+    def test_gabaritos_m2_na_base_oficial(self):
+        # Base oficial (L0 aplicado): os 11 casos humanos estão no trecho confirmado.
+        for pid, (via, atual, correto) in M2_GABARITO.items():
+            r = self.rows[pid]
+            with self.subTest(pid=pid):
+                self.assertEqual(r['via'], via)
+                self.assertEqual(r['trecho_atual'], ' -> '.join(correto))
+                self.assertEqual(r['trecho_proposto'], ' -> '.join(correto))
+                self.assertEqual(r['classificacao'], 'COERENTE')
+                self.assertEqual(r['acao'], audit.ACTION_NONE)
 
     # ------------------------------------------------------------ B) gabaritos M1
     def test_gabaritos_m1_aplicados(self):
@@ -375,12 +425,13 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(d.proposed_segment, ())
 
     # ------------------------------------------------------------ continuidade CORREDOR
-    def _without_corridor(self, a, b, via):
+    def _without_corridor(self, a, b, via, base=None):
         """Cópia em memória sem a aresta CORREDOR a–b da via (nada é gravado)."""
-        src = copy.copy(self.src)
-        src.edges = [e for e in self.src.edges
+        base = base if base is not None else self.src
+        src = copy.copy(base)
+        src.edges = [e for e in base.edges
                      if not (e['tipo'] == 'CORREDOR' and e['via'] == via and {e['origem'], e['destino']} == {a, b})]
-        self.assertEqual(len(src.edges), len(self.src.edges) - 1, 'corredor %s–%s não encontrado' % (a, b))
+        self.assertEqual(len(src.edges), len(base.edges) - 1, 'corredor %s–%s não encontrado' % (a, b))
         src.adjacency, src.crossing_of = {}, {}
         src.__post_init__()
         return src
@@ -405,14 +456,15 @@ class AuditTest(unittest.TestCase):
         r = audit.audit_point(src, 'P|PA0005', self.human)
         self.assertNotEqual(r['classificacao'], 'COERENTE')
         self.assertEqual(r['acao'], audit.ACTION_REVIEW)
-        # candidato M2 sem corredor no trecho proposto não pode virar movimento
-        src = self._without_corridor('X|Rua 11|Avenida P', 'X|Rua 11|Avenida Q', 'Rua 11')
+        # candidato M2 (estado PRE-L0) sem corredor no trecho proposto não pode virar movimento
+        src = self._without_corridor('X|Rua 11|Avenida P', 'X|Rua 11|Avenida Q', 'Rua 11', base=self.pre_src)
         r = audit.audit_point(src, 'P|PA0001', self.human)
         self.assertNotEqual(r['acao'], audit.ACTION_MOVE_SEGMENT)
         self.assertEqual(r['acao'], audit.ACTION_REVIEW)
 
     def test_trecho_com_corredor_preservado_continua_normal(self):
-        src = self._without_corridor('X|Rua 8|Avenida G', 'X|Rua 7|Avenida G', 'Avenida G')
+        # PA0001 é M2 no estado PRE-L0 (fixture); PA0005/PA0014 são coerentes nos dois estados.
+        src = self._without_corridor('X|Rua 8|Avenida G', 'X|Rua 7|Avenida G', 'Avenida G', base=self.pre_src)
         for pid, expected in (('P|PA0005', 'COERENTE'), ('P|PA0014', 'COERENTE'), ('P|PA0001', 'M2_ALTA_CONFIANCA')):
             with self.subTest(pid=pid):
                 self.assertEqual(audit.audit_point(src, pid, self.human)['classificacao'], expected)
