@@ -5375,3 +5375,58 @@ Ressalva do Codex resolvida.
 - M1 com corredor curto, indeterminados, M2 a validar, ambíguos e barreiras
   seguem para decisão humana.
 - `pos_fileira` / posição dentro do trecho: fora do escopo até a fase do mapa.
+
+## [Base espacial — Etapa C] Lotes padrão M2 encerrados (L0 a L3) — 2026-09-30
+
+### O que foi implementado
+- `tool/approach_audit/apply_m2.py` e `lotes_m2.json`: aplicador auditado dos
+  M2 de alta confiança, com manifesto por lote, dry-run por padrão, conferência
+  de antes/depois de cada ponto e escrita transacional com recuperação.
+- Quatro lotes aplicados em `nos.csv`, `arestas.csv` e `ExpoGo_Grafo.xlsx`, um
+  commit por lote: L0_CANARIO (11 pontos com gabarito humano), L1_RUAS (98),
+  L2_AVENIDAS_C_M (85) e L3_AVENIDAS_N_R (46). **Total: 240 casos padrão
+  tratados.**
+- Em cada ponto muda só a coordenada do eixo da via (x em Rua, y em Avenida) e
+  as duas arestas ACESSO (peso e, em uma delas, o cruzamento de destino).
+  Nenhum nó ou aresta criado ou removido.
+- Testes: fixture PRE-L0 (`pre_l0_fixture.py`) para os testes da ferramenta e
+  a classe `EstadoOficialVigente`, único ponto que muda a cada lote.
+
+### Decisões técnicas e por quê
+Aplicação em lotes pequenos, cada um validado e revisado antes do seguinte. O
+L2 só foi aplicado depois da confirmação humana de PA0208 (5L TREVISAN, Avenida
+L entre Rua 7 e Rua 5) e PA0006 (AD VELAS, Avenida I entre Rua 9 e Rua 8). Os
+quatro retidos — **PA0029, PA0309, PA0391 e PA0790** — ficaram fora de todos os
+lotes e **não foram corrigidos automaticamente**. `pos_fileira` não foi
+alterado.
+
+### Como testar
+`python -B -m unittest discover -s tool/approach_audit -p "test_*.py" -v`,
+`flutter test` e `flutter analyze`. Estado dos lotes:
+`python -B tool/approach_audit/apply_m2.py --estado`.
+
+### Resultados dos testes
+Python 219/219 (0 falhas, 0 erros, 0 pulados); `flutter test` 572/572;
+`flutter analyze` sem issues. Auditoria final: COERENTE 810,
+M2_ALTA_CONFIANCA 4, COERENTE_CRUZAMENTO 8, MOVE_SEGMENT_CANDIDATE 4; os quatro
+restantes são exatamente os retidos. Invariantes mantidas: 1.099 nós, 2.127
+arestas, 885 aproximações, 165 cruzamentos. As 2.017 divergências históricas
+CSV × XLSX continuam idênticas. Reaplicar um lote já aplicado é recusado sem
+escrita. Hashes pós-L3:
+- `nos.csv` 8fe5da2284fde3ee09eeeae68f5de6e5252e22fd7f3579b98079f613c7951135
+- `arestas.csv` 10096e7c746a22fd983cd82d7675641a585795c1e65798fd8a27ef6588f22739
+- `ExpoGo_Grafo.xlsx` ccf696fdd4f7ffb41db051d179ab736325000fd9dbed56be431105894d36e3f2
+
+### Problemas encontrados e como foram resolvidos
+- A fixture PRE-L0 dava hash diferente conforme o fim de linha do checkout;
+  resolvido materializando com `core.autocrlf=true`.
+- O XLSX recompactado varia com o zlib; a comparação passou a ser estrutural
+  (conteúdo descompactado), não byte a byte.
+- Expectativas que dependiam da geometria antiga foram atualizadas uma a uma,
+  com o motivo registrado (rota 5L TREVISAN → AD VELAS no L2; contagem de pesos
+  decimais 1015 → 991 → 995 no L2 e no L3).
+
+### Pendências / próximos passos
+- **Lotes padrão M2 encerrados.** Os quatro retidos (PA0029, PA0309, PA0391,
+  PA0790) seguem para análise excepcional separada.
+- Dívida técnica registrada, não bloqueante: achado LOW sobre `GIT_CONFIG_COUNT`.
