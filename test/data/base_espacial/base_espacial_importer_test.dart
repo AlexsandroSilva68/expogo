@@ -195,9 +195,10 @@ void main() {
       // 1017 até o L0 da Etapa C; E1078/E1079 (SHOW HOUSE, PA0394) eram
       // 133,5 e viraram 107 no trecho confirmado. O L1 manteve 1015 (as
       // perdas e ganhos de decimal se compensaram); o L2 levou a 991 (nas
-      // 170 ACESSO do lote, 48 perderam e 24 ganharam parte decimal).
-      // Valor da base oficial pós-L2: muda a cada lote M2 aplicado.
-      expect(comDecimal, 991, reason: 'de 2127 arestas');
+      // 170 ACESSO do lote, 48 perderam e 24 ganharam parte decimal); o L3
+      // levou a 995 (nas 92 ACESSO do lote, 12 perderam e 16 ganharam).
+      // Valor da base oficial pós-L3: muda a cada lote M2 aplicado.
+      expect(comDecimal, 995, reason: 'de 2127 arestas');
     });
 
     test(
