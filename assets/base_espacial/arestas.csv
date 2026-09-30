@@ -292,12 +292,12 @@ E0290,X|Rua 4|Avenida E,X|Rua 5|Avenida E,220,CORREDOR,Avenida E,bidirecional
 E0291,X|Rua 5|Avenida E,X|Rua 6|Avenida E,119,CORREDOR,Avenida E,bidirecional
 E0292,X|Rua 6|Avenida E,X|Rua 7|Avenida E,215,CORREDOR,Avenida E,bidirecional
 E0293,X|Rua 6|Avenida B,X|Rua 7|Avenida B,215,CORREDOR,Avenida B,bidirecional
-E0294,P|PA0001,X|Rua 11|Avenida O,26.2,ACESSO,Rua 11,bidirecional
-E0295,P|PA0001,X|Rua 11|Avenida P,78.8,ACESSO,Rua 11,bidirecional
+E0294,P|PA0001,X|Rua 11|Avenida Q,159.8,ACESSO,Rua 11,bidirecional
+E0295,P|PA0001,X|Rua 11|Avenida P,53.2,ACESSO,Rua 11,bidirecional
 E0296,P|PA0002,X|Rua 12|Avenida P,66.5,ACESSO,Avenida P,bidirecional
 E0297,P|PA0002,X|Rua 11|Avenida P,66.5,ACESSO,Avenida P,bidirecional
-E0298,P|PA0003,X|Rua 6|Avenida P,53.2,ACESSO,Rua 6,bidirecional
-E0299,P|PA0003,X|Rua 6|Avenida Q,159.8,ACESSO,Rua 6,bidirecional
+E0298,P|PA0003,X|Rua 6|Avenida R,100.5,ACESSO,Rua 6,bidirecional
+E0299,P|PA0003,X|Rua 6|Avenida Q,33.5,ACESSO,Rua 6,bidirecional
 E0300,P|PA0004,X|Rua 7|Avenida Q,107.5,ACESSO,Avenida Q,bidirecional
 E0301,P|PA0004,X|Rua 6|Avenida Q,107.5,ACESSO,Avenida Q,bidirecional
 E0302,P|PA0005,X|Rua 9|Avenida H,66.8,ACESSO,Rua 9,bidirecional
@@ -849,8 +849,8 @@ E0847,P|PA0278,X|Rua 16|Avenida K,61.0,ACESSO,Avenida K,bidirecional
 E0848,P|PA0278,X|Rua 15|Avenida K,61.0,ACESSO,Avenida K,bidirecional
 E0849,P|PA0279,X|Rua 16|Avenida L,61.0,ACESSO,Avenida L,bidirecional
 E0850,P|PA0279,X|Rua 15|Avenida L,61.0,ACESSO,Avenida L,bidirecional
-E0851,P|PA0280,X|Rua 12|Avenida G,43.5,ACESSO,Rua 12,bidirecional
-E0852,P|PA0280,X|Rua 12|Avenida H,130.5,ACESSO,Rua 12,bidirecional
+E0851,P|PA0280,X|Rua 12|Avenida I,66.8,ACESSO,Rua 12,bidirecional
+E0852,P|PA0280,X|Rua 12|Avenida H,22.2,ACESSO,Rua 12,bidirecional
 E0853,P|PA0281,X|Rua 13|Avenida H,58.0,ACESSO,Avenida H,bidirecional
 E0854,P|PA0281,X|Rua 12|Avenida H,58.0,ACESSO,Avenida H,bidirecional
 E0855,P|PA0282,X|Rua 10|Avenida G,130.5,ACESSO,Rua 10,bidirecional
@@ -1076,8 +1076,8 @@ E1074,P|PA0392,X|Rua 7|Avenida P,107.5,ACESSO,Avenida P,bidirecional
 E1075,P|PA0392,X|Rua 6|Avenida P,107.5,ACESSO,Avenida P,bidirecional
 E1076,P|PA0393,X|Rua 10|Avenida P,159.8,ACESSO,Rua 10,bidirecional
 E1077,P|PA0393,X|Rua 10|Avenida Q,53.2,ACESSO,Rua 10,bidirecional
-E1078,P|PA0394,X|Rua 11|Avenida Q,133.5,ACESSO,Avenida Q,bidirecional
-E1079,P|PA0394,X|Rua 10|Avenida Q,133.5,ACESSO,Avenida Q,bidirecional
+E1078,P|PA0394,X|Rua 9|Avenida Q,107.0,ACESSO,Avenida Q,bidirecional
+E1079,P|PA0394,X|Rua 10|Avenida Q,107.0,ACESSO,Avenida Q,bidirecional
 E1080,P|PA0395,X|Rua 7|Avenida A,73.0,ACESSO,Rua 7,bidirecional
 E1081,P|PA0395,X|Rua 7|Avenida B,73.0,ACESSO,Rua 7,bidirecional
 E1082,P|PA0396,X|Rua 7|Avenida A,107.5,ACESSO,Avenida A,bidirecional
@@ -1178,8 +1178,8 @@ E1176,P|PA0443,X|Rua 15|Avenida L,37.8,ACESSO,Rua 15,bidirecional
 E1177,P|PA0443,X|Rua 15|Avenida M,113.2,ACESSO,Rua 15,bidirecional
 E1178,P|PA0444,X|Rua 16|Avenida M,61.0,ACESSO,Avenida M,bidirecional
 E1179,P|PA0444,X|Rua 15|Avenida M,61.0,ACESSO,Avenida M,bidirecional
-E1180,P|PA0445,X|Rua 2|Avenida D,34.8,ACESSO,Rua 2,bidirecional
-E1181,P|PA0445,X|Rua 2|Avenida E,104.2,ACESSO,Rua 2,bidirecional
+E1180,P|PA0445,X|Rua 2|Avenida F,113.2,ACESSO,Rua 2,bidirecional
+E1181,P|PA0445,X|Rua 2|Avenida E,37.8,ACESSO,Rua 2,bidirecional
 E1182,P|PA0446,X|Rua 3|Avenida E,89.0,ACESSO,Avenida E,bidirecional
 E1183,P|PA0446,X|Rua 2|Avenida E,89.0,ACESSO,Avenida E,bidirecional
 E1184,P|PA0447,X|Rua 15|Avenida M,124.5,ACESSO,Rua 15,bidirecional
@@ -1224,8 +1224,8 @@ E1222,P|PA0466,X|Rua 13|Avenida Q,58.0,ACESSO,Avenida Q,bidirecional
 E1223,P|PA0466,X|Rua 12|Avenida Q,58.0,ACESSO,Avenida Q,bidirecional
 E1224,P|PA0467,X|Rua 13|Avenida R,58.0,ACESSO,Avenida R,bidirecional
 E1225,P|PA0467,X|Rua 12|Avenida R,58.0,ACESSO,Avenida R,bidirecional
-E1226,P|PA0468,X|Rua 5|Avenida D,34.8,ACESSO,Rua 5,bidirecional
-E1227,P|PA0468,X|Rua 5|Avenida E,104.2,ACESSO,Rua 5,bidirecional
+E1226,P|PA0468,X|Rua 5|Avenida F,113.2,ACESSO,Rua 5,bidirecional
+E1227,P|PA0468,X|Rua 5|Avenida E,37.8,ACESSO,Rua 5,bidirecional
 E1228,P|PA0469,X|Rua 6|Avenida E,59.5,ACESSO,Avenida E,bidirecional
 E1229,P|PA0469,X|Rua 5|Avenida E,59.5,ACESSO,Avenida E,bidirecional
 E1230,P|PA0470,X|Rua 14|Avenida I,55.2,ACESSO,Rua 14,bidirecional
@@ -1289,8 +1289,8 @@ E1287,P|PA0499,X|Rua 7|Avenida H,167.0,ACESSO,Avenida H,bidirecional
 E1288,P|PA0499,X|Rua 5|Avenida H,167.0,ACESSO,Avenida H,bidirecional
 E1289,P|PA0500,X|Rua 11|Avenida I,165.8,ACESSO,Rua 11,bidirecional
 E1290,P|PA0500,X|Rua 11|Avenida J,55.2,ACESSO,Rua 11,bidirecional
-E1291,P|PA0501,X|Rua 12|Avenida J,66.5,ACESSO,Avenida J,bidirecional
-E1292,P|PA0501,X|Rua 11|Avenida J,66.5,ACESSO,Avenida J,bidirecional
+E1291,P|PA0501,X|Rua 10|Avenida J,133.5,ACESSO,Avenida J,bidirecional
+E1292,P|PA0501,X|Rua 11|Avenida J,133.5,ACESSO,Avenida J,bidirecional
 E1293,P|PA0502,X|Rua 10|Avenida K,45.5,ACESSO,Rua 10,bidirecional
 E1294,P|PA0502,X|Rua 10|Avenida L,136.5,ACESSO,Rua 10,bidirecional
 E1295,P|PA0503,X|Rua 11|Avenida L,133.5,ACESSO,Avenida L,bidirecional
@@ -1321,8 +1321,8 @@ E1319,P|PA0515,X|Rua 14|Avenida H,65.0,ACESSO,Avenida H,bidirecional
 E1320,P|PA0515,X|Rua 13|Avenida H,65.0,ACESSO,Avenida H,bidirecional
 E1321,P|PA0516,X|Rua 10|Avenida H,107.0,ACESSO,Avenida H,bidirecional
 E1322,P|PA0516,X|Rua 9|Avenida H,107.0,ACESSO,Avenida H,bidirecional
-E1323,P|PA0517,X|Rua 15|Avenida O,52.5,ACESSO,Rua 15,bidirecional
-E1324,P|PA0517,X|Rua 15|Avenida P,52.5,ACESSO,Rua 15,bidirecional
+E1323,P|PA0517,X|Rua 15|Avenida Q,106.5,ACESSO,Rua 15,bidirecional
+E1324,P|PA0517,X|Rua 15|Avenida P,106.5,ACESSO,Rua 15,bidirecional
 E1325,P|PA0518,X|Rua 14|Avenida O,52.5,ACESSO,Rua 14,bidirecional
 E1326,P|PA0518,X|Rua 14|Avenida P,52.5,ACESSO,Rua 14,bidirecional
 E1327,P|PA0519,X|Rua 15|Avenida P,69.0,ACESSO,Avenida P,bidirecional
@@ -1469,8 +1469,8 @@ E1467,P|PA0589,X|Rua 6|Avenida F,59.5,ACESSO,Avenida F,bidirecional
 E1468,P|PA0589,X|Rua 5|Avenida F,59.5,ACESSO,Avenida F,bidirecional
 E1469,P|PA0590,X|Rua 9|Avenida L,75.5,ACESSO,Rua 9,bidirecional
 E1470,P|PA0590,X|Rua 9|Avenida M,75.5,ACESSO,Rua 9,bidirecional
-E1471,P|PA0591,X|Rua 10|Avenida L,107.0,ACESSO,Avenida L,bidirecional
-E1472,P|PA0591,X|Rua 9|Avenida L,107.0,ACESSO,Avenida L,bidirecional
+E1471,P|PA0591,X|Rua 8|Avenida L,127.0,ACESSO,Avenida L,bidirecional
+E1472,P|PA0591,X|Rua 9|Avenida L,127.0,ACESSO,Avenida L,bidirecional
 E1473,P|PA0592,X|Rua 10|Avenida M,107.0,ACESSO,Avenida M,bidirecional
 E1474,P|PA0592,X|Rua 9|Avenida M,107.0,ACESSO,Avenida M,bidirecional
 E1475,P|PA0593,X|Rua 7|Avenida J,30.5,ACESSO,Rua 7,bidirecional
@@ -1529,8 +1529,8 @@ E1527,P|PA0619,X|Rua 12|Avenida N,66.5,ACESSO,Avenida N,bidirecional
 E1528,P|PA0619,X|Rua 11|Avenida N,66.5,ACESSO,Avenida N,bidirecional
 E1529,P|PA0620,X|Rua 12|Avenida O,66.5,ACESSO,Avenida O,bidirecional
 E1530,P|PA0620,X|Rua 11|Avenida O,66.5,ACESSO,Avenida O,bidirecional
-E1531,P|PA0621,X|Rua 4|Avenida O,26.2,ACESSO,Rua 4,bidirecional
-E1532,P|PA0621,X|Rua 4|Avenida P,78.8,ACESSO,Rua 4,bidirecional
+E1531,P|PA0621,X|Rua 4|Avenida Q,159.8,ACESSO,Rua 4,bidirecional
+E1532,P|PA0621,X|Rua 4|Avenida P,53.2,ACESSO,Rua 4,bidirecional
 E1533,P|PA0622,X|Rua 6|Avenida P,169.5,ACESSO,Avenida P,bidirecional
 E1534,P|PA0622,X|Rua 4|Avenida P,169.5,ACESSO,Avenida P,bidirecional
 E1535,P|PA0623,X|Rua 14|Avenida M,124.5,ACESSO,Rua 14,bidirecional
@@ -1991,8 +1991,8 @@ E1989,P|PA0852,X|Rua 16|Avenida N,61.0,ACESSO,Avenida N,bidirecional
 E1990,P|PA0852,X|Rua 15|Avenida N,61.0,ACESSO,Avenida N,bidirecional
 E1991,P|PA0853,X|Rua 11|Avenida L,37.8,ACESSO,Rua 11,bidirecional
 E1992,P|PA0853,X|Rua 11|Avenida M,113.2,ACESSO,Rua 11,bidirecional
-E1993,P|PA0854,X|Rua 12|Avenida M,66.5,ACESSO,Avenida M,bidirecional
-E1994,P|PA0854,X|Rua 11|Avenida M,66.5,ACESSO,Avenida M,bidirecional
+E1993,P|PA0854,X|Rua 10|Avenida M,133.5,ACESSO,Avenida M,bidirecional
+E1994,P|PA0854,X|Rua 11|Avenida M,133.5,ACESSO,Avenida M,bidirecional
 E1995,P|PA0855,X|Rua 10|Avenida M,107.0,ACESSO,Avenida M,bidirecional
 E1996,P|PA0855,X|Rua 9|Avenida M,107.0,ACESSO,Avenida M,bidirecional
 E1997,P|PA0856,X|Rua 8|Avenida J,91.5,ACESSO,Rua 8,bidirecional
