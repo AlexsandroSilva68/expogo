@@ -23,6 +23,13 @@ Seis decisões fechadas em `docs/ExpoGo_Decisoes_A_B_C.md` e já incorporadas
 6. O Módulo 5 atual é **experimental**, da estratégia anterior, e não se
    integra ao novo roteamento até ser redesenhado (§23.1).
 
+## 0.2 Decisão posterior: dois modos de acompanhamento (M3.0)
+
+O ExpoGo tem **dois modos visuais de acompanhamento da mesma navegação —
+Mapa e Câmera/HUD —, ambos no MVP**. Não são dois mecanismos de navegação:
+os dois leem a mesma rota e a mesma sessão de checkpoints (§11.1). O mapa
+deixou de ser "complementar pós-MVP".
+
 ## 0. Nome do projeto
 
 **ExpoGo** — nome comercial do app. Nome técnico do pacote Flutter:
@@ -47,12 +54,14 @@ próprio visitante interprete posição e trace o caminho).
 
 Orientar o visitante, em tempo real, do ponto onde está até um destino
 escolhido, usando um grafo do ambiente + roteamento local + orientação visual
-via câmera — sem depender de GPS, QR Codes ou beacons instalados no evento.
+pelo mapa da feira e pela câmera — sem depender de GPS, QR Codes ou beacons
+instalados no evento.
 
 ## 3. Escopo do MVP
 
-Grafo + roteamento local, seleção de origem/destino, calibração inicial
-explícita, câmera + HUD direcional, orientação relativa por sensores,
+Grafo + roteamento local, seleção de origem/destino, **modo Mapa** (planta,
+rota e progresso por checkpoint), calibração inicial explícita, **modo
+Câmera** + HUD direcional, orientação relativa por sensores,
 **checkpoints confirmados pelo usuário** como posição lógica, SQLite local,
 sincronização com backend (FastAPI + PostgreSQL).
 
@@ -61,9 +70,13 @@ sincronização com backend (FastAPI + PostgreSQL).
 - Seta de AR ancorada espacialmente em 3D (ARCore/ARKit) — só entra depois do
   núcleo funcionar, se houver tempo.
 - GPS como mecanismo de localização.
+- Posicionamento contínuo do visitante, e distância ou tempo (ETA)
+  apresentados como se fossem localização real (§11.1).
 - QR Codes ou beacons instalados no evento.
 - Categorias avançadas, favoritos, histórico, avaliação, assistente com IA,
-  navegação por voz, mapa 2D complementar.
+  navegação por voz.
+- Funcionalidades promocionais (orçamento, descontos), lista de visitas e
+  funcionalidades sociais.
 - Filtros probabilísticos (Kalman ou similar) — a decisão de checkpoint é por
   regras/heurística, deliberadamente mais simples.
 - Calibração individual de comprimento de passada por usuário.
@@ -94,7 +107,7 @@ completo e validado, mesmo que pareça simples de adiantar.**
 
 Duas camadas desacopladas:
 
-- **App (offline-first):** grafo, roteamento, SQLite, câmera/HUD e a leitura
+- **App (offline-first):** grafo, roteamento, SQLite, mapa, câmera/HUD e a leitura
   de sensores rodam inteiramente no dispositivo. Após a sincronização
   inicial, a navegação **não depende do backend estar no ar**.
 - **Backend (fonte de dados):** FastAPI + PostgreSQL fornecem e sincronizam
@@ -209,12 +222,68 @@ orientação do grafo.
 
 HUD direcional (seta 2D sobreposta ao vídeo da câmera) é o mecanismo do MVP.
 **Não é** uma seta ancorada em AR 3D (ver seção 4). A câmera serve apenas
-como fundo visual — sem processamento de imagem/visão computacional.
+como fundo visual — sem processamento de imagem/visão computacional. É um
+dos dois modos de acompanhamento da navegação (§11.1).
+
+## 11.1 Dois modos de acompanhamento: Mapa e Câmera/HUD
+
+Mapa e Câmera **não são dois mecanismos de navegação**: são duas formas de
+visualizar e acompanhar a **mesma** rota e a **mesma** sessão.
+
+```
+A* → RoutePlan → CheckpointSession → estado único da navegação
+                                       (NavigationSessionController)
+                                        ├── Modo Mapa
+                                        └── Modo Câmera/HUD
+```
+
+O estado fica centralizado no `NavigationSessionController`. Trocar de modo
+**não** recalcula a rota, não cria outro `RoutePlan` nem outra
+`CheckpointSession`, não reinicia a navegação, não altera origem ou destino
+e não perde checkpoints confirmados. Exemplo: no checkpoint 4 no mapa →
+muda para a câmera, que continua no 4 → confirma o 5 → volta ao mapa, que
+mostra o 5 como último ponto confirmado.
+
+**Modelo de localização.** O ExpoGo **não tem localização contínua
+confiável**. Nenhum dos dois modos simula GPS: não há marcador se deslocando
+sozinho, nem posição contínua do visitante, nem distância restante em
+metros, ETA ou minutos estimados, e a UI nunca afirma conhecer a posição
+física exata. A posição lógica é o **último checkpoint confirmado** (§14), e
+o avanço principal é a confirmação explícita "Cheguei aqui".
+
+**Modo Mapa (M3).** Acompanha a rota sobre a planta da feira: planta,
+origem, destino, rota calculada, checkpoints, último checkpoint confirmado,
+próximo checkpoint, instrução atual e progresso. Desenha o `RoutePlan`
+existente — **nenhum cálculo de rota dentro do mapa** — e converte as
+coordenadas com a `SpatialCoordinateTransform` (§7.4).
+
+**Modo Câmera/HUD (M4).** Câmera, seta 2D, instrução atual, próximo
+checkpoint e "Cheguei aqui", sobre o mesmo `RoutePlan`, a mesma
+`CheckpointSession` e o mesmo `NavigationSessionController` do mapa.
+
+**Fluxo conceitual:** Home → seleção de origem/destino → cálculo da rota →
+`RoutePlan` → início da navegação → Mapa ⇄ Câmera → confirmações "Cheguei
+aqui" → chegada. A ordem de seleção implementada (origem → destino) se
+mantém; inverter para destino → origem é decisão de UX ainda em aberto.
+
+**Interface.** Hierarquia inspirada em apps modernos de navegação, sem
+copiar nenhum: mapa como elemento visual importante, interface limpa,
+cards/bottom sheets, rota destacada, instruções claras e poucos elementos
+simultâneos. A Home prioriza busca, explorar a feira, expositores, POIs
+existentes e categorias suportadas pelos dados — nada fictício só para
+preencher tela. A UI é componentizada e **desacoplada da lógica de
+navegação**: mudar layout não exige mexer em A*, `RoutePlan` ou
+`CheckpointSession`.
 
 ## 12. Sensores e orientação relativa
 
 A orientação captada é sempre relativa à última calibração — nunca ao norte
 geográfico. Não implemente lógica que assuma ou exiba orientação absoluta.
+
+**Orientação do aparelho não é localização do visitante.** Game rotation
+vector e giroscópio podem orientar a seta do HUD, mas nunca são fonte de
+posição: o sistema continua sem saber continuamente onde o visitante está
+(§11.1).
 
 ### 12.1 Premissa de utilização durante a navegação
 
@@ -358,6 +427,28 @@ passos. Com as decisões 1 a 4, essa base deixou de valer.
 O trabalho sobre a base espacial da ABCasa segue as fases do prompt
 `docs/prompts/ExpoGo_Prompt_Fases_ClaudeCode_V3.md` (Fase 0 a 5), que
 substitui a etapa 5 acima no fluxo principal.
+
+### 23.2 Roteiro vigente do MVP (M2–M7)
+
+Numeração própria, **distinta dos "Módulos" da lista acima** (o
+"Módulo 4" de §7.4 e o "Módulo 5" de §23.1 são os da lista original).
+
+- **M2 — Base espacial / grafo:** campanha padrão concluída, 240 casos
+  padrão tratados. Quatro casos excepcionais permanecem **retidos** para
+  análise separada: PA0029, PA0309, PA0391, PA0790.
+- **M3 — Mapa visual interativo / navegação pelo mapa:** planta, zoom/pan,
+  overlays, origem/destino, rota, checkpoints, progresso por confirmação,
+  navegação pelo mapa.
+- **M4 — Câmera / HUD:** câmera, seta 2D, instrução, próximo checkpoint,
+  "Cheguei aqui", integrados à mesma sessão do mapa.
+- **M5 — Orientação / sensores:** calibração, game rotation vector,
+  giroscópio, orientação auxiliar do HUD (§12, §15).
+- **M6 — Pedômetro / confiança:** experimental, evidência auxiliar (§13);
+  nunca substitui a confirmação do usuário.
+- **M7 — Polimento e validação do MVP.**
+
+Backend e sincronização (etapas 6 e 7 acima) seguem descritos em §6 e §19,
+mas não são requisito da demonstração local nem da navegação.
 
 ## 24. Critério de conclusão de cada etapa
 
