@@ -94,20 +94,21 @@ void main() {
       expect(origem.avenida, 'Avenida L');
       expect(destino.rua, 'Rua 9');
 
-      // A origem fica entre a Rua 8 e a Rua 7 na Avenida L: as duas únicas
-      // vizinhas dela por essa via.
+      // A origem fica entre a Rua 7 e a Rua 5 na Avenida L: as duas únicas
+      // vizinhas dela por essa via. Trecho conferido na planta pelo autor
+      // (gate do L2, Etapa C): a base antiga a colocava entre a Rua 8 e a
+      // Rua 7 por causa do desempate do gerador.
       final vizinhasDaOrigem = graph
           .edgesFrom(origem.id)
           .where((e) => e.via == 'Avenida L')
           .map((e) => e.otherNode(origem.id))
           .toSet();
-      expect(vizinhasDaOrigem, {'X|Rua 8|Avenida L', 'X|Rua 7|Avenida L'});
+      expect(vizinhasDaOrigem, {'X|Rua 7|Avenida L', 'X|Rua 5|Avenida L'});
 
-      // Mas o rótulo cadastral diz "entre a Rua 7 e a Rua 5" — contradiz a
-      // estrutura. É por isso que a orientação usa `rua`/`avenida`, e não
-      // `rotulo`/`rotulo_app`. Registrado como questão cadastral, sem
-      // correção especulativa nesta tarefa.
-      expect(origem.name, isNot(contains('Rua 8')));
+      // O rótulo cadastral ("entre a Rua 7 e a Rua 5") agora coincide com a
+      // estrutura, mas continua não sendo a fonte: a orientação usa
+      // `rua`/`avenida`, nunca `rotulo`/`rotulo_app`.
+      expect(origem.name, isNot(contains('Rua 7')));
 
       // O destino fica entre a Avenida I e a Avenida H na Rua 9.
       final vizinhasDoDestino = graph
@@ -125,41 +126,49 @@ void main() {
       final primeira = texts.first;
       // Via de partida.
       expect(primeira, contains('Avenida L'));
-      // Sentido: o primeiro cruzamento atravessado é a Rua 8, e é ele que
-      // resolve o "para que lado eu ando?" que faltava no aparelho.
+      // Sentido: o primeiro cruzamento atravessado é a Rua 7 (a origem fica
+      // entre a Rua 7 e a Rua 5), e é ele que resolve o "para que lado eu
+      // ando?" que faltava no aparelho.
       expect(
         primeira,
-        contains('em direção à Rua 8'),
+        contains('em direção à Rua 7'),
         reason: 'sem isso a frase não diz o sentido',
       );
       // Fim da etapa: o cruzamento onde a rota vira.
-      expect(primeira, contains('cruzamento com a Rua 9'));
-      // Rua 8 e Rua 9 têm papéis diferentes e não podem ser trocadas.
+      expect(primeira, contains('cruzamento com a Rua 8'));
+      // Rua 7 e Rua 8 têm papéis diferentes e não podem ser trocadas.
       expect(
-        primeira.indexOf('Rua 8'),
-        lessThan(primeira.indexOf('Rua 9')),
-        reason: 'a Rua 8 é passagem; a Rua 9 é onde a etapa termina',
+        primeira.indexOf('Rua 7'),
+        lessThan(primeira.indexOf('Rua 8')),
+        reason: 'a Rua 7 é passagem; a Rua 8 é onde a etapa termina',
       );
-      expect(primeira, isNot(contains('cruzamento com a Rua 8')));
+      expect(primeira, isNot(contains('cruzamento com a Rua 7')));
     });
 
-    test('a instrução final localiza o AD VELAS entre a I e a H, sem mandar '
-        'alcançar a H', () {
+    test('a instrução final localiza o AD VELAS antes da Rua 9, sem mandar '
+        'alcançar a Rua 9', () {
       final plan = route(origem5lAvenidaL, {adVelasRua9, adVelasAvenidaI});
       final texts = textsOf(plan, label: 'AD VELAS');
 
-      final ultima = texts.last;
-      expect(ultima, contains('Rua 9'));
-      expect(ultima, contains('AD VELAS'));
-      // Referência anterior ao destino e limite posterior.
-      expect(ultima, contains('depois da Avenida I'));
-      expect(ultima, contains('antes da Avenida H'));
+      // O ponto escolhido é o do lado da Avenida I (PA0006, entre a Rua 9 e
+      // a Rua 8 — trecho conferido na planta no gate do L2): chegando pela
+      // Rua 8, ele é o ponto de aproximação mais barato do AD VELAS.
+      expect(plan.path.last.id, adVelasAvenidaI);
 
-      // O visitante nunca é mandado até a Avenida H — ela está além do
-      // destino. Nenhuma formulação de alvo pode citá-la.
-      expect(ultima, isNot(contains('até a Avenida H')));
-      expect(ultima, isNot(contains('até o cruzamento com a Avenida H')));
-      expect(ultima, isNot(contains('em direção à Avenida H')));
+      final ultima = texts.last;
+      expect(ultima, contains('Avenida I'));
+      expect(ultima, contains('AD VELAS'));
+      // A etapa começa no cruzamento Rua 8 × Avenida I: não há cruzamento
+      // atravessado antes do destino, então não há referência anterior...
+      expect(ultima, isNot(contains('depois da')));
+      // ...mas o limite posterior continua dito.
+      expect(ultima, contains('antes da Rua 9'));
+
+      // O visitante nunca é mandado até a Rua 9 — ela está além do destino.
+      // Nenhuma formulação de alvo pode citá-la.
+      expect(ultima, isNot(contains('até a Rua 9')));
+      expect(ultima, isNot(contains('até o cruzamento com a Rua 9')));
+      expect(ultima, isNot(contains('em direção à Rua 9')));
     });
 
     test('nenhuma instrução da rota promete metros, tempo ou lado do '
@@ -339,10 +348,27 @@ void main() {
         destinationLabel: 'AD VELAS',
       );
 
-      expect(texts.last, contains('depois da Avenida I'));
+      // Com grafo, esta rota termina "...AD VELAS, que fica antes da Rua 9".
+      // Sem grafo, o limite posterior (Rua 9) não pode aparecer.
+      expect(texts.last, contains('AD VELAS'));
       expect(
         texts.last,
-        isNot(contains('Avenida H')),
+        isNot(contains('Rua 9')),
+        reason: 'sem grafo não há como saber o que vem depois do destino',
+      );
+
+      // A referência ANTERIOR vem do próprio caminho e sobrevive sem grafo:
+      // Rua 9 × Avenida G -> AD VELAS (lado Rua 9) atravessa a Avenida H.
+      final oposto = renderer.renderAll(
+        generator
+            .generate(route('X|Rua 9|Avenida G', {adVelasRua9}))
+            .instructions,
+        destinationLabel: 'AD VELAS',
+      );
+      expect(oposto.last, contains('depois da Avenida H'));
+      expect(
+        oposto.last,
+        isNot(contains('Avenida I')),
         reason: 'sem grafo não há como saber o que vem depois do destino',
       );
     });

@@ -193,9 +193,11 @@ void main() {
       // 1021 até a Etapa B; E0703/E0704 (ZEIN) e E1845/E1846 (INTERPONTE)
       // eram 169,5 e viraram 1 ao levar os pontos para o cruzamento.
       // 1017 até o L0 da Etapa C; E1078/E1079 (SHOW HOUSE, PA0394) eram
-      // 133,5 e viraram 107 no trecho confirmado. Valor da base oficial
-      // pós-L0: muda a cada lote M2 aplicado.
-      expect(comDecimal, 1015, reason: 'de 2127 arestas');
+      // 133,5 e viraram 107 no trecho confirmado. O L1 manteve 1015 (as
+      // perdas e ganhos de decimal se compensaram); o L2 levou a 991 (nas
+      // 170 ACESSO do lote, 48 perderam e 24 ganharam parte decimal).
+      // Valor da base oficial pós-L2: muda a cada lote M2 aplicado.
+      expect(comDecimal, 991, reason: 'de 2127 arestas');
     });
 
     test(
