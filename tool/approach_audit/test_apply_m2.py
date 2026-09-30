@@ -2166,14 +2166,14 @@ class FixturePreL0(unittest.TestCase):
 
 class EstadoOficialVigente(unittest.TestCase):
     """CHECKPOINT DA BASE OFICIAL — único lugar que muda a cada lote aplicado.
-    Estado vigente: L0 aplicado; L1, L2 e L3 pendentes (233 M2)."""
+    Estado vigente: L0 e L1 aplicados; L2 e L3 pendentes (135 M2)."""
 
-    APLICADOS = ('L0_CANARIO',)
+    APLICADOS = ('L0_CANARIO', 'L1_RUAS')
     # SHA-256 dos artefatos oficiais neste estado (checkpoint do artefato em disco).
     SHA256_OFICIAL = {
-        'nos.csv': 'c694f803ddc943c547f123ea27bf9db3de3026db0c0ee905b72f748f2ceeed5e',
-        'arestas.csv': 'f314ef6868a33a20bee30ccaaa4b1b83fb8d3a079d17abfd3359f167d8170627',
-        'ExpoGo_Grafo.xlsx': 'f18dc8090c2057da5f8de0fc9742d86a15ff2aab87955a00111b7148fd2663ee',
+        'nos.csv': '63a0893491aa88797e90346de23a105a51b423baf06b2190375f5559595d8c76',
+        'arestas.csv': 'ff6fc53e3e4de18d6135af9d715806c1175f5b5044d69a43f0f75ca89664a0c5',
+        'ExpoGo_Grafo.xlsx': '6f95e2776f98184630750035f9c9bbd65e6dd5d518b01faa4d95690acfd81277',
     }
 
     @classmethod
@@ -2194,7 +2194,7 @@ class EstadoOficialVigente(unittest.TestCase):
         c = Counter(r['classificacao'] for r in self.ld.rows.values())
         a = Counter(r['acao'] for r in self.ld.rows.values())
         self.assertEqual((c['M2_ALTA_CONFIANCA'], a['MOVE_SEGMENT_CANDIDATE'], c['COERENTE'],
-                          c['COERENTE_CRUZAMENTO']), (233, 233, 581, 8))
+                          c['COERENTE_CRUZAMENTO']), (135, 135, 679, 8))
         self.assertEqual(self.ld.paths.residues(), [])
 
     def test_gabaritos_l0_no_trecho_confirmado(self):
