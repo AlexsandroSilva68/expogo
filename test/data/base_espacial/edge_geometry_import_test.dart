@@ -48,32 +48,41 @@ void main() {
   GraphEdge aresta(NavigableGraph g, String id) =>
       g.edges.singleWhere((e) => e.id == id);
 
-  test('A. asset real (gerado pela campanha M3.2.3B): 8 arestas, 9 pontos',
-      () async {
+  test('A. asset real (gerado pelas campanhas M3.2.3B e F5.1A): 14 arestas, '
+      '15 pontos', () async {
     // Até o M3.2.3A o asset era só o cabeçalho. Desde o M3.2.3B ele é
-    // GERADO por tool/geometry_campaign a partir do manifesto do lote.
+    // GERADO por tool/geometry_campaign a partir do manifesto do lote; o
+    // F5.1A herda o traçado da M3.2.3B e acrescenta 6 arestas (degrau pela
+    // Avenida F, x 800).
     final asset = read('arestas_geometria.csv');
     expect(asset.replaceAll('\r\n', '\n'), '$header'
         'E0156,1,1030,1869\n'
         'E0163,1,2135,1880\n'
         'E0163,2,2276,1880\n'
+        'E0267,1,800,2230\n'
+        'E0647,1,800,2230\n'
+        'E0672,1,800,2230\n'
         'E0723,1,2135,1880\n'
         'E0724,1,2276,1880\n'
         'E0811,1,1030,1869\n'
+        'E0921,1,800,2380\n'
+        'E1226,1,800,2230\n'
         'E1281,1,1030,1869\n'
+        'E1466,1,800,2230\n'
         'E1857,1,2135,1880\n'
         'E1858,1,2276,1880\n');
 
     final l = load(asset);
     expect(l.isValid, isTrue, reason: l.report.format());
     expect(l.edgeGeometry.keys, [
-      'E0156', 'E0163', 'E0723', 'E0724', 'E0811', 'E1281', 'E1857', 'E1858',
+      'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0723', 'E0724', 'E0811',
+      'E0921', 'E1226', 'E1281', 'E1466', 'E1857', 'E1858',
     ]);
 
     final (db, g) = await importar(asset);
     expect(Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 9);
-    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(8));
+        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 15);
+    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(14));
     // Ordem canônica origem → destino: E0163 vai de N para O.
     expect(aresta(g, 'E0163').nodeAId, 'X|Rua 7|Avenida N');
     expect(aresta(g, 'E0163').geometry.map((p) => p.x), [2135, 2276]);

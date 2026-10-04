@@ -39,6 +39,46 @@ python tool/geometry_campaign/campaign.py recover                           # tr
 Códigos de saída: 0 ok; 2 argumentos inválidos; 3 recusado (nada escrito por esta
 chamada).
 
+## Campanhas encadeadas
+
+A baseline de uma campanha é a **saída da anterior**:
+
+```
+pós-M2  +  M3.2.3B (lote_m323b.json)  +  F5.1A (lote_f51a.json)  =  base operacional
+```
+
+Revert de uma campanha só é aceito no topo da cadeia (a M3.2.3B não reverte por
+baixo da F5.1A: o estado é recusado como desconhecido). Chaves opcionais do
+manifesto, ausentes na M3.2.3B (que continua se comportando exatamente igual):
+
+| Chave | Para quê |
+|---|---|
+| `geometria_herdada` | traçado das campanhas anteriores, mantido nos dois lados (o `arestas_geometria.csv` é gerado inteiro) |
+| `arestas_incidentes_peso_mantido` | incidentes que já estavam fora da regra L1 na baseline (ex.: acesso de POI com peso 1, PORTAO): o peso fica, o percurso continua obrigado a ser ortogonal |
+| `contagens.controles` | permite mover um nó CONTROLE junto do cruzamento em que está cadastrado |
+
+### F5.1A — Anexo Oeste
+
+Rua 5 (y 2230) e Rua 4 (y 2434) entre as Avenidas C e F, medidas na planta. O
+cruzamento Rua 5 × Avenida F fica no nível do salão principal (y 2160); a Rua 5 do
+anexo sobe pela Avenida F (traçado `[[800, 2230]]`). O manifesto é gerado pelas
+decisões primárias de `gerar_lote_f51a.py` (que só lê os CSVs):
+
+```
+python tool/geometry_campaign/gerar_lote_f51a.py            # confere o JSON
+python tool/geometry_campaign/gerar_lote_f51a.py --write    # regrava
+```
+
+### Conferência local contra a planta
+
+`validar_planta.py` mede cada aresta desenhada sobre a planta oficial (local, fora
+do git) e conta trechos sobre stands. Sem a planta ela recusa (código 4) e os
+testes que a usam são pulados; os testes normais não dependem dela.
+
+```
+python tool/geometry_campaign/validar_planta.py [--detalhe]
+```
+
 ## Manifesto
 
 Por registro, a identidade estrutural completa — nó: todos os campos menos `y`;

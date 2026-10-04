@@ -443,22 +443,36 @@ class Cli(Base):
 
 
 # ---------------------------------------------------------------------------
+F51A = os.path.join(HERE, 'lote_f51a.json')
+
+
+def operacional_ate_m323b() -> str:
+    """Cópia da base operacional (working tree) com a campanha seguinte, F5.1A,
+    revertida: é a base operacional no fim da M3.2.3B. A working tree só é lida."""
+    op = POS.make_copy()
+    for rel in C.FILES:
+        shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
+    C.commit(C.prepare(C.load_manifest(F51A), op, 'revert'))
+    return op
+
+
 class BaseOperacional(Base):
-    """Integridade da base operacional (working tree): pós-M2 + M3.2.3B.
-    Só leitura da working tree; a reconstrução acontece em cópias."""
+    """Integridade da base operacional: pós-M2 + M3.2.3B (+ F5.1A, a campanha
+    seguinte, encadeada — ver test_campaign_f51a.py). Só leitura da working
+    tree; a reconstrução acontece em cópias."""
 
     def test_working_tree_e_pos_m2_mais_m323b(self):
         self.applied_copy()
-        for rel in C.FILES:
-            with self.subTest(rel=rel):
-                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(C.PROJECT_ROOT, rel)))
-        self.assertEqual(C.status(self.man, C.PROJECT_ROOT), C.APLICADO)
-
-    def test_revert_da_operacional_e_o_pos_m2(self):
-        op = POS.make_copy()
+        op = operacional_ate_m323b()
         self.addCleanup(shutil.rmtree, op, True)
         for rel in C.FILES:
-            shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
+            with self.subTest(rel=rel):
+                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(op, rel)))
+        self.assertEqual(C.status(self.man, op), C.APLICADO)
+
+    def test_revert_da_operacional_e_o_pos_m2(self):
+        op = operacional_ate_m323b()
+        self.addCleanup(shutil.rmtree, op, True)
         C.commit(C.prepare(self.man, op, 'revert'))
         self.assertEqual(sha(fpath(op, C.NOS)), POS.POS_M2_SHA256[C.NOS])
         self.assertEqual(sha(fpath(op, C.ARESTAS)), POS.POS_M2_SHA256[C.ARESTAS])
@@ -472,7 +486,9 @@ class BaseOperacional(Base):
         self.assertEqual(C.residues(C.PROJECT_ROOT), [])
 
     def test_validate_da_working_tree(self):
-        r = C.validate(self.man, C.PROJECT_ROOT)
+        op = operacional_ate_m323b()
+        self.addCleanup(shutil.rmtree, op, True)
+        r = C.validate(self.man, op)
         self.assertEqual(r['estado'], C.APLICADO)
         self.assertEqual(r['contagens'], self.man['contagens'])
 

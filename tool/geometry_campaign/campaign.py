@@ -14,6 +14,10 @@ Modelo (ver README.md):
 
     baseline pós-M2 (+ traçado vazio do M3.2.3A)  +  delta da campanha  =  base operacional
 
+Campanhas encadeadas (Fase 5.1A em diante): a baseline de uma campanha é a
+saída da anterior. O traçado que ela já trazia é declarado no manifesto como
+``geometria_herdada`` e mantido nos dois lados (o arquivo é gerado inteiro).
+
 - A **baseline** é um estado histórico imutável, identificado pelos SHA-256 dos
   três CSVs no manifesto.
 - O **manifesto** é a autoridade sobre o DELTA, e só sobre ele: cada nó e cada
@@ -201,6 +205,12 @@ MANIFEST_KEYS = {'campanha', 'versao', 'descricao', 'convencao_coordenadas', 're
                  'protegidos', 'contagens', 'evidencias'}
 COUNT_KEYS = {'cruzamentos', 'pontos_aproximacao', 'arestas_incidentes', 'pesos_alterados',
               'pesos_corredor', 'pesos_acesso', 'arestas_com_geometria'}
+# Chaves opcionais (campanhas encadeadas, Fase 5.1A em diante). Um manifesto
+# sem elas se comporta exatamente como antes.
+OPTIONAL_KEYS = {'geometria_herdada', 'arestas_incidentes_peso_mantido'}
+# Contagem opcional: nós CONTROLE movidos junto com o cruzamento em que estão
+# (sem a chave, mover um CONTROLE é recusado).
+OPTIONAL_COUNT_KEYS = {'controles'}
 
 
 def load_manifest(path: str) -> dict:
@@ -219,12 +229,14 @@ def validate_manifest(man: dict) -> None:
         if not cond:
             raise CampaignError('manifesto: ' + msg)
 
-    need(isinstance(man, dict) and set(man) == MANIFEST_KEYS,
-         'chaves %s' % sorted(set(man) ^ MANIFEST_KEYS) if isinstance(man, dict) else 'não é objeto')
+    need(isinstance(man, dict) and MANIFEST_KEYS <= set(man) <= MANIFEST_KEYS | OPTIONAL_KEYS,
+         'chaves %s' % sorted((set(man) - OPTIONAL_KEYS) ^ MANIFEST_KEYS) if isinstance(man, dict)
+         else 'não é objeto')
     for side in ('baseline', 'saida'):
         need(set(man[side].get('sha256', {})) == set(FILES), '%s.sha256 precisa cobrir %s' % (side, FILES))
     need(man['baseline']['sha256'] != man['saida']['sha256'], 'baseline e saída idênticas')
-    need(set(man['contagens']) == COUNT_KEYS, 'contagens %s' % sorted(set(man['contagens']) ^ COUNT_KEYS))
+    need(COUNT_KEYS <= set(man['contagens']) <= COUNT_KEYS | OPTIONAL_COUNT_KEYS,
+         'contagens %s' % sorted((set(man['contagens']) - OPTIONAL_COUNT_KEYS) ^ COUNT_KEYS))
 
     node_ids = [n['id'] for n in man['nos']]
     need(len(node_ids) == len(set(node_ids)), 'nó repetido')
@@ -250,10 +262,26 @@ def validate_manifest(man: dict) -> None:
     for e in man['arestas_incidentes_sem_alteracao']:
         need(set(e) == {'id', 'identidade', 'peso'}, 'incidente %s com chaves erradas' % e['id'])
 
+    inherited = [e['id'] for e in man.get('geometria_herdada', [])]
+    need(len(inherited) == len(set(inherited)), 'geometria herdada repetida')
+    for e in man.get('geometria_herdada', []):
+        need(set(e) == {'id', 'identidade', 'geometria'}, 'herdada %s com chaves erradas' % e['id'])
+        need(set(e['identidade']) == set(EDGE_IDENTITY), 'herdada %s: identidade incompleta' % e['id'])
+        need(e['geometria'] and all(isinstance(p, list) and len(p) == 2 for p in e['geometria']),
+             'herdada %s: geometria' % e['id'])
+    need(not set(inherited) & set(edge_ids), 'aresta com geometria herdada redefinida no delta')
+
+    kept = [e['id'] for e in man.get('arestas_incidentes_peso_mantido', [])]
+    need(len(kept) == len(set(kept)), 'incidente de peso mantido repetida')
+    need(not set(kept) & (set(edge_ids) | set(unchanged)), 'aresta de peso mantido também em outra lista')
+    for e in man.get('arestas_incidentes_peso_mantido', []):
+        need(set(e) == {'id', 'identidade', 'peso', 'justificativa'}, 'peso mantido %s com chaves erradas' % e['id'])
+        need(e['justificativa'].strip() != '', 'peso mantido %s sem justificativa' % e['id'])
+
     prot = man['protegidos']
     need(set(prot) == {'nos', 'arestas'}, 'protegidos precisa de nos e arestas')
     need(not set(prot['nos']) & set(node_ids), 'nó protegido no delta')
-    need(not set(prot['arestas']) & (set(edge_ids) | set(unchanged)), 'aresta protegida no delta')
+    need(not set(prot['arestas']) & (set(edge_ids) | set(unchanged) | set(kept)), 'aresta protegida no delta')
 
 
 # ---------------------------------------------------------------------------
@@ -285,12 +313,13 @@ def parse(raw: dict) -> Base:
 
 
 def _side_values(man: dict, side: str):
-    """Valores esperados de cada registro no lado 'antes' ou 'depois'."""
+    """Valores esperados de cada registro no lado 'antes' ou 'depois'. O
+    traçado herdado de campanhas anteriores está nos dois lados."""
     ny = {n['id']: n['y_%s' % side] for n in man['nos']}
     ew = {e['id']: e['peso_%s' % side] for e in man['arestas']}
-    geom = geometry_csv([e for e in man['arestas'] if e['geometria']]) if side == 'depois' \
-        else geometry_csv([])
-    return ny, ew, geom
+    inherited = list(man.get('geometria_herdada', []))
+    own = [e for e in man['arestas'] if e['geometria']] if side == 'depois' else []
+    return ny, ew, geometry_csv(inherited + own)
 
 
 def record_state(man: dict, base: Base) -> dict:
@@ -316,10 +345,14 @@ def record_state(man: dict, base: Base) -> dict:
                 raise CampaignError('aresta %s: identidade estrutural %s=%r, esperado %r' % (e['id'], k, row[k], v))
         out['E:' + e['id']] = ('antes' if row['peso'] == e['peso_antes'] else
                                'depois' if row['peso'] == e['peso_depois'] else 'outro')
-    for e in man['arestas_incidentes_sem_alteracao']:
+    for e in man['arestas_incidentes_sem_alteracao'] + man.get('arestas_incidentes_peso_mantido', []):
         row = base.edges.get(e['id'])
         if row is None or {k: row[k] for k in EDGE_IDENTITY} != e['identidade'] or row['peso'] != e['peso']:
             raise CampaignError('aresta incidente sem alteração %s difere do manifesto' % e['id'])
+    for e in man.get('geometria_herdada', []):
+        row = base.edges.get(e['id'])
+        if row is None or {k: row[k] for k in EDGE_IDENTITY} != e['identidade']:
+            raise CampaignError('aresta com geometria herdada %s difere do manifesto' % e['id'])
     for pid, snap in man['protegidos']['nos'].items():
         if base.nodes.get(pid) != snap:
             raise CampaignError('nó protegido %s alterado' % pid)
@@ -370,28 +403,51 @@ def derive(man: dict, before: Base) -> dict:
         new_xy[n['id']] = (xy[n['id']][0], float(n['y_depois']))
     moved = {n['id'] for n in man['nos']}
     geom = {e['id']: [tuple(map(float, p)) for p in e['geometria']] for e in man['arestas'] if e['geometria']}
+    inherited = {e['id']: [tuple(map(float, p)) for p in e['geometria']]
+                 for e in man.get('geometria_herdada', [])}
+    kept = {e['id']: e for e in man.get('arestas_incidentes_peso_mantido', [])}
+
+    allowed = {'CRUZAMENTO', 'APROXIMACAO'} | ({'CONTROLE'} if 'controles' in man['contagens'] else set())
+    for n in moved:
+        if before.nodes[n]['tipo'] not in allowed:
+            raise CampaignError('nó %s do tipo %s não pode ser movido por este manifesto'
+                                % (n, before.nodes[n]['tipo']))
 
     # Um nó parado que coincidia com um nó movido deixaria de coincidir.
     for pid, p in xy.items():
         if pid not in moved and any(p == xy[m] for m in moved):
             raise CampaignError('nó %s coincide com um nó movido e ficaria para trás' % pid)
 
-    def path(eid, coords):
+    def path(eid, coords, mids=None):
         e = before.edges[eid]
-        return [coords[e['origem']]] + geom.get(eid, []) + [coords[e['destino']]]
+        return [coords[e['origem']]] + (geom.get(eid, []) if mids is None else mids) + [coords[e['destino']]]
 
     incident = sorted(eid for eid, e in before.edges.items()
                       if e['origem'] in moved or e['destino'] in moved or eid in geom)
+    for eid in incident:
+        if eid in inherited:
+            raise CampaignError('aresta %s tem traçado herdado e seria afetada pelo delta' % eid)
     declared = {e['id']: e for e in man['arestas']}
     unchanged = {e['id'] for e in man['arestas_incidentes_sem_alteracao']}
-    if set(incident) != set(declared) | unchanged:
+    if set(incident) != set(declared) | unchanged | set(kept):
+        listed = set(declared) | unchanged | set(kept)
         raise CampaignError('arestas incidentes recalculadas diferem do manifesto: faltam %s, sobram %s' % (
-            sorted(set(incident) - set(declared) - unchanged), sorted((set(declared) | unchanged) - set(incident))))
+            sorted(set(incident) - listed), sorted(listed - set(incident))))
 
     changed = []
     for eid in incident:
         e = before.edges[eid]
         old = float(e['peso'])
+        if eid in kept:
+            # Fora da regra L1 já na baseline (ex.: acesso de POI com peso 1):
+            # o peso fica como está — corrigi-lo não é desta campanha —, mas o
+            # percurso continua precisando ser ortogonal.
+            if round(l1(path(eid, xy, [])), 1) == old:
+                raise CampaignError('aresta %s segue a regra L1; não é caso de peso mantido' % eid)
+            if not orthogonal(path(eid, new_xy)):
+                raise CampaignError('aresta %s ficaria diagonal (atravessaria quarteirão): %s'
+                                    % (eid, path(eid, new_xy)))
+            continue
         if round(l1([xy[e['origem']], xy[e['destino']]]), 1) != old:
             # Na baseline não há traçado. A regra L1 só é imposta às arestas
             # desta campanha, e elas já a seguiam; se não seguirem, a premissa
@@ -414,6 +470,8 @@ def derive(man: dict, before: Base) -> dict:
         changed.append((eid, e['tipo'], e['via'], e['origem'], e['destino'], e['peso'], d['peso_depois'], geom.get(eid, [])))
 
     counts = {
+        **({'controles': sum(before.nodes[n]['tipo'] == 'CONTROLE' for n in moved)}
+           if 'controles' in man['contagens'] else {}),
         'cruzamentos': sum(before.nodes[n]['tipo'] == 'CRUZAMENTO' for n in moved),
         'pontos_aproximacao': sum(before.nodes[n]['tipo'] == 'APROXIMACAO' for n in moved),
         'arestas_incidentes': len(incident),
@@ -424,7 +482,8 @@ def derive(man: dict, before: Base) -> dict:
     }
     if counts != man['contagens']:
         raise CampaignError('contagens recalculadas %s diferem do manifesto %s' % (counts, man['contagens']))
-    return {'contagens': counts, 'alteradas': changed, 'incidentes': incident}
+    return {'contagens': counts, 'alteradas': changed, 'incidentes': incident,
+            'peso_mantido': sorted(kept)}
 
 
 # ---------------------------------------------------------------------------

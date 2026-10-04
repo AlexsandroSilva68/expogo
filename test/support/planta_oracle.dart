@@ -75,6 +75,55 @@ abstract final class PlantaOracle {
   /// Circulação da Avenida O junto à Rua 7 (livre de x 2264 a 2290).
   static const avenidaO = PlantaRect('Avenida O', 2264, 1780, 2290, 1950);
 
+  // --- F5.1A (Anexo Oeste): medidas na planta com o mesmo critério (pixel
+  // saturado = stand). Faixas livres conferidas nas três faixas C–D, D–E e
+  // E–F; colunas livres das avenidas entre y 2041 e 2552.
+
+  /// Circulação da Rua 5 no anexo (Avenida C a F): livre de y 2218 a 2242.
+  static const rua5Anexo = PlantaRect('Rua 5 anexo', 387, 2218, 800, 2242);
+
+  /// Circulação da Rua 4 no anexo (Avenida C a F): livre de y 2418 a 2451.
+  static const rua4Anexo = PlantaRect('Rua 4 anexo', 387, 2418, 800, 2451);
+
+  /// Circulação da Avenida F entre a Rua 5 do salão principal (y 2160) e a
+  /// Rua 4 do anexo — livre de x 787 a 816: o degrau da Rua 5 passa nela.
+  static const avenidaFAnexo = PlantaRect(
+    'Avenida F anexo',
+    787,
+    2153,
+    816,
+    2451,
+  );
+
+  /// Circulação da Avenida C no anexo — coluna livre de x 340 a 403 (o
+  /// acesso do POI028, SALA DE REUNIÃO, corre por ela).
+  static const avenidaCAnexo = PlantaRect(
+    'Avenida C anexo',
+    340,
+    2041,
+    403,
+    2552,
+  );
+
+  /// Rua 5 do salão principal a leste da Avenida F (faixa F–G livre de y
+  /// 2153 a 2177): o nível em que o cruzamento Rua 5 × Avenida F fica.
+  static const rua5FG = PlantaRect('Rua 5 F–G', 787, 2153, 1030, 2177);
+
+  /// Quarteirões de stands do anexo, entre as colunas livres das avenidas
+  /// (C ≤ 403, D 496–525, E 639–664, F 787–816) e as faixas livres das ruas
+  /// (Rua 6 2016–2061, Rua 5 2218–2242, Rua 4 2418–2451, Rua 3 2539–2564).
+  static const quarteiroesAnexo = [
+    PlantaRect('Anexo C–D, Rua 6–Rua 5', 404, 2062, 495, 2217),
+    PlantaRect('Anexo D–E, Rua 6–Rua 5', 526, 2062, 638, 2217),
+    PlantaRect('Anexo E–F, Rua 6–Rua 5', 665, 2062, 786, 2217),
+    PlantaRect('Anexo C–D, Rua 5–Rua 4', 404, 2243, 495, 2417),
+    PlantaRect('Anexo D–E, Rua 5–Rua 4', 526, 2243, 638, 2417),
+    PlantaRect('Anexo E–F, Rua 5–Rua 4', 665, 2243, 786, 2417),
+    PlantaRect('Anexo C–D, Rua 4–Rua 3', 404, 2452, 495, 2538),
+    PlantaRect('Anexo D–E, Rua 4–Rua 3', 526, 2452, 638, 2538),
+    PlantaRect('Anexo E–F, Rua 4–Rua 3', 665, 2452, 786, 2538),
+  ];
+
   /// Se toda a linha [polyline] fica dentro da união de [regioes]
   /// (amostrada a cada unidade da planta).
   static bool linhaDentro(List<MapPoint> polyline, List<PlantaRect> regioes) {

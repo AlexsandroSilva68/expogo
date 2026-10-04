@@ -211,7 +211,8 @@ void main() {
     final comTracado =
         graph.edges.where((e) => e.geometry.isNotEmpty).map((e) => e.id!).toList();
     expect(comTracado..sort(), [
-      'E0156', 'E0163', 'E0723', 'E0724', 'E0811', 'E1281', 'E1857', 'E1858',
+      'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0723', 'E0724', 'E0811',
+      'E0921', 'E1226', 'E1281', 'E1466', 'E1857', 'E1858',
     ]);
     for (final id in comTracado) {
       for (final s in stands) {

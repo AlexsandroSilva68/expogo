@@ -6672,3 +6672,123 @@ tabela falha, e gravar em `gastos` continua funcionando.
 
 ### Pendências / próximos passos
 - Nenhuma.
+
+## [Fase 5.1A] Correção espacial do Anexo Oeste (Rua 4 e Rua 5, Avenidas C a F) — 2026-10-04
+
+### O que foi implementado
+- **Campanha geométrica F5.1A** (`tool/geometry_campaign/lote_f51a.json`),
+  aplicada pela ferramenta transacional sobre a base operacional pós-M2 +
+  M3.2.3B. O delta:
+  - 7 cruzamentos: Rua 5 em C, D e E, de y 2160 para 2230; Rua 4 em C, D,
+    E e F, de 2380 para 2434;
+  - 22 pontos de aproximação das próprias Ruas 4 e 5 no recorte
+    (acompanham a via);
+  - o Controle de acesso Sudoeste (`C|CTR003`), cadastrado na mesma
+    coordenada de Rua 4 × Avenida F;
+  - 60 pesos recalculados como L1 do percurso físico;
+  - 6 traçados novos.
+- **Transição entre as grades.** O cruzamento Rua 5 × Avenida F **não se
+  move**: é onde a Rua 5 do salão principal (y 2160) encontra a Avenida F.
+  A Rua 5 do anexo chega à Avenida F em y 2230 e sobe por ela, num degrau
+  ortogonal com traçado `[[800, 2230]]`. É o mesmo princípio da Avenida G
+  na M3.2.3B.
+- **Extensões retrocompatíveis em `campaign.py`**, para campanhas
+  encadeadas:
+  - `geometria_herdada`;
+  - `arestas_incidentes_peso_mantido`;
+  - contagem opcional `controles`.
+  O lote M3.2.3B continua se comportando igual (41/41).
+- **Novos arquivos:**
+  - `gerar_lote_f51a.py`: gera o manifesto a partir das decisões
+    primárias; só lê CSVs;
+  - `validar_planta.py`: conferência local contra a PNG, opcional;
+  - `test_campaign_f51a.py`: 43 testes;
+  - `test/domain/map/anexo_oeste_real_base_test.dart`: 16 testes, incluindo
+    o novo oráculo de rota;
+  - regiões medidas do anexo em `test/support/planta_oracle.dart`.
+
+### Decisões técnicas e por quê
+- **Eixos medidos, não deslocamentos aplicados às cegas.** Faixas
+  horizontais livres de estande, idênticas nas três faixas C–D, D–E e E–F:
+  - Rua 5: y 2218–2242 (eixo 2230);
+  - Rua 4: y 2418–2451 (eixo 2434,5, arredondado para 2434 porque os
+    pesos de CORREDOR são inteiros);
+  - Rua 6 (2041) e Rua 3 (2552) já coincidiam e não entram no lote;
+  - as colunas livres das avenidas confirmam C 387, D 510, E 649 e F 800:
+    nenhuma avenida se move.
+  A auditoria tinha estimado +58 e +38; a medição direta deu +70 e +54.
+- **CTR003 acompanha o cruzamento** porque está cadastrado nele (aresta
+  PORTAO de comprimento zero). A ferramenta já recusa deixar para trás um nó
+  coincidente. Nenhuma passagem física nova foi decidida.
+- **Pesos fora da regra L1 mantidos.** E2059 (PORTAO) e E2117/E2118 (acessos
+  do POI028, peso 1) não seguiam a regra L1 já na baseline. Corrigi-los
+  está fora da fase; ficam declarados e com percurso obrigatoriamente
+  ortogonal.
+- **E0921 (PA0315, fora do escopo).** O trecho em y 2380 fica como estava;
+  como o cruzamento F desce, a aresta ganha a perna vertical pela Avenida F
+  (738 → 792). Sem ela, a aresta ficaria diagonal.
+- **Testes antigos re-apontados, e não afrouxados.** O que fixava "base
+  operacional = pós-M2 + M3.2.3B" passou a verificar a cadeia (o F5.1A
+  revertido é exatamente a saída da M3.2.3B). O digest da varredura de
+  4.452 rotas e as listas de arestas com traçado foram atualizados com
+  histórico.
+
+### Como testar
+```
+python tool/geometry_campaign/campaign.py status lote_f51a.json
+python tool/geometry_campaign/campaign.py validate lote_f51a.json
+python -m unittest discover -s tool/geometry_campaign -p "test_*.py"
+python -m unittest discover -s tool/approach_audit -p "test_*.py"
+python tool/geometry_campaign/validar_planta.py --detalhe   # só com a planta local
+flutter analyze --no-pub
+flutter test --no-pub
+flutter test --no-pub test/domain/map/anexo_oeste_real_base_test.dart
+```
+
+### Resultados dos testes
+- `flutter analyze`: sem issues.
+- `flutter test`: 801/801 (785 + 16).
+- geometry_campaign: 84/84 (41 M3.2.3B + 43 F5.1A; sem a planta, 2 pulados).
+- approach_audit: 221/221.
+- **Contra a planta:**
+  - arestas do recorte com trecho sobre estande: 34 de 51 → 0;
+  - cruzamentos do recorte fora do eixo da rua: 8 → 0;
+  - fora do recorte: o mesmo conjunto de 78 arestas, com os mesmos trechos
+    (sem regressão);
+  - nenhuma das 108 arestas incidentes do lote toca estande.
+- **Oráculo 3UD → 5L** inalterado: P|PA0207, 1600.7, mesmos checkpoints e
+  frases.
+- **Novo oráculo, BELA FLOR (Avenida C) → HWJ:**
+  - acesso P|PA0769, custo 523,7 (era 453,7);
+  - frases "Siga pela Avenida C até a Rua 5." e "Vire à esquerda e siga
+    pela Rua 5 até HWJ. O stand fica à sua direita.";
+  - a linha passa de y 2160 (por dentro dos stands) para y 2230 (no
+    corredor).
+- **Varredura de 4.452 rotas:** 1.121 linhas mudam, todas explicadas por
+  arestas re-pesadas pelo lote; nenhuma sem explicação.
+  - 985 só nos pesos individuais;
+  - 49 com outra sequência: 38 em que o caminho antigo ficou mais caro, 2
+    empates e 9 pelo critério de 1,02 × Dmin com menos mudanças de via;
+  - 127 com outro custo e 41 com outro destino.
+- **Prova:** com o F5.1A revertido na working tree, 7 testes do anexo
+  falham; reaplicado, os hashes voltam aos do manifesto.
+
+### Problemas encontrados e como foram resolvidos
+- **A ferramenta não suportava uma segunda campanha** (supunha baseline sem
+  traçado). Foi estendida com chaves opcionais, sem mudar o comportamento
+  da M3.2.3B.
+- **Testes que definiam a M3.2.3B por "qualquer aresta com traçado"**
+  passaram a incluir o F5.1A por engano. Foram restritos às 8 arestas da
+  M3.2.3B.
+- **Formatação fora do escopo.** O `dart format` reflowou 3 linhas antigas
+  do oráculo da planta; o arquivo foi reconstruído só com o acréscimo.
+
+### Pendências / próximos passos
+- **Fora do escopo, só registrados:**
+  - ala leste (Ruas 4, 7, 8 e 15; Avenidas Q e R);
+  - acessos longos PA0666/PA0786/PA0029 (Rua 6 sobre CROMUS) e PA0315
+    (Rua 4, 738);
+  - 6 arestas diagonais de POI/WC;
+  - pesos de POI abaixo de L1.
+- **Validação humana:** que o Controle de acesso Sudoeste pertence mesmo ao
+  cruzamento Rua 4 × Avenida F (a planta não marca o portão).

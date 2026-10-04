@@ -14,7 +14,8 @@ import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Varredura oficial de rotas sobre a base OPERACIONAL (pós-M2 + M3.2.3B).
+/// Varredura oficial de rotas sobre a base OPERACIONAL (pós-M2 + M3.2.3B +
+/// F5.1A).
 ///
 /// A varredura é a da auditoria M3.2.2/M3.2.3: 12 origens (um ponto de
 /// aproximação a cada 74, em ordem de id) × os 372 expositores, todos os
@@ -33,12 +34,25 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 ///   `docs/log_desenvolvimento.md`). A baseline M3.2.3A continua
 ///   reconstruível: `tool/geometry_campaign` (revert = pós-M2 + traçado
 ///   vazio, byte a byte).
+/// - F5.1A (Anexo Oeste: Rua 4 e Rua 5 entre as Avenidas C e F): digest
+///   M3.2.3B `c69960a05f70bdc836817c410d9eebf0bb45250ada3f012424a2ea4672c5128c`
+///   -> [digestOperacional]. Rota a rota: 1.121 das 4.452 linhas mudam; 985
+///   com o mesmo caminho, custo e destino (só os pesos individuais das
+///   arestas re-pesadas — o percurso vertical entre níveis não movidos não
+///   muda de comprimento); 49 com outra sequência de arestas (38: o caminho
+///   antigo ficou mais caro; 2: empate; 9: dentro de 1,02 × Dmin com menos
+///   mudanças de via, o critério do roteador), 127 com outro custo, 41 com
+///   outro ponto de destino. Todas usam, na rota antiga ou na nova, uma aresta
+///   cujo peso a campanha alterou; nenhuma diferença sem explicação.
 void main() {
   const totalRotas = 4452;
   const digestOperacional =
-      'c69960a05f70bdc836817c410d9eebf0bb45250ada3f012424a2ea4672c5128c';
+      '19a4577db42bc79aaff995ac92ab9dee1286e6fcc8fc6fa8f2b2b322b1f372a5';
   const comTracado = {
+    // M3.2.3B (Rua 7 central)
     'E0156', 'E0163', 'E0723', 'E0724', 'E0811', 'E1281', 'E1857', 'E1858',
+    // F5.1A (Anexo Oeste: degrau pela Avenida F)
+    'E0267', 'E0647', 'E0672', 'E0921', 'E1226', 'E1466',
   };
 
   setUpAll(() {
@@ -91,7 +105,7 @@ void main() {
           linhas.add('$o>$k:NONE');
           continue;
         }
-        // Toda aresta usada vem da base com id; só as 8 da campanha têm
+        // Toda aresta usada vem da base com id; só as das campanhas têm
         // traçado.
         for (final e in r.edges) {
           expect(e.id, isNotNull);

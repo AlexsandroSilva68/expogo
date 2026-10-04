@@ -137,11 +137,15 @@ void main() {
         for (final p in pa17X.keys) 'P|$p',
         'P|PA0216', 'P|PA0785',
       };
+      // Traçado desta campanha (a F5.1A, no Anexo Oeste, tem o seu).
+      const tracadoM323b = {
+        'E0156', 'E0163', 'E0723', 'E0724', 'E0811', 'E1281', 'E1857', 'E1858',
+      };
       final campanha = graph.edges
           .where((e) =>
               movidos.contains(e.nodeAId) ||
               movidos.contains(e.nodeBId) ||
-              e.geometry.isNotEmpty)
+              tracadoM323b.contains(e.id))
           .toList();
       expect(campanha, hasLength(103));
       for (final e in campanha) {
