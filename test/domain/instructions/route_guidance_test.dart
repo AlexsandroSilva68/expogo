@@ -123,8 +123,10 @@ void main() {
       // Espelha o problema real encontrado na auditoria: `P|PA0208` tem
       // rótulo "entre a Rua 7 e a Rua 5" e fica entre a Rua 8 e a Rua 7.
       final origem = approach('P|A', 0, 0, name: 'Avenida L — entre a Rua 7 e a Rua 5');
-      final rua8 = crossing('Rua 8', 'Avenida L', 0, 10, name: 'Rua 99 × Avenida Z');
-      final rua9 = crossing('Rua 9', 'Avenida L', 0, 20);
+      // O cruzamento citado pela frase (o limite "depois da…") é o que tem
+      // o rótulo mentiroso: é ele que prova que a estrutura vence o nome.
+      final rua8 = crossing('Rua 8', 'Avenida L', 0, 10);
+      final rua9 = crossing('Rua 9', 'Avenida L', 0, 20, name: 'Rua 99 × Avenida Z');
       final destino = approach('P|D', 0, 25, name: 'ALVO');
 
       final edges = [
@@ -139,7 +141,7 @@ void main() {
 
       expect(
         texto,
-        contains('em direção à Rua 8'),
+        contains('depois da Rua 9'),
         reason: 'o nome estruturado vence o rótulo',
       );
       expect(texto, isNot(contains('Rua 99')));

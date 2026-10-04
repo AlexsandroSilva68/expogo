@@ -1,0 +1,349 @@
+import 'package:flutter/material.dart';
+
+import '../../app/navigation_session_controller.dart';
+import '../../core/design/expogo_colors.dart';
+import '../../data/user/minha_feira_store.dart';
+import '../../domain/catalog/place.dart';
+import '../expositores/expositores_screen.dart';
+import '../home/home_screen.dart';
+import '../map/explore_map_screen.dart';
+import '../minha_feira/minha_feira_screen.dart';
+import '../more/more_screen.dart';
+import '../place_selection/destination_selection_screen.dart';
+import '../place_selection/origin_selection_screen.dart';
+
+/// Nomes das rotas do fluxo de rota dentro da aba Início — é para elas que
+/// os "×" da tela de rota voltam.
+const String originSelectionRouteName = '/origem';
+const String destinationSelectionRouteName = '/destino';
+
+/// Liga as telas abertas em tela cheia (rota, navegação, chegada,
+/// detalhes) ao app em abas, que fica **abaixo** delas na pilha e por isso
+/// não é ancestral delas na árvore de widgets.
+class AppShellLink {
+  AppShellState? _state;
+  AppShellState? get state => _state;
+}
+
+/// Serviços do app disponíveis para todas as telas (acima do Navigator):
+/// o elo com as abas e os dados pessoais do visitante.
+class ExpoGoAppScope extends InheritedWidget {
+  final AppShellLink link;
+
+  /// Favoritos, visitas, gastos e preferências. `null` fora do app real
+  /// (testes de widget isolados) — as telas então omitem esses recursos.
+  final MinhaFeiraStore? store;
+
+  const ExpoGoAppScope({
+    super.key,
+    required this.link,
+    required this.store,
+    required super.child,
+  });
+
+  static ExpoGoAppScope? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<ExpoGoAppScope>();
+
+  static MinhaFeiraStore? storeOf(BuildContext context) =>
+      maybeOf(context)?.store;
+
+  @override
+  bool updateShouldNotify(ExpoGoAppScope oldWidget) =>
+      link != oldWidget.link || store != oldWidget.store;
+}
+
+/// Estrutura principal depois do boot: Início, Minha feira, Expositores e
+/// Mais.
+///
+/// - **Início**: "Eu sei onde quero ir." — busca, atalhos e a planta.
+/// - **Minha feira**: favoritos, visitas planejadas e gastos.
+/// - **Expositores**: descoberta por categoria, região e busca.
+/// - **Mais**: como funciona, acessibilidade, voz e sobre.
+///
+/// O mapa não é aba: abre pela Home ("Explore a planta da feira") e é o
+/// centro da rota recomendada e da navegação.
+///
+/// As abas Início e Minha feira têm navegação própria (as telas internas
+/// abrem com a barra visível). Rota, navegação, chegada e detalhes abrem por
+/// cima de tudo. Nenhum estado de viagem vive aqui — continua no
+/// [NavigationSessionController].
+class AppShell extends StatefulWidget {
+  final NavigationSessionController controller;
+
+  const AppShell({super.key, required this.controller});
+
+  @override
+  State<AppShell> createState() => AppShellState();
+}
+
+class AppShellState extends State<AppShell> {
+  final GlobalKey<NavigatorState> _homeNavigator = GlobalKey<NavigatorState>();
+  final GlobalKey<NavigatorState> _feiraNavigator = GlobalKey<NavigatorState>();
+  int _tab = 0;
+  AppShellLink? _link;
+
+  int get currentTab => _tab;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final link = ExpoGoAppScope.maybeOf(context)?.link;
+    if (link != _link) {
+      if (_link?._state == this) _link!._state = null;
+      _link = link;
+      _link?._state = this;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_link?._state == this) _link!._state = null;
+    super.dispose();
+  }
+
+  NavigatorState? get _rootNavigator =>
+      mounted ? Navigator.of(context, rootNavigator: true) : null;
+
+  void selectTab(int index) {
+    if (index == _tab) {
+      // Tocar de novo na aba volta ao começo dela.
+      final nav = switch (index) {
+        0 => _homeNavigator,
+        1 => _feiraNavigator,
+        _ => null,
+      };
+      nav?.currentState?.popUntil((r) => r.isFirst);
+    }
+    setState(() => _tab = index);
+  }
+
+  /// Volta à Home: fecha o que estiver aberto por cima e o fluxo da aba.
+  void goHome() {
+    _rootNavigator?.popUntil((r) => r.isFirst);
+    _homeNavigator.currentState?.popUntil((r) => r.isFirst);
+    if (mounted) setState(() => _tab = 0);
+  }
+
+  /// "Eu sei onde quero ir": começa uma rota nova pelo **destino** (busca
+  /// e atalhos da Home); a origem é perguntada em seguida.
+  void startRoute({
+    DestinationTab destinationTab = DestinationTab.expositores,
+    bool focusSearch = false,
+  }) {
+    widget.controller.finishNavigation();
+    goHome();
+    _homeNavigator.currentState?.push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: destinationSelectionRouteName),
+        builder: (_) => DestinationSelectionScreen(
+          controller: widget.controller,
+          initialTab: destinationTab,
+          autofocusSearch: focusSearch,
+        ),
+      ),
+    );
+  }
+
+  /// "Criar rota até aqui" (detalhes do expositor): o destino já está
+  /// escolhido; pergunta a origem.
+  Future<void> startRouteTo(Place destination) async {
+    widget.controller.finishNavigation();
+    await widget.controller.selectDestination(destination);
+    if (!mounted) return;
+    goHome();
+    _homeNavigator.currentState?.push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: originSelectionRouteName),
+        builder: (_) => OriginSelectionScreen(controller: widget.controller),
+      ),
+    );
+  }
+
+  /// Volta da rota recomendada à escolha nomeada ([originSelectionRouteName]
+  /// ou [destinationSelectionRouteName]). Se ela não estiver na pilha,
+  /// começa uma rota nova.
+  void backToSelection(String routeName) {
+    final nav = _homeNavigator.currentState;
+    if (nav == null) return;
+    _rootNavigator?.popUntil((r) => r.isFirst);
+    var found = false;
+    nav.popUntil((r) {
+      if (r.settings.name == routeName) found = true;
+      return found || r.isFirst;
+    });
+    if (!found) {
+      startRoute();
+    } else {
+      setState(() => _tab = 0);
+    }
+  }
+
+  /// Abre a planta da feira (o mapa não é aba; abre em tela cheia).
+  void openMap() {
+    _rootNavigator?.push(
+      MaterialPageRoute(
+        builder: (_) => ExploreMapScreen(
+          graph: widget.controller.graph,
+          transform: widget.controller.spatialTransform,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return AppShellScope(
+      state: this,
+      child: Scaffold(
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            _TabNavigator(
+              navigatorKey: _homeNavigator,
+              active: _tab == 0,
+              root: HomeScreen(controller: controller),
+            ),
+            _TabNavigator(
+              navigatorKey: _feiraNavigator,
+              active: _tab == 1,
+              root: MinhaFeiraScreen(controller: controller),
+            ),
+            ExpositoresScreen(controller: controller),
+            MoreScreen(controller: controller),
+          ],
+        ),
+        bottomNavigationBar: ExpoGoBottomBar(
+          currentIndex: _tab,
+          onSelected: selectTab,
+        ),
+      ),
+    );
+  }
+}
+
+/// Aba com navegação própria; o "voltar" do Android recua dentro dela.
+class _TabNavigator extends StatelessWidget {
+  final GlobalKey<NavigatorState> navigatorKey;
+  final Widget root;
+
+  /// Só a aba visível responde ao Voltar. As ocultas continuam montadas
+  /// (o [IndexedStack] preserva a pilha delas), mas não podem recuar.
+  final bool active;
+
+  const _TabNavigator({
+    required this.navigatorKey,
+    required this.root,
+    required this.active,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigatorPopHandler<Object?>(
+      // Desligado, não bloqueia o Voltar; e o callback ainda é chamado
+      // quando OUTRA aba bloqueia — daí a segunda checagem.
+      enabled: active,
+      onPopWithResult: (_) {
+        if (active) navigatorKey.currentState?.maybePop();
+      },
+      child: Navigator(
+        key: navigatorKey,
+        onGenerateRoute: (settings) =>
+            MaterialPageRoute(settings: settings, builder: (_) => root),
+      ),
+    );
+  }
+}
+
+/// Acesso à [AppShellState] de qualquer tela — dentro das abas ou aberta
+/// por cima delas (via [ExpoGoAppScope]).
+class AppShellScope extends InheritedWidget {
+  final AppShellState state;
+
+  const AppShellScope({super.key, required this.state, required super.child});
+
+  static AppShellState? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppShellScope>()?.state ??
+      ExpoGoAppScope.maybeOf(context)?.link.state;
+
+  @override
+  bool updateShouldNotify(AppShellScope oldWidget) => state != oldWidget.state;
+}
+
+/// Barra inferior: Início, Minha feira, Expositores e Mais.
+class ExpoGoBottomBar extends StatelessWidget {
+  final int currentIndex;
+  final ValueChanged<int> onSelected;
+
+  const ExpoGoBottomBar({
+    super.key,
+    required this.currentIndex,
+    required this.onSelected,
+  });
+
+  static const _items = [
+    (Icons.home_outlined, Icons.home_rounded, 'Início'),
+    (Icons.bookmarks_outlined, Icons.bookmarks_rounded, 'Minha feira'),
+    (Icons.storefront_outlined, Icons.storefront_rounded, 'Expositores'),
+    (Icons.more_vert_rounded, Icons.more_vert_rounded, 'Mais'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: ExpoGoColors.surface,
+        border: Border(top: BorderSide(color: ExpoGoColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            children: [
+              for (var i = 0; i < _items.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == currentIndex,
+                    label: 'Aba ${_items[i].$3}',
+                    excludeSemantics: true,
+                    child: InkWell(
+                      key: Key('tab-${_items[i].$3}'),
+                      onTap: () => onSelected(i),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            i == currentIndex ? _items[i].$2 : _items[i].$1,
+                            color: i == currentIndex
+                                ? ExpoGoColors.primary
+                                : ExpoGoColors.textSecondary,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _items[i].$3,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: i == currentIndex
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: i == currentIndex
+                                  ? ExpoGoColors.primary
+                                  : ExpoGoColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

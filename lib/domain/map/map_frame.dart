@@ -79,8 +79,12 @@ class MapFrame {
       );
 
   /// Posição de [node] na planta.
-  MapPoint project(GraphNode node) =>
-      MapPoint(node.x, transform.toImageY(node.y));
+  MapPoint project(GraphNode node) => projectDomain(node.x, node.y);
+
+  /// Posição na planta de uma coordenada de domínio qualquer — por exemplo
+  /// um ponto do traçado de uma aresta. Mesma transformação dos nós.
+  MapPoint projectDomain(double x, double domainY) =>
+      MapPoint(x, transform.toImageY(domainY));
 
   /// Se [point] está dentro do retângulo da planta (bordas incluídas).
   bool contains(MapPoint point) =>

@@ -95,6 +95,8 @@ void main() {
     final load = const BaseEspacialLoader().loadFromContents(
       nodesCsv: File('assets/base_espacial/nos.csv').readAsStringSync(),
       edgesCsv: File('assets/base_espacial/arestas.csv').readAsStringSync(),
+      edgeGeometryCsv: File('assets/base_espacial/arestas_geometria.csv')
+          .readAsStringSync(),
     );
     db = await AppDatabase.open(inMemoryDatabasePath);
     await BaseEspacialImporter(db).import(load);

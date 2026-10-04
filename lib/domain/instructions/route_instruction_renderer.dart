@@ -3,6 +3,7 @@ import '../graph/navigable_graph.dart';
 import 'route_instruction.dart';
 import 'route_reference.dart';
 import 'spatial_evidence.dart';
+import 'stand_side.dart';
 import 'via_terminal_rule.dart';
 
 /// Gera o texto em português de cada instrução.
@@ -17,7 +18,7 @@ import 'via_terminal_rule.dart';
 /// produzido: "Siga pela Avenida Q até o GIRA IMPORT."
 /// ```
 ///
-/// ## Orientação por referências (correção pós-teste físico)
+/// ## Histórico: orientação por referências (Fase 4.6, substituída no M3.2)
 ///
 /// "Siga pela Avenida L." não diz para que lado caminhar, e "Vire à
 /// esquerda na Rua 9 e siga até AD VELAS." não diz onde parar. As duas
@@ -45,6 +46,27 @@ import 'via_terminal_rule.dart';
 ///   formulação manda alcançá-la, porque ela fica além do destino;
 /// - **sem dados, sem frase**: faltando referência, sai a redação simples
 ///   de antes. Nada é inventado.
+///
+/// ## Instrução até o próximo ponto de decisão (M3.2, pós-teste físico)
+///
+/// No aparelho, "Siga pela Rua 11 em direção à Avenida P. Continue até o
+/// cruzamento com a Avenida L." aparecia logo acima de "Confirme quando
+/// chegar: Rua 11 × Avenida L". O cruzamento que importa já era a Avenida
+/// L; a Avenida P é só um cruzamento por onde se passa. Cada instrução
+/// agora diz o que fazer, por qual via, e **até o próximo checkpoint** —
+/// o mesmo nó que a tela pede para confirmar:
+///
+/// ```
+/// Siga pela Rua 11 até a Avenida L.
+/// Vire à esquerda e siga pela Avenida L até a Rua 7.
+/// Vire à direita e siga pela Rua 7 até 5L TREVISAN. O stand fica à sua
+/// esquerda.
+/// ```
+///
+/// Cruzamentos atravessados no meio do trecho não entram na frase. O lado
+/// do stand só é dito quando a geometria e o cadastro sustentam
+/// ([standSideOnArrival]); sem isso, e só então, a localização por
+/// referências comprovadas ("Fica depois da…") continua como apoio.
 ///
 /// ## Ordem no caminho não é relação espacial
 ///
@@ -120,92 +142,71 @@ class RouteInstructionRenderer {
     String? destinationLabel,
     bool destinationIsViaTerminal = false,
     CrossingReference? crossingBeyondDestination,
+    String? destinationFacade,
   }) {
-    final via = instruction.via;
-    final action = switch (instruction.kind) {
-      RouteInstructionKind.departure =>
-        via == null ? 'Siga em frente' : 'Siga pela $via',
-      RouteInstructionKind.continueAhead =>
-        via == null ? 'Continue em frente' : 'Continue pela $via',
-      RouteInstructionKind.turnLeft =>
-        via == null ? 'Vire à esquerda' : 'Vire à esquerda na $via',
-      RouteInstructionKind.turnRight =>
-        via == null ? 'Vire à direita' : 'Vire à direita na $via',
-    };
+    final action = _action(instruction);
 
     if (!instruction.endsAtDestination) {
-      return _intermediate(instruction, action: action, via: via);
+      final end = instruction.guidance?.endCrossing;
+      // Sem cruzamento no fim do trecho não há nome a citar: a ação sozinha
+      // continua verdadeira.
+      if (end == null) return '$action.';
+      return '$action até ${_crossingTarget(end, instruction.via)}.';
     }
 
     return _final(
       instruction,
       action: action,
-      via: via,
       destinationLabel: destinationLabel,
       destinationIsViaTerminal: destinationIsViaTerminal,
       crossingBeyondDestination: crossingBeyondDestination,
+      destinationFacade: destinationFacade,
     );
   }
 
-  /// Trecho intermediário: via, sentido e onde a etapa termina.
-  ///
-  /// O ponto onde a etapa termina é o mesmo nó do checkpoint que o
-  /// visitante vai confirmar — dizer isso no texto é o que dá sentido ao
-  /// "Cheguei aqui".
-  String _intermediate(
-    RouteInstruction instruction, {
-    required String action,
-    required String? via,
-  }) {
-    final guidance = instruction.guidance;
-    final end = guidance?.endCrossing;
-    // Sem referência de fim não há como dizer onde parar: volta à frase
-    // simples, que continua verdadeira.
-    if (end == null) return '$action.';
-
-    final endName = end.nameAlong(via);
-    final orientation = guidance?.orientationCrossing;
-
-    // O primeiro cruzamento atravessado indica o sentido. Quando o trecho
-    // não atravessa nenhum, o próprio fim já é a primeira referência e
-    // repeti-la só alongaria a frase.
-    if (orientation == null || identical(orientation, end)) {
-      return '$action até o cruzamento com a $endName.';
-    }
-
-    final orientationName = orientation.nameAlong(via);
-    if (orientationName == endName) {
-      return '$action até o cruzamento com a $endName.';
-    }
-    return '$action em direção ${_toThe(orientationName)} e continue até o '
-        'cruzamento com a $endName.';
+  /// O que fazer agora, e por qual via.
+  static String _action(RouteInstruction instruction) {
+    final via = instruction.via;
+    final pela = via == null ? '' : ' pela $via';
+    return switch (instruction.kind) {
+      RouteInstructionKind.departure =>
+        via == null ? 'Siga em frente' : 'Siga$pela',
+      RouteInstructionKind.continueAhead =>
+        via == null ? 'Continue em frente' : 'Continue$pela',
+      RouteInstructionKind.turnLeft => 'Vire à esquerda e siga$pela',
+      RouteInstructionKind.turnRight => 'Vire à direita e siga$pela',
+    };
   }
 
-  /// Trecho final: manobra, via de aproximação, referência anterior ao
-  /// destino e — só como limite — a referência posterior.
+  /// O próximo ponto de decisão, pelo nome que o visitante procura: a via
+  /// que cruza a atual ("a Avenida L"). Se a via atual não for uma das duas
+  /// do cruzamento, o cruzamento inteiro é nomeado.
+  static String _crossingTarget(CrossingReference end, String? via) {
+    final name = end.nameAlong(via);
+    if (name == end.fullName) {
+      return 'o cruzamento da ${end.rua} com a ${end.avenida}';
+    }
+    return 'a $name';
+  }
+
+  /// Trecho final: ação, via, destino e — quando comprovado — o lado do
+  /// stand.
   String _final(
     RouteInstruction instruction, {
     required String action,
-    required String? via,
     required String? destinationLabel,
     required bool destinationIsViaTerminal,
     required CrossingReference? crossingBeyondDestination,
+    required String? destinationFacade,
   }) {
-    // Destino confirmado como fim da via: a informação navegacional útil é
-    // seguir até o terminal, não o identificador técnico do módulo. Regra
-    // anterior, preservada — e nela não existe "cruzamento depois", porque
-    // o destino é o próprio fim.
-    if (destinationIsViaTerminal) {
-      return instruction.isTurn
-          ? '$action e siga até o fim.'
-          : '$action até o fim.';
-    }
+    // Destino confirmado como fim da via: a informação útil é seguir até o
+    // terminal, não o identificador técnico do módulo.
+    if (destinationIsViaTerminal) return '$action até o fim.';
 
     final destino = _destinationSuffix(instruction, destinationLabel);
     final guidance = instruction.guidance;
     final destinationNode = instruction.destinationNode;
     final candidateBefore = guidance?.lastCrossingBeforeEnd;
-    final beyond = crossingBeyondDestination;
 
     // A referência anterior só é usada depois de a geometria dizer **o
     // quê** ela é em relação ao destino: um cruzamento que o antecede no
@@ -218,66 +219,37 @@ class RouteInstructionRenderer {
             approachFrom: guidance?.approachFrom,
           );
 
+    // Destino em cima do cruzamento: "no cruzamento", nunca "depois dele".
+    if (relationBefore == SpatialRelation.coincident) {
+      return '$action até $destino, no cruzamento com a '
+          '${candidateBefore!.nameAlong(instruction.via)}.';
+    }
+
+    final side = _standSide(instruction, destinationFacade);
+    if (side != null) {
+      final lado = side == StandSide.left ? 'esquerda' : 'direita';
+      return '$action até $destino. O stand fica à sua $lado.';
+    }
+
+    // Sem lado comprovado, e só então, as referências de localização já
+    // comprovadas pela geometria entram como apoio — sem distância e sem
+    // mandar alcançar o limite posterior.
+    final via = instruction.via;
     final before = relationBefore == SpatialRelation.behindDestination
         ? candidateBefore
         : null;
-    // Destino em cima do cruzamento: a relação certa é "no cruzamento",
-    // não "depois dele".
-    final at = relationBefore == SpatialRelation.coincident
-        ? candidateBefore
-        : null;
-
-    // Nenhuma referência utilizável: mantém a redação da Fase 3.
-    if (before == null && at == null && beyond == null) {
-      return instruction.isTurn
-          ? '$action e siga até $destino.'
-          : '$action até $destino.';
+    final beyond = crossingBeyondDestination;
+    if (before != null && beyond != null) {
+      return '$action até $destino. Fica depois da ${before.nameAlong(via)} '
+          'e antes da ${beyond.nameAlong(via)}.';
     }
-
-    final buffer = StringBuffer(action);
-
-    // Sentido, quando há mais de um cruzamento no trecho: o primeiro
-    // orienta a saída, o último localiza o destino. Com um só, ele já faz
-    // os dois papéis e não é repetido.
-    final orientation = guidance?.orientationCrossing;
-    if (orientation != null &&
-        candidateBefore != null &&
-        !identical(orientation, candidateBefore)) {
-      buffer.write(' em direção ${_toThe(orientation.nameAlong(via))}');
+    if (before != null) {
+      return '$action até $destino. Fica depois da ${before.nameAlong(via)}.';
     }
-
-    // O verbo de progressão continua: sem ele a frase diria onde o destino
-    // está, mas não mandaria caminhar até ele.
-    buffer.write(instruction.isTurn ? ' e siga até $destino' : ' até $destino');
-
-    // Onde o destino está — sem distância, sem lado da via e sem mandar
-    // alcançar o limite.
-    if (at != null) {
-      // Coincidência comprovada pelas coordenadas. O limite posterior não
-      // entra aqui: não há trecho entre duas referências a delimitar.
-      buffer.write(', no cruzamento com a ${at.nameAlong(via)}');
-    } else if (before != null && beyond != null) {
-      buffer.write(
-        ', que fica depois da ${before.nameAlong(via)} e antes da '
-        '${beyond.nameAlong(via)}',
-      );
-    } else if (before != null) {
-      buffer.write(', que fica depois da ${before.nameAlong(via)}');
-    } else {
-      buffer.write(', que fica antes da ${beyond!.nameAlong(via)}');
+    if (beyond != null) {
+      return '$action até $destino. Fica antes da ${beyond.nameAlong(via)}.';
     }
-    buffer.write('.');
-    return buffer.toString();
-  }
-
-  /// Crase só onde ela é correta.
-  ///
-  /// "Rua" e "Avenida" são femininos, então "à Rua 8"/"à Avenida H". Um
-  /// nome fora desse padrão (um cruzamento citado pelo nome completo, por
-  /// exemplo) recebe "a", que é sempre aceitável.
-  static String _toThe(String name) {
-    final feminine = name.startsWith('Rua ') || name.startsWith('Avenida ');
-    return feminine ? 'à $name' : 'a $name';
+    return '$action até $destino.';
   }
 
   /// Todas as frases da rota, na ordem.
@@ -288,10 +260,15 @@ class RouteInstructionRenderer {
   /// imediatamente após o destino é resolvido para entrar como limite.
   /// Sem [graph] nenhuma das duas é aplicada — fallback determinístico, já
   /// que as duas dependem de adjacência fora do caminho percorrido.
+  ///
+  /// [destinationFacade] é o `lado` cadastrado do ponto de aproximação em
+  /// que a rota termina; quando confiável, a última frase diz de que lado
+  /// de quem chega o stand fica ([standSideOnArrival]).
   List<String> renderAll(
     Iterable<RouteInstruction> instructions, {
     NavigableGraph? graph,
     String? destinationLabel,
+    String? destinationFacade,
   }) {
     final list = instructions.toList();
     return [
@@ -301,6 +278,7 @@ class RouteInstructionRenderer {
           destinationLabel: destinationLabel,
           destinationIsViaTerminal: _isViaTerminal(instruction, graph: graph),
           crossingBeyondDestination: _crossingBeyond(instruction, graph: graph),
+          destinationFacade: destinationFacade,
         ),
     ];
   }
@@ -382,6 +360,44 @@ class RouteInstructionRenderer {
     }
 
     return candidates.length == 1 ? candidates.single : null;
+  }
+
+  /// De que lado de quem chega o stand fica, **exatamente** quando a frase
+  /// final de [instruction] o afirma ("O stand fica à sua …"): só no último
+  /// trecho, nunca num destino de fim de via nem num destino em cima do
+  /// cruzamento — as mesmas condições de [render]. `null` em todo o resto.
+  ///
+  /// Existe para a tela de chegada repetir o lado sem reler o texto.
+  StandSide? arrivalStandSide(
+    RouteInstruction instruction, {
+    NavigableGraph? graph,
+    String? destinationFacade,
+  }) {
+    if (!instruction.endsAtDestination) return null;
+    if (_isViaTerminal(instruction, graph: graph)) return null;
+    final destinationNode = instruction.destinationNode;
+    final candidateBefore = instruction.guidance?.lastCrossingBeforeEnd;
+    if (candidateBefore != null && destinationNode != null) {
+      final relation = classifySpatialRelation(
+        destination: destinationNode,
+        reference: candidateBefore.node,
+        approachFrom: instruction.guidance?.approachFrom,
+      );
+      if (relation == SpatialRelation.coincident) return null;
+    }
+    return _standSide(instruction, destinationFacade);
+  }
+
+  StandSide? _standSide(RouteInstruction instruction, String? facade) {
+    final destinationNode = instruction.destinationNode;
+    if (destinationNode == null) return null;
+    final guidance = instruction.guidance;
+    return standSideOnArrival(
+      destination: destinationNode,
+      approachFrom: guidance?.approachFrom,
+      arrivalPoint: guidance?.arrivalPoint,
+      facade: facade,
+    );
   }
 
   bool _isViaTerminal(

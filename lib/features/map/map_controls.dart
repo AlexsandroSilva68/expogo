@@ -9,6 +9,9 @@ class MapControls extends StatelessWidget {
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onFit;
+
+  /// O que o botão de enquadrar enquadra — a planta ou a rota.
+  final String fitTooltip;
   final List<Widget> extra;
 
   const MapControls({
@@ -16,6 +19,7 @@ class MapControls extends StatelessWidget {
     required this.onZoomIn,
     required this.onZoomOut,
     required this.onFit,
+    this.fitTooltip = 'Enquadrar a planta',
     this.extra = const [],
   });
 
@@ -44,7 +48,7 @@ class MapControls extends StatelessWidget {
             ),
             IconButton(
               key: const Key('map-fit'),
-              tooltip: 'Enquadrar a planta',
+              tooltip: fitTooltip,
               icon: const Icon(Icons.fit_screen_outlined),
               onPressed: onFit,
             ),

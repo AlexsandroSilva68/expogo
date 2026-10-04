@@ -68,39 +68,50 @@ class OriginSelectionScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Onde você está?')),
+      appBar: AppBar(),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(ExpoGoSpacing.screen),
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.screen,
+            0,
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.screen,
+          ),
           children: [
             Text(
-              'Escolha a referência que você reconhece agora.',
-              style: theme.textTheme.bodyLarge,
+              'De onde você vai\ncomeçar?',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: ExpoGoColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: ExpoGoSpacing.sm),
+            Text(
+              'Escolha seu ponto de partida.',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: ExpoGoColors.textSecondary,
+              ),
             ),
             const SizedBox(height: ExpoGoSpacing.xl),
             _KindOption(
-              icon: Icons.storefront_outlined,
-              title: 'Estou em um expositor',
-              description:
-                  'Busque pelo nome do estande e escolha por qual lado você '
-                  'está.',
+              icon: Icons.storefront_rounded,
+              title: 'Expositor',
+              description: 'Começar em um estande',
               onTap: () => _select(context, OriginKind.expositor),
             ),
             const SizedBox(height: ExpoGoSpacing.md),
             _KindOption(
-              icon: Icons.local_cafe_outlined,
-              title: 'Estou em um ponto de interesse',
-              description:
-                  'Praça de alimentação, lounge, banheiro e outros locais da '
-                  'feira.',
-              onTap: () => _select(context, OriginKind.pointOfInterest),
+              icon: Icons.add_road_rounded,
+              title: 'Rua ou Avenida',
+              description: 'Começar em uma via',
+              onTap: () => _select(context, OriginKind.street),
             ),
             const SizedBox(height: ExpoGoSpacing.md),
             _KindOption(
-              icon: Icons.signpost_outlined,
-              title: 'Estou em uma rua ou avenida',
-              description: 'Escolha o cruzamento em que você está.',
-              onTap: () => _select(context, OriginKind.street),
+              icon: Icons.local_activity_rounded,
+              title: 'Ponto de interesse',
+              description: 'Ex.: entradas, praças, serviços',
+              onTap: () => _select(context, OriginKind.pointOfInterest),
             ),
           ],
         ),
@@ -133,24 +144,21 @@ class _KindOption extends StatelessWidget {
         borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(
-            minHeight: ExpoGoTouch.minHeight,
-          ),
+          constraints: const BoxConstraints(minHeight: ExpoGoTouch.minHeight),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
             border: Border.all(color: ExpoGoColors.border),
           ),
           padding: const EdgeInsets.all(ExpoGoSpacing.lg),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 decoration: BoxDecoration(
-                  color: ExpoGoColors.primarySoft,
+                  color: ExpoGoColors.primary,
                   borderRadius: BorderRadius.circular(ExpoGoRadius.md),
                 ),
-                padding: const EdgeInsets.all(ExpoGoSpacing.sm),
-                child: Icon(icon, color: ExpoGoColors.primary),
+                padding: const EdgeInsets.all(ExpoGoSpacing.md),
+                child: Icon(icon, color: Colors.white, size: 26),
               ),
               const SizedBox(width: ExpoGoSpacing.lg),
               Expanded(
@@ -162,10 +170,6 @@ class _KindOption extends StatelessWidget {
                     Text(description, style: theme.textTheme.bodySmall),
                   ],
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                color: ExpoGoColors.textSecondary,
               ),
             ],
           ),

@@ -25,6 +25,17 @@ class PlaceCatalog {
     return rows.map(_placeOfExpositor).toList();
   }
 
+  /// Todos os expositores com os campos cadastrais reais (categoria,
+  /// região, referência) — para a descoberta por categoria e região.
+  Future<List<ExpositorCatalogRow>> listExpositorRows() =>
+      _catalogo.allExpositores();
+
+  /// Dados cadastrais reais de um expositor (`expositores.csv`): nome,
+  /// código, categoria, região e referência próxima — a tela de detalhes
+  /// mostra só isso. `null` se o id não existe.
+  Future<ExpositorCatalogRow?> expositorDetails(String idExpositor) =>
+      _catalogo.expositorById(idExpositor);
+
   /// POIs cadastrais como lugares — inclui banheiros ([PlaceType.wc],
   /// quando `modeloWc` está preenchido) e POIs comuns ([PlaceType.poi]).
   /// Alguns não têm nó roteável (ver [routableNodeIdOfPoi]); ainda assim
@@ -219,6 +230,16 @@ class PlaceCatalog {
   /// relação do grafo em vez de duplicá-la.
   Future<Set<String>> approachNodeIdsOfExpositor(String idExpositor) =>
       _catalogo.approachNodeIdsOf(idExpositor);
+
+  /// `lado` cadastrado do ponto de aproximação [nodeId] — a fachada do
+  /// stand voltada para a via, como "Norte (voltado para a Rua 7)" —, ou
+  /// `null` quando o nó não é um ponto de aproximação.
+  ///
+  /// Metadado de **apresentação**: a frase final da rota o usa para dizer
+  /// de que lado o stand fica. Vem do catálogo e não entra no grafo de
+  /// roteamento.
+  Future<String?> approachFacadeOf(String nodeId) async =>
+      (await _catalogo.referenciaOf(nodeId))?.lado;
 
   /// Nó roteável de um POI, ou `null` quando ele é apenas cadastral (sem
   /// representação na malha navegável).

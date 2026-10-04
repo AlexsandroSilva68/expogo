@@ -125,13 +125,17 @@ void main() {
 
     expect(find.text('Rota recomendada'), findsWidgets);
 
-    // As duas pontas da viagem, rotuladas e com o detalhe do lugar.
-    expect(find.text('ORIGEM'), findsOneWidget);
+    // As duas pontas da viagem, rotuladas e com o código do lugar, como
+    // na referência visual (PA0001 / EXP094).
+    expect(find.text('Origem'), findsOneWidget);
     expect(find.text('ZEEK'), findsOneWidget);
-    expect(find.text('Avenida Q'), findsOneWidget);
-    expect(find.text('DESTINO'), findsOneWidget);
+    expect(find.text('PA0883'), findsOneWidget);
+    expect(find.text('Destino'), findsOneWidget);
     expect(find.text('3UD PLASTIC'), findsOneWidget);
-    expect(find.text('Utilidades'), findsOneWidget);
+    expect(find.text('EXP001'), findsOneWidget);
+    // Resumo só com o que a rota diz: instruções e checkpoints.
+    expect(find.text('2 instruções'), findsOneWidget);
+    expect(find.text('2 checkpoints'), findsOneWidget);
 
     // As instruções reais, numeradas.
     expect(find.text('Siga pela Rua 11 até a Avenida P.'), findsOneWidget);
@@ -145,17 +149,15 @@ void main() {
     // A ação principal.
     expect(find.text('Iniciar navegação'), findsOneWidget);
 
-    // Nada de id técnico nem de distância física na tela.
+    // Nada de id de nó nem de distância física na tela.
     expect(find.textContaining('P|PA0883'), findsNothing);
-    expect(find.textContaining('EXP001'), findsNothing);
+    expect(find.textContaining(' km'), findsNothing);
     expect(find.textContaining('metros'), findsNothing);
     expect(find.textContaining('minutos'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
-  testWidgets('a origem não repete o rótulo longo do cadastro', (
-    tester,
-  ) async {
+  testWidgets('a origem não repete o rótulo longo do cadastro', (tester) async {
     final controller = _StubController(
       statusValue: RouteRequestStatus.ready,
       route: rota(textos: const ['Siga pela Avenida Q até 3UD PLASTIC.']),

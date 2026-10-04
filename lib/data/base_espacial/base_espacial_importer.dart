@@ -28,6 +28,9 @@ class BaseEspacialImportResult {
   final int edgesInserted;
   final double maxImageY;
 
+  /// Pontos de traçado físico gravados (M3.2.3A). Zero na base atual.
+  final int edgeGeometryPointsInserted;
+
   /// Catálogo de apresentação. Zero quando não foi carregado.
   final int expositoresInserted;
   final int poisInserted;
@@ -37,6 +40,7 @@ class BaseEspacialImportResult {
     required this.nodesInserted,
     required this.edgesInserted,
     required this.maxImageY,
+    this.edgeGeometryPointsInserted = 0,
     this.expositoresInserted = 0,
     this.poisInserted = 0,
     this.referenciasInserted = 0,
@@ -106,6 +110,11 @@ class BaseEspacialImporter {
         buffer.writeln('-- id_expositor em nós, ausente do catálogo --');
         buffer.writeln('  ${load.expositoresForaDoCatalogo.join(", ")}');
       }
+      if (load.edgeGeometryComArestaInexistente.isNotEmpty) {
+        buffer.writeln('-- arestas_geometria com id_aresta inexistente --');
+        buffer.writeln(
+            '  ${load.edgeGeometryComArestaInexistente.join(", ")}');
+      }
 
       throw BaseEspacialImportException(buffer.toString());
     }
@@ -130,6 +139,7 @@ class BaseEspacialImporter {
       await txn.delete('catalogo_referencias');
       await txn.delete('catalogo_pois');
       await txn.delete('catalogo_expositores');
+      await txn.delete('edge_geometry');
       await txn.delete('edges');
       await txn.delete('nodes');
 
@@ -157,6 +167,24 @@ class BaseEspacialImporter {
         edgeBatch.insert('edges', GraphRepository.edgeToRow(toGraphEdge(row)));
       }
       await edgeBatch.commit(noResult: true);
+
+      // Traçado físico (M3.2.3A): convertido de imagem para domínio **aqui**,
+      // uma vez, pela mesma transformação dos nós — o banco só guarda
+      // domínio. Vazio na base atual.
+      if (load.edgeGeometry.isNotEmpty) {
+        final batch = txn.batch();
+        for (final entry in load.edgeGeometry.entries) {
+          for (final point in entry.value) {
+            batch.insert('edge_geometry', {
+              'edge_id': entry.key,
+              'seq': point.ordem,
+              'x': point.imageX,
+              'y': transform.toDomainY(point.imageY),
+            });
+          }
+        }
+        await batch.commit(noResult: true);
+      }
 
       // Catálogo de apresentação, na mesma transação: ou tudo entra, ou
       // nada entra.
@@ -232,6 +260,8 @@ class BaseEspacialImporter {
       nodesInserted: load.nodes.length,
       edgesInserted: load.edges.length,
       maxImageY: transform.maxImageY,
+      edgeGeometryPointsInserted: load.edgeGeometry.values
+          .fold(0, (sum, points) => sum + points.length),
       expositoresInserted: load.expositores.length,
       poisInserted: load.pois.length,
       referenciasInserted: load.referencias.length,
@@ -261,6 +291,7 @@ class BaseEspacialImporter {
 
   static GraphEdge toGraphEdge(BaseEspacialEdgeRow row) {
     return GraphEdge(
+      id: row.id,
       nodeAId: row.origemId,
       nodeBId: row.destinoId,
       weight: row.peso,

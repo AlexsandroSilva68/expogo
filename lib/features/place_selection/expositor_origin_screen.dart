@@ -4,7 +4,7 @@ import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../domain/catalog/expositor_approach_point.dart';
 import '../../domain/catalog/place.dart';
-import 'destination_selection_screen.dart';
+import 'route_flow.dart';
 import 'searchable_picker.dart';
 
 /// "Em qual expositor você está?" — busca sobre os **expositores**, não
@@ -136,12 +136,7 @@ class ExpositorSideSelectionScreen extends StatelessWidget {
             final place = point.asOriginPlace(expositor.displayName);
             await (onSelect ?? controller.selectOrigin)(place);
             if (!context.mounted) return;
-            await Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    DestinationSelectionScreen(controller: controller),
-              ),
-            );
+            await continueAfterOrigin(context, controller);
           },
         ),
       ),

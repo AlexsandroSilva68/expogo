@@ -52,6 +52,7 @@ dependencies:
   sensors_plus: ^7.1.0
   pedometer: ^4.2.0
   permission_handler: ^13.0.1
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

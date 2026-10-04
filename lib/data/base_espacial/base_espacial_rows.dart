@@ -85,3 +85,30 @@ class BaseEspacialEdgeRow {
   String toString() =>
       'BaseEspacialEdgeRow($id, $origemId -> $destinoId, ${tipo.csvValue})';
 }
+
+/// Uma linha de `arestas_geometria.csv` (M3.2.3A): um ponto intermediário
+/// do traçado físico de uma aresta, em **coordenada de imagem** (+y para
+/// baixo), como todo CSV da base. A conversão para o domínio acontece só
+/// na importação.
+class BaseEspacialEdgeGeometryRow {
+  /// Id oficial da aresta em `arestas.csv`.
+  final String idAresta;
+
+  /// Posição do ponto no traçado, da ponta `origem` para a `destino` da
+  /// aresta. Inteiro ≥ 1; a ordem do arquivo não importa.
+  final int ordem;
+
+  final double imageX;
+  final double imageY;
+
+  const BaseEspacialEdgeGeometryRow({
+    required this.idAresta,
+    required this.ordem,
+    required this.imageX,
+    required this.imageY,
+  });
+
+  @override
+  String toString() =>
+      'BaseEspacialEdgeGeometryRow($idAresta #$ordem, $imageX, $imageY)';
+}

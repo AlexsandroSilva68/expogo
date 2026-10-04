@@ -5507,3 +5507,1168 @@ M3.1 PODE SER CHECKPOINTADO".
   dos 165 cruzamentos.
 - O mapa ainda **não desenha rota nem acompanha navegação**: isso começa no
   M3.2, ainda não iniciado.
+
+## [M3.2] Rota visual sobre a planta (aguardando validação física) — 2026-09-30
+
+### O que foi implementado
+- `lib/domain/map/route_map_geometry.dart`: `RouteMapGeometry` projeta o
+  `RoutePlan` já calculado na planta — um ponto por nó de `plan.path`, na
+  ordem do plano — com origem, destino e `MapBounds` da rota. Só desenho:
+  não roteia, não simplifica, não altera o plano.
+- `ExpoMapView`: overlay de rota (`RouteOverlayPainter`: linha azul com
+  contorno, anel na origem, pino navy no destino, espessura constante na
+  tela) e enquadramento por área (`fitBoundsTransform`).
+- `RecommendedRouteScreen`: a rota recomendada agora é uma pré-visualização
+  no mapa — origem/destino compactos no topo, mapa em destaque enquadrado
+  na rota, e embaixo etapas, mudanças de via, instruções e "Iniciar
+  navegação". A navegação por etapas não mudou.
+
+### Decisões técnicas e por quê
+- O mapa recebe geometria pronta; quem projeta é a tela, uma vez por rota.
+- O enquadramento tem folga mínima, então rota reta ou de um ponto só não
+  divide por zero; a escala fica entre a planta inteira e o zoom máximo.
+- Sem planta no build, a rota aparece sobre o traçado dos corredores.
+- A camada de diagnóstico (165 cruzamentos) fica só em "Explorar a feira".
+
+### Como testar
+`flutter test`, `flutter analyze` e
+`python -B -m unittest discover -s tool/approach_audit -p "test_*.py"`.
+
+### Resultados dos testes
+`flutter test` 618/618 (596 + 22 novos: geometria sobre rotas reais da base
+e a tela com mapa), `flutter analyze` sem issues, Python 219/219. Base
+espacial e os 4 retidos inalterados.
+
+### Problemas encontrados e como foram resolvidos
+Com o tema real do app os botões têm largura infinita; lado a lado numa
+linha, quebravam o layout, e em tela estreita com fonte ampliada o painel
+estourava. Botões empilhados e texto do resumo com quebra de linha; um
+teste de tela pequena cobre o caso.
+
+### Pendências / próximos passos
+**Validação física pendente** (3UD PLASTIC → 5L TREVISAN e uma rota em
+outra região). O M3.2 só é concluído depois disso. M3.3 não iniciado.
+
+## [M3.2.1] Redação das instruções de rota (M3.2 ainda aguardando validação física) — 2026-09-30
+
+### O que foi implementado
+- `RouteInstructionRenderer`: "para onde ir" e "onde parar" viraram frases
+  separadas ("Siga pela Avenida L em direção à Rua 7. Continue até o
+  cruzamento com a Rua 8."), e a localização do destino também ("... e siga
+  até AD VELAS. Fica antes da Rua 9.").
+- "Em direção a" passou a exigir evidência geométrica de que a referência
+  está **à frente** de quem sai: `classifyAlongHeading` (em
+  `spatial_evidence.dart`) reaproveita `classifySpatialRelation` com o
+  sentido de saída. Referência coincidente com a origem é pulada; atrás,
+  lateral ou fora de 15° cancela a referência.
+- `RouteSegmentGuidance.firstStep` (preenchido pelo gerador): o primeiro nó
+  do trecho, que dá o sentido de saída. Campo aditivo, só leitura.
+
+### Decisões técnicas e por quê
+- Mesmas referências e mesmas regras de limite; só a forma do texto mudou.
+  Direita/esquerda continuam vindo só do gerador (curva acima de 15°;
+  geometria degenerada vira "Continue pela ...", nunca uma curva).
+- Numa varredura de 1.165 rotas reais (3.237 instruções), a regra
+  geométrica concordou com a anterior em todos os casos: ela protege os
+  casos atípicos (origem em cima de cruzamento, referência atrás ou
+  lateral), que ganharam testes sintéticos.
+- Uma única fonte de texto: a prévia da rota e a navegação por etapas leem
+  as mesmas frases.
+
+### Como testar
+`flutter test test/domain/instructions`, `flutter test`, `flutter analyze`.
+
+### Resultados dos testes
+`flutter test` 639/639 (618 + 21 novos), `flutter analyze` sem issues,
+Python 219/219. Nenhuma rota, instrução ou checkpoint mudou: caminho,
+sequência de vias, tipos de instrução e checkpoints das rotas reais
+conferidos contra o estado anterior.
+
+### Problemas encontrados e como foram resolvidos
+Um teste comparava a frase exata antiga ("..., que fica depois da Rua 15");
+atualizado para a nova forma, com a mesma referência e relação.
+
+### Pendências / próximos passos
+Validação física do M3.2 com as novas frases. M3.3 não iniciado.
+
+## [M3.2.2] Chegada ao expositor: acesso no corredor e lado do stand (M3.2 aguardando validação física) — 2026-09-30
+
+### O que foi implementado
+- `lib/domain/map/arrival_access.dart`: `ArrivalAccess` (ponto de acesso =
+  fim da rota) e `standSideOf` (lado do corredor em que o stand fica, a
+  partir do `lado` cadastrado), com `PlanDirection` no referencial da
+  planta. Lista explícita de pontos sem lado confiável: `PA0668` e os
+  quatro retidos.
+- `PlaceCatalog.approachFacadeOf` lê o `lado` do catálogo; o
+  `RecommendedRouteService` o guarda em `RecommendedRouteFound`
+  (`destinationFacade`, opcional) depois de rotear.
+- `RouteOverlayPainter`: o pino de destino virou um disco de **acesso** no
+  fim da linha, mais uma seta curta apontando para o lado do stand quando o
+  cadastro permite. `fitBoundsTransform` ganhou folga em pixels de tela
+  para a seta não ficar cortada.
+
+### Decisões técnicas e por quê
+- A validação física do M3.2 (3UD PLASTIC → 5L TREVISAN) mostrou uma chegada
+  ambígua. A auditoria confirmou que PA, `RoutePlan` e projeção estavam
+  corretos: todo PA fica no eixo do corredor, e o pino, com o corpo sempre
+  para cima, parecia marcar o quarteirão ao norte da Rua 7 — o stand da 5L
+  fica ao sul. O problema era semântico: o acesso era apresentado como se
+  fosse o stand.
+- `lado` é a fachada do stand voltada para a via (Norte → stand ao sul da
+  via), conferida contra a planilha validada: 788 de 789 pontos concordam.
+- O `lado` vem do catálogo, não do `GraphNode`: é metadado de apresentação
+  e não entra no grafo de roteamento.
+- A posição exata do stand continua desconhecida e não é desenhada: nada de
+  pino, linha ou ponto dentro do stand.
+
+### Como testar
+`flutter test test/domain/map test/features/route`, `flutter test`,
+`flutter analyze`.
+
+### Resultados dos testes
+`flutter test` 654/654 (639 + 15 novos), `flutter analyze` sem issues,
+Python 219/219. Nenhuma geometria de rota mudou: caminho, destino,
+polyline, limites, checkpoints e frases iguais.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum teste antigo precisou ser adaptado.
+
+### Pendências / próximos passos
+Validação física da nova chegada. As frases por ponto de decisão e "o
+stand fica à sua esquerda/direita" ficam para depois dela. M3.2 não
+concluído; M3.3 não iniciado.
+
+## [M3.2 — correção pós-teste físico] Chegada ao expositor e instruções por ponto de decisão (M3.2 aguardando nova validação física) — 2026-09-30
+
+### O que foi implementado
+- **Instruções por ponto de decisão**: cada frase diz o que fazer, por
+  qual via e até o próximo checkpoint, sem narrar cruzamentos de passagem
+  ("Siga pela Rua 11 até a Avenida L." / "Vire à esquerda e siga pela
+  Avenida L até a Rua 7." / "Vire à direita e siga pela Rua 7 até 5L
+  TREVISAN. O stand fica à sua esquerda.").
+- `lib/domain/instructions/stand_side.dart`: `standSideOnArrival` diz de
+  que lado de quem chega o stand fica, a partir do `lado` cadastrado e do
+  sentido de chegada; neutro para `PA0668`, os quatro retidos, lado
+  ausente/inválido e chegada perpendicular. O `lado` vem do catálogo e é
+  passado ao renderer pelo serviço de rota.
+- Mapa: a seta do M3.2.2 e o `ArrivalAccess` foram **removidos**; o fim da
+  rota tem um alvo compacto centrado no acesso.
+
+### Decisões técnicas e por quê
+- A validação física reprovou a chegada: a rota parecia terminar em outro
+  expositor. Consistência PA↔expositor não prova posição na planta; a
+  nova auditoria usou a planta e a ordem de fileira da planilha validada.
+- Causa encontrada: o `PA0207` está na posição certa **ao longo** da Rua 7
+  (x = 1772,5, dentro da 5L na planta, x 1709–1799; NATUARTE a oeste, como
+  na planilha). O desvio é da **linha da Rua 7**: na base ela é reta em
+  y = 1826; na planta o corredor anda em degraus (≈1808 a oeste, ≈1869 no
+  centro, ≈1886 a leste). No trecho da 5L a linha da base passa 43 px ao
+  norte, dentro do stand RIBEIRO E PAVANI. A Rua 8 e partes da Rua 5 têm
+  degraus parecidos.
+- Nenhum dado foi alterado: corrigir a Rua 7 muda 67 nós, 245 arestas e
+  100 PAs de avenida (inclui o retido `PA0391`) e exige mudar a topologia
+  — fora do escopo de uma correção cirúrgica. Nenhum deslocamento visual
+  foi aplicado no app para esconder o desvio.
+- `classifyAlongHeading` e `firstStep` ficam como evidência para a decisão
+  pendente sobre orientar a saída ("em direção a"); o renderer não os usa
+  mais na frase.
+
+### Como testar
+`flutter test test/domain/instructions`, `flutter test`, `flutter analyze`.
+
+### Resultados dos testes
+`flutter test` 647/647, `flutter analyze` sem issues, Python 219/219.
+Caminho, checkpoints, sessão (avanço e toque duplo) e destino iguais aos de
+antes. 24 testes antigos tinham frases do modelo reprovado e foram
+adaptados; os 15 da seta foram removidos com ela.
+
+### Problemas encontrados e como foram resolvidos
+Os testes verdes não pegaram o problema porque validavam a base contra ela
+mesma. A chegada da 5L agora tem regressão contra a planta e a planilha.
+
+### Pendências / próximos passos
+- **Decisão humana**: geometria da Rua 7 (e trechos da Rua 8 e da Rua 5)
+  diferente da planta. Até lá, nesses trechos a linha da rota aparece
+  sobre os stands do quarteirão vizinho.
+- Nova validação física. M3.2 não concluído; M3.3 não iniciado.
+
+## [M3.2.3A] Infraestrutura de traçado físico das arestas (neutra) — 2026-09-30
+
+### O que foi implementado
+- **Motivação:** a auditoria M3.2.3 mostrou divergência entre o grafo
+  lógico e a geometria física da planta (Rua 7 central, entre outras). A
+  correção exige que uma aresta possa ter um traçado diferente da reta entre
+  seus nós.
+- `GraphEdge` ganhou `id` (o id oficial de `arestas.csv`, antes descartado
+  na importação) e `geometry`: pontos **intermediários** só de forma
+  (`EdgeGeometryPoint`, coordenada de domínio), de A para B, com
+  `geometryFrom` para percorrer nos dois sentidos.
+- Nova fonte `assets/base_espacial/arestas_geometria.csv`
+  (`id_aresta,ordem,x,y`, coordenada de imagem) — **só com o cabeçalho**.
+  Parser e loader validam colunas, ordem inteira ≥ 1 sem repetição,
+  coordenada finita e aresta existente; nada é descartado em silêncio.
+- SQLite v4: `edges.id_aresta` e tabela `edge_geometry` (chave
+  aresta+ordem), pela recriação controlada da decisão D4. A conversão
+  imagem → domínio acontece uma vez, na importação; `maxImageY` continua
+  vindo só dos nós.
+- `RouteMapGeometry` monta a linha pelas arestas **exatas** do plano (nó →
+  traçado → nó…), com `nodePolylineIndices` para localizar os nós; limites
+  incluem o traçado. `edgeL1Length` calcula o comprimento L1 de uma aresta
+  com traçado (regra futura de peso; nada a usa hoje).
+- `test/support/planta_oracle.dart`: regiões medidas na planta (Rua 7
+  central, Avenida L, RIBEIRO E PAVANI, 5L, NATUARTE) para testes
+  independentes da base.
+
+### Decisões técnicas e por quê
+- Pontos de traçado **não são nós**: não entram no caminho do roteador, não
+  viram checkpoint, instrução, origem nem destino.
+- O traçado pertence à aresta exata (multigrafo), nunca ao par de nós.
+- `arestas_geometria.csv` é um asset novo e independente, ainda vazio; o
+  mecanismo autoritativo (aba espelho na planilha e ferramenta auditada)
+  será fechado antes do primeiro dado real, no M3.2.3B.
+- Heurística: o roteador oficial usa Dijkstra puro (`h = 0`); só o A* do
+  Módulo 1, fora do fluxo, usa estimativa euclidiana. Como o L1 de um
+  traçado nunca é menor que o L1 entre as pontas, um peso futuro definido
+  por ele mantém qualquer estimativa admissível.
+
+### Como testar
+`flutter test`, `flutter analyze` e
+`python -B -m unittest discover -s tool/approach_audit -p "test_*.py"`.
+
+### Resultados dos testes
+`flutter test` 680/680 (647 + 33 novos), `flutter analyze` sem issues,
+Python 219/219. Neutralidade: as 4.452 rotas da varredura oficial têm o
+mesmo digest de antes da mudança (caminho, arestas, custo, mudanças de via
+e destino idênticos). Base, planilhas e manifestos com o mesmo hash.
+
+### Problemas encontrados e como foram resolvidos
+O id oficial da aresta existia no CSV e no parser, mas era perdido na
+importação (o SQLite usava um inteiro interno). Passou a ser propagado.
+
+### Pendências / próximos passos
+- **A Rua 7 NÃO foi corrigida**; o `PA0207` e os outros 16 PAs do trecho
+  seguem na posição antiga. O M3.2.3B será o primeiro lote real.
+- O oráculo da planta hoje confirma o defeito (sentinela); o M3.2.3B deve
+  invertê-lo.
+- M3.2 continua aguardando validação física final.
+
+## [M3.2.3B] Correção física da Rua 7 central (G→N) — primeiro lote real de traçado (aguardando revisão independente e teste físico) — 2026-09-30
+
+### O que foi implementado
+Primeiro lote real de geometria física, aplicado à base operacional depois
+de uma simulação de ida e volta perfeita. O M3.2.3A (infraestrutura de
+traçado, neutra) é a base técnica deste lote.
+
+**Dados (via manifesto, nunca à mão):**
+- 7 cruzamentos da Rua 7 (Avenidas H a N) de y 1826 para 1869 (imagem), x
+  preservado. Rua 7 × G e Rua 7 × O **não** movidos.
+- 19 pontos de aproximação: os 17 PAs da Rua 7 entre G e N para y 1869, e
+  PA0216 (ALUMÍNIO NACIONAL / THIKA, EXP097) e PA0785 (LEHAVÍ, EXP327) para
+  y 1880, na faixa N–O. x, expositor, lado e demais campos preservados.
+- 8 arestas com traçado: E0156 G→H [(1030,1869)], E0163 N→O
+  [(2135,1880),(2276,1880)], E0811 e E1281 (CROMUS → G) [(1030,1869)], E0723 e
+  E1857 (→ N) [(2135,1880)], E0724 e E1858 (→ O) [(2276,1880)].
+- 103 arestas incidentes auditadas, 65 pesos alterados (16 CORREDOR, 49
+  ACESSO) = L1 do percurso físico; 38 incidentes conferidas sem mudança (as 6
+  horizontais internas H→N e 32 acessos dos 17 PAs, cujas pontas se movem
+  juntas). Tabela completa no fim desta entrada.
+
+**Ferramenta da campanha** (`tool/geometry_campaign/`, nova; o `apply_m2.py`
+não foi tocado):
+- `campaign.py`: `status`, `validate`, `apply`, `revert`, `recover`, com
+  dry-run por padrão e `--write` explícito.
+- `lote_m323b.json`: manifesto do delta, com identidade estrutural de cada
+  registro, antes/depois, traçado, justificativa, protegidos, contagens e
+  hashes de entrada/saída.
+- `test_campaign.py` (41 testes) e `README.md` (modelo, garantias,
+  recuperação).
+
+**M2 histórico:** `tool/approach_audit/pos_m2_fixture.py` (novo) materializa o
+pós-M2 do commit `af1e402`. A classe `EstadoOficialVigente` de
+`test_apply_m2.py` passou a provar o pós-M2 sobre essa fixture, sem ler a
+working tree.
+
+**App (genérico, sem caso especial de Rua 7):**
+- `classifyTurnAlongEdges` (`turn_direction.dart`): a direção na decisão
+  vem do segmento físico local das arestas exatas do plano. Uma perna de
+  traçado colinear ao segmento do outro lado é descartada:
+  - **sentido oposto:** é o espigão de retorno, e a mais curta sai;
+  - **mesmo sentido:** a perna já está na outra via.
+
+  Sem traçado o resultado é exatamente o de `classifyTurn`.
+- O gerador de instruções passou a usá-la.
+- `RouteSegmentGuidance.arrivalPoint`: ponto físico de chegada.
+- `standSideOnArrival(arrivalPoint:)` usa o último segmento físico.
+
+**Documentação:** CLAUDE.md §7.4 (base operacional = pós-M2 + deltas de
+campanha; o `ExpoGo_Grafo.xlsx` é referência pós-M2),
+`docs/base_espacial/README.md` e `tool/approach_audit/README.md`.
+
+### Decisões técnicas e por quê
+- **Três conceitos:** baseline pós-M2 (imutável), manifesto (autoridade só
+  do delta) e CSVs operacionais (materializados).
+- **O `ExpoGo_Grafo.xlsx` não foi atualizado:** 16 das 87 células-alvo já
+  divergiam historicamente do CSV, e escrever nelas mudaria o conjunto
+  congelado de divergências do M2.
+- **Campanha M2 encerrada em pós-L3:** o `apply_m2.py` recusa a base
+  operacional (estado misto), por desenho. A suíte histórica não depende
+  de revert do M3; o "revert(M3) = pós-M2" é teste da campanha.
+- **Estado reconhecido por hash e por registro.** Apply e revert provam o
+  estado inteiro antes de escrever e recusam parcial, adulterado,
+  reaplicação e revert de estado não-posterior. Tudo que é derivado
+  (incidentes, pesos L1, formato, ortogonalidade, contagens, hashes) é
+  recalculado e comparado com o manifesto.
+- **Escrita transacional** (journal PREPARED/COMMITTED, backups, lock) com
+  `recover`. Não é atômica entre arquivos; um estado intermediário é sempre
+  detectado e recusado.
+- **Faixa N–O em y 1880, não 1869.** Em y 1869 o corredor N–O está ~34–36%
+  livre (sobre o ALUMÍNIO); a faixa livre medida é 1870–1904.
+- **Pesos L1 só nas arestas da campanha.** A regra não foi imposta à base
+  inteira.
+- **Regra de direção refinada durante a implementação.** A regra literal
+  "último segmento físico" dava "seguir reto" em dois casos reais criados
+  pelo lote:
+  - espigão de retorno: a rota chega pela Avenida O vindo do sul, sobe 54
+    até O e desce de volta;
+  - perna final já sobre a avenida seguinte: a rota vem pela faixa N–O e
+    sobe a Avenida O para o norte.
+
+  Nos dois a curva física é antes do nó. A refinação é genérica e só
+  descarta pernas de traçado, nunca segmentos nó a nó.
+
+### Simulação obrigatória (antes de tocar a working tree)
+Cópia temporária da baseline M3.2.3A:
+1. `status` = BASELINE;
+2. `apply --write`;
+3. `validate` = APLICADO, hashes = saída do manifesto;
+4. reaplicação recusada (rc 3);
+5. Dart na cópia (loader válido, importação, varredura de 4.452 rotas);
+6. `revert --write`;
+7. `validate` = BASELINE.
+
+Ida e volta **byte a byte** nos 3 CSVs, e a cópia inteira (11 arquivos de
+assets e docs) ficou idêntica à working tree. Só então o lote foi aplicado
+à working tree.
+
+### Como testar
+```
+python tool/geometry_campaign/campaign.py validate lote_m323b.json
+python -m unittest discover -s tool/geometry_campaign -p "test_*.py"
+python -m unittest discover -s tool/approach_audit -p "test_*.py"
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+- **Flutter:** 716/716 (680 antes + 36 novos).
+- **Análise:** sem issues.
+- **Python:** M2 histórico 221/221 (219 + 2); campanha M3 41/41.
+- `git diff --check` limpo.
+- **Hashes de saída:**
+
+  | Arquivo | SHA-256 |
+  |---|---|
+  | `nos.csv` | `9f9f7c23…` |
+  | `arestas.csv` | `a94049d5…` |
+  | `arestas_geometria.csv` | `5a776221…` |
+
+- **XLSX inalterados**, incluindo o `ExpoGo_Grafo.xlsx` (`ccf696fd…`).
+
+**Varredura das 4.452 rotas:** digest `2a29f6e4…` → `c69960a0…`.
+
+| Medida | Igual | Diferente |
+|---|---|---|
+| Caminho | 3.799 | 653 |
+| Sequência de arestas (ids) | 3.799 | 653 |
+| PA de destino | 4.357 | 95 |
+| Custo | 3.899 | 553 |
+| Mudanças de via | 4.139 | 313 |
+
+- Nas 3.799 rotas com a mesma sequência de arestas, instruções e
+  checkpoints são **idênticos** aos de antes.
+- Total de instruções: 11.985 → 12.504.
+
+**Explicação das 653 rotas alteradas.** Para cada uma, o caminho antigo
+foi recalculado com os pesos novos:
+
+| Explicação | Rotas |
+|---|---|
+| Ficou fora de 1,02 × Dmin | 612 |
+| Mesmas vias, mas mais caro que o novo | 25 |
+| Dentro do limite, mas com mais vias que o novo | 10 |
+| Empate exato (custo e vias) | 6 |
+| **Não explicadas** | **0** |
+
+Arestas que mais pesaram:
+
+| Aresta | Mudança | Rotas |
+|---|---|---|
+| E0156 (Rua 7 G→H) | +43 | 546 |
+| E0163 (Rua 7 N→O) | +65 | 321 |
+| Avenidas H–N, trecho Rua 5→Rua 7 | −43 | — |
+| Avenidas H–N, trecho Rua 7→Rua 8 | +43 | — |
+
+**Regra 1,02 (95 PAs de destino alterados).** Tabela completa no fim desta
+entrada.
+
+| Categoria | Casos |
+|---|---|
+| A: o PA antigo saiu do limite | 28 |
+| B: o novo PA entrou no limite (o Dmin subiu) com menos vias | 10 |
+| C: o PA antigo só cabe no limite com mais vias, o novo tem menos | 51 |
+| E: empate exato, desempatado pela ordem do heap (todos do EXP201, 7 PAs) | 6 |
+
+**Rotas críticas:**
+- **3UD (Rua 11) → 5L:** PA0207 mantido, custo 1557,7 → 1600,7 (+43 da
+  Avenida L Rua 8→Rua 7); PA0208 com 1679,2 fica fora do limite 1632,7.
+  Checkpoints PA0001 → Rua 11 × L → Rua 7 × L → PA0207. Frases idênticas,
+  com "O stand fica à sua esquerda". A linha não corta a RIBEIRO e termina
+  no corredor em frente à 5L (oráculo da planta).
+- **3UD (Avenida P) → 5L:** mesmo caminho e frases, custo 1571,0 → 1636,0
+  (+65 de N→O); passa pela faixa N–O.
+- **SHOW HOUSE (Rua 10) → SMO:** inalterada (2986,8).
+- **SHOW HOUSE (Avenida Q) → SMO:** **mudou de 2 para 4 instruções**.
+  Pela Rua 7 custava 2933 e passou a 3041 (+43 G→H, +65 N→O), fora de
+  1,02 × 2933 = 2991,7. O caminho pela Rua 9 e Avenida D, que já empatava
+  em 2933, assumiu: "Siga pela Avenida Q até a Rua 9." / "Vire à direita e
+  siga pela Rua 9 até a Avenida D." / "Vire à esquerda e siga pela Avenida
+  D até a Rua 7." / "Vire à direita e siga pela Rua 7 até SMO IMPORTADORA.
+  O stand fica à sua esquerda."
+- **G→H real:** NATUARTE → TREES & CO numa instrução, linha desviando pela
+  Avenida G.
+- **N→O real:** XDX (Avenida O) → HUB.ME: "Siga pela Avenida O até a Rua
+  7." / "Vire à esquerda e siga pela Rua 7 até HUB.ME. O stand fica à sua
+  direita."
+
+### Problemas encontrados e como foram resolvidos
+- **Primeira tentativa interrompida (condições de parada).** O `apply_m2`
+  quebrava, o XLSX tinha células-alvo divergentes e dois PAs fora da lista
+  e os acessos da CROMUS ficariam diagonais. As quatro decisões foram
+  autorizadas após auditoria independente.
+- **Teste de rollback com falha simulada errada.** Ele contava as chamadas
+  de `os.replace` sem considerar a do journal; foi corrigido para falhar
+  na troca do `arestas.csv`.
+- **Retrocesso físico em 22 rotas novas** (O 18, N 2, G 1, K 1). Origem:
+  rotas que chegam pela avenida do lado da faixa e sobem até um nó que
+  ficou no nível antigo. A regra de direção refinada corrigiu as
+  instruções (antes saía "Continue pela Rua 7", fisicamente errado), e as
+  3.799 rotas inalteradas mantêm instruções idênticas. O desenho no mapa
+  continua mostrando o pequeno trecho de ida e volta pela avenida (54 em
+  O, 43 em G, 11 em N): é fiel ao grafo e some quando o nível de O for
+  corrigido (M3.2.3C).
+- **Testes de base real montavam o grafo sem o traçado.** 10 deles foram
+  alinhados ao app (`edgeGeometryCsv` real).
+- **Empate do teste "caminho empatado" deixou de existir.** A origem 5L
+  (PA0208) passou a ter saídas de 80,5 e 123,5; o teste passou a usar
+  PA0047, com saídas empatadas de 133,5.
+
+### Testes antigos alterados (um a um)
+- **`tool/approach_audit/test_apply_m2.py`:**
+  - `EstadoOficialVigente` lê a fixture pós-M2 do Git (não a working
+    tree), sem perder nenhuma garantia;
+  - +2 testes: fixture independente e working tree sem resíduo M2;
+  - `test_working_tree_nao_contamina_a_fixture` compara conteúdo em vez de
+    `lot_states` da working tree, que agora recusaria.
+- **`edge_geometry_import_test.dart`:** o teste A agora confere o asset
+  real (9 linhas, 8 arestas); o caso "só cabeçalho" virou o A2.
+- **`edge_geometry_neutrality_test.dart` → `route_sweep_real_base_test.dart`:**
+  - a neutralidade valia para o M3.2.3A;
+  - agora pina o digest operacional e documenta o histórico;
+  - as 4 rotas reais ganharam os custos novos, com o anterior anotado.
+- **`planta_oracle_test.dart`:** sentinela invertida (exigência) e oráculo
+  expandido.
+- **`route_phrasing_real_base_test.dart`:** SHOW HOUSE (Avenida Q) → SMO
+  com a rota nova; a mudança e o motivo estão anotados no caso.
+- **`route_guidance_real_base_test.dart`:** "caminho empatado" com a
+  origem PA0047.
+- **10 testes de base real:** acrescentam `edgeGeometryCsv` real, para o
+  grafo do teste ser o mesmo do app (`loadFromAssets` já carrega o
+  traçado):
+  - `checkpoint_session`, `navigation_session_controller`,
+    `recommended_route_service`;
+  - `base_espacial_real_base`, `gs_internacional_rua8`, `m1_t_real`;
+  - `route_guidance`, `route_instructions`, `route_phrasing`,
+    `route_map_geometry`.
+
+### Pendências / próximos passos
+- **Revisão independente (Codex) e teste físico** do M3.2.3B no aparelho.
+  O M3.2 **não** está concluído.
+- **M3.2.3C** (Rua 7 leste O→R e Rua 8 leste, envolve o PA0391) não
+  iniciado. Ele deve corrigir o nível do cruzamento O, o que elimina o
+  espigão de retorno em O.
+- **Pontos de avenida junto à Rua 7 central** (45 com peso de acesso
+  alterado) mantiveram o y; a posição longitudinal deles não foi
+  reauditada contra a planta (a auditoria M2 segue COERENTE).
+- **CLAUDE.md §8** ainda diz que todas as arestas têm peso = L1 entre as
+  pontas. Com traçado, 8 arestas têm peso = L1 do percurso físico (≥ L1
+  das pontas; a heurística segue admissível). Não foi alterado: decisão
+  do usuário.
+- **Desempate exato no EXP201** depende da ordem do heap. É
+  pré-existente, não foi alterado aqui.
+
+### Tabela: os 65 pesos alterados (coordenada de imagem)
+
+| # | aresta | tipo | via | origem → destino | peso antes | peso depois | traçado (imagem) |
+|---|---|---|---|---|---|---|---|
+| 1 | E0036 | CORREDOR | Avenida L | Rua 5 × Avenida L → Rua 7 × Avenida L | 334 | 291 | — |
+| 2 | E0037 | CORREDOR | Avenida L | Rua 7 × Avenida L → Rua 8 × Avenida L | 161 | 204 | — |
+| 3 | E0055 | CORREDOR | Avenida M | Rua 5 × Avenida M → Rua 7 × Avenida M | 334 | 291 | — |
+| 4 | E0056 | CORREDOR | Avenida M | Rua 7 × Avenida M → Rua 8 × Avenida M | 161 | 204 | — |
+| 5 | E0095 | CORREDOR | Avenida J | Rua 5 × Avenida J → Rua 7 × Avenida J | 334 | 291 | — |
+| 6 | E0096 | CORREDOR | Avenida J | Rua 7 × Avenida J → Rua 8 × Avenida J | 161 | 204 | — |
+| 7 | E0116 | CORREDOR | Avenida H | Rua 5 × Avenida H → Rua 7 × Avenida H | 334 | 291 | — |
+| 8 | E0117 | CORREDOR | Avenida H | Rua 7 × Avenida H → Rua 8 × Avenida H | 161 | 204 | — |
+| 9 | E0140 | CORREDOR | Avenida N | Rua 5 × Avenida N → Rua 7 × Avenida N | 334 | 291 | — |
+| 10 | E0141 | CORREDOR | Avenida N | Rua 7 × Avenida N → Rua 8 × Avenida N | 161 | 204 | — |
+| 11 | E0156 | CORREDOR | Rua 7 | Rua 7 × Avenida G → Rua 7 × Avenida H | 174 | 217 | (1030, 1869) |
+| 12 | E0163 | CORREDOR | Rua 7 | Rua 7 × Avenida N → Rua 7 × Avenida O | 141 | 206 | (2135, 1880) (2276, 1880) |
+| 13 | E0167 | CORREDOR | Avenida I | Rua 5 × Avenida I → Rua 7 × Avenida I | 334 | 291 | — |
+| 14 | E0168 | CORREDOR | Avenida I | Rua 7 × Avenida I → Rua 8 × Avenida I | 161 | 204 | — |
+| 15 | E0206 | CORREDOR | Avenida K | Rua 5 × Avenida K → Rua 7 × Avenida K | 334 | 291 | — |
+| 16 | E0207 | CORREDOR | Avenida K | Rua 7 × Avenida K → Rua 8 × Avenida K | 161 | 204 | — |
+| 17 | E0308 | ACESSO | Avenida J | PA0008 → Rua 7 × Avenida J | 167.0 | 124.0 | — |
+| 18 | E0310 | ACESSO | Avenida K | PA0009 → Rua 7 × Avenida K | 167.0 | 124.0 | — |
+| 19 | E0392 | ACESSO | Avenida I | PA0050 → Rua 7 × Avenida I | 167.0 | 124.0 | — |
+| 20 | E0394 | ACESSO | Avenida J | PA0051 → Rua 7 × Avenida J | 167.0 | 124.0 | — |
+| 21 | E0414 | ACESSO | Avenida H | PA0061 → Rua 7 × Avenida H | 167.0 | 124.0 | — |
+| 22 | E0416 | ACESSO | Avenida I | PA0062 → Rua 7 × Avenida I | 167.0 | 124.0 | — |
+| 23 | E0461 | ACESSO | Avenida L | PA0085 → Rua 7 × Avenida L | 167.0 | 124.0 | — |
+| 24 | E0527 | ACESSO | Avenida I | PA0118 → Rua 7 × Avenida I | 167.0 | 124.0 | — |
+| 25 | E0529 | ACESSO | Avenida J | PA0119 → Rua 7 × Avenida J | 167.0 | 124.0 | — |
+| 26 | E0604 | ACESSO | Avenida K | PA0156 → Rua 7 × Avenida K | 80.5 | 123.5 | — |
+| 27 | E0606 | ACESSO | Avenida L | PA0157 → Rua 7 × Avenida L | 80.5 | 123.5 | — |
+| 28 | E0708 | ACESSO | Avenida L | PA0208 → Rua 7 × Avenida L | 167.0 | 124.0 | — |
+| 29 | E0723 | ACESSO | Rua 7 | PA0216 → Rua 7 × Avenida N | 70.5 | 81.5 | (2135, 1880) |
+| 30 | E0724 | ACESSO | Rua 7 | PA0216 → Rua 7 × Avenida O | 70.5 | 124.5 | (2276, 1880) |
+| 31 | E0792 | ACESSO | Avenida L | PA0250 → Rua 7 × Avenida L | 167.0 | 124.0 | — |
+| 32 | E0794 | ACESSO | Avenida M | PA0251 → Rua 7 × Avenida M | 167.0 | 124.0 | — |
+| 33 | E0809 | ACESSO | Avenida H | PA0259 → Rua 7 × Avenida H | 80.5 | 123.5 | — |
+| 34 | E0811 | ACESSO | Rua 7 | PA0260 → Rua 7 × Avenida G | 87.0 | 130.0 | (1030, 1869) |
+| 35 | E0816 | ACESSO | Avenida H | PA0262 → Rua 7 × Avenida H | 80.5 | 123.5 | — |
+| 36 | E0820 | ACESSO | Avenida L | PA0264 → Rua 7 × Avenida L | 80.5 | 123.5 | — |
+| 37 | E0822 | ACESSO | Avenida M | PA0265 → Rua 7 × Avenida M | 80.5 | 123.5 | — |
+| 38 | E0829 | ACESSO | Avenida L | PA0269 → Rua 7 × Avenida L | 167.0 | 124.0 | — |
+| 39 | E0831 | ACESSO | Avenida M | PA0270 → Rua 7 × Avenida M | 167.0 | 124.0 | — |
+| 40 | E1056 | ACESSO | Avenida M | PA0383 → Rua 7 × Avenida M | 80.5 | 123.5 | — |
+| 41 | E1058 | ACESSO | Avenida N | PA0384 → Rua 7 × Avenida N | 80.5 | 123.5 | — |
+| 42 | E1160 | ACESSO | Avenida M | PA0435 → Rua 7 × Avenida M | 167.0 | 124.0 | — |
+| 43 | E1162 | ACESSO | Avenida N | PA0436 → Rua 7 × Avenida N | 167.0 | 124.0 | — |
+| 44 | E1281 | ACESSO | Rua 7 | PA0496 → Rua 7 × Avenida G | 87.0 | 130.0 | (1030, 1869) |
+| 45 | E1287 | ACESSO | Avenida H | PA0499 → Rua 7 × Avenida H | 167.0 | 124.0 | — |
+| 46 | E1299 | ACESSO | Avenida L | PA0505 → Rua 7 × Avenida L | 80.5 | 123.5 | — |
+| 47 | E1301 | ACESSO | Avenida M | PA0506 → Rua 7 × Avenida M | 80.5 | 123.5 | — |
+| 48 | E1376 | ACESSO | Avenida M | PA0543 → Rua 7 × Avenida M | 80.5 | 123.5 | — |
+| 49 | E1410 | ACESSO | Avenida J | PA0560 → Rua 7 × Avenida J | 80.5 | 123.5 | — |
+| 50 | E1412 | ACESSO | Avenida K | PA0561 → Rua 7 × Avenida K | 80.5 | 123.5 | — |
+| 51 | E1478 | ACESSO | Avenida K | PA0594 → Rua 7 × Avenida K | 167.0 | 124.0 | — |
+| 52 | E1496 | ACESSO | Avenida J | PA0603 → Rua 7 × Avenida J | 167.0 | 124.0 | — |
+| 53 | E1498 | ACESSO | Avenida K | PA0604 → Rua 7 × Avenida K | 167.0 | 124.0 | — |
+| 54 | E1548 | ACESSO | Avenida N | PA0629 → Rua 7 × Avenida N | 80.5 | 123.5 | — |
+| 55 | E1552 | ACESSO | Avenida I | PA0631 → Rua 7 × Avenida I | 80.5 | 123.5 | — |
+| 56 | E1556 | ACESSO | Avenida H | PA0633 → Rua 7 × Avenida H | 80.5 | 123.5 | — |
+| 57 | E1558 | ACESSO | Avenida I | PA0634 → Rua 7 × Avenida I | 80.5 | 123.5 | — |
+| 58 | E1587 | ACESSO | Avenida H | PA0649 → Rua 7 × Avenida H | 167.0 | 124.0 | — |
+| 59 | E1589 | ACESSO | Avenida I | PA0650 → Rua 7 × Avenida I | 167.0 | 124.0 | — |
+| 60 | E1670 | ACESSO | Avenida H | PA0691 → Rua 7 × Avenida H | 80.5 | 123.5 | — |
+| 61 | E1672 | ACESSO | Avenida I | PA0692 → Rua 7 × Avenida I | 80.5 | 123.5 | — |
+| 62 | E1802 | ACESSO | Avenida K | PA0757 → Rua 7 × Avenida K | 167.0 | 124.0 | — |
+| 63 | E1857 | ACESSO | Rua 7 | PA0785 → Rua 7 × Avenida N | 70.5 | 81.5 | (2135, 1880) |
+| 64 | E1858 | ACESSO | Rua 7 | PA0785 → Rua 7 × Avenida O | 70.5 | 124.5 | (2276, 1880) |
+| 65 | E2036 | ACESSO | Avenida J | PA0875 → Rua 7 × Avenida J | 80.5 | 123.5 | — |
+
+### Tabela: regra 1,02 — os 95 PAs de destino alterados
+
+Varredura oficial (12 origens × 372 expositores). Candidatos dentro do limite no formato `PA custo/mudanças de via`; o roteador escolhe, entre eles, o de menos mudanças de via e, empatando, o mais barato.
+
+| # | rota (origem>expositor) | PA antes → depois | Dmin antes / depois | limite antes / depois | no limite antes (PA custo/vias) | no limite depois | motivo |
+|---|---|---|---|---|---|---|---|
+| 1 | PA0001>EXP023 | PA0049 → PA0051 | 1926.7 / 1969.7 | 1965.2 / 2009.1 | PA0049 1926.7/2 | PA0049 1969.7/2; PA0051 1983.2/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 2 | PA0001>EXP201 | PA0475 → PA0478 | 1511.7 / 1511.7 | 1541.9 / 1541.9 | PA0472 1511.7/2; PA0475 1528.2/1; PA0478 1528.2/1 | PA0472 1511.7/2; PA0475 1528.2/1; PA0478 1528.2/1 | E: empate exato (custo e vias) — desempate pela ordem do heap |
+| 3 | PA0001>EXP210 | PA0496 → PA0499 | 2213.2 / 2256.2 | 2257.5 / 2301.3 | PA0496 2213.2/2 | PA0496 2256.2/2; PA0499 2293.2/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 4 | PA0001>EXP327 | PA0785 → PA0787 | 1124.7 / 1161.7 | 1147.2 / 1184.9 | PA0785 1124.7/2 | PA0785 1178.7/2; PA0787 1161.7/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 5 | PA0075>EXP023 | PA0049 → PA0051 | 1319.0 / 1362.0 | 1345.4 / 1389.2 | PA0049 1319.0/2 | PA0049 1362.0/2; PA0051 1375.5/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 6 | PA0075>EXP201 | PA0475 → PA0478 | 904.0 / 904.0 | 922.1 / 922.1 | PA0472 904.0/2; PA0475 920.5/1; PA0478 920.5/1 | PA0472 904.0/2; PA0475 920.5/1; PA0478 920.5/1 | E: empate exato (custo e vias) — desempate pela ordem do heap |
+| 7 | PA0149>EXP013 | PA0028 → PA0027 | 3571.5 / 3571.5 | 3642.9 / 3642.9 | PA0027 3629.7/3; PA0028 3571.5/2 | PA0027 3629.7/3; PA0028 3571.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 8 | PA0149>EXP081 | PA0179 → PA0178 | 2769.0 / 2769.0 | 2824.4 / 2824.4 | PA0178 2790.7/3; PA0179 2769.0/2 | PA0178 2790.7/3; PA0179 2769.0/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 9 | PA0149>EXP152 | PA0347 → PA0346 | 3031.0 / 3031.0 | 3091.6 / 3091.6 | PA0346 3059.7/3; PA0347 3031.0/2; PA0348 3059.7/3; PA0349 3031.0/2 | PA0346 3059.7/3; PA0347 3031.0/4; PA0348 3059.7/3; PA0349 3031.0/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 10 | PA0149>EXP182 | PA0426 → PA0429 | 2695.0 / 2695.0 | 2748.9 / 2748.9 | PA0426 2695.0/1; PA0429 2741.0/2 | PA0426 2695.0/3; PA0429 2741.0/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 11 | PA0149>EXP261 | PA0630 → PA0631 | 1770.0 / 1770.0 | 1805.4 / 1805.4 | PA0630 1795.3/1; PA0631 1770.0/2 | PA0631 1770.0/2 | A: PA antigo saiu do limite 1,02 |
+| 12 | PA0149>EXP340 | PA0816 → PA0815 | 2995.0 / 2995.0 | 3054.9 / 3054.9 | PA0815 3037.0/3; PA0816 2995.0/2 | PA0815 3037.0/3; PA0816 2995.0/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 13 | PA0223>EXP150 | PA0342 → PA0344 | 2143.5 / 2143.5 | 2186.4 / 2186.4 | PA0342 2143.5/1; PA0344 2144.5/2 | PA0342 2143.5/3; PA0344 2144.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 14 | PA0223>EXP182 | PA0426 → PA0429 | 2843.5 / 2843.5 | 2900.4 / 2900.4 | PA0426 2843.5/1; PA0429 2889.5/2 | PA0426 2843.5/3; PA0429 2889.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 15 | PA0223>EXP261 | PA0630 → PA0631 | 1918.5 / 1918.5 | 1956.9 / 1956.9 | PA0630 1943.8/1; PA0631 1918.5/2 | PA0631 1918.5/2 | A: PA antigo saiu do limite 1,02 |
+| 16 | PA0223>EXP340 | PA0816 → PA0815 | 3143.5 / 3143.5 | 3206.4 / 3206.4 | PA0815 3185.5/3; PA0816 3143.5/2 | PA0815 3185.5/3; PA0816 3143.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 17 | PA0223>EXP350 | PA0841 → PA0842 | 2303.5 / 2303.5 | 2349.6 / 2349.6 | PA0841 2317.0/1; PA0842 2303.5/2 | PA0841 2317.0/3; PA0842 2303.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 18 | PA0297>EXP031 | PA0068 → PA0069 | 1028.5 / 1028.5 | 1049.1 / 1049.1 | PA0068 1043.5/1; PA0069 1028.5/2 | PA0068 1043.5/3; PA0069 1028.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 19 | PA0297>EXP091 | PA0200 → PA0202 | 1028.5 / 1028.5 | 1049.1 / 1049.1 | PA0200 1043.5/1; PA0202 1028.5/2 | PA0200 1043.5/3; PA0202 1028.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 20 | PA0297>EXP150 | PA0342 → PA0344 | 1571.5 / 1571.5 | 1602.9 / 1602.9 | PA0342 1571.5/1; PA0344 1572.5/2 | PA0342 1571.5/3; PA0344 1572.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 21 | PA0297>EXP201 | PA0473 → PA0472 | 326.5 / 326.5 | 333.0 / 333.0 | PA0472 326.5/1; PA0473 326.5/1; PA0476 326.5/1 | PA0472 326.5/1; PA0473 326.5/1; PA0476 326.5/1 | E: empate exato (custo e vias) — desempate pela ordem do heap |
+| 22 | PA0297>EXP350 | PA0841 → PA0842 | 1731.5 / 1731.5 | 1766.1 / 1766.1 | PA0841 1745.0/1; PA0842 1731.5/2 | PA0841 1745.0/3; PA0842 1731.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 23 | PA0371>EXP023 | PA0049 → PA0051 | 1219.5 / 1262.5 | 1243.9 / 1287.8 | PA0049 1219.5/2 | PA0049 1262.5/2; PA0051 1276.0/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 24 | PA0445>EXP001 | PA0002 → PA0001 | 3547.4 / 3547.4 | 3618.3 / 3618.3 | PA0001 3547.4/4; PA0002 3560.7/3 | PA0001 3547.4/4; PA0002 3560.7/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 25 | PA0445>EXP051 | PA0113 → PA0112 | 3467.2 / 3467.2 | 3536.5 / 3536.5 | PA0112 3507.2/4; PA0113 3467.2/3 | PA0112 3507.2/4; PA0113 3467.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 26 | PA0445>EXP056 | PA0126 → PA0125 | 3808.2 / 3808.2 | 3884.4 / 3884.4 | PA0125 3849.7/4; PA0126 3808.2/3 | PA0125 3849.7/4; PA0126 3808.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 27 | PA0445>EXP063 | PA0141 → PA0140 | 4072.2 / 4072.2 | 4153.6 / 4153.6 | PA0140 4080.7/4; PA0141 4072.2/3 | PA0140 4080.7/4; PA0141 4072.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 28 | PA0445>EXP070 | PA0155 → PA0156 | 1933.7 / 1901.2 | 1972.4 / 1939.2 | PA0155 1944.2/2; PA0156 1933.7/3 | PA0155 1901.2/4; PA0156 1933.7/3 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 29 | PA0445>EXP098 | PA0220 → PA0219 | 3773.7 / 3773.7 | 3849.2 / 3849.2 | PA0219 3774.2/4; PA0220 3773.7/3 | PA0219 3774.2/4; PA0220 3773.7/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 30 | PA0445>EXP117 | PA0260 → PA0261 | 1327.7 / 1327.7 | 1354.3 / 1354.3 | PA0260 1334.2/2; PA0261 1327.7/3 | PA0261 1327.7/3 | A: PA antigo saiu do limite 1,02 |
+| 31 | PA0445>EXP139 | PA0319 → PA0318 | 3039.2 / 3039.2 | 3100.0 / 3100.0 | PA0318 3039.2/4; PA0319 3099.2/3 | PA0318 3039.2/4; PA0319 3099.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 32 | PA0445>EXP142 | PA0326 → PA0325 | 3685.2 / 3685.2 | 3758.9 / 3758.9 | PA0325 3733.7/4; PA0326 3685.2/3 | PA0325 3733.7/4; PA0326 3685.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 33 | PA0445>EXP169 | PA0394 → PA0393 | 3333.2 / 3333.2 | 3399.9 / 3399.9 | PA0393 3387.0/4; PA0394 3333.2/3 | PA0393 3387.0/4; PA0394 3333.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 34 | PA0445>EXP179 | PA0418 → PA0417 | 4021.2 / 4021.2 | 4101.6 / 4101.6 | PA0417 4023.2/4; PA0418 4021.2/3 | PA0417 4023.2/4; PA0418 4021.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 35 | PA0445>EXP198 | PA0466 → PA0465 | 3898.2 / 3898.2 | 3976.2 / 3976.2 | PA0465 3907.2/4; PA0466 3898.2/3 | PA0465 3907.2/4; PA0466 3898.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 36 | PA0445>EXP204 | PA0485 → PA0484 | 3773.7 / 3773.7 | 3849.2 / 3849.2 | PA0484 3787.0/4; PA0485 3773.7/3 | PA0484 3787.0/4; PA0485 3773.7/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 37 | PA0445>EXP219 | PA0519 → PA0518 | 3942.2 / 3942.2 | 4021.0 / 4021.0 | PA0518 3979.7/4; PA0519 3942.2/3 | PA0518 3979.7/4; PA0519 3942.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 38 | PA0445>EXP223 | PA0532 → PA0531 | 3119.7 / 3119.7 | 3182.1 / 3182.1 | PA0531 3119.7/4; PA0532 3120.2/3 | PA0531 3119.7/4; PA0532 3120.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 39 | PA0445>EXP238 | PA0570 → PA0569 | 2865.7 / 2865.7 | 2923.0 / 2923.0 | PA0569 2865.7/4; PA0570 2886.2/3 | PA0569 2865.7/4; PA0570 2886.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 40 | PA0445>EXP251 | PA0609 → PA0608 | 4072.2 / 4072.2 | 4153.6 / 4153.6 | PA0608 4117.7/4; PA0609 4072.2/3 | PA0608 4117.7/4; PA0609 4072.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 41 | PA0445>EXP255 | PA0617 → PA0616 | 3025.7 / 3025.7 | 3086.2 / 3086.2 | PA0616 3072.7/4; PA0617 3025.7/3 | PA0616 3072.7/4; PA0617 3025.7/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 42 | PA0445>EXP282 | PA0681 → PA0680 | 3293.2 / 3293.2 | 3359.1 / 3359.1 | PA0680 3293.2/4; PA0681 3333.2/3 | PA0680 3293.2/4; PA0681 3333.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 43 | PA0445>EXP297 | PA0715 → PA0714 | 3507.2 / 3507.2 | 3577.3 / 3577.3 | PA0714 3507.2/4; PA0715 3573.7/3 | PA0714 3507.2/4; PA0715 3573.7/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 44 | PA0445>EXP324 | PA0780 → PA0781 | 4239.7 / 4239.7 | 4324.5 / 4324.5 | PA0780 4285.2/3; PA0781 4239.7/4 | PA0780 4285.2/5; PA0781 4239.7/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 45 | PA0445>EXP326 | PA0784 → PA0783 | 3025.7 / 3025.7 | 3086.2 / 3086.2 | PA0783 3039.2/4; PA0784 3025.7/3 | PA0783 3039.2/4; PA0784 3025.7/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 46 | PA0445>EXP362 | PA0863 → PA0862 | 3233.2 / 3233.2 | 3297.9 / 3297.9 | PA0862 3293.2/4; PA0863 3233.2/3 | PA0862 3293.2/4; PA0863 3233.2/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 47 | PA0445>EXP369 | PA0878 → PA0877 | 3333.7 / 3333.7 | 3400.4 / 3400.4 | PA0877 3333.7/4; PA0878 3360.7/3 | PA0877 3333.7/4; PA0878 3360.7/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 48 | PA0519>EXP013 | PA0028 → PA0027 | 4153.0 / 4153.0 | 4236.1 / 4236.1 | PA0027 4211.2/3; PA0028 4153.0/2 | PA0027 4211.2/3; PA0028 4153.0/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 49 | PA0519>EXP081 | PA0179 → PA0178 | 3350.5 / 3350.5 | 3417.5 / 3417.5 | PA0178 3372.2/3; PA0179 3350.5/2 | PA0178 3372.2/3; PA0179 3350.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 50 | PA0519>EXP152 | PA0349 → PA0346 | 3612.5 / 3612.5 | 3684.8 / 3684.8 | PA0346 3641.2/3; PA0347 3612.5/2; PA0348 3641.2/3; PA0349 3612.5/2 | PA0346 3641.2/3; PA0347 3612.5/4; PA0348 3641.2/3; PA0349 3612.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 51 | PA0519>EXP178 | PA0415 → PA0414 | 3144.0 / 3144.0 | 3206.9 / 3206.9 | PA0414 3144.0/3; PA0415 3199.5/2 | PA0414 3144.0/3; PA0415 3199.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 52 | PA0519>EXP182 | PA0426 → PA0429 | 3276.5 / 3276.5 | 3342.0 / 3342.0 | PA0426 3276.5/1; PA0429 3322.5/2 | PA0426 3276.5/3; PA0429 3322.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 53 | PA0519>EXP261 | PA0630 → PA0631 | 2351.5 / 2351.5 | 2398.5 / 2398.5 | PA0630 2376.8/1; PA0631 2351.5/2 | PA0631 2351.5/2 | A: PA antigo saiu do limite 1,02 |
+| 54 | PA0519>EXP340 | PA0816 → PA0815 | 3576.5 / 3576.5 | 3648.0 / 3648.0 | PA0815 3618.5/3; PA0816 3576.5/2 | PA0815 3618.5/3; PA0816 3576.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 55 | PA0593>EXP001 | PA0002 → PA0001 | 1648.7 / 1691.7 | 1681.7 / 1725.5 | PA0001 1648.7/2; PA0002 1662.0/1 | PA0001 1691.7/2 | A: PA antigo saiu do limite 1,02 |
+| 56 | PA0593>EXP070 | PA0156 → PA0155 | 126.0 / 136.5 | 128.5 / 139.2 | PA0156 126.0/1 | PA0155 136.5/0 | A: PA antigo saiu do limite 1,02 |
+| 57 | PA0593>EXP081 | PA0179 → PA0178 | 1307.0 / 1285.7 | 1333.1 / 1311.4 | PA0178 1328.7/2; PA0179 1307.0/1 | PA0178 1285.7/2 | A: PA antigo saiu do limite 1,02 |
+| 58 | PA0593>EXP136 | PA0310 → PA0309 | 1084.0 / 1123.0 | 1105.7 / 1145.5 | PA0310 1084.0/1 | PA0309 1123.0/4 | A: PA antigo saiu do limite 1,02 |
+| 59 | PA0593>EXP152 | PA0349 → PA0348 | 1569.0 / 1554.7 | 1600.4 / 1585.8 | PA0346 1597.7/2; PA0347 1569.0/1; PA0348 1597.7/2; PA0349 1569.0/1 | PA0346 1554.7/2; PA0348 1554.7/2 | A: PA antigo saiu do limite 1,02 |
+| 60 | PA0593>EXP201 | PA0476 → PA0473 | 439.0 / 482.0 | 447.8 / 491.6 | PA0473 439.0/2; PA0476 439.0/2 | PA0473 482.0/2; PA0476 482.0/2 | E: empate exato (custo e vias) — desempate pela ordem do heap |
+| 61 | PA0593>EXP277 | PA0667 → PA0668 | 858.0 / 815.0 | 875.2 / 831.3 | PA0667 869.0/1; PA0668 858.0/2 | PA0668 815.0/2 | A: PA antigo saiu do limite 1,02 |
+| 62 | PA0593>EXP279 | PA0672 → PA0674 | 979.5 / 1022.5 | 999.1 / 1043.0 | PA0672 979.5/2 | PA0672 1022.5/2; PA0674 1042.5/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 63 | PA0593>EXP300 | PA0722 → PA0723 | 1489.0 / 1532.0 | 1518.8 / 1562.6 | PA0722 1489.0/2 | PA0722 1532.0/2; PA0723 1562.5/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 64 | PA0593>EXP323 | PA0779 → PA0778 | 1578.2 / 1535.2 | 1609.8 / 1565.9 | PA0778 1578.2/2; PA0779 1601.5/1 | PA0778 1535.2/4; PA0779 1558.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 65 | PA0593>EXP324 | PA0780 → PA0781 | 2341.0 / 2384.0 | 2387.8 / 2431.7 | PA0780 2386.5/1; PA0781 2341.0/2 | PA0781 2384.0/2 | A: PA antigo saiu do limite 1,02 |
+| 66 | PA0593>EXP364 | PA0868 → PA0867 | 1543.0 / 1586.0 | 1573.9 / 1617.7 | PA0867 1543.0/2; PA0868 1557.0/1 | PA0867 1586.0/2 | A: PA antigo saiu do limite 1,02 |
+| 67 | PA0593>EXP369 | PA0878 → PA0877 | 1435.0 / 1478.0 | 1463.7 / 1507.6 | PA0877 1435.0/2; PA0878 1462.0/1 | PA0877 1478.0/2 | A: PA antigo saiu do limite 1,02 |
+| 68 | PA0667>EXP097 | PA0216 → PA0217 | 345.0 / 355.0 | 351.9 / 362.1 | PA0216 345.0/1 | PA0217 355.0/0 | A: PA antigo saiu do limite 1,02 |
+| 69 | PA0667>EXP116 | PA0259 → PA0258 | 1427.0 / 1535.0 | 1455.5 / 1565.7 | PA0259 1427.0/2 | PA0258 1551.0/1; PA0259 1535.0/2 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 70 | PA0667>EXP133 | PA0300 → PA0302 | 1601.0 / 1682.5 | 1633.0 / 1716.2 | PA0300 1601.0/2 | PA0300 1709.0/2; PA0302 1682.5/1 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 71 | PA0667>EXP201 | PA0473 → PA0476 | 1308.0 / 1308.0 | 1334.2 / 1334.2 | PA0473 1308.0/1; PA0475 1324.5/2; PA0476 1308.0/1; PA0478 1324.5/2 | PA0473 1308.0/1; PA0475 1324.5/2; PA0476 1308.0/1; PA0478 1324.5/2 | E: empate exato (custo e vias) — desempate pela ordem do heap |
+| 72 | PA0667>EXP205 | PA0486 → PA0487 | 2261.7 / 2306.0 | 2306.9 / 2352.1 | PA0486 2261.7/1; PA0487 2306.0/4 | PA0487 2306.0/4 | A: PA antigo saiu do limite 1,02 |
+| 73 | PA0667>EXP245 | PA0593 → PA0594 | 866.5 / 866.5 | 883.8 / 883.8 | PA0593 869.0/1; PA0594 866.5/2 | PA0594 866.5/2 | A: PA antigo saiu do limite 1,02 |
+| 74 | PA0667>EXP287 | PA0692 → PA0690 | 1338.0 / 1446.0 | 1364.8 / 1474.9 | PA0692 1338.0/2 | PA0690 1463.0/1; PA0692 1446.0/2 | B: novo PA entrou no limite (Dmin subiu), com menos vias |
+| 75 | PA0667>EXP291 | PA0702 → PA0701 | 1601.0 / 1638.0 | 1633.0 / 1670.8 | PA0702 1601.0/2 | PA0701 1638.0/1 | A: PA antigo saiu do limite 1,02 |
+| 76 | PA0741>EXP070 | PA0155 → PA0156 | 2021.5 / 1989.0 | 2061.9 / 2028.8 | PA0155 2032.0/1; PA0156 2021.5/2 | PA0155 1989.0/3; PA0156 2021.5/2 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 77 | PA0741>EXP117 | PA0260 → PA0261 | 1415.5 / 1415.5 | 1443.8 / 1443.8 | PA0260 1422.0/1; PA0261 1415.5/2 | PA0261 1415.5/2 | A: PA antigo saiu do limite 1,02 |
+| 78 | PA0741>EXP139 | PA0319 → PA0318 | 3127.0 / 3127.0 | 3189.5 / 3189.5 | PA0318 3127.0/3; PA0319 3187.0/2 | PA0318 3127.0/3; PA0319 3187.0/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 79 | PA0741>EXP147 | PA0337 → PA0336 | 2766.5 / 2766.5 | 2821.8 / 2821.8 | PA0336 2820.8/3; PA0337 2766.5/2 | PA0336 2820.8/3; PA0337 2766.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 80 | PA0741>EXP201 | PA0477 → PA0474 | 1869.5 / 1869.5 | 1906.9 / 1906.9 | PA0473 1869.5/3; PA0474 1886.0/2; PA0476 1869.5/3; PA0477 1886.0/2 | PA0473 1869.5/3; PA0474 1886.0/2; PA0476 1869.5/3; PA0477 1886.0/2 | E: empate exato (custo e vias) — desempate pela ordem do heap |
+| 81 | PA0741>EXP238 | PA0570 → PA0569 | 2953.5 / 2953.5 | 3012.6 / 3012.6 | PA0569 2953.5/3; PA0570 2974.0/2 | PA0569 2953.5/3; PA0570 2974.0/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 82 | PA0741>EXP255 | PA0617 → PA0616 | 3113.5 / 3113.5 | 3175.8 / 3175.8 | PA0616 3160.5/3; PA0617 3113.5/2 | PA0616 3160.5/3; PA0617 3113.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 83 | PA0741>EXP326 | PA0784 → PA0783 | 3113.5 / 3113.5 | 3175.8 / 3175.8 | PA0783 3127.0/3; PA0784 3113.5/2 | PA0783 3127.0/3; PA0784 3113.5/4 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 84 | PA0815>EXP112 | PA0249 → PA0250 | 1782.5 / 1782.5 | 1818.2 / 1818.2 | PA0249 1787.0/2; PA0250 1782.5/3 | PA0250 1782.5/3 | A: PA antigo saiu do limite 1,02 |
+| 85 | PA0815>EXP116 | PA0259 → PA0258 | 1178.0 / 1215.0 | 1201.6 / 1239.3 | PA0259 1178.0/3 | PA0258 1215.0/4 | A: PA antigo saiu do limite 1,02 |
+| 86 | PA0815>EXP117 | PA0260 → PA0261 | 1004.0 / 1004.0 | 1024.1 / 1024.1 | PA0260 1010.5/2; PA0261 1004.0/3 | PA0261 1004.0/3 | A: PA antigo saiu do limite 1,02 |
+| 87 | PA0815>EXP147 | PA0337 → PA0336 | 2355.0 / 2409.3 | 2402.1 / 2457.5 | PA0337 2355.0/3 | PA0336 2409.3/4 | A: PA antigo saiu do limite 1,02 |
+| 88 | PA0815>EXP150 | PA0342 → PA0343 | 2381.0 / 2404.0 | 2428.6 / 2452.1 | PA0342 2381.0/2; PA0343 2404.0/4; PA0344 2382.0/3 | PA0343 2404.0/4; PA0344 2405.0/5 | A: PA antigo saiu do limite 1,02 |
+| 89 | PA0815>EXP168 | PA0391 → PA0390 | 2245.0 / 2245.0 | 2289.9 / 2289.9 | PA0390 2245.0/4; PA0391 2277.0/3 | PA0390 2245.0/4 | A: PA antigo saiu do limite 1,02 |
+| 90 | PA0815>EXP201 | PA0477 → PA0476 | 1458.0 / 1458.0 | 1487.2 / 1487.2 | PA0473 1458.0/4; PA0474 1474.5/3; PA0476 1458.0/4; PA0477 1474.5/3 | PA0473 1458.0/4; PA0474 1474.5/5; PA0476 1458.0/4; PA0477 1474.5/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 91 | PA0815>EXP238 | PA0570 → PA0569 | 2542.0 / 2542.0 | 2592.8 / 2592.8 | PA0569 2542.0/4; PA0570 2562.5/3 | PA0569 2542.0/4; PA0570 2562.5/5 | C: PA antigo só cabe no limite com mais vias; novo tem menos |
+| 92 | PA0815>EXP249 | PA0602 → PA0603 | 1468.5 / 1478.5 | 1497.9 / 1508.1 | PA0602 1468.5/2; PA0603 1478.5/3 | PA0603 1478.5/3 | A: PA antigo saiu do limite 1,02 |
+| 93 | PA0815>EXP254 | PA0613 → PA0614 | 2381.0 / 2404.0 | 2428.6 / 2452.1 | PA0613 2381.0/2; PA0614 2404.0/4 | PA0614 2404.0/4 | A: PA antigo saiu do limite 1,02 |
+| 94 | PA0815>EXP255 | PA0617 → PA0616 | 2702.0 / 2749.0 | 2756.0 / 2804.0 | PA0616 2749.0/4; PA0617 2702.0/3 | PA0616 2749.0/4 | A: PA antigo saiu do limite 1,02 |
+| 95 | PA0815>EXP326 | PA0784 → PA0783 | 2702.0 / 2715.5 | 2756.0 / 2769.8 | PA0783 2715.5/4; PA0784 2702.0/3 | PA0783 2715.5/4 | A: PA antigo saiu do limite 1,02 |
+
+## [M3.2.3B — correção pré-apresentação] Coerência mapa ↔ checkpoint ↔ instrução nas fronteiras do lote — 2026-10-01
+
+### O que foi implementado
+- `lib/domain/routing/route_physical_path.dart` (novo): `RoutePhysicalPath`,
+  o percurso físico de uma rota (nós + traçado das arestas exatas do plano,
+  em coordenada de domínio). É a fonte única do desenho da linha, do ponto
+  físico de cada decisão e do sentido da curva.
+- `RouteInstructionGenerator`: a curva de cada mudança de via vem de
+  `RoutePhysicalPath.turnAt`; cada checkpoint ganhou `decisionPoint`
+  (`RouteCheckpoint`, campo opcional), o ponto físico da decisão.
+- `RouteMapGeometry`: desenha o mesmo percurso físico.
+- `turn_direction.dart`: removido o classificador heurístico
+  `classifyTurnAlongEdges` (descartava segmentos sem mudar checkpoint nem
+  desenho, e era assimétrico com traçado dos dois lados). Fica
+  `classifyTurnVectors`, a mesma fórmula do `classifyTurn` sobre vetores.
+
+### Decisões técnicas e por quê
+- **Causa raiz:** nas fronteiras do lote (O, e em menor escala N e G) um
+  único nó lógico representa um cruzamento cujo ponto físico está em
+  outro lugar (O em y 1826; a Rua 7 × Avenida O física é na faixa, y 1880).
+  A rota que chega pela avenida do lado da faixa tinha de subir até o nó e
+  descer de volta pela perna de traçado. O desenho mostrava esse
+  vai-e-volta, o checkpoint ficava no nó e a curva era "corrigida" à parte.
+- **Correção definitiva (fora de hoje):** mover O para a faixa, o que
+  arrasta a Rua 7 leste (M3.2.3C) e exige reaplicar o manifesto (proibido
+  nesta intervenção). Não feito.
+- **Correção mínima adotada (só código, genérica):**
+  1. onde o percurso volta exatamente sobre a própria linha **e um dos
+     segmentos é de traçado**, o trecho sobreposto é removido — ninguém o
+     anda — e o nó passa a estar, fisicamente, no ponto da curva;
+  2. se o percurso atravessa um nó de decisão em linha reta e a curva
+     física está numa perna de traçado contígua, o ponto de decisão é essa
+     curva (a mais próxima; empate = o próprio nó, sem lado);
+  3. a curva é classificada **nesse ponto**, com os segmentos que chegam e
+     saem dele no percurso desenhado.
+
+  A rota inversa produz o mesmo percurso invertido, então o ponto de
+  decisão é o mesmo e esquerda/direita se espelham por construção.
+- Topologia, checkpoints (nós), pesos e roteamento **não mudaram**.
+  Retornos só entre nós (padrão de acesso PA → cruzamento → PA, anterior ao
+  traçado) não são tocados: sem traçado, tudo é exatamente como antes.
+
+### Como testar
+`flutter test test/domain/routing/route_physical_path_test.dart
+test/domain/map/rua7_central_real_base_test.dart`; suíte completa com
+`flutter test`.
+
+### Resultados dos testes
+- `flutter test` 721/721; `flutter analyze` sem issues; Python M2
+  histórico 221/221; campanha 41/41 (só em cópias); `git diff --check`
+  limpo.
+- Varredura das 4.452 rotas: digest `c69960a0…` inalterado (mesmos
+  caminhos, custos e destinos); instruções e checkpoints idênticos aos de
+  antes desta correção em todas as 4.452. Nas 3.799 rotas com as mesmas
+  arestas do M3.2.3A, instruções idênticas às do M3.2.3A.
+- Retornos sobre perna de traçado no percurso físico: 21 → 0 (O 18,
+  N 2, G 1). Restam 22 retornos só entre nós (padrão de acesso, nenhum em
+  ponto de traçado; inclui K).
+- Ponto físico de decisão ≠ posição do nó só em Rua 7 × G (→ 1030,1869;
+  15 rotas da varredura), × N (→ 2135,1880; 5) e × O (→ 2276,1880; 31).
+- PA0667 → HUB.ME e PA0593 → BONO HOME: a linha não passa por O
+  (y 1826); curva, checkpoint e linha no mesmo ponto (2276,1880); rota
+  inversa espelhada. 5L: frases, PA0207 e custo 1600,7 inalterados.
+
+### Problemas encontrados e como foram resolvidos
+A auditoria (Codex) mostrou que o classificador anterior acertava o lado,
+mas por descarte de segmentos sem refletir isso no desenho nem no
+checkpoint, e era assimétrico com traçado dos dois lados. Substituído pela
+representação única do percurso físico.
+
+### Pendências / próximos passos
+- O custo das rotas que viram em O pela avenida ainda inclui a perna
+  topológica (até 2 × 54): só o reposicionamento de O (M3.2.3C) resolve.
+- `campaign.py`: recover pode sobrescrever alteração externa observável e
+  remover lock de operação ativa (achados do Codex) — pendentes.
+- Diferença 52 × 49 casos do classificador literal: não reconciliada.
+- CLAUDE.md §8 (peso = L1 entre pontas) a corrigir.
+- Revisão do Codex e teste físico.
+
+## [M3 — UI da pré-apresentação] Telas no padrão da referência visual — 2026-10-01
+
+### O que foi implementado
+Redesenho das seis telas do fluxo a partir da imagem de referência (Home,
+seleção de origem, seleção de destino, rota recomendada, navegação e
+chegada), mantendo toda a lógica funcional: `NavigationSessionController`,
+`CheckpointSession`, roteamento, instruções e checkpoints não mudaram.
+
+- **App em abas** (`lib/features/shell/app_shell.dart`, novo): barra inferior
+  Início / Mapa / Expositores / Mais. A aba Início tem navegação própria
+  (origem e destino abrem com a barra visível); rota, navegação e chegada
+  abrem em tela cheia. `AppBootScreen` passa a abrir o `AppShell`.
+- **Home** (tela 1): cabeçalho azul com a marca, slogan e a busca "Para onde
+  você quer ir?"; atalhos Expositores / Ruas e avenidas / Pontos de
+  interesse (começam a rota com a aba de destino correspondente); cartão com
+  a planta real da feira, que abre a aba Mapa.
+- **Origem** (tela 2): "De onde você vai começar?", três cartões (Expositor,
+  Rua ou Avenida, Ponto de interesse) — mesmos caminhos de antes.
+- **Destino** (tela 3): abas Expositores / Ruas e Avenidas / POIs, busca por
+  nome ou código, cartões com selo de iniciais e código (EXP094). Ruas e
+  Avenidas oferece os 165 cruzamentos reais como destino (o serviço de rota
+  já aceitava cruzamento).
+- **Rota recomendada** (tela 4): cartões Origem/Destino com "×" para trocar,
+  resumo (vias, mudanças de via, instruções, checkpoints), mapa com pino de
+  origem, pino de destino e pontos de checkpoint, botões redondos (camadas,
+  centralizar no destino, enquadrar a rota) e instruções numeradas.
+- **Navegação** (tela 5): cabeçalho escuro com ícone da manobra, instrução,
+  próximo checkpoint e botão de som; mapa com marcador no último checkpoint
+  confirmado; cartão "2 de 3", etapas restantes, barra por etapa e "Cheguei
+  aqui".
+- **Chegada** (tela 6): "Você chegou a", nome e código, lado do stand,
+  "Finalizar rota", "Nova rota" e "Ver detalhes do expositor".
+- **Novos:** aba Mais (sobre / como funciona), aba Expositores e tela de
+  detalhes do expositor; `InstructionVoice` (TTS, pacote `flutter_tts`,
+  consulta ao serviço de TTS declarada no `AndroidManifest`);
+  `RecommendedRouteFound.arrivalStandSide` e
+  `RouteInstructionRenderer.arrivalStandSide` (o lado que a frase final
+  afirma); `PlaceCatalog.expositorDetails`; `ExpoMapView` com marcadores de
+  rota, botões redondos, camada de corredores e `ExpoMapController`.
+
+### Decisões técnicas e por quê
+Elementos da referência que contrariam o `CLAUDE.md` foram decididos pelo
+autor antes da implementação:
+- **Distância e tempo** ("1,6 km ~22 min", "120 m", "1,2 km restantes")
+  substituídos por dados reais: vias, mudanças de via, instruções,
+  checkpoints, "2 de 3" e etapas restantes, com barra de progresso por etapa
+  (§7.1, §11.1, §14).
+- **Marcador azul de posição** fixo no último checkpoint confirmado — nunca
+  posição detectada; só se move com "Cheguei aqui" (§11.1).
+- **Fotos e logos**: a base não tem; nenhuma imagem inventada. Home usa a
+  planta real; a lista usa selo com iniciais; a chegada não tem foto.
+- **Ícone de som** mantido e funcional (leitura em voz alta da instrução
+  atual e da chegada — o mesmo texto da tela). Aba **Mais** com conteúdo
+  real. **Ver detalhes do expositor** só aparece com catálogo carregado e
+  mostra só dados reais (nome, código, categoria, região, referência).
+  Nenhum botão sem função.
+- O lado do stand na chegada vem da mesma regra da frase final (extraída do
+  renderizador), nunca de leitura do texto.
+- "Voltar uma etapa" foi mantido (discreto) para corrigir confirmação
+  acidental, embora não apareça na imagem.
+- Em tela baixa (aparelho pequeno ou fonte ampliada) a rota recomendada usa
+  um modo compacto (mapa em altura fixa e instruções roláveis, ação
+  principal fixa) — sem isso o mapa ficava sem altura e o `InteractiveViewer`
+  falhava (escala mínima zero).
+
+### Como testar
+`flutter analyze` e `flutter test`; os testes de interface ficam em
+`test/features/` (novo: `test/features/shell/app_shell_test.dart`).
+
+### Resultados dos testes
+`flutter analyze` sem issues; `flutter test` 737/737; `git diff --check`
+limpo. Base espacial inalterada (`campaign status` = APLICADO).
+
+### Problemas encontrados e como foram resolvidos
+- Estouro de layout com fonte ampliada na busca da Home e na rota
+  recomendada — corrigidos (texto com reticências; modo compacto).
+- Testes de interface antigos (36) dependiam de textos e componentes da UI
+  anterior ("Onde você está?", "Etapa 1 de 2", "Você chegou!", chips
+  Todos/Banheiros/Outros locais, botões de zoom). Foram atualizados para a
+  nova UI preservando as mesmas garantias funcionais (encaminhamento único,
+  trava de seleção concorrente, autorização por identidade do checkpoint,
+  encerramento explícito, ausência de distância/tempo).
+
+### Pendências / próximos passos
+- Teste visual no aparelho e revisão.
+- Achados do Codex no `campaign.py` (recover) e CLAUDE.md §8 continuam
+  pendentes.
+
+## [M3 — UI, segunda rodada] Nova arquitetura de navegação: Início | Minha feira | Expositores | Mais — 2026-10-01
+
+### O que foi implementado
+- **Barra inferior** (`lib/features/shell/app_shell.dart`): Início | Minha
+  feira | Expositores | Mais. A aba Mapa saiu da barra; o mapa (sem
+  nenhuma alteração em `ExploreMapScreen`/`ExpoMapView`) abre pelo cartão
+  "Explore a planta da feira" da Home e continua no centro da rota
+  recomendada e da navegação.
+- **Início**: cabeçalho azul-marinho, "Para onde você quer ir?", três
+  atalhos e o cartão da planta real. Sem "Planeje sua visita".
+- **Fluxo "destino primeiro"** a partir da Home (busca e atalhos):
+  destino → "De onde você vai começar?" → rota recomendada → navegação
+  (`lib/features/place_selection/route_flow.dart`). Os três modos reais de
+  origem não mudaram; só a ordem das perguntas.
+- **Minha feira** (`lib/features/minha_feira/`): Favoritos (filtros Todos /
+  Expositores / Pontos de interesse), Minhas visitas (Planejados /
+  Visitados, ordem por arrasto, marcar visitado, remover, adicionar
+  expositor real) e Meus gastos (orçamento, gasto, restante, registros em
+  expositor real ou categoria livre), mais o resumo com contadores.
+- **Persistência local isolada** (`lib/data/user/minha_feira_store.dart`):
+  arquivo SQLite próprio `expogo_usuario.db`, separado da base espacial
+  (o banco da base é recriado a cada mudança de esquema; dado do usuário
+  ali seria perdido). Tabelas `favoritos`, `visitas`, `gastos`,
+  `preferencias`.
+- **Expositores como descoberta**: busca por nome/código/categoria,
+  categorias reais em carrossel, filtros Região (valores reais), Ordenar
+  (nome A–Z, Z–A, código) e Quantidade (3, 5, 10, Todos); estrela de
+  favorito; detalhes com "Adicionar às minhas visitas" e "Criar rota até
+  aqui" (fluxo real de rota).
+- **Mais**: Como funciona, Acessibilidade, Orientação por voz (chave
+  guardada; a navegação começa com a voz ligada quando ativada) e Sobre.
+- **Navegação**: vibração ao confirmar "Cheguei aqui". **Chegada**: favoritar
+  e adicionar às visitas quando o destino é expositor.
+- **Correção**: as telas em tela cheia (rota, navegação, chegada, detalhes)
+  não enxergavam o app em abas — "Finalizar rota" e "Nova rota" não limpavam
+  o fluxo da aba Início. O elo agora fica acima do Navigator
+  (`ExpoGoAppScope` em `MaterialApp.builder`).
+
+### Decisões técnicas e por quê
+- Ordem destino → origem: o CLAUDE.md §11.1 tratava a inversão como decisão
+  de UX em aberto; o autor a decidiu nesta rodada. A troca de origem ou
+  destino a partir da rota volta à escolha correspondente (`/origem`,
+  `/destino`).
+- Categorias e regiões lidas dos dados (8 categorias, 10 regiões).
+  "Cozinha" e "Móveis", da imagem de referência, não existem na base e não
+  aparecem.
+- Não implementados de propósito: "Otimizar ordem da visita" (exigiria
+  algoritmo de múltiplos destinos), "Preferências" (sem conteúdo real),
+  câmera/HUD da referência (fica para a etapa seguinte), fotos e logos
+  (a base não tem).
+- Núcleo intocado: CSVs, pesos, geometria, roteamento, `RoutePhysicalPath`,
+  checkpoints e campanhas.
+
+### Como testar
+`flutter analyze`; `flutter test` (novos: `test/data/user/`,
+`test/features/minha_feira/`, `test/features/expositores/`,
+`test/features/shell/`).
+
+### Resultados dos testes
+`flutter analyze` sem issues; `flutter test` 752/752; `git diff --check`
+limpo; hashes da base iguais à saída do M3.2.3B (`campaign status` =
+APLICADO). Rota 3UD → 5L TREVISAN: PA0207 e as três frases exatas
+(teste de base real).
+
+### Problemas encontrados e como foram resolvidos
+- Botão "Limpar filtros" numa linha estourava (o tema dá largura mínima
+  infinita aos botões) — tamanho mínimo explícito.
+- Itens da aba Mais dentro de cartão decorado escondiam o efeito de toque —
+  `Material` próprio.
+
+### Pendências / próximos passos
+- Teste visual no aparelho.
+- Câmera/HUD sobre a mesma sessão; otimização de ordem de visitas (futuro).
+- Pendências técnicas anteriores (campaign.py recover, CLAUDE.md §8).
+
+## [M3 — Estabilização F01–F07] Correções cirúrgicas pós-revisão da UI — 2026-10-02
+
+### O que foi implementado
+Sete achados de revisão externa corrigidos, sem mudança visual e sem tocar
+no núcleo de navegação:
+
+- **F01 — Voltar entre abas** (`lib/features/shell/app_shell.dart`):
+  `_TabNavigator` recebe `active`; o `NavigatorPopHandler` usa
+  `enabled: active` e o callback só recua a pilha se a aba estiver ativa.
+- **F02 — gravações concorrentes** (`lib/data/user/minha_feira_store.dart`):
+  toda gravação passa por uma fila única (`_write`), uma de cada vez, na
+  ordem pedida; as decisões de "já existe?" (favoritar/desfavoritar,
+  visita repetida) consultam o **banco**, dentro da fila, e não a cópia em
+  memória. O erro de uma gravação volta para quem a pediu e não trava as
+  seguintes.
+- **F03 — ordem das visitas**: nova visita recebe `MAX(ordem) + 1` em vez
+  de `quantidade de itens`.
+- **F04 — voz** (`lib/features/route/instruction_voice.dart`): inicialização
+  do motor de voz compartilhada (um único init); contador de geração —
+  `stop()` e o novo `dispose()` invalidam falas pendentes, mesmo antes de
+  o motor existir; a fala só sai se ainda for a mais recente. Motor
+  injetável (`VoiceEngine`/`VoiceEngineFactory`) para teste. A tela de
+  navegação descarta a própria voz ao sair. A deduplicação (`_lastSpoken`)
+  foi mantida.
+- **F05 — valores em reais**: `parseBrl` rejeita NaN e infinito e valida o
+  valor **final em centavos** (0,001 → 0 centavo → recusado); o store
+  recusa centavos ≤ 0 em `addExpense` e `setBudget`, sem gravar nada.
+- **F06 — "Limpar filtros"** (`lib/features/expositores/expositores_screen.dart`):
+  o campo de busca ganhou `TextEditingController`, esvaziado junto com os
+  filtros.
+- **F07 — gravação antes do armazenamento abrir**: política de
+  **espera**. A gravação aguarda a abertura; se a abertura falhou, ou o
+  store já foi fechado, falha com `MinhaFeiraUnavailableException` — não há
+  mais retorno silencioso.
+
+### Decisões técnicas e por quê
+- **Fila serializada, não transação/upsert por operação.** Resolve de uma
+  vez as três corridas (favorito, visita repetida, adicionar/remover) e
+  mantém a ordem pedida pelo usuário. O `CHECK`/PK do SQLite continuam no
+  esquema: nada foi escondido; só deixam de ser atingidos por corrida.
+- **Sem migração.** A correção do F03 vale para bancos já existentes: as
+  lacunas antigas em `ordem` continuam válidas, e o próximo valor é sempre
+  maior que todos.
+- **F07 por espera, e não rejeição imediata.** No app, o store é aberto no
+  boot; um toque logo no início deve gravar, não falhar. A rejeição fica
+  para o caso real de indisponibilidade.
+- **Futures criados sob demanda.** O `Completer` de prontidão e a fila não
+  são criados no construtor: um `Future` pertence à zona onde nasce, e nos
+  widget tests o construtor roda na zona de tempo falso, o que travava as
+  gravações feitas dentro de `runAsync` (ver Problemas).
+- **Orçamento inválido** no diálogo continua sendo tratado como
+  "cancelar" (`parseBrl` → `null`), sem mudança de interface.
+
+### Como testar
+```
+flutter analyze
+flutter test
+flutter test test/features/shell/app_shell_back_test.dart
+flutter test test/data/user/minha_feira_store_test.dart
+flutter test test/features/route/instruction_voice_test.dart
+flutter test test/features/expositores/expositores_discovery_test.dart
+python -m unittest discover -s tool/approach_audit -p "test_*.py"
+python -m unittest discover -s tool/geometry_campaign -p "test_*.py"
+```
+
+### Resultados dos testes
+- `flutter analyze`: sem issues.
+- `flutter test`: 772/772 (eram 752; 20 testes novos).
+- Python: approach_audit 221/221 e geometry_campaign 41/41.
+- Rota 3UD (P|PA0001, Rua 11) → 5L TREVISAN: aproximação P|PA0207, custo
+  1600.7, mesmas três frases e mesmos checkpoints (testes de base real
+  sem alteração).
+- **Prova de regressão:** cada teste novo foi executado contra o código
+  antigo, reconstituído temporariamente e restaurado em seguida:
+  - F01: 2/2 falham;
+  - F06: 1/1 falha;
+  - F04: 4 de 6 falham;
+  - store (F02, F03, F05, F07): 10 de 12 falham.
+
+### Problemas encontrados e como foram resolvidos
+- **Suíte travada.** A primeira execução completa não terminava. Com
+  timeout por teste, o travamento apareceu em `minha_feira_screens_test`.
+  Causa: fila e `Completer` eram criados no construtor do store, dentro da
+  zona FakeAsync do widget test, e as continuações nunca rodavam dentro de
+  `runAsync`. Correção: criá-los sob demanda.
+- **Helper de leitura fechava o banco do store.** A abertura padrão do
+  sqflite reaproveita a mesma instância; o teste passou a usar
+  `singleInstance: false`.
+- **Falha transitória no approach_audit.** Uma execução Python simultânea
+  à suíte Flutter teve 1 falha; ao repetir isolada, 221/221. Nenhum
+  arquivo Python ou de dados foi alterado.
+
+### Pendências / próximos passos
+- Validar no aparelho: Voltar entre abas e voz ligar/desligar durante a
+  inicialização do TTS.
+- Possível melhoria fora do escopo: avisar visualmente quando uma gravação
+  falhar por indisponibilidade (hoje o erro chega ao chamador, sem UI
+  própria).
+
+## [M3 — Estabilização N01–N03] Falhas de gravação na interface e ciclo de vida de "Minha feira" — 2026-10-03
+
+### O que foi implementado
+Três achados da auditoria pós-F01–F07, sem mudar o visual nem o núcleo de
+navegação:
+
+- **N01 — falha de gravação na interface.** As exceções de gravação do
+  `MinhaFeiraStore` escapavam dos callbacks como erro assíncrono não
+  tratado. Agora:
+  - novo helper `saveWithFeedback` (`lib/features/common/store_feedback.dart`)
+    executa a gravação, captura só as falhas de persistência
+    (`MinhaFeiraStoreException`) e mostra um SnackBar simples;
+  - os 14 pontos que gravam passam por ele: favorito (estrela, chegada),
+    adicionar visita (detalhes, chegada, Minhas visitas), reordenar,
+    marcar visitado / voltar para planejados / remover, orçamento,
+    adicionar gasto, remover gasto (botão e gesto) e orientação por voz;
+  - o gesto de arrastar para remover gasto era otimista (o item sumia
+    antes de gravar) e passou a usar `confirmDismiss`: só some se o banco
+    removeu.
+- **N02 — ciclo de vida do store** (`lib/data/user/minha_feira_store.dart`):
+  - `load()` e `close()` são únicos (chamadas repetidas reaproveitam a
+    mesma);
+  - `close()` libera na hora quem esperava a abertura e não espera uma
+    abertura em andamento;
+  - uma abertura que termina depois do fechamento fecha a própria conexão
+    e não publica nada (`isLoaded` continua `false`, ninguém é notificado);
+  - depois de `dispose()`, nenhum `notifyListeners`;
+  - nova família de exceções: `MinhaFeiraStoreException`, com
+    `MinhaFeiraUnavailableException` e `MinhaFeiraWriteException` (esta
+    envolve o `DatabaseException` da ação enfileirada).
+- **N03 — teste da fila:** o teste antigo usava `valueCents: 0`, recusado
+  antes de entrar na fila. O novo instala um gatilho SQL que faz o banco
+  recusar um gasto específico; a falha acontece dentro da ação
+  enfileirada.
+
+### Decisões técnicas e por quê
+- **Helper, não arquitetura nova.** Uma função de cerca de 20 linhas cobre
+  todos os pontos.
+  - O `ScaffoldMessenger` é obtido antes da espera, e o `context` não é
+    usado depois dela; o aviso aparece mesmo que a tela já tenha saído.
+  - Erros que não são de persistência (por exemplo, argumento inválido)
+    seguem adiante de propósito, para não esconder erro de programação.
+- **Sem estado otimista.** Favoritos e visitas já eram desenhados a partir
+  do store. Numa falha, o store recarrega do banco e a tela mostra o que
+  está gravado. A única exceção era o gesto de arrastar (corrigido).
+- **Gravação aceita antes do fechamento é concluída.**
+  - O `close` espera a fila, como já documentado.
+  - Só falha a gravação que dependia de uma abertura que o fechamento
+    tornou impossível.
+- **Sem migração**, nenhum pacote novo, sem atrasos nem polling na
+  produção.
+
+### Como testar
+```
+flutter analyze --no-pub
+flutter test --no-pub
+flutter test --no-pub test/data/user/minha_feira_store_test.dart
+flutter test --no-pub test/features/minha_feira/minha_feira_store_failure_test.dart
+python -m unittest discover -s tool/approach_audit -p "test_*.py"
+python -m unittest discover -s tool/geometry_campaign -p "test_*.py"
+```
+
+### Resultados dos testes
+- `flutter analyze`: sem issues.
+- `flutter test`: 781/781 (eram 772; 9 testes novos, já descontado o teste
+  substituído do N03).
+- Python: approach_audit 221/221 e geometry_campaign 41/41.
+- Rota 3UD → 5L: aproximação P|PA0207, custo 1600.7 (custo relativo, não
+  metros); checkpoints e frases inalterados.
+- **Prova de regressão** (código antigo reconstituído temporariamente e
+  restaurado):
+  - N01: os 4 testes de widget falham;
+  - N02: os cenários A, B e C falham;
+  - N03: com a fila envenenada, o novo teste falha.
+
+### Problemas encontrados e como foram resolvidos
+- **Store travava no teardown do teste.** A fila do store nascia na zona de
+  tempo falso do widget test, e `runAsync(close)` esperava por ela na zona
+  real. É um artefato do ambiente de teste (no app há uma só zona). O
+  teste passou a fechar o store na mesma zona, esperando por condição.
+- **Formatação fora do escopo.** Um `dart format lib/features` usado para
+  reordenar imports reformatou cinco arquivos fora do escopo, só
+  espaçamento:
+  - `calibration_screen`, `navigation_screen` e `route_planner_screen`
+    foram restaurados idênticos ao HEAD;
+  - `app_boot_screen` e `explore_map_screen` foram reconstruídos a partir
+    do HEAD mais as edições registradas das rodadas anteriores.
+
+### Pendências / próximos passos
+- Validar no aparelho a mensagem de falha (difícil de provocar de
+  propósito fora dos testes).
+
+## [M3 — Estabilização N04] Gravação concluída com falha na atualização do estado — 2026-10-04
+
+### O que foi implementado
+- `MinhaFeiraStore._write` (`lib/data/user/minha_feira_store.dart`) foi
+  separado em duas fases:
+  - **gravação**: a ação roda uma única vez;
+  - **releitura do estado**.
+- Antes, a releitura ficava num `finally`. Se ela falhasse, uma
+  `DatabaseException` crua escapava do store, e o `saveWithFeedback` não a
+  tratava.
+- Nova exceção na hierarquia selada `MinhaFeiraStoreException`:
+  `MinhaFeiraRefreshException`, que significa "gravou, mas não conseguiu
+  reler".
+- `_reload` passou a ser atômico: lê tudo primeiro e só então troca o
+  estado em memória. Numa falha, o estado anterior fica inteiro, e nunca
+  pela metade.
+- `saveWithFeedback` (`lib/features/common/store_feedback.dart`) ganhou a
+  mensagem "A alteração foi salva, mas não foi possível atualizar os dados
+  na tela." Nenhum call site precisou mudar.
+
+### Decisões técnicas e por quê
+- **Três falhas distintas para a interface:**
+  - armazenamento indisponível: nada foi tentado;
+  - escrita recusada: nada foi gravado, e o visitante pode tentar de novo;
+  - escrita concluída com falha na releitura: o dado **está** salvo. A
+    mensagem diz isso e não manda repetir, porque repetir duplicaria um
+    gasto.
+- **Sem mascaramento.** Se a escrita falha e a releitura também, a falha
+  da escrita continua sendo a principal, e a da releitura é descartada.
+- **Sem nova tentativa automática.** A mutação nunca roda de novo; a
+  próxima releitura bem-sucedida (na gravação seguinte) traz o dado.
+  Assim não há laço de repetição.
+- Erros de programação na ação continuam saindo intactos, com a pilha
+  original.
+
+### Como testar
+```
+flutter analyze --no-pub
+flutter test --no-pub
+flutter test --no-pub test/data/user/minha_feira_store_test.dart --plain-name N04
+flutter test --no-pub test/features/minha_feira/minha_feira_store_failure_test.dart
+```
+A falha de leitura é provocada de forma determinística: outra conexão
+troca `preferencias` por uma view sobre uma tabela já removida. Ler essa
+tabela falha, e gravar em `gastos` continua funcionando.
+
+### Resultados dos testes
+- `flutter analyze`: sem issues.
+- `flutter test`: 785/785 (781 + 4 novos).
+- Python: approach_audit 221/221 e geometry_campaign 41/41.
+- Oráculo 3UD → 5L inalterado.
+- **Prova de regressão:** com a releitura antiga (sem tratamento), os 4
+  testes novos falham; o arquivo foi restaurado e conferido com `cmp`.
+
+### Problemas encontrados e como foram resolvidos
+- A releitura antiga também deixava o estado **meio atualizado**: os
+  gastos eram trocados antes de a leitura das preferências falhar.
+  Resolvido com a troca atômica do estado.
+
+### Pendências / próximos passos
+- Nenhuma.

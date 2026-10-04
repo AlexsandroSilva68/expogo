@@ -80,6 +80,14 @@ contradisser a confirmação, o ponto vira `CONFLITO_VALIDACAO_HUMANA`.
 
 ## Aplicador dos M2 (`apply_m2.py`)
 
+> **Campanha histórica, encerrada em pós-L3** (commit `af1e402`). Desde o
+> M3.2.3B a base operacional é `pós-M2 + campanhas geométricas`
+> (`tool/geometry_campaign/`), e o `apply_m2.py` não é usado sobre ela: o
+> `--estado` da working tree recusa (estado misto), por desenho. A suíte
+> histórica (`EstadoOficialVigente`) prova o pós-M2 sobre a fixture
+> materializada do Git (`pos_m2_fixture.py`), sem ler a working tree e sem
+> depender de revert do M3. Nada abaixo mudou.
+
 `audit.py` continua somente leitura. A escrita dos M2 fica isolada em
 `apply_m2.py`, que **não tem regra geométrica própria**: o trecho vem de
 `rule.decide`; o aplicador só muda a representação do ponto.

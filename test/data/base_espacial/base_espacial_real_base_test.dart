@@ -24,6 +24,9 @@ void main() {
     result = const BaseEspacialLoader().loadFromContents(
       nodesCsv: nodesCsv,
       edgesCsv: edgesCsv,
+      // O traçado físico real (M3.2.3B) também precisa validar contra a base.
+      edgeGeometryCsv: File('assets/base_espacial/arestas_geometria.csv')
+          .readAsStringSync(),
     );
   });
 

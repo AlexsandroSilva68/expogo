@@ -172,6 +172,14 @@ A base espacial da ABCasa é a fonte dos dados do grafo:
   e validação, **deliberadamente fora do APK**. Se o app precisar de outros
   dados em runtime, gerar CSV/JSON a partir delas — nunca embutir Excel.
 
+**Base operacional = baseline pós-M2 + deltas de campanhas geométricas.**
+As planilhas continuam fonte histórica/de desenvolvimento da baseline
+(o `ExpoGo_Grafo.xlsx` é referência pós-M2, não espelho das campanhas).
+Campanhas geométricas posteriores (`tool/geometry_campaign/`) materializam
+deltas versionados nos CSVs: o manifesto de cada uma é a autoridade do seu
+delta, e os CSVs operacionais — incluindo `arestas_geometria.csv`, gerado
+pela campanha — são o artefato que o app consome.
+
 Os CSVs trazem **coordenadas de imagem, com +y para baixo**. O domínio do
 ExpoGo usa **+y para cima**, convenção já validada fisicamente no Módulo 4
 (`compassAngleToMathAngle`). A conversão acontece **apenas na fronteira de

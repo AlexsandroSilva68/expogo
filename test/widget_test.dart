@@ -2,6 +2,7 @@ import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/app/navigation_session_status.dart';
 import 'package:expogo/data/db/app_database.dart';
 import 'package:expogo/features/boot/app_boot_screen.dart';
+import 'package:expogo/features/shell/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -74,7 +75,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.textContaining('Carregando'), findsOneWidget);
       // Ainda não é a Home.
-      expect(find.text('Olá, visitante!'), findsNothing);
+      expect(find.text('Para onde você quer ir?'), findsNothing);
       expect(controller.status, NavigationSessionStatus.idle);
 
       // Dispara o boot de verdade na zona real (fora do FakeAsync de
@@ -86,10 +87,12 @@ void main() {
       // basta para a árvore de widgets refletir o novo estado.
       await tester.pump();
 
-      // Boot pronto: a Home do produto entra em cena (Fase 4.6A).
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.text('Olá, visitante!'), findsOneWidget);
-      expect(find.text('Começar uma rota'), findsOneWidget);
+      // Boot pronto: o app em abas entra em cena, aberto na Home.
+      expect(find.byType(AppShell), findsOneWidget);
+      expect(find.text('Para onde você quer ir?'), findsOneWidget);
+      for (final aba in ['Início', 'Minha feira', 'Expositores', 'Mais']) {
+        expect(find.byKey(Key('tab-$aba')), findsOneWidget, reason: aba);
+      }
 
       // A garantia de que é a base REAL (e não o corredor fictício de 7
       // nós) continua asserida no controller — a Home não expõe contagem

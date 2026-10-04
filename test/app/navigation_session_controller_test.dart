@@ -58,6 +58,7 @@ void main() {
     realLoad = const BaseEspacialLoader().loadFromContents(
       nodesCsv: read('nos.csv'),
       edgesCsv: read('arestas.csv'),
+      edgeGeometryCsv: read('arestas_geometria.csv'),
       expositoresCsv: read('expositores.csv'),
       poisCsv: read('pois.csv'),
       referenciasCsv: read('referencias_ponto.csv'),

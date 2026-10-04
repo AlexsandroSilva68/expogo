@@ -1,3 +1,4 @@
+import '../graph/graph_edge.dart';
 import '../graph/graph_node.dart';
 
 /// Natureza de um ponto lógico reconhecível da rota.
@@ -39,12 +40,21 @@ class RouteCheckpoint {
   /// `null` no checkpoint de chegada.
   final int? instructionIndex;
 
+  /// Onde a decisão acontece **fisicamente**, em coordenada de domínio
+  /// (`RoutePhysicalPath.decisionPoint`). Coincide com [node] quando o nó
+  /// está no cruzamento real; difere quando o nó lógico ficou fora dele e
+  /// a curva acontece na ponta de uma perna de traçado. O checkpoint
+  /// continua sendo [node] (topologia); isto é só a posição da decisão.
+  /// `null` quando não calculado (chegada, rotas sintéticas).
+  final EdgeGeometryPoint? decisionPoint;
+
   const RouteCheckpoint({
     required this.index,
     required this.kind,
     required this.node,
     required this.nextVia,
     required this.instructionIndex,
+    this.decisionPoint,
   });
 
   @override

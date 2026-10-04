@@ -51,6 +51,8 @@ void main() {
     final load = const BaseEspacialLoader().loadFromContents(
       nodesCsv: File('assets/base_espacial/nos.csv').readAsStringSync(),
       edgesCsv: File('assets/base_espacial/arestas.csv').readAsStringSync(),
+      edgeGeometryCsv: File('assets/base_espacial/arestas_geometria.csv')
+          .readAsStringSync(),
     );
     db = await AppDatabase.open(inMemoryDatabasePath);
     await BaseEspacialImporter(db).import(load);
@@ -226,7 +228,8 @@ void main() {
       expect(plan.viaSequence, ['Rua 7', 'Avenida G']);
       expect(plan.path.map((n) => n.id), isNot(contains(gsRua8)));
       expect(texts, hasLength(2));
-      expect(texts.first, contains('cruzamento com a Avenida G'));
+      // Modelo por ponto de decisão (M3.2): a etapa termina na Avenida G.
+      expect(texts.first, contains('até a Avenida G'));
       expect(texts.last, contains(gs));
       expect(texts.last, isNot(contains('pela Rua 8')));
     });

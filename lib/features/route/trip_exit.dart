@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
+import '../shell/app_shell.dart';
 
 /// Encerra a viagem atual: **primeiro o estado, depois a pilha**.
 ///
@@ -35,6 +36,29 @@ void finishTripAndReturnHome(
 /// conclui), então voltar à primeira remove de uma vez todas as telas da
 /// viagem — origem, destino, rota e navegação. Nada fica na pilha
 /// apontando para um estado que já não existe.
+///
+/// Dentro do app (abas), também fecha o fluxo da aba Início — origem e
+/// destino — e volta para ela.
 void popToHome(BuildContext context) {
-  Navigator.of(context).popUntil((route) => route.isFirst);
+  final shell = AppShellScope.maybeOf(context);
+  if (shell != null) {
+    shell.goHome();
+    return;
+  }
+  Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+}
+
+/// Encerra a viagem e começa outra do zero: Home → escolha do destino (o
+/// "Nova rota" da chegada). Fora do app em abas, só volta à Home.
+void finishTripAndStartNewRoute(
+  BuildContext context,
+  NavigationSessionController controller,
+) {
+  final shell = AppShellScope.maybeOf(context);
+  controller.finishNavigation();
+  if (shell != null) {
+    shell.startRoute();
+    return;
+  }
+  Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
 }

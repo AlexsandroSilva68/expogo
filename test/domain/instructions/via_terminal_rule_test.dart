@@ -159,7 +159,7 @@ void main() {
       expect(instructions[1].kind, RouteInstructionKind.turnLeft);
       expect(texts, [
         'Siga pela Rua 5.',
-        'Vire à esquerda na Avenida K e siga até o fim.',
+        'Vire à esquerda e siga pela Avenida K até o fim.',
       ]);
     });
   });

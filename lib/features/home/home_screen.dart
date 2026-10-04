@@ -1,142 +1,221 @@
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
-import '../../core/design/expogo_card.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
 import '../map/explore_map_screen.dart';
-import '../place_selection/origin_selection_screen.dart';
+import '../map/map_assets.dart';
+import '../place_selection/destination_selection_screen.dart';
+import '../shell/app_shell.dart';
 
-/// Primeira Home do ExpoGo (Fase 4.6A).
+/// Início — "Eu sei onde quero ir."
 ///
-/// Entrada do produto depois do boot: marca, contexto e a ação principal,
-/// que leva ao fluxo funcional já existente (origem → destino → resumo →
-/// rota recomendada → navegação por checkpoints).
+/// Só o que começa uma navegação:
 ///
-/// ## O que esta tela deliberadamente NÃO tem
+/// - **"Para onde você quer ir?"**: busca o destino; depois o ExpoGo
+///   pergunta de onde o visitante vai começar.
+/// - **Atalhos** (Expositores, Ruas e avenidas, Pontos de interesse): a
+///   mesma busca, já na aba do atalho.
+/// - **"Explore a planta da feira"**: abre o mapa real da feira.
 ///
-/// Só existe aqui o que o app realmente faz hoje: a rota e, desde o M3.1, o
-/// mapa da feira. Sem busca global, favoritos, "Minha visita",
-/// notificações ou perfil — nem como botão
-/// desabilitado ou card decorativo, porque um controle com aparência de
-/// funcionalidade pronta é uma promessa falsa. A seção "Como funciona"
-/// descreve o fluxo real, e é isso que dá corpo à tela sem inventar
-/// recurso.
-///
-/// Também não mostra distância em metros nem tempo estimado: `weight` é
-/// custo geométrico relativo da planta (`CLAUDE.md` §7.1). E não afirma
-/// saber onde o visitante está — a posição vem do checkpoint que ele
-/// confirma (§14).
+/// Favoritos, visitas e gastos ficam em "Minha feira" — não aqui. Nada de
+/// distância, tempo ou "perto de você": a posição vem do checkpoint que o
+/// visitante confirma (`CLAUDE.md` §11.1, §14).
 class HomeScreen extends StatelessWidget {
   final NavigationSessionController controller;
 
-  const HomeScreen({super.key, required this.controller});
+  /// Planta usada no cartão do mapa. Injetável para testes.
+  final ImageProvider? mapPlan;
+
+  const HomeScreen({
+    super.key,
+    required this.controller,
+    this.mapPlan = const AssetImage(abcasaPlanAsset),
+  });
+
+  void _startRoute(
+    BuildContext context,
+    DestinationTab tab, {
+    bool focusSearch = false,
+  }) {
+    final shell = AppShellScope.maybeOf(context);
+    if (shell != null) {
+      shell.startRoute(destinationTab: tab, focusSearch: focusSearch);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: destinationSelectionRouteName),
+        builder: (_) => DestinationSelectionScreen(
+          controller: controller,
+          initialTab: tab,
+          autofocusSearch: focusSearch,
+        ),
+      ),
+    );
+  }
+
+  void _openMap(BuildContext context) {
+    final shell = AppShellScope.maybeOf(context);
+    if (shell != null) {
+      shell.openMap();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ExploreMapScreen(
+          graph: controller.graph,
+          transform: controller.spatialTransform,
+          plan: mapPlan,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        // Rolável de propósito: em telas pequenas ou com fonte ampliada o
-        // conteúdo continua acessível, sem overflow.
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            ExpoGoSpacing.screen,
-            ExpoGoSpacing.xl,
-            ExpoGoSpacing.screen,
-            ExpoGoSpacing.xxl,
+      backgroundColor: ExpoGoColors.background,
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _Header(
+            onSearch: () => _startRoute(
+              context,
+              DestinationTab.expositores,
+              focusSearch: true,
+            ),
           ),
-          children: [
-            const ExpoGoWordmarkWithTagline(),
-            const SizedBox(height: ExpoGoSpacing.xl),
-            const _Greeting(),
-            const SizedBox(height: ExpoGoSpacing.lg),
-            _StartRouteCard(controller: controller),
-            const SizedBox(height: ExpoGoSpacing.md),
-            _ExploreMapCard(controller: controller),
-            const SizedBox(height: ExpoGoSpacing.xl),
-            const _HowItWorks(),
-          ],
-        ),
+          Container(
+            // Folha clara sobre o fim do cabeçalho azul-marinho.
+            transform: Matrix4.translationValues(0, -ExpoGoSpacing.xl, 0),
+            decoration: const BoxDecoration(
+              color: ExpoGoColors.background,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(ExpoGoRadius.xl),
+              ),
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              ExpoGoSpacing.screen,
+              ExpoGoSpacing.xl,
+              ExpoGoSpacing.screen,
+              ExpoGoSpacing.xl,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _Shortcut(
+                          key: const Key('home-shortcut-expositores'),
+                          icon: Icons.storefront_rounded,
+                          label: 'Expositores',
+                          onTap: () =>
+                              _startRoute(context, DestinationTab.expositores),
+                        ),
+                      ),
+                      const SizedBox(width: ExpoGoSpacing.md),
+                      Expanded(
+                        child: _Shortcut(
+                          key: const Key('home-shortcut-ruas'),
+                          icon: Icons.add_road_rounded,
+                          label: 'Ruas e\navenidas',
+                          onTap: () =>
+                              _startRoute(context, DestinationTab.ruas),
+                        ),
+                      ),
+                      const SizedBox(width: ExpoGoSpacing.md),
+                      Expanded(
+                        child: _Shortcut(
+                          key: const Key('home-shortcut-pois'),
+                          icon: Icons.star_rounded,
+                          label: 'Pontos de\ninteresse',
+                          onTap: () =>
+                              _startRoute(context, DestinationTab.pois),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: ExpoGoSpacing.lg),
+                _MapCard(plan: mapPlan, onTap: () => _openMap(context)),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _Greeting extends StatelessWidget {
-  const _Greeting();
+/// Faixa azul-marinho com a marca, a mensagem e a busca.
+class _Header extends StatelessWidget {
+  final VoidCallback onSearch;
+
+  const _Header({required this.onSearch});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Olá, visitante!', style: theme.textTheme.headlineSmall),
-        const SizedBox(height: ExpoGoSpacing.xs),
-        Text(
-          'Encontre expositores, banheiros e pontos de apoio da feira — e '
-          'siga até lá por etapas.',
-          style: theme.textTheme.bodyMedium,
-        ),
-      ],
-    );
-  }
-}
-
-/// Ação principal da Home: entra no fluxo real de navegação.
-///
-/// Só empurra a primeira tela do fluxo — nenhuma regra de seleção, rota ou
-/// checkpoint é duplicada aqui.
-class _StartRouteCard extends StatelessWidget {
-  final NavigationSessionController controller;
-
-  const _StartRouteCard({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ExpoGoCard(
+    final top = MediaQuery.paddingOf(context).top;
+    return Container(
       color: ExpoGoColors.navy,
-      showBorder: false,
-      padding: const EdgeInsets.all(ExpoGoSpacing.xl),
+      padding: EdgeInsets.fromLTRB(
+        ExpoGoSpacing.screen,
+        top + ExpoGoSpacing.xl,
+        ExpoGoSpacing.screen,
+        ExpoGoSpacing.xl * 2,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.route_rounded,
-                color: ExpoGoColors.primarySoft,
-                size: 26,
-              ),
-              const SizedBox(width: ExpoGoSpacing.md),
-              Expanded(
-                child: Text(
-                  'Navegar pela feira',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: Colors.white,
+          const ExpoGoWordmark(fontSize: 40, onDark: true, showSymbol: false),
+          const SizedBox(height: ExpoGoSpacing.sm),
+          Text(
+            'Navegue pela feira\ncom mais facilidade',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: ExpoGoSpacing.xl),
+          Semantics(
+            button: true,
+            label: 'Para onde você quer ir? Buscar destino',
+            excludeSemantics: true,
+            child: Material(
+              color: ExpoGoColors.surface,
+              borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+              child: InkWell(
+                key: const Key('home-search'),
+                borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                onTap: onSearch,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ExpoGoSpacing.lg,
+                    vertical: ExpoGoSpacing.lg,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search, color: ExpoGoColors.textSecondary),
+                      SizedBox(width: ExpoGoSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'Para onde você quer ir?',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: ExpoGoColors.textSecondary,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: ExpoGoSpacing.sm),
-          Text(
-            'Escolha onde você está e para onde deseja ir. O ExpoGo monta a '
-            'rota recomendada e te guia por etapas.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70),
-          ),
-          const SizedBox(height: ExpoGoSpacing.lg),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => OriginSelectionScreen(controller: controller),
-              ),
             ),
-            child: const Text('Começar uma rota'),
           ),
         ],
       ),
@@ -144,143 +223,158 @@ class _StartRouteCard extends StatelessWidget {
   }
 }
 
-/// Entrada do mapa da feira (M3.1): só abre a planta — sem rota nem
-/// posição do visitante.
-class _ExploreMapCard extends StatelessWidget {
-  final NavigationSessionController controller;
-
-  const _ExploreMapCard({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ExpoGoCard(
-      padding: const EdgeInsets.all(ExpoGoSpacing.lg),
-      child: Row(
-        children: [
-          const Icon(Icons.map_outlined, color: ExpoGoColors.primary),
-          const SizedBox(width: ExpoGoSpacing.md),
-          Expanded(
-            child: Text(
-              'Veja a planta da feira com zoom.',
-              style: theme.textTheme.bodyMedium,
-            ),
-          ),
-          const SizedBox(width: ExpoGoSpacing.sm),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => ExploreMapScreen(
-                  graph: controller.graph,
-                  transform: controller.spatialTransform,
-                ),
-              ),
-            ),
-            child: const Text('Explorar a feira'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Explica o fluxo que existe de fato — texto, não controle. Dá corpo à
-/// Home sem simular funcionalidade.
-class _HowItWorks extends StatelessWidget {
-  const _HowItWorks();
-
-  static const List<(IconData, String, String)> _steps = [
-    (
-      Icons.place_outlined,
-      'Diga onde você está',
-      'Escolha um ponto de referência reconhecível da feira.',
-    ),
-    (
-      Icons.flag_outlined,
-      'Escolha o destino',
-      'Expositores, banheiros e outros pontos do catálogo.',
-    ),
-    (
-      Icons.checklist_rounded,
-      'Siga por etapas',
-      'Uma instrução por vez; você confirma quando chega a cada ponto.',
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('COMO FUNCIONA', style: theme.textTheme.titleSmall),
-        const SizedBox(height: ExpoGoSpacing.md),
-        ExpoGoCard(
-          padding: const EdgeInsets.symmetric(
-            horizontal: ExpoGoSpacing.lg,
-            vertical: ExpoGoSpacing.sm,
-          ),
-          child: Column(
-            children: [
-              for (var i = 0; i < _steps.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                _Step(
-                  icon: _steps[i].$1,
-                  title: _steps[i].$2,
-                  description: _steps[i].$3,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Step extends StatelessWidget {
+/// Atalho quadrado: ícone azul e rótulo.
+class _Shortcut extends StatelessWidget {
   final IconData icon;
-  final String title;
-  final String description;
+  final String label;
+  final VoidCallback onTap;
 
-  const _Step({
+  const _Shortcut({
+    super.key,
     required this.icon,
-    required this.title,
-    required this.description,
+    required this.label,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    return Material(
+      color: ExpoGoColors.surface,
+      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      elevation: 1,
+      shadowColor: Colors.black26,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: ExpoGoSpacing.lg,
+            horizontal: ExpoGoSpacing.xs,
+          ),
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: ExpoGoColors.primarySoft,
+                  borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                ),
+                child: Icon(icon, color: ExpoGoColors.primary, size: 28),
+              ),
+              const SizedBox(height: ExpoGoSpacing.sm),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.3,
+                  color: ExpoGoColors.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: ExpoGoSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: ExpoGoColors.primarySoft,
-              borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+/// "Explore a planta da feira" — a planta real, que abre o mapa.
+class _MapCard extends StatelessWidget {
+  final ImageProvider? plan;
+  final VoidCallback onTap;
+
+  const _MapCard({required this.plan, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Explore a planta da feira. Abre o mapa.',
+      excludeSemantics: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
+        child: Material(
+          color: ExpoGoColors.navy,
+          child: InkWell(
+            key: const Key('home-map-card'),
+            onTap: onTap,
+            child: SizedBox(
+              height: 220,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (plan != null)
+                    Image(
+                      image: plan!,
+                      fit: BoxFit.cover,
+                      alignment: const Alignment(0, -0.1),
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x110B2545), Color(0xE60B2545)],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: ExpoGoSpacing.lg,
+                    right: ExpoGoSpacing.lg,
+                    bottom: ExpoGoSpacing.lg,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Explore a planta da feira',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: ExpoGoSpacing.xs),
+                              Text(
+                                'Encontre expositores, pontos de interesse '
+                                'e crie sua rota.',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  height: 1.3,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: ExpoGoSpacing.md),
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: ExpoGoColors.navy,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Icon(icon, size: 20, color: ExpoGoColors.primary),
           ),
-          const SizedBox(width: ExpoGoSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.labelMedium),
-                const SizedBox(height: 2),
-                Text(description, style: theme.textTheme.bodySmall),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

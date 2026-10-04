@@ -33,6 +33,7 @@ sys.path.insert(0, HERE)
 
 import apply_m2 as A  # noqa: E402
 import audit  # noqa: E402
+import pos_m2_fixture as POS  # noqa: E402
 import pre_l0_fixture as PRE  # noqa: E402
 import sources  # noqa: E402
 
@@ -2133,9 +2134,12 @@ class FixturePreL0(unittest.TestCase):
             self.assertEqual(sum(r['acao'] == audit.ACTION_MOVE_SEGMENT for r in ld.rows.values()), 244)
             for pid, conf in A.GABARITOS_L0.items():
                 self.assertEqual(ld.rows[pid]['classificacao'], 'M2_ALTA_CONFIANCA', pid)
-            ld_off = A.load()
-            if set(A.lot_states(ld_off.src, man).values()) != {'PENDENTE'}:
-                # Conteúdo, não caminho: com lote aplicado, os TRÊS oficiais diferem da fixture.
+            # Conteúdo, não caminho: com lote aplicado (e, desde o M3.2.3B, com a
+            # base operacional pós-M2 + campanhas), os TRÊS oficiais diferem da
+            # fixture. O estado dos lotes da working tree não é mais consultado:
+            # ela deixou de ser um estado do M2 (lot_states recusaria).
+            pre = {os.path.basename(k): v for k, v in PRE.PRE_L0_SHA256.items()}
+            if content_hashes(OFFICIAL) != pre:
                 off, fix = content_hashes(OFFICIAL), content_hashes(ld.paths)
                 self.assertEqual(set(off), set(fix))
                 self.assertEqual({k for k in off if off[k] != fix[k]},
@@ -2165,11 +2169,18 @@ class FixturePreL0(unittest.TestCase):
 
 
 class EstadoOficialVigente(unittest.TestCase):
-    """CHECKPOINT DA BASE OFICIAL — único lugar que muda a cada lote aplicado.
-    Estado vigente: L0, L1, L2 e L3 aplicados; restam só os 4 retidos (4 M2)."""
+    """CHECKPOINT HISTÓRICO PÓS-M2 — a campanha M2 encerrou no L3.
+    Estado: L0, L1, L2 e L3 aplicados; restam só os 4 retidos (4 M2).
+
+    Desde o M3.2.3B a base OPERACIONAL (working tree) é pós-M2 + campanhas
+    geométricas (tool/geometry_campaign), então esta classe não lê mais a
+    working tree: prova o estado pós-M2 sobre a fixture materializada do commit
+    pós-L3 (pos_m2_fixture), independente do working tree e sem depender de
+    nenhum revert do M3. A integridade operacional atual (pós-M2 + M3 =
+    working tree) é provada na suíte da campanha."""
 
     APLICADOS = ('L0_CANARIO', 'L1_RUAS', 'L2_AVENIDAS_C_M', 'L3_AVENIDAS_N_R')
-    # SHA-256 dos artefatos oficiais neste estado (checkpoint do artefato em disco).
+    # SHA-256 dos artefatos do M2 no estado pós-L3 (checkpoint histórico).
     SHA256_OFICIAL = {
         'nos.csv': '8fe5da2284fde3ee09eeeae68f5de6e5252e22fd7f3579b98079f613c7951135',
         'arestas.csv': '10096e7c746a22fd983cd82d7675641a585795c1e65798fd8a27ef6588f22739',
@@ -2179,12 +2190,24 @@ class EstadoOficialVigente(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.hashes = official_hashes()
-        cls.ld = A.load()
+        cls.root = POS.make_copy()
+        cls.paths = A.Paths(cls.root)
+        cls.ld = A.load(cls.root)
         cls.man = A.load_manifest()
 
     @classmethod
     def tearDownClass(cls):
+        shutil.rmtree(cls.root, ignore_errors=True)
         assert official_hashes() == cls.hashes, 'BASE OFICIAL ALTERADA POR TESTE'
+
+    def test_fixture_pos_m2_e_independente_da_working_tree(self):
+        self.assertEqual({k.rsplit('/', 1)[1]: v for k, v in POS.POS_M2_SHA256.items()}, self.SHA256_OFICIAL)
+        self.assertNotEqual(os.path.abspath(self.root), os.path.abspath(sources.PROJECT_ROOT))
+
+    def test_working_tree_sem_residuo_de_transacao_m2(self):
+        # Integridade operacional mínima que continua sendo do M2: nenhuma
+        # transação do apply_m2 pendente na base que o app consome.
+        self.assertEqual(OFFICIAL.residues(), [])
 
     def test_lotes_e_contagens_vigentes(self):
         states = A.lot_states(self.ld.src, self.man)
@@ -2216,10 +2239,10 @@ class EstadoOficialVigente(unittest.TestCase):
         self.assertEqual(A.divergence_digest(div), self.man['divergencias_csv_xlsx']['sha256'])
 
     def test_artefatos_oficiais_tem_o_sha_do_checkpoint(self):
-        self.assertEqual(content_hashes(OFFICIAL), self.SHA256_OFICIAL)
+        self.assertEqual(content_hashes(self.paths), self.SHA256_OFICIAL)
 
     def test_base_oficial_e_fixture_pre_l0_mais_os_lotes_aplicados(self):
-        # A base oficial é o PRE-L0 auditado + os lotes aplicados: CSVs byte a byte;
+        # O pós-M2 é o PRE-L0 auditado + os lotes aplicados: CSVs byte a byte;
         # XLSX pelo contrato estrutural (entradas, ordem, conteúdo descompactado,
         # metadados) — o container ZIP recomprimido pode variar com o zlib do runtime.
         root = make_copy()
@@ -2227,18 +2250,19 @@ class EstadoOficialVigente(unittest.TestCase):
             for lote in self.APLICADOS:
                 A.commit_plan(A.prepare(A.load(root), lote))
             fix = A.Paths(root)
-            self.assertEqual(sha(fix.nos), sha(OFFICIAL.nos))
-            self.assertEqual(sha(fix.arestas), sha(OFFICIAL.arestas))
-            self.assertEqual(xlsx_differences(A._read(OFFICIAL.xlsx), A._read(fix.xlsx)), [])
+            self.assertEqual(sha(fix.nos), sha(self.paths.nos))
+            self.assertEqual(sha(fix.arestas), sha(self.paths.arestas))
+            self.assertEqual(xlsx_differences(A._read(self.paths.xlsx), A._read(fix.xlsx)), [])
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
     def test_reaplicar_lote_aplicado_e_recusado_sem_escrita(self):
-        before = official_hashes()
+        before, fixture = official_hashes(), {p: sha(p) for p in self.paths.official()}
         for lote in self.APLICADOS:
-            rc, out = run_cli('--lote', lote)                      # dry-run: nunca --apply aqui
+            rc, out = run_cli('--lote', lote, '--raiz', self.root)  # dry-run: nunca --apply aqui
             self.assertEqual(rc, 3, out)
             self.assertIn('já aplicado', out)
+        self.assertEqual({p: sha(p) for p in self.paths.official()}, fixture)
         self.assertEqual(official_hashes(), before)
 
 

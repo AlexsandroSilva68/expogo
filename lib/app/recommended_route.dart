@@ -1,5 +1,6 @@
 import '../domain/catalog/place.dart';
 import '../domain/instructions/route_instruction_generator.dart';
+import '../domain/instructions/stand_side.dart';
 import '../domain/routing/route_plan.dart';
 
 /// Por que uma rota recomendada não pôde ser produzida.
@@ -51,12 +52,19 @@ class RecommendedRouteFound extends RecommendedRouteResult {
   /// `RouteInstructionRenderer` com o nome amigável do destino.
   final List<String> instructionTexts;
 
+  /// De que lado de quem chega o stand do destino fica — o mesmo que a
+  /// frase final afirma ("O stand fica à sua …"). `null` quando a frase
+  /// não afirma lado nenhum (sem comprovação, destino que não é stand,
+  /// custo zero).
+  final StandSide? arrivalStandSide;
+
   const RecommendedRouteFound({
     required this.origin,
     required this.destination,
     required this.plan,
     required this.instructions,
     required this.instructionTexts,
+    this.arrivalStandSide,
   });
 
   /// Origem e destino resolveram para o mesmo nó: a rota é válida e tem

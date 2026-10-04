@@ -168,7 +168,7 @@ void main() {
 
       expect(texts, [
         'Siga pela Avenida J.',
-        'Vire à direita na Rua 16 e siga até o destino.',
+        'Vire à direita e siga pela Rua 16 até o destino.',
       ]);
     });
   });
@@ -326,8 +326,8 @@ void main() {
       expect(texts, hasLength(3));
       expect(texts, [
         'Siga pela Avenida J.',
-        'Vire à direita na Rua 16.',
-        'Vire à esquerda na Avenida K e siga até o destino.',
+        'Vire à direita e siga pela Rua 16.',
+        'Vire à esquerda e siga pela Avenida K até o destino.',
       ]);
       expect(
         texts.where((t) => t.contains('chegou')),

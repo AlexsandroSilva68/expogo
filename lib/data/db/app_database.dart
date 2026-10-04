@@ -34,7 +34,9 @@ class AppDatabase {
   ///      sentido nas arestas, atributos de origem nos nós e metadados.
   /// v3 — catálogo de apresentação da base regenerada: expositores, POIs e
   ///      referências de ponto, em tabelas próprias.
-  static const int schemaVersion = 3;
+  /// v4 — id oficial da aresta (`edges.id_aresta`) e traçado físico das
+  ///      arestas (`edge_geometry`), M3.2.3A.
+  static const int schemaVersion = 4;
 
   static Future<Database> open(String path) {
     return databaseFactory.openDatabase(
@@ -71,6 +73,7 @@ class AppDatabase {
       'expositor_categorias',
       'expositores',
       'categorias',
+      'edge_geometry',
       'edges',
       'nodes',
       'base_metadata',
@@ -133,6 +136,7 @@ class AppDatabase {
     await db.execute('''
       CREATE TABLE edges (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id_aresta TEXT UNIQUE,
         node_a_id TEXT NOT NULL,
         node_b_id TEXT NOT NULL,
         peso REAL NOT NULL,
@@ -142,6 +146,22 @@ class AppDatabase {
         ativo INTEGER NOT NULL DEFAULT 1,
         FOREIGN KEY (node_a_id) REFERENCES nodes (id),
         FOREIGN KEY (node_b_id) REFERENCES nodes (id)
+      )
+    ''');
+
+    // Traçado físico das arestas (M3.2.3A): pontos **intermediários**, só
+    // de forma — não são nós, não entram em rota, checkpoint nem
+    // instrução. Ligados à aresta pelo id oficial (`id_aresta`), nunca pelo
+    // par de nós: arestas paralelas podem ter traçados diferentes. Ordem
+    // de `node_a_id` para `node_b_id`; coordenada de domínio, como `nodes`.
+    await db.execute('''
+      CREATE TABLE edge_geometry (
+        edge_id TEXT NOT NULL,
+        seq INTEGER NOT NULL CHECK (seq >= 1),
+        x REAL NOT NULL,
+        y REAL NOT NULL,
+        PRIMARY KEY (edge_id, seq),
+        FOREIGN KEY (edge_id) REFERENCES edges (id_aresta)
       )
     ''');
 

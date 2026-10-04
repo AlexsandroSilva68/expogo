@@ -10,6 +10,7 @@ import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/instructions/route_instruction_generator.dart';
 import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:expogo/features/place_selection/destination_selection_screen.dart';
+import 'package:expogo/features/place_selection/origin_selection_screen.dart';
 import 'package:expogo/features/route/recommended_route_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,13 @@ void main() {
     displayName: '3UD PLASTIC',
     subtitle: 'Utilidades',
     technicalId: 'EXP001',
+  );
+  const expositorB = Place(
+    id: 'expositor:EXP094',
+    type: PlaceType.expositor,
+    displayName: '5L TREVISAN',
+    subtitle: 'Decoração',
+    technicalId: 'EXP094',
   );
   const wcRoteavel = Place(
     id: 'wc:WC001',
@@ -68,9 +76,8 @@ void main() {
     technicalId: 'POI002',
   );
 
-  testWidgets('lista expositores e POIs pelo nome amigável, sem id técnico', (
-    tester,
-  ) async {
+  testWidgets('aba Expositores: nome e código do stand, como na referência; '
+      'o ponto de partida técnico (P|PA) nunca aparece', (tester) async {
     final controller = NavigationSessionController();
     await tester.pumpWidget(
       MaterialApp(
@@ -82,39 +89,75 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.text('Para onde você\nquer ir?'), findsOneWidget);
     expect(find.text(expositorA.displayName), findsOneWidget);
-    expect(find.text(wcRoteavel.displayName), findsOneWidget);
-    expect(find.textContaining('EXP001'), findsNothing);
-    expect(find.textContaining('WC001'), findsNothing);
+    expect(find.text('EXP001'), findsOneWidget);
+    // Banheiro fica na aba POIs, não na de expositores.
+    expect(find.text(wcRoteavel.displayName), findsNothing);
+    expect(find.textContaining('P|PA'), findsNothing);
   });
 
-  testWidgets('filtro por tipo restringe a lista exibida, e "POIs" virou '
-      '"Outros locais"', (tester) async {
+  testWidgets('abas Expositores / Ruas e Avenidas / POIs restringem a lista', (
+    tester,
+  ) async {
+    const cruzamento = Place(
+      id: 'cruzamento:X|Rua 7|Avenida L',
+      type: PlaceType.crossing,
+      displayName: 'Rua 7 × Avenida L',
+      technicalId: 'X|Rua 7|Avenida L',
+    );
     final controller = NavigationSessionController();
     await tester.pumpWidget(
       MaterialApp(
         home: DestinationSelectionScreen(
           controller: controller,
-          loadDestinations: () async => [expositorA, wcRoteavel, agua],
+          loadDestinations: () async => [
+            expositorA,
+            cruzamento,
+            wcRoteavel,
+            agua,
+          ],
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    // Vocabulário de visitante, não do catálogo.
-    expect(find.text('Outros locais'), findsOneWidget);
-    expect(find.text('POIs'), findsNothing);
+    expect(find.text('Expositores'), findsOneWidget);
+    expect(find.text('Ruas e Avenidas'), findsOneWidget);
+    expect(find.text('POIs'), findsOneWidget);
+    expect(find.text(expositorA.displayName), findsOneWidget);
+    expect(find.text(cruzamento.displayName), findsNothing);
 
-    await tester.tap(find.text('Banheiros'));
+    await tester.tap(find.text('Ruas e Avenidas'));
     await tester.pumpAndSettle();
+    expect(find.text(cruzamento.displayName), findsOneWidget);
     expect(find.text(expositorA.displayName), findsNothing);
-    expect(find.text(wcRoteavel.displayName), findsOneWidget);
-    expect(find.text(agua.displayName), findsNothing);
+    expect(
+      find.textContaining('X|'),
+      findsNothing,
+      reason: 'o id do nó nunca é exibido',
+    );
 
-    await tester.tap(find.text('Outros locais'));
+    await tester.tap(find.text('POIs'));
+    await tester.pumpAndSettle();
+    expect(find.text(wcRoteavel.displayName), findsOneWidget);
+    expect(find.text(agua.displayName), findsOneWidget);
+    expect(find.text(cruzamento.displayName), findsNothing);
+  });
+
+  testWidgets('a aba inicial pode vir do atalho da Home', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DestinationSelectionScreen(
+          controller: NavigationSessionController(),
+          initialTab: DestinationTab.pois,
+          loadDestinations: () async => [expositorA, agua],
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text(agua.displayName), findsOneWidget);
-    expect(find.text(wcRoteavel.displayName), findsNothing);
+    expect(find.text(expositorA.displayName), findsNothing);
   });
 
   testWidgets('busca textual filtra a lista carregada', (tester) async {
@@ -142,6 +185,7 @@ void main() {
       MaterialApp(
         home: DestinationSelectionScreen(
           controller: controller,
+          initialTab: DestinationTab.pois,
           loadDestinations: () async => [agua, praca, expositorA],
         ),
       ),
@@ -191,6 +235,7 @@ void main() {
         navigatorObservers: [observer],
         home: DestinationSelectionScreen(
           controller: controller,
+          initialTab: DestinationTab.pois,
           loadDestinations: () async => [primeiro, segundo],
           onSelect: (place) async => selecionados.add(place),
         ),
@@ -215,12 +260,7 @@ void main() {
     // Toca no SEGUNDO, localizado pelo seu contexto: o nome principal é
     // ambíguo de propósito, então a única forma de acertar o item certo é
     // pela linha inteira daquele registro.
-    await tester.tap(
-      find.ancestor(
-        of: find.text('Rua 11 / Avenida K'),
-        matching: find.byType(ListTile),
-      ),
-    );
+    await tester.tap(find.text('Rua 11 / Avenida K'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
@@ -236,6 +276,34 @@ void main() {
     // E exatamente uma navegação, para a tela de rota.
     expect(observer.pushed.length - pushesAntes, 1);
     expect(find.text('Rota recomendada'), findsOneWidget);
+  });
+
+  testWidgets('sem origem escolhida (fluxo "destino primeiro" da Home), o '
+      'próximo passo é "De onde você vai começar?"', (tester) async {
+    final observer = _PushCountingNavigatorObserver();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [observer],
+        home: DestinationSelectionScreen(
+          controller: NavigationSessionController(),
+          loadDestinations: () async => [expositorA],
+          onSelect: (place) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final antes = observer.pushed.length;
+
+    await tester.tap(find.text(expositorA.displayName));
+    await tester.pumpAndSettle();
+
+    final novas = observer.pushed.skip(antes).toList();
+    expect(novas, hasLength(1));
+    expect(
+      novas.single.builder(tester.element(find.byType(MaterialApp))),
+      isA<OriginSelectionScreen>(),
+    );
+    expect(find.text('De onde você vai\ncomeçar?'), findsOneWidget);
   });
 
   testWidgets('destino roteável: navega DIRETO para a rota recomendada, sem '
@@ -326,7 +394,8 @@ void main() {
       expect(
         erro,
         isFlutterError,
-        reason: 'sem o pós-frame, a notificação síncrona atinge o '
+        reason:
+            'sem o pós-frame, a notificação síncrona atinge o '
             'ListenableBuilder da Home no meio do build',
       );
       expect(
@@ -375,7 +444,10 @@ void main() {
       expect(find.text('Rota recomendada'), findsOneWidget);
       // E o observador reconstruiu com o estado novo — prova de que a
       // notificação chegou nele, só num momento seguro.
-      expect(find.text('rota: calculating', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('rota: calculating', skipOffstage: false),
+        findsOneWidget,
+      );
 
       controller.concluir();
       await tester.pump();
@@ -391,6 +463,7 @@ void main() {
         MaterialApp(
           home: DestinationSelectionScreen(
             controller: controller,
+            initialTab: DestinationTab.pois,
             loadDestinations: () async => [wcCatalogOnly],
             onSelect: (place) async => throw PlaceNotRoutableException(place),
           ),
@@ -473,6 +546,7 @@ void main() {
         MaterialApp(
           home: DestinationSelectionScreen(
             controller: controller,
+            initialTab: DestinationTab.pois,
             loadDestinations: () async => [wcRoteavel],
             onSelect: (place) async =>
                 throw StateError('falha inesperada de resolução'),
@@ -508,7 +582,7 @@ void main() {
         navigatorObservers: [observer],
         home: DestinationSelectionScreen(
           controller: controller,
-          loadDestinations: () async => [expositorA, wcRoteavel],
+          loadDestinations: () async => [expositorA, expositorB],
           onSelect: (place) async {
             chamadas++;
             selecionadoNaChamada = place;
@@ -528,12 +602,12 @@ void main() {
     // Segundo toque IMEDIATAMENTE em seguida — sem `pump()` entre os
     // dois. A árvore de widgets ainda não foi reconstruída neste ponto
     // (rebuild só acontece num frame, disparado por `pump`), então o
-    // `ListTile` de `wcRoteavel` continua com o `onTap` do build
+    // cartão de `expositorB` continua com o `onTap` do build
     // anterior (não `null`). Este toque chega de fato a chamar
     // `_select` de novo e é a trava interna `if (_selecting) return`
     // — não a desabilitação visual, que ainda nem foi aplicada — quem
     // precisa impedir uma segunda chamada a `onSelect`.
-    await tester.tap(find.text(wcRoteavel.displayName));
+    await tester.tap(find.text(expositorB.displayName));
 
     expect(
       chamadas,
@@ -625,6 +699,16 @@ class _PushCountingNavigatorObserver extends NavigatorObserver {
 /// controller quando a de rota dispara o cálculo.
 class _NotifyingRouteController extends NavigationSessionController {
   int calculateCalls = 0;
+
+  /// Origem já escolhida (o fluxo começou pela origem, ou a origem está
+  /// sendo trocada): escolher o destino leva direto à rota recomendada.
+  @override
+  Place? get origin => const Place(
+    id: 'referencia:P|PA0001',
+    type: PlaceType.referencePoint,
+    displayName: 'ZEEK',
+    technicalId: 'P|PA0001',
+  );
   RouteRequestStatus _status = RouteRequestStatus.idle;
   RecommendedRouteFound? _result;
   final Completer<void> _gate = Completer<void>();
@@ -719,10 +803,7 @@ class _AppComHomeObservadora extends StatelessWidget {
   /// A tela de fluxo aberta pelo botão da Home.
   final WidgetBuilder abrir;
 
-  const _AppComHomeObservadora({
-    required this.controller,
-    required this.abrir,
-  });
+  const _AppComHomeObservadora({required this.controller, required this.abrir});
 
   @override
   Widget build(BuildContext context) {
@@ -750,9 +831,9 @@ class _HomeObservadora extends StatelessWidget {
               // Torna visível que este observador reconstrói de fato.
               Text('rota: ${controller.routeStatus.name}'),
               ElevatedButton(
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute(builder: abrir)),
+                onPressed: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute(builder: abrir)),
                 child: const Text('Abrir fluxo'),
               ),
             ],

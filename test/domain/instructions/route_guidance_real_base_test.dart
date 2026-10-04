@@ -51,6 +51,8 @@ void main() {
     final load = const BaseEspacialLoader().loadFromContents(
       nodesCsv: File('assets/base_espacial/nos.csv').readAsStringSync(),
       edgesCsv: File('assets/base_espacial/arestas.csv').readAsStringSync(),
+      edgeGeometryCsv: File('assets/base_espacial/arestas_geometria.csv')
+          .readAsStringSync(),
     );
     db = await AppDatabase.open(inMemoryDatabasePath);
     await BaseEspacialImporter(db).import(load);
@@ -119,30 +121,16 @@ void main() {
       expect(vizinhasDoDestino, {'X|Rua 9|Avenida I', 'X|Rua 9|Avenida H'});
     });
 
-    test('a primeira instrução diz o SENTIDO e onde a etapa termina', () {
+    test('a primeira instrução termina no ponto de decisão (Rua 8), sem '
+        'narrar a Rua 7 de passagem', () {
       final plan = route(origem5lAvenidaL, {adVelasRua9, adVelasAvenidaI});
       final texts = textsOf(plan, label: 'AD VELAS');
 
-      final primeira = texts.first;
-      // Via de partida.
-      expect(primeira, contains('Avenida L'));
-      // Sentido: o primeiro cruzamento atravessado é a Rua 7 (a origem fica
-      // entre a Rua 7 e a Rua 5), e é ele que resolve o "para que lado eu
-      // ando?" que faltava no aparelho.
-      expect(
-        primeira,
-        contains('em direção à Rua 7'),
-        reason: 'sem isso a frase não diz o sentido',
-      );
-      // Fim da etapa: o cruzamento onde a rota vira.
-      expect(primeira, contains('cruzamento com a Rua 8'));
-      // Rua 7 e Rua 8 têm papéis diferentes e não podem ser trocadas.
-      expect(
-        primeira.indexOf('Rua 7'),
-        lessThan(primeira.indexOf('Rua 8')),
-        reason: 'a Rua 7 é passagem; a Rua 8 é onde a etapa termina',
-      );
-      expect(primeira, isNot(contains('cruzamento com a Rua 7')));
+      // Modelo por ponto de decisão (M3.2, pós-teste físico): via de
+      // partida e o próximo checkpoint — o cruzamento onde a rota vira.
+      expect(texts.first, 'Siga pela Avenida L até a Rua 8.');
+      // A Rua 7 é só passagem: não vira referência da frase.
+      expect(texts.first, isNot(contains('Rua 7')));
     });
 
     test('a instrução final localiza o AD VELAS antes da Rua 9, sem mandar '
@@ -265,8 +253,8 @@ void main() {
   });
 
   group('Rotas longas e várias mudanças de via', () {
-    test('via única com muitos cruzamentos: o sentido vem do primeiro e o '
-        'fim do último, sem listar todos', () {
+    test('via única com muitos cruzamentos: a frase vai até o destino, sem '
+        'listar os cruzamentos de passagem', () {
       // Extremos opostos da Rua 9: muitos cruzamentos no mesmo trecho.
       final plan = route('X|Rua 9|Avenida R', {'X|Rua 9|Avenida D'});
       final instructions = generator.generate(plan).instructions;
@@ -280,13 +268,15 @@ void main() {
       );
 
       final texto = textsOf(plan, label: 'o destino').single;
-      // A frase cita a referência de saída e a de chegada, não a lista
-      // inteira — legibilidade no celular.
-      expect(texto.split('Avenida').length - 1, lessThanOrEqualTo(3));
+      // Modelo por ponto de decisão (M3.2): a frase leva até o destino sem
+      // listar os cruzamentos de passagem — legibilidade no celular. O
+      // primeiro deles (antes, "em direção a…") não é mais citado.
+      expect(texto, startsWith('Siga pela Rua 9 até o destino'));
+      expect(texto.split('Avenida').length - 1, lessThanOrEqualTo(1));
       expect(
         texto,
-        contains(guidance.passedCrossings.first.nameAlong('Rua 9')),
-        reason: 'a primeira referência orienta o sentido',
+        isNot(contains(guidance.passedCrossings.first.nameAlong('Rua 9'))),
+        reason: 'cruzamento de passagem não entra na frase',
       );
     });
 
@@ -445,17 +435,25 @@ void main() {
 
     test('caminho empatado: a orientação depende do caminho escolhido, não '
         'de um id de aresta', () {
-      // A origem tem duas saídas de peso idêntico na Avenida L (Rua 8 e
-      // Rua 7). Qualquer que seja a escolhida, a referência de sentido é o
+      // A origem tem duas saídas de peso idêntico na Avenida L (Rua 11 e
+      // Rua 10). Qualquer que seja a escolhida, a referência de sentido é o
       // primeiro cruzamento do caminho — nunca uma aresta arbitrária.
+      //
+      // Até o M3.2.3A a origem era a 5L (PA0208, Rua 8 / Rua 7, 80,5 e
+      // 80,5); com a Rua 7 × Avenida L no corredor real (y 1869) o empate
+      // deixou de existir (80,5 e 123,5). COMERCIAL CARVALHO & SANTORINI
+      // (PA0047, 133,5 e 133,5) mantém a premissa, com um cruzamento
+      // atravessado no primeiro trecho, como a 5L tinha.
+      const origemEmpatada = 'P|PA0047'; // COMERCIAL CARVALHO, Avenida L
       final pesos = graph
-          .edgesFrom(origem5lAvenidaL)
+          .edgesFrom(origemEmpatada)
           .where((e) => e.via == 'Avenida L')
           .map((e) => e.weight)
-          .toSet();
-      expect(pesos, hasLength(1), reason: 'as duas saídas empatam em peso');
+          .toList();
+      expect(pesos, hasLength(2));
+      expect(pesos.toSet(), hasLength(1), reason: 'as duas saídas empatam em peso');
 
-      final plan = route(origem5lAvenidaL, {adVelasRua9, adVelasAvenidaI});
+      final plan = route(origemEmpatada, {adVelasRua9, adVelasAvenidaI});
       final guidance = generator.generate(plan).instructions.first.guidance!;
       final primeiroCruzamento = guidance.orientationCrossing;
 

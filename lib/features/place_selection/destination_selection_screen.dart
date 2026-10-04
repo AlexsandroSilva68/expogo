@@ -1,9 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
+import '../../core/design/expogo_colors.dart';
+import '../../core/design/expogo_dimensions.dart';
 import '../../core/search/search_text.dart';
 import '../../domain/catalog/place.dart';
-import '../route/recommended_route_screen.dart';
+import '../common/place_visuals.dart';
+import '../common/favorite_button.dart';
+import 'route_flow.dart';
+
+/// Abas da escolha de destino, como na referência visual.
+enum DestinationTab {
+  /// Expositores (stands).
+  expositores,
+
+  /// Cruzamentos de rua com avenida.
+  ruas,
+
+  /// Pontos de interesse, banheiros incluídos.
+  pois,
+}
 
 /// Estado explícito do carregamento dos destinos — nunca um spinner preso
 /// para sempre se a fonte falhar.
@@ -52,11 +68,21 @@ class DestinationSelectionScreen extends StatefulWidget {
   /// um controller com banco real aberto.
   final Future<void> Function(Place)? onSelect;
 
+  /// Aba aberta ao entrar (a do atalho tocado na Home); `null` abre em
+  /// Expositores.
+  final DestinationTab? initialTab;
+
+  /// Abre com o teclado no campo de busca (busca "Para onde você quer
+  /// ir?" da Home).
+  final bool autofocusSearch;
+
   const DestinationSelectionScreen({
     super.key,
     required this.controller,
     this.loadDestinations,
     this.onSelect,
+    this.initialTab,
+    this.autofocusSearch = false,
   });
 
   @override
@@ -69,7 +95,7 @@ class _DestinationSelectionScreenState
   _LoadStatus _status = _LoadStatus.loading;
   List<Place> _destinations = const [];
   String _query = '';
-  PlaceType? _typeFilter;
+  late DestinationTab _tab = widget.initialTab ?? DestinationTab.expositores;
 
   /// Trava seleções concorrentes: enquanto uma seleção assíncrona está
   /// pendente, nenhuma outra pode começar. Sem isso, dois toques rápidos
@@ -111,7 +137,13 @@ class _DestinationSelectionScreenState
     final catalog = widget.controller.placeCatalog!;
     final expositores = await catalog.listExpositores();
     final pois = await catalog.listPois();
-    return [...expositores, ...pois];
+    // Ruas e Avenidas: os cruzamentos reais da malha (165), como destino.
+    // O serviço de rota já aceita cruzamento: o nó é o próprio destino.
+    final cruzamentos = [
+      for (final lista in (await catalog.crossingsByRua()).values)
+        for (final c in lista) c.asOriginPlace,
+    ];
+    return [...expositores, ...cruzamentos, ...pois];
   }
 
   /// Confirma a seleção. POI/banheiro sem nó roteável nunca prosseguem —
@@ -160,11 +192,9 @@ class _DestinationSelectionScreenState
     // só volta a false quando o usuário retorna a esta tela (`push`
     // resolve no pop), o que também evita reentrância no intervalo entre
     // o fim do `await select(place)` e o `push` em si.
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RecommendedRouteScreen(controller: widget.controller),
-      ),
-    );
+    // Origem ainda não dita → "De onde você vai começar?"; senão, a rota
+    // recomendada (tela cheia).
+    await continueAfterDestination(context, widget.controller);
     if (!mounted) return;
     setState(() => _selecting = false);
   }
@@ -172,17 +202,18 @@ class _DestinationSelectionScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Para onde você quer ir?')),
+      appBar: AppBar(),
       body: switch (_status) {
         _LoadStatus.loading => const Center(child: CircularProgressIndicator()),
         _LoadStatus.error => _LoadErrorView(onRetry: _load),
         _LoadStatus.loaded => _DestinationList(
           destinations: _destinations,
           query: _query,
-          typeFilter: _typeFilter,
+          tab: _tab,
           selecting: _selecting,
+          autofocusSearch: widget.autofocusSearch,
           onQueryChanged: (value) => setState(() => _query = value),
-          onTypeFilterChanged: (type) => setState(() => _typeFilter = type),
+          onTabChanged: (tab) => setState(() => _tab = tab),
           onSelect: _select,
         ),
       },
@@ -190,130 +221,227 @@ class _DestinationSelectionScreenState
   }
 }
 
+bool _inTab(Place place, DestinationTab tab) => switch (tab) {
+  DestinationTab.expositores => place.type == PlaceType.expositor,
+  DestinationTab.ruas => place.type == PlaceType.crossing,
+  DestinationTab.pois =>
+    place.type == PlaceType.poi || place.type == PlaceType.wc,
+};
+
 class _DestinationList extends StatelessWidget {
   final List<Place> destinations;
   final String query;
-  final PlaceType? typeFilter;
+  final DestinationTab tab;
   final bool selecting;
+  final bool autofocusSearch;
   final ValueChanged<String> onQueryChanged;
-  final ValueChanged<PlaceType?> onTypeFilterChanged;
+  final ValueChanged<DestinationTab> onTabChanged;
   final ValueChanged<Place> onSelect;
 
   const _DestinationList({
     required this.destinations,
     required this.query,
-    required this.typeFilter,
+    required this.tab,
     required this.selecting,
+    this.autofocusSearch = false,
     required this.onQueryChanged,
-    required this.onTypeFilterChanged,
+    required this.onTabChanged,
     required this.onSelect,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Busca tolerante a caixa e acento: parte dos nomes cadastrados tem
-    // acento ("Praça de Alimentação") e parte não ("AGUA E CAFÉ ABCasa
-    // Fair"), então nenhuma das grafias pode ser exigida do visitante.
+    final theme = Theme.of(context);
+    // Busca tolerante a caixa e acento, pelo nome e pelo código.
     final filtered = destinations.where((place) {
-      if (typeFilter != null && place.type != typeFilter) return false;
-      return matchesAnySearch([place.displayName, place.subtitle], query);
+      if (!_inTab(place, tab)) return false;
+      return matchesAnySearch([
+        place.displayName,
+        place.subtitle,
+        placeCode(place),
+      ], query);
     }).toList();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Feedback visual simples de que uma seleção está em andamento —
-        // junto da trava em [selecting], que já desabilita os itens.
         if (selecting) const LinearProgressIndicator(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.screen,
+            0,
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.lg,
+          ),
+          child: Text(
+            'Para onde você\nquer ir?',
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: ExpoGoColors.textPrimary,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.screen),
           child: TextField(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Buscar expositor, banheiro ou local…',
-              border: OutlineInputBorder(),
+            autofocus: autofocusSearch,
+            decoration: InputDecoration(
+              hintText: switch (tab) {
+                DestinationTab.expositores => 'Buscar expositor...',
+                DestinationTab.ruas => 'Buscar rua ou avenida...',
+                DestinationTab.pois => 'Buscar ponto de interesse...',
+              },
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: ExpoGoColors.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                borderSide: const BorderSide(color: ExpoGoColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                borderSide: const BorderSide(color: ExpoGoColors.border),
+              ),
             ),
             onChanged: onQueryChanged,
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: Wrap(
-            spacing: 8,
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.lg,
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.sm,
+          ),
+          child: Row(
             children: [
-              _TypeFilterChip(
-                label: 'Todos',
-                selected: typeFilter == null,
-                onSelected: () => onTypeFilterChanged(null),
-              ),
-              _TypeFilterChip(
-                label: 'Expositores',
-                selected: typeFilter == PlaceType.expositor,
-                onSelected: () => onTypeFilterChanged(PlaceType.expositor),
-              ),
-              _TypeFilterChip(
-                label: 'Banheiros',
-                selected: typeFilter == PlaceType.wc,
-                onSelected: () => onTypeFilterChanged(PlaceType.wc),
-              ),
-              // "Outros locais", não "POIs": ponto de interesse é termo
-              // interno do catálogo, não vocabulário de visitante. O
-              // conceito interno (`PlaceType.poi`) continua o mesmo.
-              _TypeFilterChip(
-                label: 'Outros locais',
-                selected: typeFilter == PlaceType.poi,
-                onSelected: () => onTypeFilterChanged(PlaceType.poi),
-              ),
+              for (final (value, label) in const [
+                (DestinationTab.expositores, 'Expositores'),
+                (DestinationTab.ruas, 'Ruas e Avenidas'),
+                (DestinationTab.pois, 'POIs'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: ExpoGoSpacing.xs),
+                  child: _TabPill(
+                    label: label,
+                    selected: value == tab,
+                    onTap: () => onTabChanged(value),
+                  ),
+                ),
             ],
           ),
         ),
         Expanded(
           child: filtered.isEmpty
               ? const Center(child: Text('Nenhum destino encontrado.'))
-              : ListView.builder(
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(
+                    ExpoGoSpacing.screen,
+                    ExpoGoSpacing.sm,
+                    ExpoGoSpacing.screen,
+                    ExpoGoSpacing.lg,
+                  ),
                   itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final place = filtered[index];
-                    return ListTile(
-                      leading: Icon(_iconOf(place.type)),
-                      title: Text(place.displayName),
-                      subtitle: place.subtitle == null
-                          ? null
-                          : Text(place.subtitle!),
-                      onTap: selecting ? null : () => onSelect(place),
-                    );
-                  },
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: ExpoGoSpacing.sm),
+                  itemBuilder: (context, index) => _DestinationCard(
+                    place: filtered[index],
+                    onTap: selecting ? null : () => onSelect(filtered[index]),
+                  ),
                 ),
         ),
       ],
     );
   }
-
-  static IconData _iconOf(PlaceType type) => switch (type) {
-    PlaceType.expositor => Icons.storefront_outlined,
-    PlaceType.wc => Icons.wc_outlined,
-    PlaceType.poi => Icons.local_cafe_outlined,
-    PlaceType.referencePoint => Icons.place_outlined,
-    PlaceType.crossing => Icons.signpost_outlined,
-  };
 }
 
-class _TypeFilterChip extends StatelessWidget {
+/// Aba em forma de pílula: preenchida quando selecionada.
+class _TabPill extends StatelessWidget {
   final String label;
   final bool selected;
-  final VoidCallback onSelected;
+  final VoidCallback onTap;
 
-  const _TypeFilterChip({
+  const _TabPill({
     required this.label,
     required this.selected,
-    required this.onSelected,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
+    return Material(
+      color: selected ? ExpoGoColors.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: ExpoGoSpacing.md,
+            vertical: ExpoGoSpacing.sm,
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : ExpoGoColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cartão de um destino: selo, nome e código (ou detalhe).
+class _DestinationCard extends StatelessWidget {
+  final Place place;
+  final VoidCallback? onTap;
+
+  const _DestinationCard({required this.place, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Expositor: o código do stand (EXP094), como na referência. Ponto de
+    // interesse: a localização cadastrada, que distingue homônimos.
+    final detail = place.type == PlaceType.expositor
+        ? placeCode(place)
+        : place.subtitle ?? placeCode(place);
+    return Material(
+      color: ExpoGoColors.surface,
+      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(ExpoGoSpacing.md),
+          child: Row(
+            children: [
+              PlaceBadge(place: place),
+              const SizedBox(width: ExpoGoSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      place.displayName,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (detail != null)
+                      Text(detail, style: theme.textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              FavoriteButton.forPlace(place),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

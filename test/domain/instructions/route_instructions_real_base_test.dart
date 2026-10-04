@@ -46,6 +46,8 @@ void main() {
     final load = const BaseEspacialLoader().loadFromContents(
       nodesCsv: File('assets/base_espacial/nos.csv').readAsStringSync(),
       edgesCsv: File('assets/base_espacial/arestas.csv').readAsStringSync(),
+      edgeGeometryCsv: File('assets/base_espacial/arestas_geometria.csv')
+          .readAsStringSync(),
     );
     db = await AppDatabase.open(inMemoryDatabasePath);
     await BaseEspacialImporter(db).import(load);
@@ -131,7 +133,7 @@ void main() {
         expect(result.instructions[1].direction, TurnDirection.right);
         expect(result.instructions[1].kind, RouteInstructionKind.turnRight);
         expect(result.instructions[1].via, 'Rua 16');
-        expect(texts[1], 'Vire à direita na Rua 16 e siga até o destino.');
+        expect(texts[1], 'Vire à direita e siga pela Rua 16 até o destino.');
       },
     );
 
@@ -149,7 +151,7 @@ void main() {
 
         expect(result.instructions[1].direction, TurnDirection.left);
         expect(result.instructions[1].kind, RouteInstructionKind.turnLeft);
-        expect(texts[1], 'Vire à esquerda na Rua 16 e siga até o destino.');
+        expect(texts[1], 'Vire à esquerda e siga pela Rua 16 até o destino.');
       },
     );
 
@@ -166,10 +168,11 @@ void main() {
       // O que este teste protege é a ausência de curva/instrução extra —
       // nenhum verbo de manobra aparece. A frase ganhou a referência de
       // sentido da correção pós-teste físico (a rota atravessa a Rua 15),
-      // e isso não muda a contagem de instruções.
+      // e isso não muda a contagem de instruções. (M3.2.1: a localização
+      // virou frase própria — mesma referência, mesma relação.)
       expect(texts.single, isNot(contains('Vire')));
       expect(texts.single, isNot(contains('Continue')));
-      expect(texts.single, 'Siga pela Avenida J até o destino, que fica '
+      expect(texts.single, 'Siga pela Avenida J até o destino. Fica '
           'depois da Rua 15.');
     });
   });

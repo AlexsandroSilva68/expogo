@@ -5,7 +5,7 @@ import '../../app/navigation_session_status.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
-import '../home/home_screen.dart';
+import '../shell/app_shell.dart';
 
 /// Entry point de produção do ExpoGo.
 ///
@@ -67,9 +67,10 @@ class _AppBootScreenState extends State<AppBootScreen> {
         return switch (_controller.status) {
           NavigationSessionStatus.idle ||
           NavigationSessionStatus.loading => const _BootLoadingView(),
-          // Boot pronto: entra na Home do produto (Fase 4.6A). Esta tela
-          // continua responsável só pelos estados do boot.
-          NavigationSessionStatus.ready => HomeScreen(
+          // Boot pronto: entra no app — abas Início (Home), Mapa,
+          // Expositores e Mais. Esta tela continua responsável só pelos
+          // estados do boot.
+          NavigationSessionStatus.ready => AppShell(
             controller: _controller,
           ),
           NavigationSessionStatus.error => _BootErrorView(

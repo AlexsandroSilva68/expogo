@@ -132,3 +132,35 @@ SpatialRelation classifySpatialRelation({
   if (dot < 0) return SpatialRelation.behindDestination;
   return SpatialRelation.undetermined;
 }
+
+/// Classifica [reference] para quem **sai** de [start] caminhando em
+/// direção a [next] — o sentido de saída de um trecho (M3.2.1).
+///
+/// Não é uma segunda regra geométrica: é [classifySpatialRelation] com o
+/// sentido de saída no lugar do de chegada. Um ponto espelhado de [next]
+/// em torno de [start] faz o papel de "de onde se veio", então valem os
+/// mesmos critérios — separação mínima, colinearidade dentro de 15° e sinal
+/// do produto escalar. [SpatialRelation.aheadOfDestination] aqui quer dizer
+/// "à frente de [start] no sentido da caminhada".
+///
+/// [next] no mesmo lugar que [start] não dá sentido nenhum e devolve
+/// [SpatialRelation.undetermined] (ou [SpatialRelation.coincident], se a
+/// própria referência estiver em [start]).
+SpatialRelation classifyAlongHeading({
+  required GraphNode start,
+  required GraphNode next,
+  required GraphNode reference,
+}) {
+  final cameFrom = GraphNode(
+    id: '${start.id}#sentido-de-saida',
+    name: '',
+    x: 2 * start.x - next.x,
+    y: 2 * start.y - next.y,
+    type: start.type,
+  );
+  return classifySpatialRelation(
+    destination: start,
+    reference: reference,
+    approachFrom: cameFrom,
+  );
+}

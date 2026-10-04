@@ -83,12 +83,32 @@ TurnDirection classifyTurn({
   required GraphNode previous,
   required GraphNode decision,
   required GraphNode next,
-}) {
-  final incomingX = decision.x - previous.x;
-  final incomingY = decision.y - previous.y;
-  final outgoingX = next.x - decision.x;
-  final outgoingY = next.y - decision.y;
+}) =>
+    _classifyVectors(
+      decision.x - previous.x,
+      decision.y - previous.y,
+      next.x - decision.x,
+      next.y - decision.y,
+    );
 
+/// [classifyTurn] a partir dos dois vetores já calculados: o de chegada
+/// ao ponto de decisão e o de saída dele (coordenada de domínio). É o que o
+/// percurso físico (`RoutePhysicalPath`) usa no ponto onde a curva
+/// realmente acontece.
+TurnDirection classifyTurnVectors(
+  double incomingX,
+  double incomingY,
+  double outgoingX,
+  double outgoingY,
+) =>
+    _classifyVectors(incomingX, incomingY, outgoingX, outgoingY);
+
+TurnDirection _classifyVectors(
+  double incomingX,
+  double incomingY,
+  double outgoingX,
+  double outgoingY,
+) {
   final incomingLength = math.sqrt(incomingX * incomingX + incomingY * incomingY);
   final outgoingLength = math.sqrt(outgoingX * outgoingX + outgoingY * outgoingY);
 

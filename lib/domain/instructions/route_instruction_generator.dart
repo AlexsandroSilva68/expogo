@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import '../graph/graph_edge.dart';
 import '../graph/graph_node.dart';
+import '../routing/route_physical_path.dart';
 import '../routing/route_plan.dart';
 import 'route_checkpoint.dart';
 import 'route_instruction.dart';
@@ -85,6 +88,7 @@ class RouteInstructionGenerator {
     }
 
     final segments = _splitIntoViaSegments(plan);
+    final physical = RoutePhysicalPath.fromPlan(plan);
     final instructions = <RouteInstruction>[];
     final checkpoints = <RouteCheckpoint>[];
 
@@ -100,13 +104,10 @@ class RouteInstructionGenerator {
         kind = RouteInstructionKind.departure;
         direction = null;
       } else {
-        // Fórmula de três pontos com os nós adjacentes ao ponto de decisão:
-        // o último movimento do trecho anterior e o primeiro do novo.
-        direction = classifyTurn(
-          previous: plan.path[segment.startNodeIndex - 1],
-          decision: decisionNode,
-          next: plan.path[segment.startNodeIndex + 1],
-        );
+        // Sentido no ponto **físico** da decisão, pelo percurso real das
+        // arestas exatas do plano (`RoutePhysicalPath`); sem traçado, é a
+        // fórmula de três pontos com os nós adjacentes de sempre.
+        direction = physical.turnAt(segment.startNodeIndex);
         kind = switch (direction) {
           TurnDirection.left => RouteInstructionKind.turnLeft,
           TurnDirection.right => RouteInstructionKind.turnRight,
@@ -134,6 +135,7 @@ class RouteInstructionGenerator {
         node: decisionNode,
         nextVia: segment.via,
         instructionIndex: i,
+        decisionPoint: physical.decisionPoint(segment.startNodeIndex),
       ));
     }
 
@@ -198,7 +200,33 @@ class RouteInstructionGenerator {
       endCrossing: CrossingReference.of(endNode),
       nodeBeforeEnd: end > 0 ? plan.path[end - 1] : null,
       approachFrom: approachFrom,
+      arrivalPoint: _arrivalPoint(plan, start, end),
+      firstStep: plan.path[start + 1],
     );
+  }
+
+  /// Ponto **físico** de onde se chega a `path[end]`: recua pelas arestas
+  /// exatas do trecho, no sentido percorrido — pontos de traçado e nós —
+  /// até o primeiro espacialmente separado do fim (mesma tolerância de
+  /// [approachFrom]). Sem traçado, é a posição de [approachFrom]; com
+  /// traçado, é o último ponto do traçado, e o sentido de chegada passa a
+  /// ser o do último segmento real, não a reta entre os nós.
+  EdgeGeometryPoint? _arrivalPoint(RoutePlanFound plan, int start, int end) {
+    final endNode = plan.path[end];
+    for (var i = end - 1; i >= start; i--) {
+      final from = plan.path[i];
+      final points = [
+        EdgeGeometryPoint(from.x, from.y),
+        ...plan.edges[i].geometryFrom(from.id),
+      ];
+      for (final p in points.reversed) {
+        final dx = p.x - endNode.x, dy = p.y - endNode.y;
+        if (math.sqrt(dx * dx + dy * dy) > kCoincidentPositionTolerance) {
+          return p;
+        }
+      }
+    }
+    return null;
   }
 
   /// Agrupa as arestas do plano em trechos de via.

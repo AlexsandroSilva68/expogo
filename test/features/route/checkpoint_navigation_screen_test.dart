@@ -1,7 +1,6 @@
 import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/app/recommended_route.dart';
 import 'package:expogo/app/route_request_status.dart';
-import 'package:expogo/core/design/expogo_colors.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/domain/graph/graph_edge.dart';
 import 'package:expogo/domain/graph/graph_edge_type.dart';
@@ -10,8 +9,10 @@ import 'package:expogo/domain/instructions/route_checkpoint.dart';
 import 'package:expogo/domain/instructions/route_instruction.dart';
 import 'package:expogo/domain/instructions/route_instruction_generator.dart';
 import 'package:expogo/domain/instructions/route_reference.dart';
+import 'package:expogo/domain/instructions/stand_side.dart';
 import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:expogo/features/route/checkpoint_navigation_screen.dart';
+import 'package:expogo/features/route/instruction_voice.dart';
 import 'package:expogo/features/route/recommended_route_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -168,8 +169,8 @@ void main() {
       await tester.tap(find.text('Iniciar navegação'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Seguindo a rota'), findsOneWidget);
-      expect(find.text('Etapa 1 de 2'), findsOneWidget);
+      expect(find.text('Próximo checkpoint'), findsOneWidget);
+      expect(find.text('1 de 2'), findsOneWidget);
       expect(
         find.text('Siga pela Avenida K até o próximo cruzamento.'),
         findsOneWidget,
@@ -186,7 +187,7 @@ void main() {
       await tester.tap(find.text('Cheguei aqui'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Etapa 2 de 2'), findsOneWidget);
+      expect(find.text('2 de 2'), findsOneWidget);
       expect(
         find.text('Vire à direita na Rua 9 e siga até 3UD PLASTIC.'),
         findsOneWidget,
@@ -197,19 +198,19 @@ void main() {
       await tester.tap(find.text('Cheguei aqui'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Você chegou!'), findsOneWidget);
-      expect(find.text('Rota concluída'), findsOneWidget);
-      // O destino aparece no cabeçalho e no card de chegada.
-      expect(find.text('3UD PLASTIC'), findsNWidgets(2));
+      expect(find.text('Você chegou a'), findsOneWidget);
+      expect(find.text('3UD PLASTIC'), findsOneWidget);
+      // O código do stand, como na referência visual.
+      expect(find.text('EXP001'), findsOneWidget);
       expect(find.text('Cheguei aqui'), findsNothing);
-      expect(find.textContaining('Etapa'), findsNothing);
+      expect(find.text('2 de 2'), findsNothing);
       expect(controller.checkpointSession!.hasArrived, isTrue);
-      // Encerramento explícito — e correção ainda possível.
-      expect(find.text('Finalizar navegação'), findsOneWidget);
+      // Encerramento explícito, nova rota — e correção ainda possível.
+      expect(find.text('Finalizar rota'), findsOneWidget);
+      expect(find.text('Nova rota'), findsOneWidget);
       expect(find.text('Voltar uma etapa'), findsOneWidget);
-      // Nenhum id técnico e nenhuma distância física na tela.
+      // Nenhum id de nó e nenhuma distância física na tela.
       expect(find.textContaining('N2'), findsNothing);
-      expect(find.textContaining('EXP001'), findsNothing);
       expect(find.textContaining('metros'), findsNothing);
       expect(find.textContaining('minutos'), findsNothing);
     },
@@ -225,7 +226,7 @@ void main() {
         MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Etapa 1 de 2'), findsOneWidget);
+      expect(find.text('1 de 2'), findsOneWidget);
 
       // Sem `pump()` entre os toques: a árvore ainda não foi reconstruída,
       // então o segundo toque usa o botão que aponta para o checkpoint já
@@ -240,7 +241,7 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      expect(find.text('Etapa 2 de 2'), findsOneWidget);
+      expect(find.text('2 de 2'), findsOneWidget);
     },
   );
 
@@ -258,12 +259,12 @@ void main() {
 
     await tester.tap(find.text('Cheguei aqui'));
     await tester.pumpAndSettle();
-    expect(find.text('Etapa 2 de 2'), findsOneWidget);
+    expect(find.text('2 de 2'), findsOneWidget);
 
     await tester.tap(find.text('Voltar uma etapa'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Etapa 1 de 2'), findsOneWidget);
+    expect(find.text('1 de 2'), findsOneWidget);
     expect(controller.checkpointSession!.confirmedSteps, 0);
     expect(find.text('Voltar uma etapa'), findsNothing);
   });
@@ -305,27 +306,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Você chegou!'), findsOneWidget);
+    expect(find.text('Você chegou a'), findsOneWidget);
     expect(find.text('Cheguei aqui'), findsNothing);
-    expect(find.textContaining('Etapa'), findsNothing);
+    expect(find.textContaining(' de '), findsNothing);
     // Já chegou sem andar: não há confirmação a desfazer.
     expect(find.text('Voltar uma etapa'), findsNothing);
     // Mas ainda é preciso encerrar a viagem explicitamente.
-    expect(find.text('Finalizar navegação'), findsOneWidget);
+    expect(find.text('Finalizar rota'), findsOneWidget);
   });
 
   // --------------------------------------------------------------------
   // Fase 4.6A.1 — progresso visual, semântica das setas e finalização
   // --------------------------------------------------------------------
 
-  /// Cores dos marcadores circulares do progresso, na ordem da árvore.
-  /// Preenchido = etapa cumprida.
-  Iterable<Color?> marcadores(WidgetTester tester) => tester
-      .widgetList<Container>(find.byType(Container))
-      .map((container) => container.decoration)
-      .whereType<BoxDecoration>()
-      .where((decoration) => decoration.shape == BoxShape.circle)
-      .map((decoration) => decoration.color);
+  /// Fração mostrada pela barra de progresso.
+  double? progresso(WidgetTester tester) => tester
+      .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+      .value;
 
   testWidgets('o progresso visual acompanha confirmedSteps — e nada mais', (
     tester,
@@ -338,35 +335,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 2 etapas -> 3 marcadores (partida + 2 checkpoints confirmáveis).
-    expect(marcadores(tester), hasLength(3));
-    expect(
-      marcadores(tester).where((cor) => cor == ExpoGoColors.primary).length,
-      1,
-      reason: 'nada confirmado: só a partida está cumprida',
-    );
+    expect(progresso(tester), 0, reason: 'nada confirmado');
+    expect(find.text('2 etapas restantes'), findsOneWidget);
 
     await tester.tap(find.text('Cheguei aqui'));
     await tester.pumpAndSettle();
-
-    expect(
-      marcadores(tester).where((cor) => cor == ExpoGoColors.primary).length,
-      2,
-      reason: 'uma etapa confirmada',
-    );
+    expect(progresso(tester), 0.5, reason: 'uma de duas etapas confirmada');
+    expect(find.text('1 etapa restante'), findsOneWidget);
     expect(controller.checkpointSession!.confirmedSteps, 1);
 
     // Voltar uma etapa também desfaz o progresso visual.
     await tester.tap(find.text('Voltar uma etapa'));
     await tester.pumpAndSettle();
-    expect(
-      marcadores(tester).where((cor) => cor == ExpoGoColors.primary).length,
-      1,
-    );
+    expect(progresso(tester), 0);
 
-    // E o progresso nunca afirma distância nem percentual.
+    // E o progresso nunca afirma distância, tempo nem percentual.
     expect(find.textContaining('%'), findsNothing);
     expect(find.textContaining('metros'), findsNothing);
+    expect(find.textContaining(' km'), findsNothing);
+    expect(find.textContaining(' m '), findsNothing);
   });
 
   testWidgets('esquerda/direita vêm da semântica estrutural da instrução, '
@@ -428,15 +415,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cheguei aqui'));
     await tester.pumpAndSettle();
-    expect(find.text('Você chegou!'), findsOneWidget);
+    expect(find.text('Você chegou a'), findsOneWidget);
 
     // Confirmação acidental na chegada: dá para voltar.
     await tester.tap(find.text('Voltar uma etapa'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Etapa 2 de 2'), findsOneWidget);
-    expect(find.text('Você chegou!'), findsNothing);
-    expect(find.text('Finalizar navegação'), findsNothing);
+    expect(find.text('2 de 2'), findsOneWidget);
+    expect(find.text('Você chegou a'), findsNothing);
+    expect(find.text('Finalizar rota'), findsNothing);
     expect(controller.checkpointSession!.confirmedSteps, 1);
   });
 
@@ -461,7 +448,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await tester.tap(find.text('Finalizar navegação'));
+    await tester.tap(find.text('Finalizar rota'));
     await tester.pumpAndSettle();
 
     // O estado foi limpo pelo controller — não só a pilha de navegação.
@@ -503,18 +490,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Home de teste'));
     await tester.pumpAndSettle();
-    expect(find.text('Seguindo a rota'), findsOneWidget);
+    expect(find.text('Próximo checkpoint'), findsOneWidget);
 
     while (!controller.checkpointSession!.hasArrived) {
       await tester.tap(find.text('Cheguei aqui'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.text('Finalizar navegação'));
+    await tester.tap(find.text('Finalizar rota'));
     await tester.pumpAndSettle();
 
     // Voltou à raiz, e a tela de navegação saiu da pilha.
     expect(find.text('Home de teste'), findsOneWidget);
-    expect(find.text('Seguindo a rota'), findsNothing);
+    expect(find.text('Próximo checkpoint'), findsNothing);
     expect(controller.checkpointSession, isNull);
   });
 
@@ -523,8 +510,7 @@ void main() {
   // --------------------------------------------------------------------
 
   group('O que o "Cheguei aqui" confirma', () {
-    test('o rótulo do alvo usa os campos estruturados, não o rótulo do nó',
-        () {
+    test('o rótulo do alvo usa os campos estruturados, não o rótulo do nó', () {
       // Prova direta da regra, sem widget: um cruzamento cujo `name` mente
       // continua sendo nomeado pela `rua`/`avenida`.
       const mentiroso = GraphNode(
@@ -549,16 +535,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Confirme quando chegar: Rua 9 × Avenida L'),
-        findsOneWidget,
-      );
+      expect(find.text('Rua 9 / Avenida L'), findsOneWidget);
       // E o id técnico continua fora da tela.
       expect(find.textContaining('X|'), findsNothing);
     });
 
-    testWidgets('na última etapa, o alvo da confirmação é o próprio destino',
-        (tester) async {
+    testWidgets('na última etapa, o alvo da confirmação é o próprio destino', (
+      tester,
+    ) async {
       final controller = _RouteReadyController(rotaDeDuasEtapas());
       controller.startNavigation();
 
@@ -569,10 +553,7 @@ void main() {
       await tester.tap(find.text('Cheguei aqui'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Confirme quando chegar: 3UD PLASTIC'),
-        findsOneWidget,
-      );
+      expect(find.text('3UD PLASTIC'), findsOneWidget);
     });
 
     testWidgets('sem via cadastrada no nó, nenhum nome é inventado', (
@@ -588,10 +569,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Confirme quando chegar: ao ponto indicado acima'),
-        findsOneWidget,
-      );
+      expect(find.text('Ponto indicado na instrução'), findsOneWidget);
       expect(find.textContaining('×'), findsNothing);
       expect(find.textContaining('N1'), findsNothing);
     });
@@ -608,10 +586,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // O nome exibido é o do checkpoint pendente...
-      expect(
-        find.text('Confirme quando chegar: Rua 9 × Avenida L'),
-        findsOneWidget,
-      );
+      expect(find.text('Rua 9 / Avenida L'), findsOneWidget);
       // ...e tocar no botão confirma exatamente aquela instância (se a
       // tela tivesse recriado um checkpoint para exibir, `identical`
       // falharia e a sessão não avançaria).
@@ -658,6 +633,134 @@ void main() {
       expect(find.text(rota.instructionTexts[1]), findsOneWidget);
     });
   });
+
+  group('Voz e chegada (referência visual)', () {
+    testWidgets('o ícone de som lê em voz alta exatamente a instrução da '
+        'tela — e a próxima depois de confirmar', (tester) async {
+      final controller = _RouteReadyController(rotaDeDuasEtapas());
+      controller.startNavigation();
+      final voz = _FakeVoice();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CheckpointNavigationScreen(controller: controller, voice: voz),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(voz.falas, isEmpty, reason: 'a voz começa desligada');
+
+      await tester.tap(find.byKey(const Key('navigation-voice')));
+      await tester.pumpAndSettle();
+      expect(voz.falas, ['Siga pela Avenida K até o próximo cruzamento.']);
+
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+      expect(voz.falas.last, 'Vire à direita na Rua 9 e siga até 3UD PLASTIC.');
+
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+      expect(voz.falas.last, 'Você chegou a 3UD PLASTIC.');
+      // Nenhuma distância nem tempo na fala.
+      expect(
+        voz.falas.where((f) => f.contains('metro') || f.contains('min')),
+        isEmpty,
+      );
+
+      // Desligar para a fala.
+      await tester.tap(find.text('Voltar uma etapa'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('navigation-voice')));
+      await tester.pumpAndSettle();
+      expect(voz.paradas, greaterThan(0));
+    });
+
+    testWidgets('a chegada repete o lado do stand que a frase final afirma', (
+      tester,
+    ) async {
+      final base = rotaDeDuasEtapas();
+      final comLado = RecommendedRouteFound(
+        origin: base.origin,
+        destination: base.destination,
+        plan: base.plan,
+        instructions: base.instructions,
+        instructionTexts: base.instructionTexts,
+        arrivalStandSide: StandSide.left,
+      );
+      final controller = _RouteReadyController(comLado);
+      controller.startNavigation();
+      await tester.pumpWidget(
+        MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('O stand fica à sua esquerda.'), findsOneWidget);
+      // Sem catálogo carregado, não há detalhes reais a abrir: o botão
+      // não aparece (nenhum botão sem função).
+      expect(find.text('Ver detalhes do expositor'), findsNothing);
+    });
+
+    testWidgets('sem lado comprovado, a chegada não afirma lado nenhum', (
+      tester,
+    ) async {
+      final controller = _RouteReadyController(rotaDeDuasEtapas());
+      controller.startNavigation();
+      await tester.pumpWidget(
+        MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cheguei aqui'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('O stand fica'), findsNothing);
+    });
+
+    testWidgets('o "×" pede confirmação antes de encerrar a navegação', (
+      tester,
+    ) async {
+      final controller = _RouteReadyController(rotaDeDuasEtapas());
+      controller.startNavigation();
+      final voltou = <bool>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CheckpointNavigationScreen(
+            controller: controller,
+            onFinished: (_) => voltou.add(true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('navigation-close')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      expect(controller.finishCalls, 0, reason: 'cancelar não encerra');
+
+      await tester.tap(find.byKey(const Key('navigation-close')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Encerrar'));
+      await tester.pumpAndSettle();
+      expect(controller.finishCalls, 1);
+      expect(voltou, [true]);
+    });
+  });
+}
+
+/// Voz de teste: registra o que seria falado.
+class _FakeVoice implements InstructionVoice {
+  final List<String> falas = [];
+  int paradas = 0;
+
+  @override
+  Future<void> speak(String text) async => falas.add(text);
+
+  @override
+  Future<void> stop() async => paradas++;
 }
 
 /// Controller de teste que só **fornece uma rota pronta** sem banco.

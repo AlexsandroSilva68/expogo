@@ -11,9 +11,31 @@ Substitui os CSVs anteriores e acrescenta os catálogos de apresentação.
 | `expositores.csv` | 372 | catálogo de apresentação |
 | `pois.csv` | 70 | catálogo de apresentação |
 | `referencias_ponto.csv` | 885 | rótulos amigáveis dos pontos de aproximação |
+| `arestas_geometria.csv` | 9 (8 arestas) | traçado físico das arestas — gerado por campanha (M3.2.3B) |
 
 Separação: **o grafo sabe onde as coisas estão; o catálogo sabe o que elas são e como
 mostrá-las.** `nome_curto` vive só em `pois.csv`, nunca em `nos.csv`.
+
+## Base operacional desde o M3.2.3B
+
+```
+baseline pós-M2  +  delta de cada campanha geométrica  =  base operacional (CSVs)
+```
+
+- **Baseline pós-M2:** estado histórico imutável (commit `af1e402`), reconstruível
+  pelo `apply_m2.py` a partir do PRE-L0. As planilhas continuam fonte histórica e de
+  desenvolvimento dessa baseline; o `ExpoGo_Grafo.xlsx` é **referência histórica
+  pós-M2** — não espelha as campanhas geométricas e não é atualizado por elas.
+- **Manifesto da campanha** (`tool/geometry_campaign/lote_*.json`): autoridade sobre
+  o **delta** — nós, arestas e traçados autorizados, com identidade estrutural,
+  valores antes/depois e justificativa. Não é a fonte da base inteira.
+- **CSVs operacionais** (`assets/base_espacial/`): o artefato materializado que o app
+  consome. `arestas_geometria.csv` (traçado físico, `id_aresta,ordem,x,y` em
+  coordenada de imagem) é **gerado** pela campanha — não editar à mão.
+
+Campanha aplicada: **M3.2.3B** (Rua 7 central, G→N, e transição N→O). Aplicar,
+reverter e conferir só pela ferramenta: `python tool/geometry_campaign/campaign.py
+status|validate|apply|revert|recover lote_m323b.json` (ver o README dela).
 
 ## O que mudou em relação à base anterior
 

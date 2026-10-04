@@ -1,0 +1,152 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:csv/csv.dart';
+import 'package:expogo/data/base_espacial/base_espacial_importer.dart';
+import 'package:expogo/data/base_espacial/base_espacial_loader.dart';
+import 'package:expogo/data/db/app_database.dart';
+import 'package:expogo/data/repositories/graph_repository.dart';
+import 'package:expogo/domain/graph/graph_node.dart';
+import 'package:expogo/domain/graph/navigable_graph.dart';
+import 'package:expogo/domain/routing/multicriteria_router.dart';
+import 'package:expogo/domain/routing/route_plan.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Varredura oficial de rotas sobre a base OPERACIONAL (pós-M2 + M3.2.3B).
+///
+/// A varredura é a da auditoria M3.2.2/M3.2.3: 12 origens (um ponto de
+/// aproximação a cada 74, em ordem de id) × os 372 expositores, todos os
+/// pontos de cada expositor como destinos candidatos — 4.452 rotas. Cada
+/// rota é serializada com origem, expositor, caminho, arestas (pontas,
+/// peso, tipo, via), custo, mudanças de via e destino escolhido.
+///
+/// Histórico (era `edge_geometry_neutrality_test.dart`):
+/// - M3.2.3A (traçado vazio): digest
+///   `2a29f6e4b083f47f18003f16c1b94ab402d4145d9440443ac6d8b2a36625664f`,
+///   idêntico ao do M3.2 — a infraestrutura de traçado foi neutra.
+/// - M3.2.3B (lote central da Rua 7): [digestOperacional]. Comparado rota a
+///   rota com o M3.2.3A antes da aplicação: 653 rotas com outra sequência de
+///   arestas, 95 com outro ponto de destino, 553 com outro custo, todas
+///   explicadas pelo critério do roteador com os novos pesos (registro em
+///   `docs/log_desenvolvimento.md`). A baseline M3.2.3A continua
+///   reconstruível: `tool/geometry_campaign` (revert = pós-M2 + traçado
+///   vazio, byte a byte).
+void main() {
+  const totalRotas = 4452;
+  const digestOperacional =
+      'c69960a05f70bdc836817c410d9eebf0bb45250ada3f012424a2ea4672c5128c';
+  const comTracado = {
+    'E0156', 'E0163', 'E0723', 'E0724', 'E0811', 'E1281', 'E1857', 'E1858',
+  };
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  late Database db;
+  late NavigableGraph graph;
+  late BaseEspacialLoadResult load;
+
+  setUpAll(() async {
+    String read(String n) => File('assets/base_espacial/$n').readAsStringSync();
+    load = const BaseEspacialLoader().loadFromContents(
+      nodesCsv: read('nos.csv'),
+      edgesCsv: read('arestas.csv'),
+      edgeGeometryCsv: read('arestas_geometria.csv'),
+    );
+    expect(load.isValid, isTrue, reason: load.report.format());
+    db = await AppDatabase.open(inMemoryDatabasePath);
+    await BaseEspacialImporter(db).import(load);
+    graph = await GraphRepository(db).loadGraph();
+  });
+
+  tearDownAll(() async => db.close());
+
+  test('as 4.452 rotas da varredura oficial são as da base operacional', () {
+    final pas = graph.nodes
+        .where((n) => n.type == GraphNodeType.exhibitorAccess)
+        .toList()
+      ..sort((a, b) => a.id.compareTo(b.id));
+    final expositorDe = {
+      for (final r in load.nodes)
+        if (r.idExpositor != null) r.id: r.idExpositor!,
+    };
+    final porExpositor = <String, Set<String>>{};
+    for (final pa in pas) {
+      porExpositor.putIfAbsent(expositorDe[pa.id]!, () => {}).add(pa.id);
+    }
+    final expositores = porExpositor.keys.toList()..sort();
+    final origens = [for (var i = 0; i < pas.length; i += 74) pas[i].id];
+
+    final linhas = <String>[];
+    for (final o in origens) {
+      for (final k in expositores) {
+        if (porExpositor[k]!.contains(o)) continue;
+        final r = const MulticriteriaRouter()
+            .findRoute(graph, originId: o, destinationIds: porExpositor[k]!);
+        if (r is! RoutePlanFound) {
+          linhas.add('$o>$k:NONE');
+          continue;
+        }
+        // Toda aresta usada vem da base com id; só as 8 da campanha têm
+        // traçado.
+        for (final e in r.edges) {
+          expect(e.id, isNotNull);
+          expect(e.geometry.isNotEmpty, comTracado.contains(e.id), reason: e.id);
+        }
+        final arestas = r.edges
+            .map((e) =>
+                '${e.nodeAId}~${e.nodeBId}~${e.weight}~${e.type.name}~${e.via}')
+            .join(',');
+        linhas.add('$o>$k|${r.path.map((n) => n.id).join(',')}|$arestas|'
+            '${r.totalWeight}|${r.viaChanges}|${r.destinationNodeId}');
+      }
+    }
+
+    expect(linhas, hasLength(totalRotas));
+    expect(linhas.where((l) => l.endsWith(':NONE')), isEmpty);
+    expect(sha256.convert(utf8.encode(linhas.join('\n'))).toString(),
+        digestOperacional);
+  });
+
+  test('pesos idênticos ao CSV e id de aresta igual ao do CSV', () {
+    final rows = const CsvToListConverter(eol: '\n', shouldParseNumbers: false)
+        .convert(File('assets/base_espacial/arestas.csv')
+            .readAsStringSync()
+            .replaceAll('\r\n', '\n')
+            .trim());
+    final porId = {for (final r in rows.skip(1)) r[0] as String: r};
+    expect(graph.edges, hasLength(porId.length));
+    for (final e in graph.edges) {
+      final r = porId[e.id]!;
+      expect(e.nodeAId, r[1], reason: e.id);
+      expect(e.nodeBId, r[2], reason: e.id);
+      expect(e.weight, double.parse(r[3] as String), reason: e.id);
+    }
+    expect(graph.edges.where((e) => e.geometry.isNotEmpty).map((e) => e.id).toSet(),
+        comTracado);
+  });
+
+  test('as quatro rotas reais: destino e custo na base operacional', () {
+    // (origem, destinos, destino, custo M3.2.3B, custo M3.2.3A)
+    for (final (origem, destinos, destino, custo, _) in [
+      // 3UD (Rua 11) → 5L: +43 (Avenida L Rua 8→Rua 7: 161 → 204).
+      ('P|PA0001', {'P|PA0207', 'P|PA0208'}, 'P|PA0207', 1600.7, 1557.7),
+      // 3UD (Avenida P) → 5L: +65 (Rua 7 N→O: 141 → 206).
+      ('P|PA0002', {'P|PA0207', 'P|PA0208'}, 'P|PA0207', 1636.0, 1571.0),
+      // SHOW HOUSE (Rua 10) → SMO: não usa aresta alterada.
+      ('P|PA0393', {'P|PA0395', 'P|PA0396'}, 'P|PA0395', 2986.8, 2986.8),
+      // SHOW HOUSE (Avenida Q) → SMO: o caminho pela Rua 7 passou a 3041
+      // (fora de 1,02 × 2933); o empatado pela Rua 9 / Avenida D fica.
+      ('P|PA0394', {'P|PA0395', 'P|PA0396'}, 'P|PA0395', 2933.0, 2933.0),
+    ]) {
+      final r = const MulticriteriaRouter().findRoute(graph,
+          originId: origem, destinationIds: destinos) as RoutePlanFound;
+      expect(r.destinationNodeId, destino, reason: origem);
+      expect(r.totalWeight, closeTo(custo, 1e-9), reason: origem);
+    }
+  });
+}

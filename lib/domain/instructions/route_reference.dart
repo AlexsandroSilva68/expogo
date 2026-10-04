@@ -1,3 +1,4 @@
+import '../graph/graph_edge.dart';
 import '../graph/graph_node.dart';
 import 'spatial_evidence.dart';
 
@@ -121,12 +122,25 @@ class RouteSegmentGuidance {
   /// trecho é degenerado — e aí nenhuma direção é afirmada.
   final GraphNode? approachFrom;
 
+  /// Primeiro nó depois do início do trecho, no caminho do plano — dá o
+  /// sentido de saída (M3.2.1). `null` quando não informado.
+  final GraphNode? firstStep;
+
+  /// Ponto **físico**, em coordenada de domínio, de onde se chega a
+  /// [endNode] (M3.2.3B): o último ponto do traçado da aresta de chegada
+  /// ou, sem traçado, a posição de [approachFrom]. Dá o sentido local de
+  /// chegada para o lado do stand. Nunca é nó, checkpoint nem instrução.
+  /// `null` quando não informado ou quando o trecho é degenerado.
+  final EdgeGeometryPoint? arrivalPoint;
+
   const RouteSegmentGuidance({
     required this.passedCrossings,
     required this.endNode,
     required this.endCrossing,
     required this.nodeBeforeEnd,
     required this.approachFrom,
+    this.arrivalPoint,
+    this.firstStep,
   });
 
   /// Cruzamento que indica o **sentido** do percurso: o primeiro

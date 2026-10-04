@@ -97,10 +97,15 @@ class RecommendedRouteService {
         // roteador são o que o gerador consome. Em nenhum momento a rota é
         // reconstruída procurando "alguma aresta entre A e B".
         final instructions = generator.generate(result);
+        // `lado` cadastrado do ponto que o roteador escolheu, lido depois
+        // da rota e sem influenciá-la: só a frase final o usa, para dizer
+        // de que lado o stand fica quando isso é comprovável.
+        final facade = await catalog.approachFacadeOf(result.destinationNodeId);
         final texts = renderer.renderAll(
           instructions.instructions,
           graph: graph,
           destinationLabel: destination.displayName,
+          destinationFacade: facade,
         );
         return RecommendedRouteFound(
           origin: origin,
@@ -108,6 +113,13 @@ class RecommendedRouteService {
           plan: result,
           instructions: instructions,
           instructionTexts: texts,
+          arrivalStandSide: instructions.instructions.isEmpty
+              ? null
+              : renderer.arrivalStandSide(
+                  instructions.instructions.last,
+                  graph: graph,
+                  destinationFacade: facade,
+                ),
         );
     }
   }

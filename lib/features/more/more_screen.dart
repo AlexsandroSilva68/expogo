@@ -1,0 +1,275 @@
+import 'package:flutter/material.dart';
+
+import '../../app/navigation_session_controller.dart';
+import '../../core/app_constants.dart';
+import '../../core/design/expogo_card.dart';
+import '../../core/design/expogo_colors.dart';
+import '../../core/design/expogo_dimensions.dart';
+import '../../core/design/expogo_wordmark.dart';
+import '../common/store_feedback.dart';
+import '../shell/app_shell.dart';
+
+/// Mais — recursos auxiliares: como funciona, acessibilidade, orientação
+/// por voz e sobre o ExpoGo. Favoritos, visitas e gastos ficam em "Minha
+/// feira". Nenhum item sem conteúdo real.
+class MoreScreen extends StatelessWidget {
+  /// Não é usado por esta tela; existe para manter a mesma assinatura das
+  /// demais abas.
+  final NavigationSessionController? controller;
+
+  const MoreScreen({super.key, this.controller});
+
+  void _open(BuildContext context, String title, Widget body) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: ListView(
+            padding: const EdgeInsets.all(ExpoGoSpacing.screen),
+            children: [body],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final store = ExpoGoAppScope.storeOf(context);
+    return Scaffold(
+      backgroundColor: ExpoGoColors.background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(ExpoGoSpacing.screen),
+          children: [
+            ExpoGoCard(
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.near_me_outlined,
+                    color: ExpoGoColors.primary,
+                    size: 32,
+                  ),
+                  const SizedBox(width: ExpoGoSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const ExpoGoWordmark(fontSize: 24, showSymbol: false),
+                        Text(
+                          'Navegação indoor para feiras e eventos.',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: ExpoGoSpacing.lg),
+            ExpoGoCard(
+              padding: EdgeInsets.zero,
+              // Material próprio: o efeito de toque dos itens aparece sobre o
+              // cartão.
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: [
+                    _Item(
+                      icon: Icons.help_outline_rounded,
+                      title: 'Como funciona',
+                      onTap: () =>
+                          _open(context, 'Como funciona', const _HowItWorks()),
+                    ),
+                    const Divider(height: 1),
+                    _Item(
+                      icon: Icons.accessibility_new_rounded,
+                      title: 'Acessibilidade',
+                      onTap: () => _open(
+                        context,
+                        'Acessibilidade',
+                        const _Accessibility(),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    if (store != null)
+                      ListenableBuilder(
+                        listenable: store,
+                        builder: (context, _) => SwitchListTile(
+                          key: const Key('mais-orientacao-voz'),
+                          secondary: const Icon(
+                            Icons.volume_up_rounded,
+                            color: ExpoGoColors.primary,
+                          ),
+                          title: const Text('Orientação por voz'),
+                          subtitle: const Text(
+                            'Ler as instruções em voz alta ao navegar',
+                          ),
+                          value: store.voiceGuidance,
+                          onChanged: store.isLoaded
+                              ? (on) => saveWithFeedback(
+                                  context,
+                                  () => store.setVoiceGuidance(on),
+                                )
+                              : null,
+                        ),
+                      ),
+                    if (store != null) const Divider(height: 1),
+                    _Item(
+                      icon: Icons.info_outline_rounded,
+                      title: 'Sobre o ExpoGo',
+                      onTap: () =>
+                          _open(context, 'Sobre o ExpoGo', const _About()),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Item extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  const _Item({required this.icon, required this.title, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon, color: ExpoGoColors.primary),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    );
+  }
+}
+
+class _HowItWorks extends StatelessWidget {
+  const _HowItWorks();
+
+  static const List<(IconData, String, String)> _steps = [
+    (
+      Icons.search_rounded,
+      'Diga para onde quer ir',
+      'Busque um expositor, uma rua ou avenida, ou um ponto de interesse.',
+    ),
+    (
+      Icons.place_outlined,
+      'Diga de onde vai começar',
+      'Um estande e o lado em que você está, um cruzamento ou um ponto de '
+          'interesse.',
+    ),
+    (
+      Icons.map_outlined,
+      'Veja a rota na planta',
+      'A rota recomendada aparece na planta real da feira, com as '
+          'instruções por etapa.',
+    ),
+    (
+      Icons.check_circle_outline_rounded,
+      'Siga por etapas',
+      'Uma instrução por vez. Ao chegar a cada ponto indicado, toque em '
+          '"Cheguei aqui". O ExpoGo não usa GPS: o marcador azul mostra o '
+          'último ponto que você confirmou.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        for (final (icon, title, text) in _steps)
+          Padding(
+            padding: const EdgeInsets.only(bottom: ExpoGoSpacing.lg),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: ExpoGoColors.primary),
+                const SizedBox(width: ExpoGoSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: theme.textTheme.titleSmall),
+                      const SizedBox(height: 2),
+                      Text(text, style: theme.textTheme.bodyMedium),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Accessibility extends StatelessWidget {
+  const _Accessibility();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('O que o ExpoGo oferece hoje', style: theme.textTheme.titleMedium),
+        const SizedBox(height: ExpoGoSpacing.sm),
+        Text(
+          '• Leitura em voz alta das instruções durante a navegação.\n'
+          '• Botões e listas com descrição para leitores de tela (TalkBack).\n'
+          '• Textos que acompanham o tamanho de fonte do aparelho.\n'
+          '• Vibração ao confirmar um ponto do caminho.',
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: ExpoGoSpacing.lg),
+        Text('Limites', style: theme.textTheme.titleMedium),
+        const SizedBox(height: ExpoGoSpacing.sm),
+        Text(
+          'O ExpoGo é um protótipo de apoio à orientação. Ele não detecta '
+          'sua posição: a navegação avança quando você confirma cada ponto. '
+          'Ele não substitui bengala, cão-guia ou a ajuda de outra pessoa, e '
+          'ainda não oferece navegação autônoma completa para pessoas cegas.',
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+    );
+  }
+}
+
+class _About extends StatelessWidget {
+  const _About();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const ExpoGoWordmark(fontSize: 28),
+        const SizedBox(height: ExpoGoSpacing.xs),
+        Text(AppConstants.tagline, style: theme.textTheme.bodySmall),
+        const SizedBox(height: ExpoGoSpacing.lg),
+        Text(
+          'Navegação indoor por etapas para feiras de grande porte, com estudo '
+          'de caso na ABCasa Fair. A rota é calculada no próprio aparelho, '
+          'sobre a planta da feira, sem GPS, QR Codes ou beacons.',
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: ExpoGoSpacing.md),
+        Text(
+          'Trabalho de Conclusão de Curso — Sistemas de Informação (UNIP).',
+          style: theme.textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}

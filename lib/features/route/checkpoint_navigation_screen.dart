@@ -1,31 +1,54 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/checkpoint_session.dart';
 import '../../app/navigation_session_controller.dart';
-import '../../core/design/expogo_card.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
+import '../../data/user/minha_feira_store.dart';
+import '../../domain/catalog/place.dart';
 import '../../domain/instructions/route_checkpoint.dart';
 import '../../domain/instructions/route_instruction.dart';
 import '../../domain/instructions/route_reference.dart';
+import '../../domain/instructions/stand_side.dart';
+import '../../domain/map/map_diagnostics.dart';
+import '../../domain/map/map_frame.dart';
+import '../../domain/map/route_map_geometry.dart';
+import '../common/place_visuals.dart';
+import '../common/store_feedback.dart';
+import '../expositores/expositor_details_screen.dart';
+import '../map/expo_map_view.dart';
+import '../map/map_assets.dart';
+import '../shell/app_shell.dart';
+import 'instruction_voice.dart';
+import 'recommended_route_screen.dart' show routeCheckpointPoints;
 import 'trip_exit.dart';
 
-/// Navegação por etapas, com progressão confirmada pelo usuário (Fase 4.5,
-/// refinada visualmente na 4.6A.1).
+/// Navegação por etapas (tela 5) e chegada (tela 6), com progressão
+/// confirmada pelo usuário.
 ///
 /// Nada avança sozinho: não há timer, heurística, sensor ou pedômetro
 /// decidindo que o visitante chegou a um checkpoint — a posição lógica é o
 /// último checkpoint que ele confirmou (`CLAUDE.md` §14). A lógica da
-/// sessão (`CheckpointSession`) não mudou nesta fase; só a apresentação.
+/// sessão (`CheckpointSession`) não muda aqui; só a apresentação.
 ///
-/// Progresso discreto, derivado **exclusivamente** de
-/// `confirmedSteps`/`totalSteps` — nunca percentual de distância,
-/// distância restante, tempo estimado ou posição contínua. `weight` é
-/// custo geométrico relativo, não metro.
+/// ## O que o mapa mostra
 ///
-/// Fora desta fase: detecção automática de checkpoint, desvio, reroute,
-/// mapa, câmera, HUD, voz e sensores.
-class CheckpointNavigationScreen extends StatelessWidget {
+/// A rota, os checkpoints e um marcador azul **no último checkpoint
+/// confirmado** — nunca uma posição detectada. O marcador fica parado até
+/// o próximo "Cheguei aqui" (§11.1).
+///
+/// ## Progresso
+///
+/// Por etapa ("2 de 3", "1 etapa restante"), derivado **só** de
+/// `confirmedSteps`/`totalSteps` — nunca metros, distância restante,
+/// tempo estimado ou percentual de deslocamento (§7.1, §14).
+///
+/// ## Voz
+///
+/// O ícone de som liga a leitura em voz alta (TTS) da instrução atual e da
+/// chegada — o mesmo texto da tela, nada a mais.
+class CheckpointNavigationScreen extends StatefulWidget {
   final NavigationSessionController controller;
 
   /// O que fazer ao finalizar a navegação, depois de o controller limpar o
@@ -33,47 +56,159 @@ class CheckpointNavigationScreen extends StatelessWidget {
   /// viagem anterior da pilha; testes injetam um espião.
   final void Function(BuildContext context)? onFinished;
 
+  /// Planta do mapa. Injetável para testes.
+  final ImageProvider? mapPlan;
+
+  /// Voz das instruções. Por padrão o TTS do aparelho; testes injetam um
+  /// espião.
+  final InstructionVoice? voice;
+
   const CheckpointNavigationScreen({
     super.key,
     required this.controller,
     this.onFinished,
+    this.mapPlan = const AssetImage(abcasaPlanAsset),
+    this.voice,
   });
 
   @override
+  State<CheckpointNavigationScreen> createState() =>
+      _CheckpointNavigationScreenState();
+}
+
+class _CheckpointNavigationScreenState
+    extends State<CheckpointNavigationScreen> {
+  late final InstructionVoice _voice = widget.voice ?? DeviceInstructionVoice();
+  bool _voiceOn = false;
+  bool _voicePreferenceRead = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A voz começa ligada se o visitante ativou "Orientação por voz" em
+    // Mais; o botão de som continua alternando durante a navegação.
+    if (!_voicePreferenceRead) {
+      _voicePreferenceRead = true;
+      _voiceOn = ExpoGoAppScope.storeOf(context)?.voiceGuidance ?? false;
+    }
+  }
+
+  String? _lastSpoken;
+
+  @override
+  void dispose() {
+    final voice = _voice;
+    if (voice is DeviceInstructionVoice && widget.voice == null) {
+      // A voz é desta tela: cancela também falas ainda pendentes.
+      voice.dispose();
+    } else if (_voiceOn) {
+      voice.stop();
+    }
+    super.dispose();
+  }
+
+  void _finish() => finishTripAndReturnHome(
+    context,
+    widget.controller,
+    onFinished: widget.onFinished,
+  );
+
+  /// O que a voz lê no estado atual: a instrução da etapa, ou a chegada.
+  static String _speechOf(CheckpointSession session) {
+    if (!session.hasArrived) return session.currentInstructionText!;
+    final destino = session.route.destination.displayName;
+    final side = session.route.arrivalStandSide;
+    return side == null
+        ? 'Você chegou a $destino.'
+        : 'Você chegou a $destino. O stand fica à sua '
+              '${side == StandSide.left ? 'esquerda' : 'direita'}.';
+  }
+
+  /// Fala quando a voz está ligada e o texto mudou (nova etapa, chegada).
+  void _speakIfNeeded(CheckpointSession session) {
+    if (!_voiceOn) return;
+    final text = _speechOf(session);
+    if (text == _lastSpoken) return;
+    _lastSpoken = text;
+    _voice.speak(text);
+  }
+
+  void _toggleVoice(CheckpointSession session) {
+    setState(() => _voiceOn = !_voiceOn);
+    if (_voiceOn) {
+      _lastSpoken = null;
+      _speakIfNeeded(session);
+    } else {
+      _voice.stop();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Seguindo a rota')),
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: controller,
-          builder: (context, _) {
-            final session = controller.checkpointSession;
-            if (session == null) {
-              // Defensivo: só se chega aqui pela tela de rota, que inicia a
-              // sessão antes de navegar.
-              return _NoSessionView(
-                onBack: () => Navigator.of(context).maybePop(),
-              );
-            }
-            return _SessionView(
-              session: session,
-              onConfirm: controller.confirmCheckpoint,
-              onBack: controller.goBackOneCheckpoint,
-              onFinish: () => finishTripAndReturnHome(
-                context,
-                controller,
-                onFinished: onFinished,
-              ),
-            );
-          },
-        ),
-      ),
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        final session = widget.controller.checkpointSession;
+        if (session == null) {
+          // Defensivo: só se chega aqui pela tela de rota, que inicia a
+          // sessão antes de navegar.
+          return Scaffold(
+            appBar: AppBar(),
+            body: _NoSessionView(
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+          );
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _speakIfNeeded(session);
+        });
+        if (session.hasArrived) {
+          return _ArrivalView(
+            session: session,
+            controller: widget.controller,
+            onFinish: _finish,
+            onNewRoute: () =>
+                finishTripAndStartNewRoute(context, widget.controller),
+            onBack: widget.controller.goBackOneCheckpoint,
+          );
+        }
+        return _NavigationView(
+          session: session,
+          controller: widget.controller,
+          mapPlan: widget.mapPlan,
+          voiceOn: _voiceOn,
+          onToggleVoice: () => _toggleVoice(session),
+          onConfirm: widget.controller.confirmCheckpoint,
+          onBack: widget.controller.goBackOneCheckpoint,
+          onFinish: _finish,
+        );
+      },
     );
   }
 }
 
-class _SessionView extends StatelessWidget {
+/// Nome amigável do lugar que um checkpoint representa.
+///
+/// Um cruzamento é nomeado pelos **campos estruturados** do nó
+/// (`rua`/`avenida`), nunca pelo rótulo — os rótulos cadastrais têm
+/// divergências conhecidas em relação à geometria. O checkpoint de chegada
+/// é o próprio destino, e usa o nome de apresentação que o visitante
+/// escolheu. Fora desses dois casos, não há nome confiável a afirmar.
+String checkpointLabel(RouteCheckpoint checkpoint, String destino) {
+  if (checkpoint.kind == RouteCheckpointKind.arrival) return destino;
+  final crossing = CrossingReference.of(checkpoint.node);
+  if (crossing != null) return '${crossing.rua} / ${crossing.avenida}';
+  return 'Ponto indicado na instrução';
+}
+
+/// Tela 5: instrução no topo, mapa no meio e o cartão de progresso com o
+/// "Cheguei aqui" embaixo.
+class _NavigationView extends StatefulWidget {
   final CheckpointSession session;
+  final NavigationSessionController controller;
+  final ImageProvider? mapPlan;
+  final bool voiceOn;
+  final VoidCallback onToggleVoice;
 
   /// Recebe o checkpoint sendo confirmado, não um "avançar": é o que faz um
   /// segundo toque repetido ser inofensivo.
@@ -81,156 +216,156 @@ class _SessionView extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onFinish;
 
-  const _SessionView({
+  const _NavigationView({
     required this.session,
+    required this.controller,
+    required this.mapPlan,
+    required this.voiceOn,
+    required this.onToggleVoice,
     required this.onConfirm,
     required this.onBack,
     required this.onFinish,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final destino = session.route.destination.displayName;
-    // Lido uma única vez: o rótulo abaixo e o botão precisam falar do
-    // **mesmo objeto**, porque a autorização de `confirmCheckpoint` é por
-    // identidade de instância (`identical`). Nada aqui cria checkpoint.
-    final pendente = session.pendingCheckpoint;
+  State<_NavigationView> createState() => _NavigationViewState();
+}
 
-    return ListView(
-      padding: const EdgeInsets.all(ExpoGoSpacing.screen),
-      children: [
-        Text('DESTINO', style: theme.textTheme.labelMedium),
-        const SizedBox(height: ExpoGoSpacing.xs),
-        Text(destino, style: theme.textTheme.titleLarge),
-        const SizedBox(height: ExpoGoSpacing.xl),
-        if (session.hasArrived)
-          _ArrivalCard(destino: destino)
-        else
-          _CurrentStepCard(session: session),
-        const SizedBox(height: ExpoGoSpacing.xl),
-        if (session.hasArrived)
-          ElevatedButton.icon(
-            onPressed: onFinish,
-            icon: const Icon(Icons.check_rounded, size: 20),
-            label: const Text('Finalizar navegação'),
-          )
-        else ...[
-          // Diz em voz alta qual é o lugar que o botão confirma. Sem isso,
-          // "Cheguei aqui" não tem referente visível: o visitante sabe a
-          // instrução, mas não o ponto exato em que ela termina.
-          _ConfirmationTarget(
-            label: _checkpointLabel(pendente!, session, destino),
+class _NavigationViewState extends State<_NavigationView> {
+  final ExpoMapController _map = ExpoMapController();
+  bool _showCorridors = false;
+  MapFrame? _frame;
+  RouteMapGeometry? _geometry;
+  List<MapPoint> _checkpoints = const [];
+  List<MapSegment> _corridors = const [];
+  Object? _projectedRoute;
+
+  /// Projeta a rota uma vez por rota (não por etapa nem por build).
+  void _project() {
+    final route = widget.session.route;
+    if (identical(_projectedRoute, route)) return;
+    _projectedRoute = route;
+    final graph = widget.controller.graph;
+    final transform = widget.controller.spatialTransform;
+    if (graph == null || transform == null) {
+      _frame = null;
+      _geometry = null;
+      return;
+    }
+    final frame = MapFrame.abcasa(transform);
+    _frame = frame;
+    _geometry = RouteMapGeometry.fromPlan(route.plan, frame);
+    _checkpoints = routeCheckpointPoints(route, frame);
+    _corridors = MapDiagnostics.corridors(graph, frame);
+  }
+
+  /// Marcador no último checkpoint confirmado, com a seta apontando para o
+  /// ponto seguinte da linha.
+  RouteMarkers _markers(MapFrame frame, RouteMapGeometry geometry) {
+    final at = widget.session.logicalPosition.decisionPoint;
+    final current = at == null
+        ? geometry.origin
+        : frame.projectDomain(at.x, at.y);
+    final i = geometry.polyline.indexOf(current);
+    final towards = i >= 0 && i + 1 < geometry.polyline.length
+        ? geometry.polyline[i + 1]
+        : null;
+    return RouteMarkers(
+      checkpoints: _checkpoints,
+      current: current,
+      currentTowards: towards,
+    );
+  }
+
+  Future<void> _confirmExit() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Encerrar a navegação?'),
+        content: const Text('A rota atual será finalizada.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Continuar'),
           ),
-          const SizedBox(height: ExpoGoSpacing.md),
-          ElevatedButton.icon(
-            // O checkpoint vem do estado renderizado: depois da primeira
-            // confirmação, este mesmo botão (ainda não reconstruído) passa
-            // a apontar para um checkpoint já confirmado, e o controller
-            // ignora — sem avanço duplo e sem debounce por tempo.
-            onPressed: () => onConfirm(pendente),
-            icon: const Icon(Icons.check_circle_outline_rounded, size: 20),
-            label: const Text('Cheguei aqui'),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Encerrar'),
           ),
         ],
-        // Continua disponível **também depois da chegada**: uma
-        // confirmação acidental precisa ser corrigível antes de a viagem
-        // ser encerrada.
-        if (session.confirmedSteps > 0)
-          TextButton(
-            onPressed: onBack,
-            child: const Text('Voltar uma etapa'),
-          ),
-      ],
+      ),
     );
+    if (ok == true && mounted) widget.onFinish();
   }
-}
-
-/// Nome amigável do lugar que o checkpoint pendente representa.
-///
-/// Um cruzamento é nomeado pelos **campos estruturados** do nó
-/// (`rua`/`avenida`), nunca pelo rótulo — os rótulos cadastrais têm
-/// divergências conhecidas em relação à geometria. O checkpoint de chegada
-/// é o próprio destino, e usa o nome de apresentação que o visitante
-/// escolheu. Fora desses dois casos, não há nome confiável a afirmar, e o
-/// texto se limita a "ao ponto indicado acima" em vez de expor um id.
-String _checkpointLabel(
-  RouteCheckpoint checkpoint,
-  CheckpointSession session,
-  String destino,
-) {
-  if (checkpoint.kind == RouteCheckpointKind.arrival) return destino;
-  final crossing = CrossingReference.of(checkpoint.node);
-  if (crossing != null) return crossing.fullName;
-  return 'ao ponto indicado acima';
-}
-
-/// Linha discreta que nomeia o alvo da confirmação.
-class _ConfirmationTarget extends StatelessWidget {
-  final String label;
-
-  const _ConfirmationTarget({required this.label});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    _project();
+    final session = widget.session;
+    final destino = session.route.destination.displayName;
+    // Lido uma única vez: o rótulo e o botão precisam falar do **mesmo
+    // objeto**, porque a autorização de `confirmCheckpoint` é por
+    // identidade de instância (`identical`). Nada aqui cria checkpoint.
+    final pendente = session.pendingCheckpoint!;
+    final frame = _frame;
+    final geometry = _geometry;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(
-          Icons.place_outlined,
-          size: 18,
-          color: ExpoGoColors.textSecondary,
-        ),
-        const SizedBox(width: ExpoGoSpacing.sm),
-        Expanded(
-          child: Text(
-            'Confirme quando chegar: $label',
-            style: theme.textTheme.bodySmall,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Instrução atual em destaque, com o progresso por etapas acima.
-class _CurrentStepCard extends StatelessWidget {
-  final CheckpointSession session;
-
-  const _CurrentStepCard({required this.session});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ExpoGoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Scaffold(
+      backgroundColor: ExpoGoColors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Etapa ${session.currentStepNumber} de ${session.totalSteps}',
-            style: theme.textTheme.titleSmall,
+          _InstructionHeader(
+            instruction: session.currentInstruction!,
+            text: session.currentInstructionText!,
+            nextCheckpoint: checkpointLabel(pendente, destino),
+            voiceOn: widget.voiceOn,
+            onToggleVoice: widget.onToggleVoice,
           ),
-          const SizedBox(height: ExpoGoSpacing.md),
-          _StepProgress(
-            confirmedSteps: session.confirmedSteps,
-            totalSteps: session.totalSteps,
+          Expanded(
+            child: frame != null && geometry != null
+                ? ExpoMapView(
+                    key: const Key('navigation-map'),
+                    frame: frame,
+                    plan: widget.mapPlan,
+                    fallbackCorridors: _corridors,
+                    route: geometry,
+                    routeMarkers: _markers(frame, geometry),
+                    focus: geometry.bounds,
+                    focusPadding: 32,
+                    controller: _map,
+                    showCorridorsOverPlan: _showCorridors,
+                    roundActions: [
+                      MapRoundAction(
+                        key: const Key('navigation-map-layers'),
+                        icon: Icons.layers_rounded,
+                        tooltip: _showCorridors
+                            ? 'Ocultar o traçado dos corredores'
+                            : 'Mostrar o traçado dos corredores',
+                        onPressed: () =>
+                            setState(() => _showCorridors = !_showCorridors),
+                      ),
+                      MapRoundAction(
+                        key: const Key('navigation-map-current'),
+                        icon: Icons.navigation_outlined,
+                        tooltip: 'Centralizar no último ponto confirmado',
+                        onPressed: () =>
+                            _map.focusOn(_markers(frame, geometry).current!),
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
           ),
-          const SizedBox(height: ExpoGoSpacing.xl),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ManeuverIcon(instruction: session.currentInstruction!),
-              const SizedBox(width: ExpoGoSpacing.lg),
-              Expanded(
-                child: Text(
-                  session.currentInstructionText!,
-                  style: theme.textTheme.titleMedium,
-                ),
-              ),
-            ],
+          _ProgressCard(
+            session: session,
+            onClose: _confirmExit,
+            onConfirm: () {
+              // Retorno tátil da confirmação (acessibilidade); a sessão só
+              // avança pelo checkpoint pendente, como sempre.
+              HapticFeedback.mediumImpact();
+              widget.onConfirm(pendente);
+            },
+            onBack: widget.onBack,
           ),
         ],
       ),
@@ -238,31 +373,469 @@ class _CurrentStepCard extends StatelessWidget {
   }
 }
 
-/// Ícone da manobra, derivado da **semântica estrutural** da instrução.
+/// Cabeçalho escuro: voltar, som, ícone da manobra, instrução e o próximo
+/// checkpoint.
+class _InstructionHeader extends StatelessWidget {
+  final RouteInstruction instruction;
+  final String text;
+  final String nextCheckpoint;
+  final bool voiceOn;
+  final VoidCallback onToggleVoice;
+
+  const _InstructionHeader({
+    required this.instruction,
+    required this.text,
+    required this.nextCheckpoint,
+    required this.voiceOn,
+    required this.onToggleVoice,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      color: ExpoGoColors.navy,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.sm,
+            ExpoGoSpacing.xs,
+            ExpoGoSpacing.md,
+            ExpoGoSpacing.lg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Voltar',
+                    icon: const Icon(
+                      Icons.chevron_left_rounded,
+                      color: Colors.white,
+                      size: 30,
+                    ),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  const Spacer(),
+                  Material(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      key: const Key('navigation-voice'),
+                      tooltip: voiceOn
+                          ? 'Desligar a leitura em voz alta'
+                          : 'Ler as instruções em voz alta',
+                      icon: Icon(
+                        voiceOn
+                            ? Icons.volume_up_rounded
+                            : Icons.volume_off_rounded,
+                        color: Colors.white,
+                      ),
+                      onPressed: onToggleVoice,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: ExpoGoSpacing.sm),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ExpoGoSpacing.sm,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ManeuverIcon(instruction: instruction, onDark: true),
+                    const SizedBox(width: ExpoGoSpacing.lg),
+                    Expanded(
+                      child: Text(
+                        text,
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: ExpoGoSpacing.lg),
+              Divider(height: 1, color: Colors.white.withValues(alpha: 0.15)),
+              const SizedBox(height: ExpoGoSpacing.md),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: ExpoGoSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on_rounded,
+                      color: Colors.white,
+                      size: 22,
+                    ),
+                    const SizedBox(width: ExpoGoSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Próximo checkpoint',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: Colors.white70,
+                            ),
+                          ),
+                          Text(
+                            nextCheckpoint,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cartão de baixo: "2 de 3", etapas restantes, barra por etapa e o
+/// "Cheguei aqui".
+class _ProgressCard extends StatelessWidget {
+  final CheckpointSession session;
+  final VoidCallback onClose;
+  final VoidCallback onConfirm;
+  final VoidCallback onBack;
+
+  const _ProgressCard({
+    required this.session,
+    required this.onClose,
+    required this.onConfirm,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final restantes = session.totalSteps - session.confirmedSteps;
+    return Material(
+      color: ExpoGoColors.surface,
+      elevation: 8,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(ExpoGoRadius.lg),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.sm,
+            ExpoGoSpacing.sm,
+            ExpoGoSpacing.md,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${session.currentStepNumber} de ${session.totalSteps}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('navigation-close'),
+                    tooltip: 'Encerrar a navegação',
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: ExpoGoColors.textSecondary,
+                    ),
+                    onPressed: onClose,
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(right: ExpoGoSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      restantes == 1
+                          ? '1 etapa restante'
+                          : '$restantes etapas restantes',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: ExpoGoSpacing.sm),
+                    Semantics(
+                      label:
+                          'Etapa ${session.currentStepNumber} de '
+                          '${session.totalSteps}',
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+                        child: LinearProgressIndicator(
+                          value: session.confirmedSteps / session.totalSteps,
+                          minHeight: 5,
+                          backgroundColor: ExpoGoColors.border,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: ExpoGoSpacing.lg),
+                    ElevatedButton.icon(
+                      // O checkpoint vem do estado renderizado: depois da
+                      // primeira confirmação, este mesmo botão (ainda não
+                      // reconstruído) passa a apontar para um checkpoint já
+                      // confirmado, e o controller ignora — sem avanço duplo.
+                      onPressed: onConfirm,
+                      icon: const Icon(Icons.check_circle_rounded, size: 22),
+                      label: const Text('Cheguei aqui'),
+                    ),
+                    // Corrige uma confirmação acidental.
+                    if (session.confirmedSteps > 0)
+                      TextButton(
+                        onPressed: onBack,
+                        child: const Text('Voltar uma etapa'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tela 6: chegada ao destino.
+class _ArrivalView extends StatelessWidget {
+  final CheckpointSession session;
+  final NavigationSessionController controller;
+  final VoidCallback onFinish;
+  final VoidCallback onNewRoute;
+  final VoidCallback onBack;
+
+  const _ArrivalView({
+    required this.session,
+    required this.controller,
+    required this.onFinish,
+    required this.onNewRoute,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final destination = session.route.destination;
+    final code = placeCode(destination);
+    final side = session.route.arrivalStandSide;
+    final catalog = controller.placeCatalog;
+    final canShowDetails =
+        destination.type == PlaceType.expositor && catalog != null;
+
+    return Scaffold(
+      backgroundColor: ExpoGoColors.surface,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.xxl * 1.5,
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.screen,
+          ),
+          children: [
+            Center(
+              child: Container(
+                width: 116,
+                height: 116,
+                decoration: BoxDecoration(
+                  color: ExpoGoColors.success.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: const BoxDecoration(
+                    color: ExpoGoColors.success,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 52,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: ExpoGoSpacing.xl),
+            Text(
+              'Você chegou a',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: ExpoGoSpacing.xs),
+            Text(
+              destination.displayName,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (code != null) ...[
+              const SizedBox(height: ExpoGoSpacing.xs),
+              Text(
+                code,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium,
+              ),
+            ],
+            if (side != null) ...[
+              const SizedBox(height: ExpoGoSpacing.xl),
+              Text(
+                'O stand fica à sua '
+                '${side == StandSide.left ? 'esquerda' : 'direita'}.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge,
+              ),
+            ],
+            const SizedBox(height: ExpoGoSpacing.xl),
+            ElevatedButton(
+              onPressed: onFinish,
+              child: const Text('Finalizar rota'),
+            ),
+            const SizedBox(height: ExpoGoSpacing.md),
+            OutlinedButton.icon(
+              onPressed: onNewRoute,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Nova rota'),
+            ),
+            if (destination.type == PlaceType.expositor)
+              _ArrivalSaveActions(
+                place: SavedPlace(
+                  kind: SavedPlaceKind.expositor,
+                  id: destination.technicalId,
+                  name: destination.displayName,
+                  category: destination.subtitle,
+                ),
+              ),
+            if (canShowDetails) ...[
+              const SizedBox(height: ExpoGoSpacing.sm),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ExpositorDetailsScreen(
+                      load: () =>
+                          catalog.expositorDetails(destination.technicalId),
+                    ),
+                  ),
+                ),
+                child: const Text('Ver detalhes do expositor'),
+              ),
+            ],
+            // Uma confirmação acidental continua corrigível antes de a
+            // viagem ser encerrada (no custo zero não há o que desfazer).
+            if (session.confirmedSteps > 0)
+              TextButton(
+                onPressed: onBack,
+                style: TextButton.styleFrom(
+                  foregroundColor: ExpoGoColors.textSecondary,
+                ),
+                child: const Text('Voltar uma etapa'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Na chegada a um expositor: favoritar e adicionar às visitas — só com o
+/// armazenamento local do visitante disponível.
+class _ArrivalSaveActions extends StatelessWidget {
+  final SavedPlace place;
+
+  const _ArrivalSaveActions({required this.place});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ExpoGoAppScope.storeOf(context);
+    if (store == null) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        if (!store.isLoaded) return const SizedBox.shrink();
+        final fav = store.isFavorite(place.kind, place.id);
+        final planned = store.isInVisits(place.id);
+        return Padding(
+          padding: const EdgeInsets.only(top: ExpoGoSpacing.sm),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: () => saveWithFeedback(
+                    context,
+                    () => store.toggleFavorite(place),
+                  ),
+                  icon: Icon(
+                    fav ? Icons.star_rounded : Icons.star_outline_rounded,
+                  ),
+                  label: Text(fav ? 'Nos favoritos' : 'Favoritar'),
+                ),
+              ),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: planned
+                      ? null
+                      : () => saveWithFeedback(
+                          context,
+                          () => store.addVisit(place),
+                        ),
+                  icon: Icon(
+                    planned
+                        ? Icons.event_available_rounded
+                        : Icons.event_note_rounded,
+                  ),
+                  label: Text(planned ? 'Nas visitas' : 'Às minhas visitas'),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Ícone da manobra, derivado da **semântica estrutural** da instrução
+/// (`RouteInstruction.kind`) — a UI não recalcula geometria nem deduz lado
+/// a partir do texto.
 ///
-/// Usa `RouteInstruction.kind` — que a Fase 3 já classificou a partir da
-/// geometria do plano (`classifyTurn`, produto vetorial em coordenada de
-/// domínio). A UI **não** recalcula geometria e **não** deduz lado a
-/// partir do texto: se um dia o texto mudar de redação, o ícone continua
-/// certo.
-///
-/// ## Por que "seguir" não é uma seta
-///
-/// Na partida o ExpoGo não sabe para onde o corpo ou o aparelho do
-/// visitante estão apontando — não há bússola confiável, não há sensor
-/// integrado nesta fase e a orientação é sempre relativa à última
-/// calibração (`CLAUDE.md` §12). Uma seta para cima em "siga pela Avenida
-/// Q" afirmaria conhecer essa direção. Por isso partida e continuação
-/// usam uma placa de sinalização: ela comunica *a instrução da rota*, sem
-/// prometer orientação absoluta.
-///
-/// Esquerda e direita, ao contrário, são relativas ao próprio sentido de
-/// deslocamento na rota — o que a instrução realmente afirma —, então a
+/// Partida e continuação usam placa de sinalização, não seta para cima: o
+/// ExpoGo não sabe para onde o visitante está olhando (`CLAUDE.md` §12).
+/// Esquerda e direita são relativas ao próprio sentido da rota, então a
 /// seta de curva é honesta.
 class ManeuverIcon extends StatelessWidget {
   final RouteInstruction instruction;
 
-  const ManeuverIcon({super.key, required this.instruction});
+  /// Versão para o cabeçalho escuro da navegação.
+  final bool onDark;
+
+  const ManeuverIcon({
+    super.key,
+    required this.instruction,
+    this.onDark = false,
+  });
 
   /// Glifo de cada tipo de ação. Exposto para teste: é a ligação entre a
   /// semântica do domínio e o que aparece na tela.
@@ -285,139 +858,17 @@ class ManeuverIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: ExpoGoColors.primarySoft,
+        color: onDark
+            ? Colors.white.withValues(alpha: 0.12)
+            : ExpoGoColors.primarySoft,
         borderRadius: BorderRadius.circular(ExpoGoRadius.md),
       ),
       padding: const EdgeInsets.all(ExpoGoSpacing.sm),
       child: Icon(
         iconOf(instruction.kind),
-        size: 32,
-        color: ExpoGoColors.primary,
+        size: onDark ? 40 : 32,
+        color: onDark ? Colors.white : ExpoGoColors.primary,
         semanticLabel: semanticsOf(instruction.kind),
-      ),
-    );
-  }
-}
-
-/// Progresso por etapas: um marcador por checkpoint confirmável, mais o
-/// ponto de partida.
-///
-/// Derivado **só** de `confirmedSteps`/`totalSteps`. Não representa metros,
-/// percentual de distância física nem posição contínua — é a contagem
-/// objetiva do que o usuário confirmou.
-///
-/// Acima de [_StepProgress.maxDots] etapas os marcadores viram uma barra, porque uma
-/// fileira de 12 bolinhas não é mais legível de relance. Os dois modos
-/// mostram exatamente a mesma fração.
-class _StepProgress extends StatelessWidget {
-  final int confirmedSteps;
-  final int totalSteps;
-
-  static const int maxDots = 8;
-
-  const _StepProgress({required this.confirmedSteps, required this.totalSteps});
-
-  @override
-  Widget build(BuildContext context) {
-    if (totalSteps <= 0) return const SizedBox.shrink();
-
-    final semantics = 'Etapa ${confirmedSteps + 1} de $totalSteps';
-
-    if (totalSteps > maxDots) {
-      return Semantics(
-        label: semantics,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
-          child: LinearProgressIndicator(
-            value: confirmedSteps / totalSteps,
-            minHeight: 6,
-            backgroundColor: ExpoGoColors.border,
-          ),
-        ),
-      );
-    }
-
-    return Semantics(
-      label: semantics,
-      child: Row(
-        children: [
-          for (var step = 0; step <= totalSteps; step++) ...[
-            if (step > 0)
-              Expanded(
-                child: Container(
-                  height: 3,
-                  color: step <= confirmedSteps
-                      ? ExpoGoColors.primary
-                      : ExpoGoColors.border,
-                ),
-              ),
-            _Dot(done: step <= confirmedSteps),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Dot extends StatelessWidget {
-  final bool done;
-
-  const _Dot({required this.done});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 10,
-      height: 10,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: done ? ExpoGoColors.primary : ExpoGoColors.surface,
-        border: Border.all(
-          color: done ? ExpoGoColors.primary : ExpoGoColors.border,
-          width: 2,
-        ),
-      ),
-    );
-  }
-}
-
-/// Chegada ao destino — estado terminal da sessão, antes do encerramento
-/// explícito.
-class _ArrivalCard extends StatelessWidget {
-  final String destino;
-
-  const _ArrivalCard({required this.destino});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return ExpoGoCard(
-      child: Column(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              color: ExpoGoColors.primarySoft,
-              shape: BoxShape.circle,
-            ),
-            padding: const EdgeInsets.all(ExpoGoSpacing.md),
-            child: const Icon(
-              Icons.check_rounded,
-              size: 36,
-              color: ExpoGoColors.success,
-            ),
-          ),
-          const SizedBox(height: ExpoGoSpacing.lg),
-          Text('Você chegou!', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: ExpoGoSpacing.sm),
-          Text(
-            destino,
-            style: theme.textTheme.titleMedium,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: ExpoGoSpacing.xs),
-          Text('Rota concluída', style: theme.textTheme.bodySmall),
-        ],
       ),
     );
   }

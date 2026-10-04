@@ -7,11 +7,7 @@ import '../../domain/map/map_diagnostics.dart';
 import '../../domain/map/map_frame.dart';
 import '../../domain/spatial/spatial_coordinate_transform.dart';
 import 'expo_map_view.dart';
-
-/// Caminho da planta no bundle. O arquivo é **local e opcional** (fora do
-/// git, ver `assets/map/README.md`); sem ele o mapa mostra só o traçado da
-/// base.
-const String abcasaPlanAsset = 'assets/map/planta_abcasa_2026.png';
+import 'map_assets.dart';
 
 /// Cor da camada de diagnóstico — deliberadamente fora da paleta da marca,
 /// para não ser confundida com rota ou posição.

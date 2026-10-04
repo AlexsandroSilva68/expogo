@@ -1,0 +1,2158 @@
+{
+ "campanha": "M3.2.3B",
+ "versao": 1,
+ "descricao": "Correção física da Rua 7 central (Avenida G -> Avenida N, mais a transição N -> O): 7 cruzamentos e 19 pontos de aproximação passam ao eixo do corredor real da planta; 8 arestas ganham traçado físico; os pesos das arestas incidentes passam a ser o L1 do percurso físico.",
+ "convencao_coordenadas": "Coordenada de IMAGEM da planta (+y para baixo), unidades da planta, como em nos.csv. O traçado é gravado assim em arestas_geometria.csv e convertido para o domínio (+y para cima) só na importação do app (CLAUDE.md §7.4). Ordem dos pontos: da origem para o destino da aresta (orientação canônica do arestas.csv).",
+ "regra_peso": "Só para as arestas desta campanha: peso = soma L1 dos segmentos origem -> pontos do traçado -> destino, arredondada a 0,1, no formato do valor anterior (inteiro sem ponto, ou decimal com ponto). Sem traçado, L1 entre as pontas. Peso continua custo geométrico relativo, não metro (CLAUDE.md §7.1).",
+ "baseline": {
+  "descricao": "Base pós-M2 (commit af1e402, lote L3 aplicado; mesmos blobs em 25e5d41) com arestas_geometria.csv só com o cabeçalho (M3.2.3A).",
+  "commit_pos_m2": "af1e402",
+  "sha256": {
+   "assets/base_espacial/nos.csv": "8fe5da2284fde3ee09eeeae68f5de6e5252e22fd7f3579b98079f613c7951135",
+   "assets/base_espacial/arestas.csv": "10096e7c746a22fd983cd82d7675641a585795c1e65798fd8a27ef6588f22739",
+   "assets/base_espacial/arestas_geometria.csv": "2718457c92dfca13a5f24a148f795c2262c0c7ce95f6a9d47328bb87765e2791"
+  }
+ },
+ "saida": {
+  "sha256": {
+   "assets/base_espacial/nos.csv": "9f9f7c23c39ea8a6f102d511e27f58ef6951bcdc92d8765130ff030b8cadb603",
+   "assets/base_espacial/arestas.csv": "a94049d58fc8c23518478f2cbe7fc16c9258ca578fbb3a54fbcb0d2c0e4b5bbc",
+   "assets/base_espacial/arestas_geometria.csv": "5a776221c8a1b145093c73acc5cb563cdd794aec8ecff74f1b0d0cf531ab5927"
+  }
+ },
+ "nos": [
+  {
+   "id": "X|Rua 7|Avenida H",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida H",
+    "x": "1204",
+    "rua": "Rua 7",
+    "avenida": "Avenida H",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Cruzamento da Rua 7 no trecho central (Avenidas H a N). Na planta oficial o corredor central da Rua 7 ocupa a faixa y 1852-1886 (eixo 1869); a base o tinha na reta y 1826, que passa por dentro da fileira norte de stands (ex.: RIBEIRO E PAVANI, y 1678-1852). x preservado: a posição da avenida está correta."
+  },
+  {
+   "id": "X|Rua 7|Avenida I",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida I",
+    "x": "1293",
+    "rua": "Rua 7",
+    "avenida": "Avenida I",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Cruzamento da Rua 7 no trecho central (Avenidas H a N). Na planta oficial o corredor central da Rua 7 ocupa a faixa y 1852-1886 (eixo 1869); a base o tinha na reta y 1826, que passa por dentro da fileira norte de stands (ex.: RIBEIRO E PAVANI, y 1678-1852). x preservado: a posição da avenida está correta."
+  },
+  {
+   "id": "X|Rua 7|Avenida J",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida J",
+    "x": "1514",
+    "rua": "Rua 7",
+    "avenida": "Avenida J",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Cruzamento da Rua 7 no trecho central (Avenidas H a N). Na planta oficial o corredor central da Rua 7 ocupa a faixa y 1852-1886 (eixo 1869); a base o tinha na reta y 1826, que passa por dentro da fileira norte de stands (ex.: RIBEIRO E PAVANI, y 1678-1852). x preservado: a posição da avenida está correta."
+  },
+  {
+   "id": "X|Rua 7|Avenida K",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida K",
+    "x": "1636",
+    "rua": "Rua 7",
+    "avenida": "Avenida K",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Cruzamento da Rua 7 no trecho central (Avenidas H a N). Na planta oficial o corredor central da Rua 7 ocupa a faixa y 1852-1886 (eixo 1869); a base o tinha na reta y 1826, que passa por dentro da fileira norte de stands (ex.: RIBEIRO E PAVANI, y 1678-1852). x preservado: a posição da avenida está correta."
+  },
+  {
+   "id": "X|Rua 7|Avenida L",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida L",
+    "x": "1818",
+    "rua": "Rua 7",
+    "avenida": "Avenida L",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Cruzamento da Rua 7 no trecho central (Avenidas H a N). Na planta oficial o corredor central da Rua 7 ocupa a faixa y 1852-1886 (eixo 1869); a base o tinha na reta y 1826, que passa por dentro da fileira norte de stands (ex.: RIBEIRO E PAVANI, y 1678-1852). x preservado: a posição da avenida está correta."
+  },
+  {
+   "id": "X|Rua 7|Avenida M",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida M",
+    "x": "1969",
+    "rua": "Rua 7",
+    "avenida": "Avenida M",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Cruzamento da Rua 7 no trecho central (Avenidas H a N). Na planta oficial o corredor central da Rua 7 ocupa a faixa y 1852-1886 (eixo 1869); a base o tinha na reta y 1826, que passa por dentro da fileira norte de stands (ex.: RIBEIRO E PAVANI, y 1678-1852). x preservado: a posição da avenida está correta."
+  },
+  {
+   "id": "X|Rua 7|Avenida N",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida N",
+    "x": "2135",
+    "rua": "Rua 7",
+    "avenida": "Avenida N",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Cruzamento da Rua 7 no trecho central (Avenidas H a N). Na planta oficial o corredor central da Rua 7 ocupa a faixa y 1852-1886 (eixo 1869); a base o tinha na reta y 1826, que passa por dentro da fileira norte de stands (ex.: RIBEIRO E PAVANI, y 1678-1852). x preservado: a posição da avenida está correta."
+  },
+  {
+   "id": "P|PA0260",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CROMUS DECORAÇÕES",
+    "x": "1117.0",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP117",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0496",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CROMUS DECORAÇÕES",
+    "x": "1117.0",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP210",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0060",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "DEVITRO E INTERIOR E ARTE",
+    "x": "1248.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP028",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0632",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "SILVEIRA CERÂMICA ARTÍSTICA",
+    "x": "1248.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP262",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0630",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "SEAT & CO",
+    "x": "1348.2",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP261",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0049",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CRISTAIS DI MURANO",
+    "x": "1403.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP023",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0874",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "VIA STAR TAPETES",
+    "x": "1458.8",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP367",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0559",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "LILIAN GIFT DESIGN",
+    "x": "1575.0",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP235",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0602",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "OR DESIGN",
+    "x": "1575.0",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP249",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0593",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "NATUARTE",
+    "x": "1681.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP245",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0155",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RIBEIRO E PAVANI",
+    "x": "1727.0",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP070",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0207",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "5L TREVISAN",
+    "x": "1772.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP094",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0249",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CERÂMICA ANA MARIA / LU BRASIL CERÂMICA E INTERIORES",
+    "x": "1893.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP112",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0263",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "DAYHOME",
+    "x": "1893.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP118",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0542",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "HUB.ME",
+    "x": "2010.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP227",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0433",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "WOLFF",
+    "x": "2052.0",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP184",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0628",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "SARQUIS SAMARA",
+    "x": "2093.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP260",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1869",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas G e N: acompanha o eixo do corredor central (y 1869). x, expositor, stand, lado e demais campos preservados (17 de 17 com o stand do lado indicado na planta)."
+  },
+  {
+   "id": "P|PA0216",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ALUMÍNIO NACIONAL / THIKA",
+    "x": "2205.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP097",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas N e O (único par neste intervalo, conferido por varredura de x). Neste trecho a faixa livre do corredor na planta é y 1871-1903 (y 1869 fica ~34-36% livre, sobre o ALUMÍNIO NACIONAL); y 1880 é a faixa coerente. Fachada Sul do ALUMÍNIO NACIONAL / THIKA (EXP097); compartilha a coordenada com o stand oposto do mesmo corredor."
+  },
+  {
+   "id": "P|PA0785",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "LEHAVÍ",
+    "x": "2205.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP327",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação da Rua 7 entre as Avenidas N e O (único par neste intervalo, conferido por varredura de x). Neste trecho a faixa livre do corredor na planta é y 1871-1903 (y 1869 fica ~34-36% livre, sobre o ALUMÍNIO NACIONAL); y 1880 é a faixa coerente. Fachada Norte da LEHAVÍ (EXP327); compartilha a coordenada com o stand oposto do mesmo corredor."
+  }
+ ],
+ "arestas": [
+  {
+   "id": "E0036",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida L",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "CORREDOR",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "334",
+   "peso_depois": "291",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida L até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0037",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida L",
+    "destino": "X|Rua 8|Avenida L",
+    "tipo": "CORREDOR",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "204",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida L até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0055",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida M",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "CORREDOR",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "334",
+   "peso_depois": "291",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida M até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0056",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida M",
+    "destino": "X|Rua 8|Avenida M",
+    "tipo": "CORREDOR",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "204",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida M até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0095",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida J",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "CORREDOR",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "334",
+   "peso_depois": "291",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida J até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0096",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida J",
+    "destino": "X|Rua 8|Avenida J",
+    "tipo": "CORREDOR",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "204",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida J até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0116",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida H",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "CORREDOR",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "334",
+   "peso_depois": "291",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida H até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0117",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida H",
+    "destino": "X|Rua 8|Avenida H",
+    "tipo": "CORREDOR",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "204",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida H até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0140",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida N",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "CORREDOR",
+    "via": "Avenida N",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "334",
+   "peso_depois": "291",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida N até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0141",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida N",
+    "destino": "X|Rua 8|Avenida N",
+    "tipo": "CORREDOR",
+    "via": "Avenida N",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "204",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida N até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0156",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida G",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "174",
+   "peso_depois": "217",
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ],
+   "justificativa": "Rua 7 G->H: o cruzamento com a Avenida G fica no nível antigo (y 1826, não movido); o percurso físico desce pela Avenida G até o corredor central (1030,1869) e segue até H. L1 43+174 = 217."
+  },
+  {
+   "id": "E0163",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida N",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "141",
+   "peso_depois": "206",
+   "geometria": [
+    [
+     2135,
+     1880
+    ],
+    [
+     2276,
+     1880
+    ]
+   ],
+   "justificativa": "Rua 7 N->O: desce 11 pela Avenida N até a faixa livre y 1880, segue nela até a Avenida O e sobe 54 até O (não movido). L1 11+141+54 = 206. Não usa y 1869 no trecho horizontal (sobre o ALUMÍNIO)."
+  },
+  {
+   "id": "E0167",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida I",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "CORREDOR",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "334",
+   "peso_depois": "291",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida I até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0168",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida I",
+    "destino": "X|Rua 8|Avenida I",
+    "tipo": "CORREDOR",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "204",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida I até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0206",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida K",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "CORREDOR",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "334",
+   "peso_depois": "291",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida K até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0207",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida K",
+    "destino": "X|Rua 8|Avenida K",
+    "tipo": "CORREDOR",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "204",
+   "geometria": [],
+   "justificativa": "Corredor da Avenida K até o cruzamento com a Rua 7, que passa de y 1826 para 1869: peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0308",
+   "identidade": {
+    "origem": "P|PA0008",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida J (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0310",
+   "identidade": {
+    "origem": "P|PA0009",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida K (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0392",
+   "identidade": {
+    "origem": "P|PA0050",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida I (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0394",
+   "identidade": {
+    "origem": "P|PA0051",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida J (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0414",
+   "identidade": {
+    "origem": "P|PA0061",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida H (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0416",
+   "identidade": {
+    "origem": "P|PA0062",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida I (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0461",
+   "identidade": {
+    "origem": "P|PA0085",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida L (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0527",
+   "identidade": {
+    "origem": "P|PA0118",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida I (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0529",
+   "identidade": {
+    "origem": "P|PA0119",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida J (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0604",
+   "identidade": {
+    "origem": "P|PA0156",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida K (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0606",
+   "identidade": {
+    "origem": "P|PA0157",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida L (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0708",
+   "identidade": {
+    "origem": "P|PA0208",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida L (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0723",
+   "identidade": {
+    "origem": "P|PA0216",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "70.5",
+   "peso_depois": "81.5",
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ],
+   "justificativa": "Acesso PA0216 -> N: segue a faixa y 1880 até a Avenida N e sobe 11 até N (y 1869). L1 70,5+11 = 81,5."
+  },
+  {
+   "id": "E0724",
+   "identidade": {
+    "origem": "P|PA0216",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "70.5",
+   "peso_depois": "124.5",
+   "geometria": [
+    [
+     2276,
+     1880
+    ]
+   ],
+   "justificativa": "Acesso PA0216 -> O: segue a faixa y 1880 até a Avenida O e sobe 54 até O (y 1826, não movido). L1 70,5+54 = 124,5."
+  },
+  {
+   "id": "E0792",
+   "identidade": {
+    "origem": "P|PA0250",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida L (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0794",
+   "identidade": {
+    "origem": "P|PA0251",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida M (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0809",
+   "identidade": {
+    "origem": "P|PA0259",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida H (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0811",
+   "identidade": {
+    "origem": "P|PA0260",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "87.0",
+   "peso_depois": "130.0",
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ],
+   "justificativa": "Acesso da CROMUS (PA0260) ao cruzamento G, não movido: pelo corredor central até a Avenida G e subida por ela. Sem o traçado, a reta atravessaria o stand. L1 87+43 = 130."
+  },
+  {
+   "id": "E0816",
+   "identidade": {
+    "origem": "P|PA0262",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida H (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0820",
+   "identidade": {
+    "origem": "P|PA0264",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida L (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0822",
+   "identidade": {
+    "origem": "P|PA0265",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida M (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0829",
+   "identidade": {
+    "origem": "P|PA0269",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida L (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E0831",
+   "identidade": {
+    "origem": "P|PA0270",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida M (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1056",
+   "identidade": {
+    "origem": "P|PA0383",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida M (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1058",
+   "identidade": {
+    "origem": "P|PA0384",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Avenida N",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida N (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1160",
+   "identidade": {
+    "origem": "P|PA0435",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida M (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1162",
+   "identidade": {
+    "origem": "P|PA0436",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Avenida N",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida N (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1281",
+   "identidade": {
+    "origem": "P|PA0496",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "87.0",
+   "peso_depois": "130.0",
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ],
+   "justificativa": "Acesso da CROMUS (PA0496) ao cruzamento G, não movido: mesmo percurso do E0811. L1 87+43 = 130."
+  },
+  {
+   "id": "E1287",
+   "identidade": {
+    "origem": "P|PA0499",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida H (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1299",
+   "identidade": {
+    "origem": "P|PA0505",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Avenida L",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida L (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1301",
+   "identidade": {
+    "origem": "P|PA0506",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida M (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1376",
+   "identidade": {
+    "origem": "P|PA0543",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Avenida M",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida M (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1410",
+   "identidade": {
+    "origem": "P|PA0560",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida J (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1412",
+   "identidade": {
+    "origem": "P|PA0561",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida K (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1478",
+   "identidade": {
+    "origem": "P|PA0594",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida K (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1496",
+   "identidade": {
+    "origem": "P|PA0603",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida J (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1498",
+   "identidade": {
+    "origem": "P|PA0604",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida K (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1548",
+   "identidade": {
+    "origem": "P|PA0629",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Avenida N",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida N (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1552",
+   "identidade": {
+    "origem": "P|PA0631",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida I (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1556",
+   "identidade": {
+    "origem": "P|PA0633",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida H (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1558",
+   "identidade": {
+    "origem": "P|PA0634",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida I (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1587",
+   "identidade": {
+    "origem": "P|PA0649",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida H (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1589",
+   "identidade": {
+    "origem": "P|PA0650",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida I (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1670",
+   "identidade": {
+    "origem": "P|PA0691",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Avenida H",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida H (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1672",
+   "identidade": {
+    "origem": "P|PA0692",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Avenida I",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida I (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1802",
+   "identidade": {
+    "origem": "P|PA0757",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Avenida K",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "167.0",
+   "peso_depois": "124.0",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida K (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  },
+  {
+   "id": "E1857",
+   "identidade": {
+    "origem": "P|PA0785",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "70.5",
+   "peso_depois": "81.5",
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ],
+   "justificativa": "Acesso PA0785 -> N: mesmo percurso do E0723. L1 81,5."
+  },
+  {
+   "id": "E1858",
+   "identidade": {
+    "origem": "P|PA0785",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "70.5",
+   "peso_depois": "124.5",
+   "geometria": [
+    [
+     2276,
+     1880
+    ]
+   ],
+   "justificativa": "Acesso PA0785 -> O: mesmo percurso do E0724. L1 124,5."
+  },
+  {
+   "id": "E2036",
+   "identidade": {
+    "origem": "P|PA0875",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Avenida J",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "123.5",
+   "geometria": [],
+   "justificativa": "Acesso de ponto da Avenida J (não movido) ao cruzamento da Rua 7 deslocado para y 1869: continua vertical na avenida; peso = L1 entre as pontas."
+  }
+ ],
+ "arestas_incidentes_sem_alteracao": [
+  {
+   "id": "E0157",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida H",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "89"
+  },
+  {
+   "id": "E0158",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida I",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "221"
+  },
+  {
+   "id": "E0159",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida J",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "122"
+  },
+  {
+   "id": "E0160",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida K",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "182"
+  },
+  {
+   "id": "E0161",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida L",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "151"
+  },
+  {
+   "id": "E0162",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida M",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "166"
+  },
+  {
+   "id": "E0389",
+   "identidade": {
+    "origem": "P|PA0049",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "110.5"
+  },
+  {
+   "id": "E0390",
+   "identidade": {
+    "origem": "P|PA0049",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "110.5"
+  },
+  {
+   "id": "E0411",
+   "identidade": {
+    "origem": "P|PA0060",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "44.5"
+  },
+  {
+   "id": "E0412",
+   "identidade": {
+    "origem": "P|PA0060",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "44.5"
+  },
+  {
+   "id": "E0601",
+   "identidade": {
+    "origem": "P|PA0155",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "91.0"
+  },
+  {
+   "id": "E0602",
+   "identidade": {
+    "origem": "P|PA0155",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "91.0"
+  },
+  {
+   "id": "E0705",
+   "identidade": {
+    "origem": "P|PA0207",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "136.5"
+  },
+  {
+   "id": "E0706",
+   "identidade": {
+    "origem": "P|PA0207",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "45.5"
+  },
+  {
+   "id": "E0789",
+   "identidade": {
+    "origem": "P|PA0249",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "75.5"
+  },
+  {
+   "id": "E0790",
+   "identidade": {
+    "origem": "P|PA0249",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "75.5"
+  },
+  {
+   "id": "E0812",
+   "identidade": {
+    "origem": "P|PA0260",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "87.0"
+  },
+  {
+   "id": "E0817",
+   "identidade": {
+    "origem": "P|PA0263",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "75.5"
+  },
+  {
+   "id": "E0818",
+   "identidade": {
+    "origem": "P|PA0263",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "75.5"
+  },
+  {
+   "id": "E1156",
+   "identidade": {
+    "origem": "P|PA0433",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "83.0"
+  },
+  {
+   "id": "E1157",
+   "identidade": {
+    "origem": "P|PA0433",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "83.0"
+  },
+  {
+   "id": "E1282",
+   "identidade": {
+    "origem": "P|PA0496",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "87.0"
+  },
+  {
+   "id": "E1373",
+   "identidade": {
+    "origem": "P|PA0542",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "124.5"
+  },
+  {
+   "id": "E1374",
+   "identidade": {
+    "origem": "P|PA0542",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "41.5"
+  },
+  {
+   "id": "E1407",
+   "identidade": {
+    "origem": "P|PA0559",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "61.0"
+  },
+  {
+   "id": "E1408",
+   "identidade": {
+    "origem": "P|PA0559",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "61.0"
+  },
+  {
+   "id": "E1475",
+   "identidade": {
+    "origem": "P|PA0593",
+    "destino": "X|Rua 7|Avenida L",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "136.5"
+  },
+  {
+   "id": "E1476",
+   "identidade": {
+    "origem": "P|PA0593",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "45.5"
+  },
+  {
+   "id": "E1493",
+   "identidade": {
+    "origem": "P|PA0602",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "61.0"
+  },
+  {
+   "id": "E1494",
+   "identidade": {
+    "origem": "P|PA0602",
+    "destino": "X|Rua 7|Avenida K",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "61.0"
+  },
+  {
+   "id": "E1545",
+   "identidade": {
+    "origem": "P|PA0628",
+    "destino": "X|Rua 7|Avenida M",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "124.5"
+  },
+  {
+   "id": "E1546",
+   "identidade": {
+    "origem": "P|PA0628",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "41.5"
+  },
+  {
+   "id": "E1549",
+   "identidade": {
+    "origem": "P|PA0630",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "165.8"
+  },
+  {
+   "id": "E1550",
+   "identidade": {
+    "origem": "P|PA0630",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "55.2"
+  },
+  {
+   "id": "E1553",
+   "identidade": {
+    "origem": "P|PA0632",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "44.5"
+  },
+  {
+   "id": "E1554",
+   "identidade": {
+    "origem": "P|PA0632",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "44.5"
+  },
+  {
+   "id": "E2033",
+   "identidade": {
+    "origem": "P|PA0874",
+    "destino": "X|Rua 7|Avenida I",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "165.8"
+  },
+  {
+   "id": "E2034",
+   "identidade": {
+    "origem": "P|PA0874",
+    "destino": "X|Rua 7|Avenida J",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "55.2"
+  }
+ ],
+ "protegidos": {
+  "nos": {
+   "P|PA0029": {
+    "id": "P|PA0029",
+    "tipo": "APROXIMACAO",
+    "rotulo": "BONO HOME",
+    "x": "1169.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP014",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0309": {
+    "id": "P|PA0309",
+    "tipo": "APROXIMACAO",
+    "rotulo": "IMPORIENTE",
+    "x": "2293.5",
+    "y": "2380",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP136",
+    "lado": "Norte (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0391": {
+    "id": "P|PA0391",
+    "tipo": "APROXIMACAO",
+    "rotulo": "SCALLA CERÂMICA",
+    "x": "2276",
+    "y": "1933.5",
+    "rua": "",
+    "avenida": "Avenida O",
+    "id_expositor": "EXP168",
+    "lado": "Oeste (voltado para a Avenida O)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0790": {
+    "id": "P|PA0790",
+    "tipo": "APROXIMACAO",
+    "rotulo": "LILY DESIGN",
+    "x": "649",
+    "y": "1618.5",
+    "rua": "",
+    "avenida": "Avenida E",
+    "id_expositor": "EXP328",
+    "lado": "Leste (voltado para a Avenida E)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0668": {
+    "id": "P|PA0668",
+    "tipo": "APROXIMACAO",
+    "rotulo": "XDX",
+    "x": "2205.5",
+    "y": "2160",
+    "rua": "Rua 5",
+    "avenida": "",
+    "id_expositor": "EXP277",
+    "lado": "Sul (voltado para a Rua 5)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0302": {
+    "id": "P|PA0302",
+    "tipo": "APROXIMACAO",
+    "rotulo": "GS INTERNACIONAL",
+    "x": "1030.0",
+    "y": "1665",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP133",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0205": {
+    "id": "P|PA0205",
+    "tipo": "APROXIMACAO",
+    "rotulo": "ZEIN IMPORTADORA / ART HOUSE",
+    "x": "2487.5",
+    "y": "2380",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP093",
+    "lado": "Norte (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0206": {
+    "id": "P|PA0206",
+    "tipo": "APROXIMACAO",
+    "rotulo": "ZEIN IMPORTADORA / ART HOUSE",
+    "x": "2594",
+    "y": "2380",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP093",
+    "lado": "Leste (voltado para a Avenida Q)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0778": {
+    "id": "P|PA0778",
+    "tipo": "APROXIMACAO",
+    "rotulo": "INTERPONTE COMERCIAL",
+    "x": "2705.7",
+    "y": "2380",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP323",
+    "lado": "Norte (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0779": {
+    "id": "P|PA0779",
+    "tipo": "APROXIMACAO",
+    "rotulo": "INTERPONTE COMERCIAL",
+    "x": "2728",
+    "y": "2380",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP323",
+    "lado": "Leste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   }
+  },
+  "arestas": {
+   "E0350": {
+    "id": "E0350",
+    "origem": "P|PA0029",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "369.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E0701": {
+    "id": "E0701",
+    "origem": "P|PA0205",
+    "destino": "X|Rua 4|Avenida P",
+    "peso": "106.5",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E0702": {
+    "id": "E0702",
+    "origem": "P|PA0205",
+    "destino": "X|Rua 4|Avenida Q",
+    "peso": "106.5",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E0703": {
+    "id": "E0703",
+    "origem": "P|PA0206",
+    "destino": "X|Rua 4|Avenida Q",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E0704": {
+    "id": "E0704",
+    "origem": "P|PA0206",
+    "destino": "X|Rua 4|Avenida Q",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "E0895": {
+    "id": "E0895",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "E0896": {
+    "id": "E0896",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Avenida G",
+    "sentido": "bidirecional"
+   },
+   "E0909": {
+    "id": "E0909",
+    "origem": "P|PA0309",
+    "destino": "X|Rua 4|Avenida O",
+    "peso": "17.5",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E0910": {
+    "id": "E0910",
+    "origem": "P|PA0309",
+    "destino": "X|Rua 4|Avenida P",
+    "peso": "87.5",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E1072": {
+    "id": "E1072",
+    "origem": "P|PA0391",
+    "destino": "X|Rua 7|Avenida O",
+    "peso": "107.5",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "E1073": {
+    "id": "E1073",
+    "origem": "P|PA0391",
+    "destino": "X|Rua 6|Avenida O",
+    "peso": "107.5",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "E1624": {
+    "id": "E1624",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida N",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1625": {
+    "id": "E1625",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida O",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1843": {
+    "id": "E1843",
+    "origem": "P|PA0778",
+    "destino": "X|Rua 4|Avenida Q",
+    "peso": "111.7",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E1844": {
+    "id": "E1844",
+    "origem": "P|PA0778",
+    "destino": "X|Rua 4|Avenida R",
+    "peso": "22.3",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E1845": {
+    "id": "E1845",
+    "origem": "P|PA0779",
+    "destino": "X|Rua 4|Avenida R",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "E1846": {
+    "id": "E1846",
+    "origem": "P|PA0779",
+    "destino": "X|Rua 4|Avenida R",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "E1866": {
+    "id": "E1866",
+    "origem": "P|PA0790",
+    "destino": "X|Rua 9|Avenida E",
+    "peso": "207.5",
+    "tipo": "ACESSO",
+    "via": "Avenida E",
+    "sentido": "bidirecional"
+   }
+  }
+ },
+ "contagens": {
+  "cruzamentos": 7,
+  "pontos_aproximacao": 19,
+  "arestas_incidentes": 103,
+  "pesos_alterados": 65,
+  "pesos_corredor": 16,
+  "pesos_acesso": 49,
+  "arestas_com_geometria": 8
+ },
+ "evidencias": {
+  "planta": "Planta oficial ABCasa (cópia local, fora do git), medida em pixel da imagem nas auditorias M3.2.3 e M3.2.3B.",
+  "rua7_central": "Faixa livre do corredor da Rua 7 entre as Avenidas G e N: y 1852-1886 (eixo 1869).",
+  "rua7_n_o": "Faixa livre entre as Avenidas N e O: y 1871-1903. Amostragem horizontal: y 1869 ~34-36% livre, y 1871 ~96%, y 1880 livre, y 1903 ~92%. Percentuais são evidência auxiliar, não topografia.",
+  "avenida_g": "O cruzamento Rua 7 x Avenida G permanece em y 1826 (corredor oeste em outro nível); a transição para o corredor central é pela própria Avenida G.",
+  "avenida_o": "O cruzamento Rua 7 x Avenida O permanece em y 1826 (trecho leste fica para o M3.2.3C).",
+  "auditoria_independente": "Escopo conferido pela auditoria independente (Codex, read-only): 7 cruzamentos, 19 PAs, 103 incidentes, 65 pesos (16 CORREDOR, 49 ACESSO), 8 traçados."
+ }
+}

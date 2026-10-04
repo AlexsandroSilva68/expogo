@@ -40,6 +40,15 @@ class BaseEspacialLoadResult {
   /// Ids de expositor usados por nós mas ausentes do catálogo.
   final List<String> expositoresForaDoCatalogo;
 
+  /// Traçado físico por id de aresta (M3.2.3A), já **ordenado** por
+  /// `ordem`, em coordenada de imagem. Vazio quando nenhuma aresta tem
+  /// traçado — o caso atual da base.
+  final Map<String, List<BaseEspacialEdgeGeometryRow>> edgeGeometry;
+
+  /// Ids de `arestas_geometria.csv` que não existem em `arestas.csv`.
+  /// Traçado de aresta inexistente reprova a base — nunca é descartado.
+  final List<String> edgeGeometryComArestaInexistente;
+
   /// Derivada do maior `y` de imagem presente na base — nunca de um valor
   /// fixo em código, que deslocaria o grafo se a planta mudasse.
   final SpatialCoordinateTransform transform;
@@ -58,6 +67,8 @@ class BaseEspacialLoadResult {
     this.referenciasComNoInexistente = const [],
     this.expositoresSemNo = const [],
     this.expositoresForaDoCatalogo = const [],
+    this.edgeGeometry = const {},
+    this.edgeGeometryComArestaInexistente = const [],
   });
 
   /// Se o catálogo foi carregado junto do grafo.
@@ -73,6 +84,7 @@ class BaseEspacialLoadResult {
   /// de precedência.
   bool get isValid =>
       report.isValid &&
+      edgeGeometryComArestaInexistente.isEmpty &&
       (!hasCatalog ||
           (referenciasComNoInexistente.isEmpty &&
               expositoresSemNo.isEmpty &&
@@ -105,6 +117,8 @@ class BaseEspacialLoader {
   static const String poisAssetPath = 'assets/base_espacial/pois.csv';
   static const String referenciasAssetPath =
       'assets/base_espacial/referencias_ponto.csv';
+  static const String edgeGeometryAssetPath =
+      'assets/base_espacial/arestas_geometria.csv';
 
   /// Interpreta e valida a base.
   ///
@@ -116,9 +130,13 @@ class BaseEspacialLoader {
     String? expositoresCsv,
     String? poisCsv,
     String? referenciasCsv,
+    String? edgeGeometryCsv,
   }) {
     final nodeResult = parser.parseNodes(nodesCsv);
     final edgeResult = parser.parseEdges(edgesCsv);
+    final geometryResult = edgeGeometryCsv == null
+        ? null
+        : parser.parseEdgeGeometry(edgeGeometryCsv);
 
     final expositorResult = expositoresCsv == null
         ? null
@@ -133,6 +151,7 @@ class BaseEspacialLoader {
       ...?expositorResult?.errors,
       ...?poiResult?.errors,
       ...?referenciaResult?.errors,
+      ...?geometryResult?.errors,
     ];
 
     final report = validator.validate(
@@ -143,6 +162,9 @@ class BaseEspacialLoader {
 
     // A transformação precisa de pelo menos um nó. Base vazia já reprova na
     // validação acima; aqui evita-se apenas quebrar antes de poder reportar.
+    //
+    // Derivada **só dos nós**: um ponto de traçado de aresta nunca desloca o
+    // eixo de reflexão (M3.2.3A).
     final transform = nodeResult.rows.isEmpty
         ? const SpatialCoordinateTransform(maxImageY: 0)
         : SpatialCoordinateTransform.fromImageYValues(
@@ -175,6 +197,23 @@ class BaseEspacialLoader {
         : (expositorIdsNoGrafo.difference(expositorIdsNoCatalogo).toList()
           ..sort());
 
+    // Traçado físico: agrupado por aresta e ordenado por `ordem`. Aresta
+    // inexistente reprova; nada é descartado em silêncio.
+    final edgeIds = {for (final edge in edgeResult.rows) edge.id};
+    final edgeGeometry = <String, List<BaseEspacialEdgeGeometryRow>>{};
+    final orphanIds = <String>{};
+    for (final row in geometryResult?.rows ??
+        const <BaseEspacialEdgeGeometryRow>[]) {
+      if (!edgeIds.contains(row.idAresta)) {
+        orphanIds.add(row.idAresta);
+        continue;
+      }
+      edgeGeometry.putIfAbsent(row.idAresta, () => []).add(row);
+    }
+    for (final points in edgeGeometry.values) {
+      points.sort((a, b) => a.ordem.compareTo(b.ordem));
+    }
+
     final crossCheck = poiResult == null
         ? null
         : crossCheckModeloWc(nodes: nodeResult.rows, pois: poiResult.rows);
@@ -191,10 +230,15 @@ class BaseEspacialLoader {
       referenciasComNoInexistente: referenciasComNoInexistente,
       expositoresSemNo: expositoresSemNo,
       expositoresForaDoCatalogo: expositoresForaDoCatalogo,
+      edgeGeometry: {
+        for (final entry in edgeGeometry.entries)
+          entry.key: List.unmodifiable(entry.value),
+      },
+      edgeGeometryComArestaInexistente: orphanIds.toList()..sort(),
     );
   }
 
-  /// Caminho de runtime: lê os cinco CSVs declarados em `pubspec.yaml`.
+  /// Caminho de runtime: lê os seis CSVs declarados em `pubspec.yaml`.
   Future<BaseEspacialLoadResult> loadFromAssets() async {
     return loadFromContents(
       nodesCsv: await rootBundle.loadString(nodesAssetPath),
@@ -202,6 +246,7 @@ class BaseEspacialLoader {
       expositoresCsv: await rootBundle.loadString(expositoresAssetPath),
       poisCsv: await rootBundle.loadString(poisAssetPath),
       referenciasCsv: await rootBundle.loadString(referenciasAssetPath),
+      edgeGeometryCsv: await rootBundle.loadString(edgeGeometryAssetPath),
     );
   }
 
@@ -215,6 +260,9 @@ class BaseEspacialLoader {
     expositoresAssetPath,
     poisAssetPath,
     referenciasAssetPath,
+    // M3.2.3A: o traçado das arestas faz parte do conteúdo da base — mudar
+    // o traçado precisa disparar a reimportação, como mudar um nó.
+    edgeGeometryAssetPath,
   ];
 
   /// Fingerprint SHA-256 determinístico dos cinco CSVs **hoje empacotados

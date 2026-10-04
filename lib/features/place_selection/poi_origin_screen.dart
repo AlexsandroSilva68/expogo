@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
 import '../../domain/catalog/place.dart';
-import 'destination_selection_screen.dart';
+import 'route_flow.dart';
 import 'searchable_picker.dart';
 
 /// "Em qual ponto de interesse você está?" — origem por POI.
@@ -95,10 +95,6 @@ class PoiOriginScreen extends StatelessWidget {
     }
 
     if (!context.mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => DestinationSelectionScreen(controller: controller),
-      ),
-    );
+    await continueAfterOrigin(context, controller);
   }
 }

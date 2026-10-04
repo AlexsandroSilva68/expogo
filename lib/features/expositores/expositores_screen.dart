@@ -1,0 +1,495 @@
+import 'package:flutter/material.dart';
+
+import '../../app/navigation_session_controller.dart';
+import '../../core/design/expogo_colors.dart';
+import '../../core/design/expogo_dimensions.dart';
+import '../../core/search/search_text.dart';
+import '../../data/base_espacial/catalogo_rows.dart';
+import '../../data/user/minha_feira_store.dart';
+import '../../domain/catalog/place.dart';
+import '../common/favorite_button.dart';
+import '../common/navy_header.dart';
+import '../common/place_visuals.dart';
+import 'expositor_details_screen.dart';
+
+enum ExpositorOrder { nomeAZ, nomeZA, codigo }
+
+/// Expositores — "Não sei exatamente onde quero ir" / "quero descobrir".
+///
+/// Descoberta por **filtros estruturados** sobre os dados reais da base:
+/// categoria, região, ordenação e quantidade de resultados (ex.: categoria
+/// Flores, até 3). Categorias e regiões são lidas dos próprios dados —
+/// nenhuma é inventada. Não há "mais próximo", popularidade, avaliação nem
+/// recomendação: a base não tem esses dados, e o ExpoGo não sabe onde o
+/// visitante está.
+class ExpositoresScreen extends StatefulWidget {
+  final NavigationSessionController controller;
+
+  /// Fonte da lista. Por padrão o catálogo real; testes injetam linhas.
+  final Future<List<ExpositorCatalogRow>> Function()? loadRows;
+
+  const ExpositoresScreen({super.key, required this.controller, this.loadRows});
+
+  @override
+  State<ExpositoresScreen> createState() => _ExpositoresScreenState();
+}
+
+class _ExpositoresScreenState extends State<ExpositoresScreen> {
+  Future<List<ExpositorCatalogRow>>? _rows;
+  String _query = '';
+
+  /// O texto do campo de busca: "Limpar filtros" esvazia o campo também,
+  /// não só a consulta.
+  final _search = TextEditingController();
+  String? _category;
+  String? _region;
+  ExpositorOrder _order = ExpositorOrder.nomeAZ;
+  int? _limit;
+
+  Future<List<ExpositorCatalogRow>> _load() {
+    final loader =
+        widget.loadRows ??
+        () async {
+          final catalog = widget.controller.placeCatalog;
+          if (catalog == null) return const <ExpositorCatalogRow>[];
+          return catalog.listExpositorRows();
+        };
+    return loader();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _rows ??= _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool get _hasFilters =>
+      _query.isNotEmpty ||
+      _category != null ||
+      _region != null ||
+      _limit != null ||
+      _order != ExpositorOrder.nomeAZ;
+
+  void _clear() => setState(() {
+    _search.clear();
+    _query = '';
+    _category = null;
+    _region = null;
+    _limit = null;
+    _order = ExpositorOrder.nomeAZ;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: ExpoGoColors.background,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NavyHeader(
+            title: 'Expositores',
+            subtitle: 'Descubra expositores da feira',
+            bottom: TextField(
+              key: const Key('expositores-busca'),
+              controller: _search,
+              decoration: InputDecoration(
+                hintText: 'Buscar expositor ou categoria...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: ExpoGoColors.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+              onChanged: (v) => setState(() => _query = v),
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<ExpositorCatalogRow>>(
+              future: _rows,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: () => setState(() => _rows = _load()),
+                      child: const Text('Tentar novamente'),
+                    ),
+                  );
+                }
+                return _body(snapshot.data ?? const []);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(List<ExpositorCatalogRow> rows) {
+    final theme = Theme.of(context);
+    // Categorias e regiões **presentes nos dados**, por frequência.
+    final categories = _byFrequency(rows.map((r) => r.categoria));
+    final regions = _byFrequency(rows.map((r) => r.regiao))..sort();
+
+    final matches = rows.where((r) {
+      if (_category != null && r.categoria != _category) return false;
+      if (_region != null && r.regiao != _region) return false;
+      return matchesAnySearch([r.nome, r.idExpositor, r.categoria], _query);
+    }).toList();
+    matches.sort(switch (_order) {
+      ExpositorOrder.nomeAZ => (a, b) => a.nome.compareTo(b.nome),
+      ExpositorOrder.nomeZA => (a, b) => b.nome.compareTo(a.nome),
+      ExpositorOrder.codigo => (a, b) => a.idExpositor.compareTo(b.idExpositor),
+    });
+    final shown = _limit == null ? matches : matches.take(_limit!).toList();
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: ExpoGoSpacing.xl),
+      children: [
+        const SizedBox(height: ExpoGoSpacing.md),
+        SizedBox(
+          height: 92,
+          child: ListView(
+            key: const Key('expositores-categorias'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.lg),
+            children: [
+              for (final c in categories)
+                _CategoryChip(
+                  label: c,
+                  icon: categoryIcon(c),
+                  selected: _category == c,
+                  onTap: () =>
+                      setState(() => _category = _category == c ? null : c),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.sm,
+            ExpoGoSpacing.screen,
+            0,
+          ),
+          child: Wrap(
+            spacing: ExpoGoSpacing.sm,
+            runSpacing: ExpoGoSpacing.xs,
+            children: [
+              _MenuChip<String?>(
+                key: const Key('filtro-regiao'),
+                label: _region ?? 'Região',
+                active: _region != null,
+                options: [
+                  (null, 'Todas as regiões'),
+                  for (final r in regions) (r, r),
+                ],
+                onSelected: (v) => setState(() => _region = v),
+              ),
+              _MenuChip<ExpositorOrder>(
+                key: const Key('filtro-ordenar'),
+                label: switch (_order) {
+                  ExpositorOrder.nomeAZ => 'Ordenar',
+                  ExpositorOrder.nomeZA => 'Nome (Z–A)',
+                  ExpositorOrder.codigo => 'Código',
+                },
+                active: _order != ExpositorOrder.nomeAZ,
+                options: const [
+                  (ExpositorOrder.nomeAZ, 'Nome (A–Z)'),
+                  (ExpositorOrder.nomeZA, 'Nome (Z–A)'),
+                  (ExpositorOrder.codigo, 'Código'),
+                ],
+                onSelected: (v) => setState(() => _order = v),
+              ),
+              _MenuChip<int?>(
+                key: const Key('filtro-quantidade'),
+                label: _limit == null ? 'Quantidade' : 'Até $_limit',
+                active: _limit != null,
+                options: const [
+                  (3, '3'),
+                  (5, '5'),
+                  (10, '10'),
+                  (null, 'Todos'),
+                ],
+                onSelected: (v) => setState(() => _limit = v),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.screen,
+            ExpoGoSpacing.md,
+            ExpoGoSpacing.sm,
+            ExpoGoSpacing.xs,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  shown.length < matches.length
+                      ? 'Mostrando ${shown.length} de ${matches.length} '
+                            'expositores'
+                      : '${matches.length} '
+                            '${matches.length == 1 ? 'expositor encontrado' : 'expositores encontrados'}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              if (_hasFilters)
+                TextButton(
+                  // O tema dá largura mínima infinita aos botões; numa linha
+                  // o tamanho precisa ser explícito.
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
+                  onPressed: _clear,
+                  child: const Text('Limpar filtros'),
+                ),
+            ],
+          ),
+        ),
+        for (final r in shown)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ExpoGoSpacing.screen,
+              0,
+              ExpoGoSpacing.screen,
+              ExpoGoSpacing.sm,
+            ),
+            child: _ExpositorCard(
+              row: r,
+              onTap: () => openExpositorDetails(
+                context,
+                widget.controller,
+                r.idExpositor,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  static List<String> _byFrequency(Iterable<String?> values) {
+    final counts = <String, int>{};
+    for (final v in values) {
+      if (v == null || v.trim().isEmpty) continue;
+      counts[v] = (counts[v] ?? 0) + 1;
+    }
+    return counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  }
+}
+
+/// Ícone de uma categoria real (por palavra-chave); categorias sem ícone
+/// próprio usam um genérico — o rótulo é sempre o texto da base.
+IconData categoryIcon(String category) {
+  final c = normalizeForSearch(category);
+  if (c.contains('decora')) return Icons.chair_rounded;
+  if (c.contains('utilidade')) return Icons.kitchen_rounded;
+  if (c.contains('presente')) return Icons.card_giftcard_rounded;
+  if (c.contains('flor')) return Icons.local_florist_rounded;
+  if (c.contains('textil')) return Icons.checkroom_rounded;
+  if (c.contains('festa')) return Icons.celebration_rounded;
+  return Icons.category_rounded;
+}
+
+class _CategoryChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CategoryChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.xs),
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: 'Categoria $label',
+        excludeSemantics: true,
+        child: Material(
+          color: selected ? ExpoGoColors.primarySoft : ExpoGoColors.surface,
+          borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+          child: InkWell(
+            key: Key('categoria-$label'),
+            borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+            onTap: onTap,
+            child: Container(
+              width: 84,
+              padding: const EdgeInsets.all(ExpoGoSpacing.sm),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                border: Border.all(
+                  color: selected ? ExpoGoColors.primary : ExpoGoColors.border,
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: ExpoGoColors.primary),
+                  const SizedBox(height: ExpoGoSpacing.xs),
+                  Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, height: 1.15),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Filtro em forma de chip que abre um menu de opções.
+class _MenuChip<T> extends StatelessWidget {
+  final String label;
+  final bool active;
+  final List<(T, String)> options;
+  final ValueChanged<T> onSelected;
+
+  const _MenuChip({
+    super.key,
+    required this.label,
+    required this.active,
+    required this.options,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<int>(
+      tooltip: label,
+      onSelected: (i) => onSelected(options[i].$1),
+      itemBuilder: (_) => [
+        for (var i = 0; i < options.length; i++)
+          PopupMenuItem(value: i, child: Text(options[i].$2)),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: ExpoGoSpacing.md,
+          vertical: ExpoGoSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: active ? ExpoGoColors.primarySoft : ExpoGoColors.surface,
+          borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+          border: Border.all(
+            color: active ? ExpoGoColors.primary : ExpoGoColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 170),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const Icon(Icons.expand_more_rounded, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpositorCard extends StatelessWidget {
+  final ExpositorCatalogRow row;
+  final VoidCallback onTap;
+
+  const _ExpositorCard({required this.row, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final place = Place(
+      id: 'expositor:${row.idExpositor}',
+      type: PlaceType.expositor,
+      displayName: row.nome,
+      subtitle: row.categoria,
+      technicalId: row.idExpositor,
+    );
+    return Material(
+      color: ExpoGoColors.surface,
+      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            ExpoGoSpacing.md,
+            ExpoGoSpacing.md,
+            ExpoGoSpacing.xs,
+            ExpoGoSpacing.md,
+          ),
+          child: Row(
+            children: [
+              PlaceBadge(place: place, size: 44),
+              const SizedBox(width: ExpoGoSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.nome,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      [row.idExpositor, ?row.categoria].join(' • '),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (row.regiao != null)
+                      Text(
+                        row.regiao!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: ExpoGoColors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              FavoriteButton(
+                place: SavedPlace(
+                  kind: SavedPlaceKind.expositor,
+                  id: row.idExpositor,
+                  name: row.nome,
+                  category: row.categoria,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

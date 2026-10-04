@@ -68,6 +68,7 @@ class GraphRepository {
   /// Linha de `edges` correspondente a [edge]. Exposto para que a
   /// importação em lote monte as mesmas colunas sem duplicar o mapeamento.
   static Map<String, Object?> edgeToRow(GraphEdge edge, {bool ativo = true}) => {
+        'id_aresta': edge.id,
         'node_a_id': edge.nodeAId,
         'node_b_id': edge.nodeBId,
         'peso': edge.weight,
@@ -144,9 +145,31 @@ class GraphRepository {
     final nodeRows = await _db.query('nodes');
     final edgeRows = await _db.query('edges', where: 'ativo = ?', whereArgs: [1]);
 
+    // Traçado físico (M3.2.3A), associado à aresta **exata** pelo id — nunca
+    // pelo par de nós, que não distingue arestas paralelas.
+    final geometryRows = await _db.query(
+      'edge_geometry',
+      orderBy: 'edge_id, seq',
+    );
+    final geometryByEdge = <String, List<EdgeGeometryPoint>>{};
+    for (final row in geometryRows) {
+      geometryByEdge.putIfAbsent(row['edge_id'] as String, () => []).add(
+            EdgeGeometryPoint(
+              (row['x'] as num).toDouble(),
+              (row['y'] as num).toDouble(),
+            ),
+          );
+    }
+
     return NavigableGraph(
       nodes: nodeRows.map(nodeFromRow).toList(),
-      edges: edgeRows.map(edgeFromRow).toList(),
+      edges: [
+        for (final row in edgeRows)
+          edgeFromRow(
+            row,
+            geometry: geometryByEdge[row['id_aresta'] as String?] ?? const [],
+          ),
+      ],
     );
   }
 
@@ -173,7 +196,12 @@ class GraphRepository {
         avenida: row['avenida'] as String?,
       );
 
-  static GraphEdge edgeFromRow(Map<String, Object?> row) => GraphEdge(
+  static GraphEdge edgeFromRow(
+    Map<String, Object?> row, {
+    List<EdgeGeometryPoint> geometry = const [],
+  }) =>
+      GraphEdge(
+        id: row['id_aresta'] as String?,
         nodeAId: row['node_a_id'] as String,
         nodeBId: row['node_b_id'] as String,
         weight: (row['peso'] as num).toDouble(),
@@ -181,5 +209,6 @@ class GraphRepository {
         via: row['via'] as String?,
         direction:
             GraphEdgeDirection.values.byName(row['sentido'] as String),
+        geometry: List.unmodifiable(geometry),
       );
 }

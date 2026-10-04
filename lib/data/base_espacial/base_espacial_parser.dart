@@ -37,6 +37,14 @@ class BaseEspacialParser {
   static const String expositoresFileName = 'expositores.csv';
   static const String poisFileName = 'pois.csv';
   static const String referenciasFileName = 'referencias_ponto.csv';
+  static const String edgeGeometryFileName = 'arestas_geometria.csv';
+
+  static const List<String> _expectedEdgeGeometryHeader = [
+    'id_aresta',
+    'ordem',
+    'x',
+    'y',
+  ];
 
   static const List<String> _expectedExpositorHeader = [
     'id_expositor',
@@ -361,6 +369,97 @@ class BaseEspacialParser {
         rotuloApp: _text(cells[5]) ?? '',
       ),
     );
+  }
+
+  /// Interpreta `arestas_geometria.csv` (M3.2.3A): pontos intermediários
+  /// do traçado físico das arestas, em coordenada de imagem.
+  ///
+  /// Reprova, linha a linha: número de colunas errado, `id_aresta` vazio,
+  /// `ordem` que não seja inteiro ≥ 1, coordenada que não seja número
+  /// finito, e `ordem` repetida na mesma aresta. Se a aresta existe é
+  /// conferido pelo loader, que conhece `arestas.csv`. Arquivo só com o
+  /// cabeçalho = nenhuma aresta com traçado.
+  BaseEspacialParseResult<BaseEspacialEdgeGeometryRow> parseEdgeGeometry(
+    String content,
+  ) {
+    final errors = <BaseEspacialParseError>[];
+    final rows = <BaseEspacialEdgeGeometryRow>[];
+    const file = edgeGeometryFileName;
+
+    final table = _toTable(content);
+    if (!_validateHeader(table, _expectedEdgeGeometryHeader, file, errors)) {
+      return BaseEspacialParseResult(rows: rows, errors: errors);
+    }
+
+    final seen = <(String, int)>{};
+
+    for (var i = 1; i < table.length; i++) {
+      final lineNumber = i + 1;
+      final cells = table[i];
+
+      if (cells.length != _expectedEdgeGeometryHeader.length) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'esperava ${_expectedEdgeGeometryHeader.length} colunas, '
+              'encontrou ${cells.length}',
+        ));
+        continue;
+      }
+
+      final idAresta = _text(cells[0]);
+      if (idAresta == null) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'coluna "id_aresta" vazia',
+        ));
+        continue;
+      }
+
+      final ordemText = _text(cells[1]);
+      final ordem = ordemText == null ? null : int.tryParse(ordemText);
+      if (ordem == null || ordem < 1) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'coluna "ordem" precisa ser inteiro ≥ 1, encontrou '
+              '"${ordemText ?? ''}"',
+        ));
+        continue;
+      }
+
+      final xText = _text(cells[2]);
+      final yText = _text(cells[3]);
+      final x = xText == null ? null : double.tryParse(xText);
+      final y = yText == null ? null : double.tryParse(yText);
+      if (x == null || y == null || !x.isFinite || !y.isFinite) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'coordenada inválida: x="${xText ?? ''}", y="${yText ?? ''}"',
+        ));
+        continue;
+      }
+
+      if (!seen.add((idAresta, ordem))) {
+        errors.add(BaseEspacialParseError(
+          file: file,
+          line: lineNumber,
+          reason: 'ordem $ordem repetida na aresta "$idAresta"',
+        ));
+        continue;
+      }
+
+      rows.add(BaseEspacialEdgeGeometryRow(
+        idAresta: idAresta,
+        ordem: ordem,
+        imageX: x,
+        imageY: y,
+      ));
+    }
+
+    return BaseEspacialParseResult(rows: rows, errors: errors);
   }
 
   /// Esqueleto comum dos três catálogos: cabeçalho exato, número de colunas

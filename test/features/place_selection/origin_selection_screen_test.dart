@@ -15,7 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// navegável representa minha posição?", e por isso buscar `ZEEK` trazia
 /// pontos de estandes vizinhos cujo rótulo menciona ZEEK.
 void main() {
-  Widget app(Widget home) => MaterialApp(theme: ExpoGoTheme.light(), home: home);
+  Widget app(Widget home) =>
+      MaterialApp(theme: ExpoGoTheme.light(), home: home);
 
   testWidgets('oferece as três formas de origem, sem id técnico', (
     tester,
@@ -25,10 +26,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Onde você está?'), findsOneWidget);
-    expect(find.text('Estou em um expositor'), findsOneWidget);
-    expect(find.text('Estou em um ponto de interesse'), findsOneWidget);
-    expect(find.text('Estou em uma rua ou avenida'), findsOneWidget);
+    expect(find.text('De onde você vai\ncomeçar?'), findsOneWidget);
+    expect(find.text('Escolha seu ponto de partida.'), findsOneWidget);
+    expect(find.text('Expositor'), findsOneWidget);
+    expect(find.text('Ponto de interesse'), findsOneWidget);
+    expect(find.text('Rua ou Avenida'), findsOneWidget);
 
     // Nada de id técnico nem de lista gigante de referências aqui.
     expect(find.textContaining('P|PA'), findsNothing);
@@ -49,9 +51,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Estou em um expositor'));
-    await tester.tap(find.text('Estou em um ponto de interesse'));
-    await tester.tap(find.text('Estou em uma rua ou avenida'));
+    await tester.tap(find.text('Expositor'));
+    await tester.tap(find.text('Ponto de interesse'));
+    await tester.tap(find.text('Rua ou Avenida'));
 
     expect(escolhas, [
       OriginKind.expositor,
@@ -64,9 +66,9 @@ void main() {
   // `tap` que empurra rota, a transição já começou e um segundo toque na
   // mesma árvore não chega mais ao cartão de baixo.
   for (final caso in [
-    ('Estou em um expositor', isA<ExpositorOriginScreen>()),
-    ('Estou em um ponto de interesse', isA<PoiOriginScreen>()),
-    ('Estou em uma rua ou avenida', isA<CrossingOriginScreen>()),
+    ('Expositor', isA<ExpositorOriginScreen>()),
+    ('Ponto de interesse', isA<PoiOriginScreen>()),
+    ('Rua ou Avenida', isA<CrossingOriginScreen>()),
   ]) {
     testWidgets('sem espião, "${caso.$1}" empurra a tela real — '
         'exatamente uma navegação', (tester) async {
@@ -115,7 +117,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Estou em um expositor'), findsOneWidget);
+    // Com a fonte ampliada o título ocupa a tela; as opções continuam
+    // alcançáveis rolando.
+    await tester.scrollUntilVisible(find.text('Ponto de interesse'), 200);
+    expect(find.text('Ponto de interesse'), findsOneWidget);
   });
 }
 
