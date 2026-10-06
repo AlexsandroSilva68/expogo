@@ -124,6 +124,115 @@ abstract final class PlantaOracle {
     PlantaRect('Anexo E–F, Rua 4–Rua 3', 665, 2452, 786, 2538),
   ];
 
+  // --- F5.1B (Ala Leste): mesmo critério. Faixas livres das ruas medidas
+  // nas colunas O–P, P–Q e Q–R; colunas livres das avenidas.
+
+  /// Circulação da Rua 8 leste (Avenida O a R): livre de y 1700 a 1755.
+  static const rua8Leste = PlantaRect('Rua 8 leste', 2261, 1700, 2734, 1755);
+
+  /// Trecho N–O da Rua 8 (nível leste): livre de y 1712 a 1791.
+  static const rua8NO = PlantaRect('Rua 8 N–O', 2118, 1712, 2290, 1791);
+
+  /// Circulação da Rua 7 leste (Avenida N a R): livre de y 1870 a 1903.
+  static const rua7Leste = PlantaRect('Rua 7 leste', 2118, 1870, 2734, 1903);
+
+  /// Rua 7 além da Avenida R (até o WC026): livre de y 1831 a 1903.
+  static const rua7AlemR = PlantaRect('Rua 7 além da R', 2699, 1831, 2860, 1903);
+
+  /// Circulação da Rua 4 leste (Avenida O a R): livre de y 2299 a 2342.
+  static const rua4Leste = PlantaRect('Rua 4 leste', 2261, 2299, 2734, 2342);
+
+  /// Colunas livres das Avenidas N, O, P, Q e R na Ala Leste.
+  static const avenidaNLeste = PlantaRect('Avenida N leste', 2118, 1431, 2186, 2297);
+  static const avenidaOLeste = PlantaRect('Avenida O leste', 2261, 1431, 2290, 2342);
+  static const avenidaPLeste = PlantaRect('Avenida P leste', 2361, 1431, 2394, 2342);
+  static const avenidaQLeste = PlantaRect('Avenida Q leste', 2570, 1431, 2603, 2342);
+  static const avenidaRLeste = PlantaRect('Avenida R leste', 2699, 1431, 2734, 2342);
+
+  /// Quarteirões de stands da Ala Leste, entre as colunas livres das
+  /// avenidas e as faixas livres das ruas corrigidas.
+  static const quarteiroesLeste = [
+    PlantaRect('Leste O–P, Rua 9–Rua 8', 2291, 1430, 2360, 1699),
+    PlantaRect('Leste P–Q, Rua 9–Rua 8', 2395, 1430, 2569, 1699),
+    PlantaRect('Leste Q–R, Rua 9–Rua 8', 2604, 1430, 2698, 1699),
+    PlantaRect('Leste O–P, Rua 8–Rua 7', 2291, 1756, 2360, 1869),
+    PlantaRect('Leste P–Q, Rua 8–Rua 7', 2395, 1756, 2569, 1869),
+    PlantaRect('Leste Q–R, Rua 8–Rua 7', 2604, 1756, 2698, 1869),
+    PlantaRect('Leste O–P, Rua 7–Rua 6', 2291, 1904, 2360, 2017),
+    PlantaRect('Leste P–Q, Rua 7–Rua 6', 2395, 1904, 2569, 2017),
+    PlantaRect('Leste Q–R, Rua 7–Rua 6', 2604, 1904, 2698, 2017),
+    PlantaRect('Leste O–P, Rua 6–Rua 4', 2291, 2056, 2360, 2298),
+    PlantaRect('Leste P–Q, Rua 6–Rua 4', 2395, 2056, 2569, 2298),
+    PlantaRect('Leste Q–R, Rua 6–Rua 4', 2604, 2056, 2698, 2298),
+    // Ao sul da Rua 4: DOLCE HOME, IMPORIENTE, ZEIN e INTERPONTE.
+    PlantaRect('Leste O–P, sul da Rua 4', 2291, 2343, 2360, 2428),
+    PlantaRect('Leste P–Q, sul da Rua 4', 2398, 2343, 2569, 2482),
+    PlantaRect('Leste Q–R, sul da Rua 4', 2604, 2343, 2698, 2482),
+  ];
+
+  // --- F5.1B, Rua 15 entre as Avenidas Q e R (passagem confirmada pelo
+  // usuário: pelo vão entre NIX HOUSE e CLEAN TECH até o nível da Rua 14).
+
+  /// Stand NIX HOUSE.
+  static const nixHouse = PlantaRect('NIX HOUSE', 2604, 426, 2671, 530);
+
+  /// Stand CLEAN TECH.
+  static const cleanTech = PlantaRect('CLEAN TECH', 2692, 347, 2721, 530);
+
+  /// Rua 15 entre a Avenida Q e o vão: piso livre de y 399 a 426.
+  static const rua15QVao = PlantaRect('Rua 15 Q–vão', 2570, 399, 2691, 426);
+
+  /// Vão estreito entre NIX HOUSE e CLEAN TECH (livre de x 2672 a 2691).
+  static const vaoNixClean = PlantaRect('vão NIX/CLEAN', 2672, 399, 2691, 545);
+
+  /// Piso da Rua 14 entre o vão e a Avenida R (livre de y 531 a 573).
+  static const rua14VaoR = PlantaRect('Rua 14 vão–R', 2672, 531, 2734, 573);
+
+  // --- F5.1B.1, validação física (teste no Android): coluna de stands a
+  // leste da Avenida R e a ponta norte da Avenida R.
+
+  /// Avenida R ao norte da Rua 14: faixa entre CLEAN TECH e a parede
+  /// diagonal (em x 2728 o piso começa em y 439; em y 445 vai de 2722 a 2734).
+  static const avenidaRNorte = PlantaRect('Avenida R norte', 2722, 445, 2734, 573);
+
+  /// Corredores das ruas a leste da Avenida R, até a parede (x 2825).
+  static const rua11AlemR = PlantaRect('Rua 11 além da R', 2722, 878, 2825, 947);
+  static const rua10AlemR = PlantaRect('Rua 10 além da R', 2722, 1174, 2825, 1216);
+  static const rua9AlemR = PlantaRect('Rua 9 além da R', 2722, 1357, 2825, 1468);
+
+  /// Rua 6 a leste de R: a faixa (2048–2077) não contém o eixo 2041.
+  static const rua6AlemR = PlantaRect('Rua 6 além da R', 2722, 2048, 2825, 2077);
+  static const rua4AlemR = PlantaRect('Rua 4 além da R', 2722, 2287, 2825, 2342);
+
+  /// Stands da coluna entre a Avenida R e a parede leste.
+  static const fuXing = PlantaRect('FU XING / COSY', 2735, 949, 2808, 1173);
+  static const lpHouse = PlantaRect('LP HOUSE', 2735, 1217, 2808, 1285);
+  static const maxeb = PlantaRect('MAXEB', 2735, 1288, 2808, 1356);
+  static const ttBrasil = PlantaRect('TT BRASIL', 2734, 1469, 2811, 1685);
+  static const lt = PlantaRect('L&T IMPORTADORA', 2735, 1688, 2810, 1760);
+  static const sakoes = PlantaRect('SAKÕES', 2734, 1762, 2811, 1830);
+  static const rioOuroNorte = PlantaRect('RIO DE OURO norte', 2735, 1904, 2811, 2046);
+  static const rioOuroSul = PlantaRect('RIO DE OURO sul', 2735, 2079, 2811, 2285);
+  static const clink = PlantaRect('CLINK IMPORT', 2735, 575, 2810, 877);
+  static const colunaLesteDeR = [
+    clink,
+    fuXing,
+    lpHouse,
+    maxeb,
+    ttBrasil,
+    lt,
+    sakoes,
+    rioOuroNorte,
+    rioOuroSul,
+  ];
+
+  /// Stands do quarteirão Q–R vizinhos (onde os pontos antigos caíam).
+  static const amigold = PlantaRect('AMIGOLD', 2604, 809, 2698, 911);
+  static const cascavel = PlantaRect('CASCAVEL', 2604, 949, 2698, 1172);
+  static const topUtil = PlantaRect('TOP ÚTIL', 2604, 1217, 2698, 1285);
+  static const allmix = PlantaRect('ALLMIX', 2604, 1288, 2698, 1398);
+  static const keHome = PlantaRect('KE HOME', 2604, 1430, 2698, 1698);
+
   /// Se toda a linha [polyline] fica dentro da união de [regioes]
   /// (amostrada a cada unidade da planta).
   static bool linhaDentro(List<MapPoint> polyline, List<PlantaRect> regioes) {

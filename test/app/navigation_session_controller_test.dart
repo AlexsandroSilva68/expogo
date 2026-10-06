@@ -124,8 +124,8 @@ void main() {
 
       expect(controller.status, NavigationSessionStatus.ready);
       expect(controller.graph, isNotNull);
-      expect(controller.graph!.nodes, hasLength(1099));
-      expect(controller.graph!.edges, hasLength(2127));
+      expect(controller.graph!.nodes, hasLength(1100));
+      expect(controller.graph!.edges, hasLength(2117));
       // Explicitamente não é o corredor fictício de 7 nós.
       expect(controller.graph!.nodes.length, isNot(7));
       expect(controller.error, isNull);
@@ -224,7 +224,7 @@ void main() {
 
         expect(controller.status, NavigationSessionStatus.ready);
         expect(attempts, 2);
-        expect(controller.graph!.nodes, hasLength(1099));
+        expect(controller.graph!.nodes, hasLength(1100));
       },
     );
   });
@@ -386,8 +386,8 @@ void main() {
         );
 
         final db = controller.database!;
-        expect(await countRows(db, 'nodes'), 1099, reason: 'sem duplicação');
-        expect(await countRows(db, 'edges'), 2127, reason: 'sem duplicação');
+        expect(await countRows(db, 'nodes'), 1100, reason: 'sem duplicação');
+        expect(await countRows(db, 'edges'), 2117, reason: 'sem duplicação');
       },
     );
 
@@ -418,11 +418,11 @@ void main() {
         1,
         reason: 'a segunda instância encontrou a base já importada',
       );
-      expect(second.graph!.nodes, hasLength(1099));
+      expect(second.graph!.nodes, hasLength(1100));
 
       final db = second.database!;
-      expect(await countRows(db, 'nodes'), 1099);
-      expect(await countRows(db, 'edges'), 2127);
+      expect(await countRows(db, 'nodes'), 1100);
+      expect(await countRows(db, 'edges'), 2117);
     });
   });
 

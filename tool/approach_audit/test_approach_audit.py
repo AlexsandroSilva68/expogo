@@ -92,6 +92,34 @@ CONTROLES = ['P|PA0005', 'P|PA0300', 'P|PA0301', 'P|PA0302', 'P|PA0002', 'P|PA00
 # pode receber ação automática.
 M1_NAO_AUTOMATICO = ['P|PA0299']
 
+# F5.1B.1 (validação física da Ala Leste) é a primeira campanha geométrica que
+# muda a topologia que esta auditoria lê, e muda só isto — (classificação,
+# trecho atual) na base oficial, contra o estado PRE-L0:
+# - os 9 pontos de rua da coluna a leste da Avenida R passaram para o próprio
+#   trecho de borda além de R (sem a ligação com Rua x Q): mesma classe M1, que
+#   já os acusava como "fim de via em Avenida R";
+# - PA0783 (L&T, Rua 8) foi para o fim da Rua 8, no cruzamento com R: sai de
+#   REVIEW, vira COERENTE_CRUZAMENTO;
+# - o falso cruzamento Rua 15 x Avenida R saiu: a Rua 15 termina em Q (CLEAN
+#   TECH) e a Avenida R ao norte da Rua 14 é faixa sem saída. PA0254 (CLEAN
+#   TECH na faixa) e PA0255 (CLEAN TECH no fim da Rua 15) ficam além do último
+#   cruzamento da via: a auditoria não tem trecho a confirmar (SEM_EVIDENCIA,
+#   REVIEW — o lado deles é conferido no texto de chegada, teste Dart);
+# - PA0812 (NIX HOUSE, Rua 15) continua REVIEW com a mesma proposta (trecho
+#   Q-R), que deixou de existir: M2_VALIDAR vira M1_INDETERMINADO. Pendência 5.1C.
+# A passagem NIX/CLEAN tem dois nós de circulação sem avenida (entrada no fim
+# da Rua 15 e junção na Rua 14), atravessados por sources.through_junctions:
+# PA0416 (USUAL UTILIDADES) e PA0256 seguem no trecho Q-R, sem mudança; PA0255,
+# ligado só à entrada, resolve para a Rua 15 x Q (último cruzamento real).
+F51B1_TOPOLOGIA = {
+    **{pid: ('M1_INDETERMINADO', 'Avenida R') for pid in ('P|PA0080', 'P|PA0378', 'P|PA0379', 'P|PA0841')},
+    **{pid: ('M1_CORREDOR_CURTO', 'Avenida R') for pid in ('P|PA0081', 'P|PA0112', 'P|PA0123', 'P|PA0862')},
+    'P|PA0783': ('COERENTE_CRUZAMENTO', 'Avenida R'),
+    'P|PA0254': ('SEM_EVIDENCIA', 'Rua 14'),
+    'P|PA0255': ('SEM_EVIDENCIA', 'Avenida Q'),
+    'P|PA0812': ('M1_INDETERMINADO', 'Avenida P -> Avenida Q'),
+}
+
 
 def sha256(path):
     with open(path, 'rb') as f:
@@ -122,10 +150,14 @@ class AuditTest(unittest.TestCase):
     # ------------------------------------------------------------ invariantes
     def test_invariantes_da_base_oficial(self):
         nodes = self.src.nodes.values()
-        self.assertEqual(len(self.src.nodes), 1099)
-        self.assertEqual(len(self.src.edges), 2127)
+        # F5.1B.1: -1 nó (o falso Rua 15 x Avenida R) e +2 nós de circulação
+        # da passagem NIX/CLEAN (entrada na Rua 15 e junção na Rua 14).
+        self.assertEqual(len(self.src.nodes), 1100)
+        # F5.1B.1: -17 arestas (ligações falsas, as do cruzamento inexistente,
+        # a Rua 14 Q-R dividida na junção e o acesso direto do PA0255), +7.
+        self.assertEqual(len(self.src.edges), 2117)
         self.assertEqual(sum(n['tipo'] == 'APROXIMACAO' for n in nodes), 885)
-        self.assertEqual(sum(n['tipo'] == 'CRUZAMENTO' for n in nodes), 165)
+        self.assertEqual(sum(n['tipo'] == 'CRUZAMENTO' for n in nodes), 166)
         self.assertEqual(sum(n['tipo'] in ('POI', 'POI_WC') for n in nodes), 46)
         pois = sources._csv_rows(os.path.join(sources.ASSETS_DIR, 'pois.csv'))
         self.assertEqual(len(pois), 70)
@@ -152,12 +184,17 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(c['COERENTE'], 570)
 
     def test_totais_da_base_oficial_derivados_da_transicao_m2(self):
-        # Base oficial = PRE-L0 + lotes M2 aplicados. Todo M2 do PRE-L0 continua M2
-        # idêntico ou virou COERENTE no próprio trecho proposto; nada mais muda.
+        # Base oficial = PRE-L0 + lotes M2 aplicados (+ campanhas geométricas).
+        # Todo M2 do PRE-L0 continua M2 idêntico ou virou COERENTE no próprio
+        # trecho proposto; fora isso, só o que a F5.1B.1 mudou (F51B1_TOPOLOGIA).
         from collections import Counter
         movidos = 0
         for pid, pre in self.pre_rows.items():
             cur = self.rows[pid]
+            if pid in F51B1_TOPOLOGIA:
+                with self.subTest(pid=pid):
+                    self.assertEqual((cur['classificacao'], cur['trecho_atual']), F51B1_TOPOLOGIA[pid])
+                continue
             if pre['classificacao'] == 'M2_ALTA_CONFIANCA' and cur['classificacao'] == 'COERENTE':
                 movidos += 1
                 with self.subTest(pid=pid):
@@ -169,6 +206,10 @@ class AuditTest(unittest.TestCase):
                     self.assertEqual(cur['trecho_atual'], pre['trecho_atual'])
         c = Counter(r['classificacao'] for r in self.rows.values())
         c_pre = Counter(r['classificacao'] for r in self.pre_rows.values())
+        # Saldo da F5.1B.1 (F51B1_TOPOLOGIA): classes que mudam de contagem.
+        for pid, (classe, _) in F51B1_TOPOLOGIA.items():
+            c_pre[self.pre_rows[pid]['classificacao']] -= 1
+            c_pre[classe] += 1
         self.assertEqual(c['M2_ALTA_CONFIANCA'], c_pre['M2_ALTA_CONFIANCA'] - movidos)
         self.assertEqual(c['COERENTE'], c_pre['COERENTE'] + movidos)
         self.assertEqual({k: v for k, v in c.items() if k not in ('M2_ALTA_CONFIANCA', 'COERENTE')},

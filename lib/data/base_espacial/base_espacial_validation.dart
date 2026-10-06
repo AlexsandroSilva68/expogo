@@ -210,27 +210,37 @@ class ModeloWcCrossCheck {
 
 /// Contagens esperadas da base da ABCasa, conforme os critérios de aceite
 /// da Fase 1 (`docs/prompts/ExpoGo_Prompt_Fases_ClaudeCode_V3.md`).
+///
+/// A campanha F5.1B.1 (`tool/geometry_campaign/lote_f51b1.json`) é a
+/// primeira a mudar a topologia: remove 17 arestas (14 ACESSO e 3 CORREDOR —
+/// ligações fisicamente falsas, as do cruzamento inexistente Rua 15 × Avenida
+/// R e a Rua 14 Q–R, dividida na saída da passagem NIX/CLEAN) e adiciona 7 (3
+/// ACESSO e 4 CORREDOR, entre eles a própria passagem). Sai o falso CRUZAMENTO
+/// Rua 15 × Avenida R e entram dois nós de circulação do tipo CRUZAMENTO só
+/// com a rua (entrada e saída da passagem; não selecionáveis). Nós 1099 ->
+/// 1100; CRUZAMENTO 165 -> 166; ACESSO 1763 -> 1752; CORREDOR 293 -> 294;
+/// total de arestas 2127 -> 2117.
 class BaseEspacialExpectations {
   const BaseEspacialExpectations._();
 
   static const Map<BaseEspacialNodeType, int> nodesByType = {
     BaseEspacialNodeType.aproximacao: 885,
-    BaseEspacialNodeType.cruzamento: 165,
+    BaseEspacialNodeType.cruzamento: 166,
     BaseEspacialNodeType.poiWc: 32,
     BaseEspacialNodeType.poi: 14,
     BaseEspacialNodeType.controle: 3,
   };
 
   static const Map<BaseEspacialEdgeType, int> edgesByType = {
-    BaseEspacialEdgeType.acesso: 1763,
-    BaseEspacialEdgeType.corredor: 293,
+    BaseEspacialEdgeType.acesso: 1752,
+    BaseEspacialEdgeType.corredor: 294,
     BaseEspacialEdgeType.acessoWc: 35,
     BaseEspacialEdgeType.acessoPoi: 33,
     BaseEspacialEdgeType.portao: 3,
   };
 
-  static const int totalNodes = 1099;
-  static const int totalEdges = 2127;
+  static const int totalNodes = 1100;
+  static const int totalEdges = 2117;
   static const int controlNodes = 3;
 
   /// Contagens dos catálogos de apresentação.

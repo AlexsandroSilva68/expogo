@@ -136,7 +136,7 @@ void main() {
       );
 
       expect(report.bfsReachable.obtained, 2, reason: 'C1 e A; ILHA fica fora');
-      expect(report.bfsReachable.expected, 1099);
+      expect(report.bfsReachable.expected, 1100);
       expect(report.isValid, isFalse);
     });
 

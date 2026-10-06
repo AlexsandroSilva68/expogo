@@ -437,9 +437,18 @@ void main() {
       // Propriedade desta versão da base, não invariante do sistema.
       // Depois da regeneração os três casos incoerentes saíram de TERMINAL
       // na própria fonte, então a recusa passou a vir do cadastro e não da
-      // topologia: todos os TERMINAL restantes satisfazem a regra completa.
-      expect(validos, hasLength(21));
-      expect(invalidos, isEmpty);
+      // topologia. Desde a F5.1B.1 os pontos de aproximação da coluna a leste
+      // da Avenida R ficam no próprio trecho entre o cruzamento e o banheiro
+      // (Rua 11: FU XING; Rua 9: MAXEB e TT BRASIL; Rua 7: SAKÕES), então o
+      // cruzamento deixou de ser o último ponto navegável da via e a regra,
+      // inalterada, recusa afirmar "o fim da via" para esses três: a frase cai
+      // no texto normal, sem afirmação falsa.
+      expect(validos, hasLength(18));
+      expect(invalidos, {
+        'W|WC014': 'vizinho não é o último ponto navegável',
+        'W|WC025': 'vizinho não é o último ponto navegável',
+        'W|WC026': 'vizinho não é o último ponto navegável',
+      });
     });
 
     test('os 3 WC reclassificados não recebem "até o fim"', () {

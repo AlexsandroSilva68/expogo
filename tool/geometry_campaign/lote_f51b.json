@@ -1,0 +1,3895 @@
+{
+ "campanha": "F5.1B",
+ "versao": 1,
+ "descricao": "Fase 5.1B — correção espacial da Ala Leste: Rua 8 (y 1727), Rua 7 (y 1880) e Rua 4 (y 2321) entre as Avenidas O e R passam ao eixo do corredor real da planta; os cruzamentos da Avenida N ficam na fronteira (degraus ortogonais pela Avenida N); os 13 pontos de avenida da quadra Rua 8-Rua 7 vão ao novo ponto médio; a Rua 15 Q-R passa pelo vão NIX/CLEAN e o cruzamento Rua 15 x Avenida R vai a (2728, 540). Campanha encadeada: parte da saída da F5.1A, mantém e altera explicitamente o traçado herdado.",
+ "convencao_coordenadas": "Coordenada de IMAGEM da planta (+y para baixo), unidades da planta, como em nos.csv. O traçado é gravado assim em arestas_geometria.csv e convertido para o domínio (+y para cima) só na importação do app (CLAUDE.md §7.4). Ordem dos pontos: da origem para o destino da aresta (orientação canônica do arestas.csv).",
+ "regra_peso": "Só para as arestas desta campanha: peso = soma L1 dos segmentos origem -> pontos do traçado -> destino, arredondada a 0,1, no formato do valor anterior. Incidentes que já estavam fora da regra L1 na baseline mantêm o peso (arestas_incidentes_peso_mantido). Peso é custo geométrico relativo, não metro (CLAUDE.md §7.1).",
+ "baseline": {
+  "descricao": "Base operacional pós-M2 + M3.2.3B + F5.1A (saída do lote_f51a.json).",
+  "campanha_anterior": "F5.1A",
+  "sha256": {
+   "assets/base_espacial/nos.csv": "382ecd8433f937653524c15578d4062edfee33f723204a58648c32b83245a3bb",
+   "assets/base_espacial/arestas.csv": "4849285c28d261df4fab4e2f55596c3660020199e23170dc84a26adb9c64d381",
+   "assets/base_espacial/arestas_geometria.csv": "a9e8886e5bb4d7a16d5fc02696d11e2f3ffb3d164f2f3aeb42e439dc6d824df1"
+  }
+ },
+ "saida": {
+  "sha256": {
+   "assets/base_espacial/nos.csv": "54787d7aeb83035a0b114413d047b6c645159aa135731b33744e834a333859e2",
+   "assets/base_espacial/arestas.csv": "5e00bb013257d391eca62ece65ded4a8f1cd1db309c2df4bba7ae20ba0282490",
+   "assets/base_espacial/arestas_geometria.csv": "b4cddcc601c71d659e5432eb54908e4ddeb37ffc68bed02d7538679eb7c7d949"
+  }
+ },
+ "nos": [
+  {
+   "id": "P|PA0012",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ANALENI",
+    "x": "2627.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP006",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0013",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ANALENI",
+    "x": "2594",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP006",
+    "lado": "Oeste (voltado para a Avenida Q)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0063",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "DOLCE HOME",
+    "x": "2328.5",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP029",
+    "lado": "Norte (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Ponto de aproximação na própria Rua 4 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0066",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "DULER",
+    "x": "2354.8",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP030",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0071",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "E-TAMER",
+    "x": "2302.2",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP033",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0072",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "E-TAMER",
+    "x": "2276",
+    "rua": "",
+    "avenida": "Avenida O",
+    "id_expositor": "EXP033",
+    "lado": "Oeste (voltado para a Avenida O)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0103",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "KI - CERÂMICA",
+    "x": "2627.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP047",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0104",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "KI - CERÂMICA",
+    "x": "2594",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP047",
+    "lado": "Oeste (voltado para a Avenida Q)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0187",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "UNIK HOME",
+    "x": "2328.5",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP085",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Ponto de aproximação na própria Rua 4 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0203",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "Y 888",
+    "x": "2205.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP092",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0205",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ZEIN IMPORTADORA / ART HOUSE",
+    "x": "2487.5",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP093",
+    "lado": "Norte (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "ZEIN (Rua 4): acompanha a Rua 4 por decisão humana; acesso válido pela Rua 4."
+  },
+  {
+   "id": "P|PA0206",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ZEIN IMPORTADORA / ART HOUSE",
+    "x": "2594",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP093",
+    "lado": "Leste (voltado para a Avenida Q)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "ZEIN (esquina Rua 4 x Avenida Q, cadastrado no cruzamento): acompanha o cruzamento; o acesso pela Avenida Q é físico e válido (validação humana) e é preservado."
+  },
+  {
+   "id": "P|PA0215",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ALUMÍNIO NACIONAL / THIKA",
+    "x": "2205.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP097",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0217",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ALUMÍNIO NACIONAL / THIKA",
+    "x": "2276",
+    "rua": "",
+    "avenida": "Avenida O",
+    "id_expositor": "EXP097",
+    "lado": "Leste (voltado para a Avenida O)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0247",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CASART COMERCIO",
+    "x": "2694.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP111",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0309",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "IMPORIENTE",
+    "x": "2293.5",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP136",
+    "lado": "Norte (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Retido (IMPORIENTE, M2/REVIEW): acompanha geometricamente a Rua 4 por decisão humana; classificação e retenção inalteradas (5.1C)."
+  },
+  {
+   "id": "P|PA0318",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "KE HOME",
+    "x": "2661.0",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP139",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0323",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "LAGUIOLE LA TOUR",
+    "x": "2302.2",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP141",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0324",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "LAGUIOLE LA TOUR",
+    "x": "2276",
+    "rua": "",
+    "avenida": "Avenida O",
+    "id_expositor": "EXP141",
+    "lado": "Oeste (voltado para a Avenida O)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0336",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "MARÍLIA DE OLIVEIRA",
+    "x": "2354.8",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP147",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0337",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "MARÍLIA DE OLIVEIRA",
+    "x": "2381",
+    "rua": "",
+    "avenida": "Avenida P",
+    "id_expositor": "EXP147",
+    "lado": "Leste (voltado para a Avenida P)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0342",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "MIMO STYLE",
+    "x": "2487.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP150",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0378",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RIO DE OURO",
+    "x": "2661.0",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP163",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Ponto de aproximação na própria Rua 4 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0449",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ALUMINNI",
+    "x": "2694.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP190",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0450",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ALUMINNI",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP190",
+    "lado": "Leste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0491",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "COPA&CIA",
+    "x": "2487.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP208",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0492",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "COPA&CIA",
+    "x": "2487.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP208",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0493",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "COPA&CIA",
+    "x": "2381",
+    "rua": "",
+    "avenida": "Avenida P",
+    "id_expositor": "EXP208",
+    "lado": "Oeste (voltado para a Avenida P)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0534",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "GIRA IMPORT",
+    "x": "2661.0",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP224",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Ponto de aproximação na própria Rua 4 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0569",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "LYOR PRESENTES",
+    "x": "2487.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP238",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0605",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "PEDREIRA UTILIDADES",
+    "x": "2627.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP250",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0610",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "PLASTSU",
+    "x": "2540.8",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP252",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Ponto de aproximação na própria Rua 4 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0613",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "QUALITY HOUSE",
+    "x": "2487.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP254",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0616",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RELOBRAZ",
+    "x": "2694.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP255",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0617",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RELOBRAZ",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP255",
+    "lado": "Leste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0621",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RUVOLO GLASS COMPANY",
+    "x": "2434.2",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP257",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Ponto de aproximação na própria Rua 4 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0750",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "EUROQUADROS",
+    "x": "2487.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP312",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0761",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "GOLDEN ARTEFATOS DE MADEIRA",
+    "x": "2302.2",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP317",
+    "lado": "Norte (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0778",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "INTERPONTE COMERCIAL",
+    "x": "2705.7",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP323",
+    "lado": "Norte (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "INTERPONTE (Rua 4): acompanha a Rua 4 por decisão humana; acesso válido pela Rua 4."
+  },
+  {
+   "id": "P|PA0779",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "INTERPONTE COMERCIAL",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP323",
+    "lado": "Leste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "INTERPONTE (esquina Rua 4 x Avenida R, cadastrado no cruzamento): acompanha o cruzamento; o acesso direto pela Avenida R é físico e válido (validação humana) e é preservado."
+  },
+  {
+   "id": "P|PA0783",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "L&T IMPORTADORA",
+    "x": "2661.0",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP326",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0784",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "L&T IMPORTADORA",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP326",
+    "lado": "Oeste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0810",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "NDI COM. IMP. E EXP. LTDA",
+    "x": "2354.8",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP338",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0811",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "NDI COM. IMP. E EXP. LTDA",
+    "x": "2381",
+    "rua": "",
+    "avenida": "Avenida P",
+    "id_expositor": "EXP338",
+    "lado": "Leste (voltado para a Avenida P)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0817",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "OIKOS",
+    "x": "2328.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP341",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0838",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RIO TIJUCAS",
+    "x": "2487.5",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP349",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Ponto de aproximação na própria Rua 8 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0839",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RIO TIJUCAS",
+    "x": "2487.5",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP349",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0840",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RIO TIJUCAS",
+    "x": "2594",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP349",
+    "lado": "Leste (voltado para a Avenida Q)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "P|PA0841",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "SAK’ES",
+    "x": "2661.0",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP350",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Ponto de aproximação na própria Rua 7 da Ala Leste: acompanha o eixo corrigido; x, lado, expositor e classificação inalterados."
+  },
+  {
+   "id": "P|PA0842",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "SAK’ES",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP350",
+    "lado": "Oeste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1745.5",
+   "y_depois": "1803.5",
+   "justificativa": "Ponto de avenida da quadra Rua 8-Rua 7 (regra do ponto médio): com a Rua 8 em 1727 e a Rua 7 em 1880, o ponto médio passa de 1745,5 (dentro do corredor real da Rua 8) para 1803.5."
+  },
+  {
+   "id": "W|WC026",
+   "identidade": {
+    "tipo": "POI_WC",
+    "rotulo": "WC Rua 7 / Avenida R",
+    "x": "2848",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "TERMINAL",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826.0",
+   "y_depois": "1880.0",
+   "justificativa": "WC da Rua 7 além da Avenida R: acompanha a Rua 7 leste (faixa livre 1831-1903)."
+  },
+  {
+   "id": "X|Rua 15|Avenida R",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 15 × Avenida R",
+    "x": "2728",
+    "rua": "Rua 15",
+    "avenida": "Avenida R",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "413",
+   "y_depois": "540",
+   "justificativa": "Cruzamento Rua 15 x Avenida R: em (2728, 413) ficava fora da parede do pavilhão; a passagem confirmada (vão NIX/CLEAN) encontra a Avenida R em y 540. Continua distinto de Rua 14 x Avenida R (y 551)."
+  },
+  {
+   "id": "X|Rua 4|Avenida O",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 4 × Avenida O",
+    "x": "2276",
+    "rua": "Rua 4",
+    "avenida": "Avenida O",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Cruzamento da Rua 4 na Ala Leste: a planta tem o corredor da Rua 4 em outra faixa (ver evidencias); a base usava o y do salão principal (2380)."
+  },
+  {
+   "id": "X|Rua 4|Avenida P",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 4 × Avenida P",
+    "x": "2381",
+    "rua": "Rua 4",
+    "avenida": "Avenida P",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Cruzamento da Rua 4 na Ala Leste: a planta tem o corredor da Rua 4 em outra faixa (ver evidencias); a base usava o y do salão principal (2380)."
+  },
+  {
+   "id": "X|Rua 4|Avenida Q",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 4 × Avenida Q",
+    "x": "2594",
+    "rua": "Rua 4",
+    "avenida": "Avenida Q",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Cruzamento da Rua 4 na Ala Leste: a planta tem o corredor da Rua 4 em outra faixa (ver evidencias); a base usava o y do salão principal (2380)."
+  },
+  {
+   "id": "X|Rua 4|Avenida R",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 4 × Avenida R",
+    "x": "2728",
+    "rua": "Rua 4",
+    "avenida": "Avenida R",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Cruzamento da Rua 4 na Ala Leste: a planta tem o corredor da Rua 4 em outra faixa (ver evidencias); a base usava o y do salão principal (2380)."
+  },
+  {
+   "id": "X|Rua 7|Avenida O",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida O",
+    "x": "2276",
+    "rua": "Rua 7",
+    "avenida": "Avenida O",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Cruzamento da Rua 7 na Ala Leste: a planta tem o corredor da Rua 7 em outra faixa (ver evidencias); a base usava o y do salão principal (1826)."
+  },
+  {
+   "id": "X|Rua 7|Avenida P",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida P",
+    "x": "2381",
+    "rua": "Rua 7",
+    "avenida": "Avenida P",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Cruzamento da Rua 7 na Ala Leste: a planta tem o corredor da Rua 7 em outra faixa (ver evidencias); a base usava o y do salão principal (1826)."
+  },
+  {
+   "id": "X|Rua 7|Avenida Q",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida Q",
+    "x": "2594",
+    "rua": "Rua 7",
+    "avenida": "Avenida Q",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Cruzamento da Rua 7 na Ala Leste: a planta tem o corredor da Rua 7 em outra faixa (ver evidencias); a base usava o y do salão principal (1826)."
+  },
+  {
+   "id": "X|Rua 7|Avenida R",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 7 × Avenida R",
+    "x": "2728",
+    "rua": "Rua 7",
+    "avenida": "Avenida R",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1826",
+   "y_depois": "1880",
+   "justificativa": "Cruzamento da Rua 7 na Ala Leste: a planta tem o corredor da Rua 7 em outra faixa (ver evidencias); a base usava o y do salão principal (1826)."
+  },
+  {
+   "id": "X|Rua 8|Avenida O",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 8 × Avenida O",
+    "x": "2276",
+    "rua": "Rua 8",
+    "avenida": "Avenida O",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Cruzamento da Rua 8 na Ala Leste: a planta tem o corredor da Rua 8 em outra faixa (ver evidencias); a base usava o y do salão principal (1665)."
+  },
+  {
+   "id": "X|Rua 8|Avenida P",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 8 × Avenida P",
+    "x": "2381",
+    "rua": "Rua 8",
+    "avenida": "Avenida P",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Cruzamento da Rua 8 na Ala Leste: a planta tem o corredor da Rua 8 em outra faixa (ver evidencias); a base usava o y do salão principal (1665)."
+  },
+  {
+   "id": "X|Rua 8|Avenida Q",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 8 × Avenida Q",
+    "x": "2594",
+    "rua": "Rua 8",
+    "avenida": "Avenida Q",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Cruzamento da Rua 8 na Ala Leste: a planta tem o corredor da Rua 8 em outra faixa (ver evidencias); a base usava o y do salão principal (1665)."
+  },
+  {
+   "id": "X|Rua 8|Avenida R",
+   "identidade": {
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 8 × Avenida R",
+    "x": "2728",
+    "rua": "Rua 8",
+    "avenida": "Avenida R",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1665",
+   "y_depois": "1727",
+   "justificativa": "Cruzamento da Rua 8 na Ala Leste: a planta tem o corredor da Rua 8 em outra faixa (ver evidencias); a base usava o y do salão principal (1665)."
+  }
+ ],
+ "arestas": [
+  {
+   "id": "E0012",
+   "identidade": {
+    "origem": "X|Rua 4|Avenida Q",
+    "destino": "X|Rua 6|Avenida Q",
+    "tipo": "CORREDOR",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "339",
+   "peso_depois": "280",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 280."
+  },
+  {
+   "id": "E0013",
+   "identidade": {
+    "origem": "X|Rua 6|Avenida Q",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "CORREDOR",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "215",
+   "peso_depois": "161",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 161."
+  },
+  {
+   "id": "E0014",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida Q",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "CORREDOR",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "153",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 153."
+  },
+  {
+   "id": "E0015",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida Q",
+    "destino": "X|Rua 9|Avenida Q",
+    "tipo": "CORREDOR",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "254",
+   "peso_depois": "316",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 316."
+  },
+  {
+   "id": "E0054",
+   "identidade": {
+    "origem": "X|Rua 15|Avenida Q",
+    "destino": "X|Rua 15|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Rua 15",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "134",
+   "peso_depois": "261",
+   "geometria": [
+    [
+     2681,
+     413
+    ],
+    [
+     2681,
+     540
+    ]
+   ],
+   "justificativa": "Rua 15 Q->R: segue a Rua 15 até o vão entre NIX HOUSE e CLEAN TECH (x 2681), desce por ele e chega à Avenida R no nível da Rua 14 (y 540). Passagem confirmada pelo usuário; a reta atravessava CLEAN TECH. L1 261."
+  },
+  {
+   "id": "E0091",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida N",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "141",
+   "peso_depois": "203",
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ],
+   "justificativa": "Rua 8 N->O: o cruzamento N fica no nível do salão principal (1665); o percurso desce pela Avenida N até a Rua 8 leste (y 1727) e segue até O. L1 203."
+  },
+  {
+   "id": "E0163",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida N",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "206",
+   "peso_depois": "152",
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ],
+   "justificativa": "Rua 7 N->O: o cruzamento O passa ao nível 1880; basta o degrau de 11 na Avenida N. L1 152."
+  },
+  {
+   "id": "E0222",
+   "identidade": {
+    "origem": "X|Rua 4|Avenida P",
+    "destino": "X|Rua 6|Avenida P",
+    "tipo": "CORREDOR",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "339",
+   "peso_depois": "280",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 280."
+  },
+  {
+   "id": "E0223",
+   "identidade": {
+    "origem": "X|Rua 6|Avenida P",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "CORREDOR",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "215",
+   "peso_depois": "161",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 161."
+  },
+  {
+   "id": "E0224",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida P",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "CORREDOR",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "153",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 153."
+  },
+  {
+   "id": "E0225",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida P",
+    "destino": "X|Rua 9|Avenida P",
+    "tipo": "CORREDOR",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "254",
+   "peso_depois": "316",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 316."
+  },
+  {
+   "id": "E0244",
+   "identidade": {
+    "origem": "X|Rua 4|Avenida O",
+    "destino": "X|Rua 5|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "220",
+   "peso_depois": "161",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 161."
+  },
+  {
+   "id": "E0246",
+   "identidade": {
+    "origem": "X|Rua 6|Avenida O",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "215",
+   "peso_depois": "161",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 161."
+  },
+  {
+   "id": "E0247",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida O",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "153",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 153."
+  },
+  {
+   "id": "E0248",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida O",
+    "destino": "X|Rua 9|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "254",
+   "peso_depois": "316",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 316."
+  },
+  {
+   "id": "E0277",
+   "identidade": {
+    "origem": "X|Rua 4|Avenida R",
+    "destino": "X|Rua 6|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "339",
+   "peso_depois": "280",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 280."
+  },
+  {
+   "id": "E0278",
+   "identidade": {
+    "origem": "X|Rua 6|Avenida R",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "215",
+   "peso_depois": "161",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 161."
+  },
+  {
+   "id": "E0279",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida R",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "161",
+   "peso_depois": "153",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 153."
+  },
+  {
+   "id": "E0280",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida R",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "254",
+   "peso_depois": "316",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 316."
+  },
+  {
+   "id": "E0286",
+   "identidade": {
+    "origem": "X|Rua 14|Avenida R",
+    "destino": "X|Rua 15|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "138",
+   "peso_depois": "11",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 11."
+  },
+  {
+   "id": "E0300",
+   "identidade": {
+    "origem": "P|PA0004",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E0318",
+   "identidade": {
+    "origem": "P|PA0013",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0319",
+   "identidade": {
+    "origem": "P|PA0013",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0351",
+   "identidade": {
+    "origem": "P|PA0030",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E0373",
+   "identidade": {
+    "origem": "P|PA0041",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E0420",
+   "identidade": {
+    "origem": "P|PA0064",
+    "destino": "X|Rua 4|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "110.0",
+   "peso_depois": "51.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 51.0."
+  },
+  {
+   "id": "E0422",
+   "identidade": {
+    "origem": "P|PA0065",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E0426",
+   "identidade": {
+    "origem": "P|PA0067",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E0435",
+   "identidade": {
+    "origem": "P|PA0072",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0436",
+   "identidade": {
+    "origem": "P|PA0072",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0499",
+   "identidade": {
+    "origem": "P|PA0104",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0500",
+   "identidade": {
+    "origem": "P|PA0104",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0625",
+   "identidade": {
+    "origem": "P|PA0167",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E0668",
+   "identidade": {
+    "origem": "P|PA0188",
+    "destino": "X|Rua 4|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "110.0",
+   "peso_depois": "51.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 51.0."
+  },
+  {
+   "id": "E0670",
+   "identidade": {
+    "origem": "P|PA0189",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E0697",
+   "identidade": {
+    "origem": "P|PA0203",
+    "destino": "X|Rua 8|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "70.5",
+   "peso_depois": "132.5",
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ],
+   "justificativa": "Acesso PA0203 (Y 888) -> N: pela Rua 8 leste até a Avenida N e sobe por ela. L1 132.5."
+  },
+  {
+   "id": "E0700",
+   "identidade": {
+    "origem": "P|PA0204",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E0721",
+   "identidade": {
+    "origem": "P|PA0215",
+    "destino": "X|Rua 8|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "70.5",
+   "peso_depois": "132.5",
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ],
+   "justificativa": "Acesso PA0215 (ALUMÍNIO) -> N: pela Rua 8 leste até a Avenida N e sobe por ela. L1 132.5."
+  },
+  {
+   "id": "E0724",
+   "identidade": {
+    "origem": "P|PA0216",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "124.5",
+   "peso_depois": "70.5",
+   "geometria": [],
+   "justificativa": "Acesso PA0216 -> O: o cruzamento O passa a (2276, 1880), o próprio canto do traçado — reta horizontal. L1 70.5."
+  },
+  {
+   "id": "E0725",
+   "identidade": {
+    "origem": "P|PA0217",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0726",
+   "identidade": {
+    "origem": "P|PA0217",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0788",
+   "identidade": {
+    "origem": "P|PA0248",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E0799",
+   "identidade": {
+    "origem": "P|PA0254",
+    "destino": "X|Rua 15|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "69.0",
+   "peso_depois": "58.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 58.0."
+  },
+  {
+   "id": "E0802",
+   "identidade": {
+    "origem": "P|PA0255",
+    "destino": "X|Rua 15|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 15",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "194.0",
+   "geometria": [
+    [
+     2681,
+     413
+    ],
+    [
+     2681,
+     540
+    ]
+   ],
+   "justificativa": "Acesso PA0255 -> Rua 15 x R: mesmo percurso do E0054 (pela Rua 15 até o vão, desce por ele até a Avenida R). L1 194.0."
+  },
+  {
+   "id": "E0912",
+   "identidade": {
+    "origem": "P|PA0310",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E0923",
+   "identidade": {
+    "origem": "P|PA0316",
+    "destino": "X|Rua 4|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "110.0",
+   "peso_depois": "51.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 51.0."
+  },
+  {
+   "id": "E0929",
+   "identidade": {
+    "origem": "P|PA0319",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E0931",
+   "identidade": {
+    "origem": "P|PA0320",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E0938",
+   "identidade": {
+    "origem": "P|PA0324",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0939",
+   "identidade": {
+    "origem": "P|PA0324",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0964",
+   "identidade": {
+    "origem": "P|PA0337",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0965",
+   "identidade": {
+    "origem": "P|PA0337",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E0978",
+   "identidade": {
+    "origem": "P|PA0344",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E1042",
+   "identidade": {
+    "origem": "P|PA0376",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E1045",
+   "identidade": {
+    "origem": "P|PA0377",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1072",
+   "identidade": {
+    "origem": "P|PA0391",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E1074",
+   "identidade": {
+    "origem": "P|PA0392",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1114",
+   "identidade": {
+    "origem": "P|PA0412",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1116",
+   "identidade": {
+    "origem": "P|PA0413",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1190",
+   "identidade": {
+    "origem": "P|PA0450",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1191",
+   "identidade": {
+    "origem": "P|PA0450",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1275",
+   "identidade": {
+    "origem": "P|PA0493",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1276",
+   "identidade": {
+    "origem": "P|PA0493",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1360",
+   "identidade": {
+    "origem": "P|PA0535",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1362",
+   "identidade": {
+    "origem": "P|PA0536",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1430",
+   "identidade": {
+    "origem": "P|PA0570",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E1502",
+   "identidade": {
+    "origem": "P|PA0606",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E1512",
+   "identidade": {
+    "origem": "P|PA0611",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1519",
+   "identidade": {
+    "origem": "P|PA0615",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E1523",
+   "identidade": {
+    "origem": "P|PA0617",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1524",
+   "identidade": {
+    "origem": "P|PA0617",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1534",
+   "identidade": {
+    "origem": "P|PA0622",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1791",
+   "identidade": {
+    "origem": "P|PA0751",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E1813",
+   "identidade": {
+    "origem": "P|PA0762",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E1821",
+   "identidade": {
+    "origem": "P|PA0767",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1823",
+   "identidade": {
+    "origem": "P|PA0768",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "169.5",
+   "peso_depois": "110.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 110.5."
+  },
+  {
+   "id": "E1855",
+   "identidade": {
+    "origem": "P|PA0784",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1856",
+   "identidade": {
+    "origem": "P|PA0784",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1858",
+   "identidade": {
+    "origem": "P|PA0785",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "124.5",
+   "peso_depois": "70.5",
+   "geometria": [],
+   "justificativa": "Acesso PA0785 -> O: mesmo caso do E0724. L1 70.5."
+  },
+  {
+   "id": "E1860",
+   "identidade": {
+    "origem": "P|PA0787",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E1901",
+   "identidade": {
+    "origem": "P|PA0808",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E1903",
+   "identidade": {
+    "origem": "P|PA0809",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E1907",
+   "identidade": {
+    "origem": "P|PA0811",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1908",
+   "identidade": {
+    "origem": "P|PA0811",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1922",
+   "identidade": {
+    "origem": "P|PA0818",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E1924",
+   "identidade": {
+    "origem": "P|PA0819",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E1965",
+   "identidade": {
+    "origem": "P|PA0840",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1966",
+   "identidade": {
+    "origem": "P|PA0840",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1969",
+   "identidade": {
+    "origem": "P|PA0842",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E1970",
+   "identidade": {
+    "origem": "P|PA0842",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "80.5",
+   "peso_depois": "76.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 76.5."
+  },
+  {
+   "id": "E2011",
+   "identidade": {
+    "origem": "P|PA0863",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "127.0",
+   "peso_depois": "189.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 189.0."
+  },
+  {
+   "id": "E2047",
+   "identidade": {
+    "origem": "P|PA0881",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.5",
+   "peso_depois": "53.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 53.5."
+  },
+  {
+   "id": "E2089",
+   "identidade": {
+    "origem": "W|WC027",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO_WC",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "339.0",
+   "peso_depois": "280.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 280.0."
+  },
+  {
+   "id": "E2090",
+   "identidade": {
+    "origem": "W|WC028",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO_WC",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "120",
+   "peso_depois": "179",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 179."
+  },
+  {
+   "id": "E2091",
+   "identidade": {
+    "origem": "W|WC029",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO_WC",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "120",
+   "peso_depois": "179",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 179."
+  },
+  {
+   "id": "E2093",
+   "identidade": {
+    "origem": "W|WC038",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO_WC",
+    "via": "Avenida P",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "120",
+   "peso_depois": "179",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela Fase 5.1B, sem traçado (percurso reto e ortogonal); peso = L1 entre as pontas: 179."
+  }
+ ],
+ "arestas_incidentes_sem_alteracao": [
+  {
+   "id": "E0092",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida O",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "CORREDOR",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "105"
+  },
+  {
+   "id": "E0093",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida P",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "CORREDOR",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "213"
+  },
+  {
+   "id": "E0094",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida Q",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "134"
+  },
+  {
+   "id": "E0164",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida O",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "105"
+  },
+  {
+   "id": "E0165",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida P",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "213"
+  },
+  {
+   "id": "E0166",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida Q",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "134"
+  },
+  {
+   "id": "E0219",
+   "identidade": {
+    "origem": "X|Rua 4|Avenida O",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "CORREDOR",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "105"
+  },
+  {
+   "id": "E0220",
+   "identidade": {
+    "origem": "X|Rua 4|Avenida P",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "CORREDOR",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "213"
+  },
+  {
+   "id": "E0221",
+   "identidade": {
+    "origem": "X|Rua 4|Avenida Q",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "CORREDOR",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "134"
+  },
+  {
+   "id": "E0316",
+   "identidade": {
+    "origem": "P|PA0012",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "100.5"
+  },
+  {
+   "id": "E0317",
+   "identidade": {
+    "origem": "P|PA0012",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "33.5"
+  },
+  {
+   "id": "E0417",
+   "identidade": {
+    "origem": "P|PA0063",
+    "destino": "X|Rua 4|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "52.5"
+  },
+  {
+   "id": "E0418",
+   "identidade": {
+    "origem": "P|PA0063",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "52.5"
+  },
+  {
+   "id": "E0423",
+   "identidade": {
+    "origem": "P|PA0066",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "78.8"
+  },
+  {
+   "id": "E0424",
+   "identidade": {
+    "origem": "P|PA0066",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "26.2"
+  },
+  {
+   "id": "E0433",
+   "identidade": {
+    "origem": "P|PA0071",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "78.8"
+  },
+  {
+   "id": "E0434",
+   "identidade": {
+    "origem": "P|PA0071",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "26.2"
+  },
+  {
+   "id": "E0497",
+   "identidade": {
+    "origem": "P|PA0103",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "100.5"
+  },
+  {
+   "id": "E0498",
+   "identidade": {
+    "origem": "P|PA0103",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "33.5"
+  },
+  {
+   "id": "E0665",
+   "identidade": {
+    "origem": "P|PA0187",
+    "destino": "X|Rua 4|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "52.5"
+  },
+  {
+   "id": "E0666",
+   "identidade": {
+    "origem": "P|PA0187",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "52.5"
+  },
+  {
+   "id": "E0698",
+   "identidade": {
+    "origem": "P|PA0203",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "70.5"
+  },
+  {
+   "id": "E0701",
+   "identidade": {
+    "origem": "P|PA0205",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E0702",
+   "identidade": {
+    "origem": "P|PA0205",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E0722",
+   "identidade": {
+    "origem": "P|PA0215",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "70.5"
+  },
+  {
+   "id": "E0785",
+   "identidade": {
+    "origem": "P|PA0247",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "100.5"
+  },
+  {
+   "id": "E0786",
+   "identidade": {
+    "origem": "P|PA0247",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "33.5"
+  },
+  {
+   "id": "E0909",
+   "identidade": {
+    "origem": "P|PA0309",
+    "destino": "X|Rua 4|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "17.5"
+  },
+  {
+   "id": "E0910",
+   "identidade": {
+    "origem": "P|PA0309",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "87.5"
+  },
+  {
+   "id": "E0926",
+   "identidade": {
+    "origem": "P|PA0318",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E0927",
+   "identidade": {
+    "origem": "P|PA0318",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E0936",
+   "identidade": {
+    "origem": "P|PA0323",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "78.8"
+  },
+  {
+   "id": "E0937",
+   "identidade": {
+    "origem": "P|PA0323",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "26.2"
+  },
+  {
+   "id": "E0962",
+   "identidade": {
+    "origem": "P|PA0336",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "78.8"
+  },
+  {
+   "id": "E0963",
+   "identidade": {
+    "origem": "P|PA0336",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "26.2"
+  },
+  {
+   "id": "E0974",
+   "identidade": {
+    "origem": "P|PA0342",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E0975",
+   "identidade": {
+    "origem": "P|PA0342",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1046",
+   "identidade": {
+    "origem": "P|PA0378",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E1047",
+   "identidade": {
+    "origem": "P|PA0378",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E1188",
+   "identidade": {
+    "origem": "P|PA0449",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "100.5"
+  },
+  {
+   "id": "E1189",
+   "identidade": {
+    "origem": "P|PA0449",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "33.5"
+  },
+  {
+   "id": "E1271",
+   "identidade": {
+    "origem": "P|PA0491",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1272",
+   "identidade": {
+    "origem": "P|PA0491",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1273",
+   "identidade": {
+    "origem": "P|PA0492",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1274",
+   "identidade": {
+    "origem": "P|PA0492",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1357",
+   "identidade": {
+    "origem": "P|PA0534",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E1358",
+   "identidade": {
+    "origem": "P|PA0534",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E1427",
+   "identidade": {
+    "origem": "P|PA0569",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1428",
+   "identidade": {
+    "origem": "P|PA0569",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1499",
+   "identidade": {
+    "origem": "P|PA0605",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "100.5"
+  },
+  {
+   "id": "E1500",
+   "identidade": {
+    "origem": "P|PA0605",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "33.5"
+  },
+  {
+   "id": "E1509",
+   "identidade": {
+    "origem": "P|PA0610",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "159.8"
+  },
+  {
+   "id": "E1510",
+   "identidade": {
+    "origem": "P|PA0610",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "53.2"
+  },
+  {
+   "id": "E1515",
+   "identidade": {
+    "origem": "P|PA0613",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1516",
+   "identidade": {
+    "origem": "P|PA0613",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1521",
+   "identidade": {
+    "origem": "P|PA0616",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "100.5"
+  },
+  {
+   "id": "E1522",
+   "identidade": {
+    "origem": "P|PA0616",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "33.5"
+  },
+  {
+   "id": "E1531",
+   "identidade": {
+    "origem": "P|PA0621",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "159.8"
+  },
+  {
+   "id": "E1532",
+   "identidade": {
+    "origem": "P|PA0621",
+    "destino": "X|Rua 4|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "53.2"
+  },
+  {
+   "id": "E1788",
+   "identidade": {
+    "origem": "P|PA0750",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1789",
+   "identidade": {
+    "origem": "P|PA0750",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1810",
+   "identidade": {
+    "origem": "P|PA0761",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "78.8"
+  },
+  {
+   "id": "E1811",
+   "identidade": {
+    "origem": "P|PA0761",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "26.2"
+  },
+  {
+   "id": "E1843",
+   "identidade": {
+    "origem": "P|PA0778",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "111.7"
+  },
+  {
+   "id": "E1844",
+   "identidade": {
+    "origem": "P|PA0778",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "22.3"
+  },
+  {
+   "id": "E1853",
+   "identidade": {
+    "origem": "P|PA0783",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E1854",
+   "identidade": {
+    "origem": "P|PA0783",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E1905",
+   "identidade": {
+    "origem": "P|PA0810",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "78.8"
+  },
+  {
+   "id": "E1906",
+   "identidade": {
+    "origem": "P|PA0810",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "26.2"
+  },
+  {
+   "id": "E1919",
+   "identidade": {
+    "origem": "P|PA0817",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "52.5"
+  },
+  {
+   "id": "E1920",
+   "identidade": {
+    "origem": "P|PA0817",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "52.5"
+  },
+  {
+   "id": "E1961",
+   "identidade": {
+    "origem": "P|PA0838",
+    "destino": "X|Rua 8|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1962",
+   "identidade": {
+    "origem": "P|PA0838",
+    "destino": "X|Rua 8|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1963",
+   "identidade": {
+    "origem": "P|PA0839",
+    "destino": "X|Rua 7|Avenida P",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1964",
+   "identidade": {
+    "origem": "P|PA0839",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "106.5"
+  },
+  {
+   "id": "E1967",
+   "identidade": {
+    "origem": "P|PA0841",
+    "destino": "X|Rua 7|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E1968",
+   "identidade": {
+    "origem": "P|PA0841",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "67.0"
+  },
+  {
+   "id": "E2087",
+   "identidade": {
+    "origem": "W|WC026",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO_WC",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso": "120"
+  }
+ ],
+ "arestas_incidentes_peso_mantido": [
+  {
+   "id": "E0703",
+   "identidade": {
+    "origem": "P|PA0206",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "1",
+   "justificativa": "ZEIN: PA0206 cadastrado no cruzamento Rua 4 x Q (peso 1, comprimento 0); os dois se movem juntos, peso mantido (como o PORTAO na F5.1A)."
+  },
+  {
+   "id": "E0704",
+   "identidade": {
+    "origem": "P|PA0206",
+    "destino": "X|Rua 4|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso": "1",
+   "justificativa": "ZEIN: idem E0703 (via Avenida Q)."
+  },
+  {
+   "id": "E1845",
+   "identidade": {
+    "origem": "P|PA0779",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso": "1",
+   "justificativa": "INTERPONTE: PA0779 cadastrado no cruzamento Rua 4 x R (peso 1, comprimento 0); os dois se movem juntos, peso mantido."
+  },
+  {
+   "id": "E1846",
+   "identidade": {
+    "origem": "P|PA0779",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso": "1",
+   "justificativa": "INTERPONTE: idem E1845 (via Avenida R)."
+  }
+ ],
+ "geometria_herdada": [
+  {
+   "id": "E0156",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida G",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E0267",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida E",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "CORREDOR",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0647",
+   "identidade": {
+    "origem": "P|PA0178",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0672",
+   "identidade": {
+    "origem": "P|PA0190",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0723",
+   "identidade": {
+    "origem": "P|PA0216",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  },
+  {
+   "id": "E0811",
+   "identidade": {
+    "origem": "P|PA0260",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E0921",
+   "identidade": {
+    "origem": "P|PA0315",
+    "destino": "X|Rua 4|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2380
+    ]
+   ]
+  },
+  {
+   "id": "E1226",
+   "identidade": {
+    "origem": "P|PA0468",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E1281",
+   "identidade": {
+    "origem": "P|PA0496",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E1466",
+   "identidade": {
+    "origem": "P|PA0588",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E1857",
+   "identidade": {
+    "origem": "P|PA0785",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  }
+ ],
+ "geometria_herdada_alterada": [
+  {
+   "id": "E0163",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida N",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "antes": [
+    [
+     2135,
+     1880
+    ],
+    [
+     2276,
+     1880
+    ]
+   ],
+   "depois": [
+    [
+     2135,
+     1880
+    ]
+   ],
+   "justificativa": "Rua 7 N->O: o cruzamento O passa ao nível 1880; basta o degrau de 11 na Avenida N."
+  },
+  {
+   "id": "E0724",
+   "identidade": {
+    "origem": "P|PA0216",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "antes": [
+    [
+     2276,
+     1880
+    ]
+   ],
+   "depois": [],
+   "justificativa": "Acesso PA0216 -> O: o cruzamento O passa a (2276, 1880), o próprio canto do traçado — reta horizontal."
+  },
+  {
+   "id": "E1858",
+   "identidade": {
+    "origem": "P|PA0785",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "antes": [
+    [
+     2276,
+     1880
+    ]
+   ],
+   "depois": [],
+   "justificativa": "Acesso PA0785 -> O: mesmo caso do E0724."
+  }
+ ],
+ "protegidos_movidos": [
+  {
+   "id": "P|PA0205",
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "ZEIN (Rua 4): acompanha a Rua 4 por decisão humana; acesso válido pela Rua 4."
+  },
+  {
+   "id": "P|PA0206",
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "ZEIN (esquina Rua 4 x Avenida Q, cadastrado no cruzamento): acompanha o cruzamento; o acesso pela Avenida Q é físico e válido (validação humana) e é preservado."
+  },
+  {
+   "id": "P|PA0309",
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "Retido (IMPORIENTE, M2/REVIEW): acompanha geometricamente a Rua 4 por decisão humana; classificação e retenção inalteradas (5.1C)."
+  },
+  {
+   "id": "P|PA0778",
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "INTERPONTE (Rua 4): acompanha a Rua 4 por decisão humana; acesso válido pela Rua 4."
+  },
+  {
+   "id": "P|PA0779",
+   "y_antes": "2380",
+   "y_depois": "2321",
+   "justificativa": "INTERPONTE (esquina Rua 4 x Avenida R, cadastrado no cruzamento): acompanha o cruzamento; o acesso direto pela Avenida R é físico e válido (validação humana) e é preservado."
+  }
+ ],
+ "protegidos": {
+  "nos": {
+   "P|PA0029": {
+    "id": "P|PA0029",
+    "tipo": "APROXIMACAO",
+    "rotulo": "BONO HOME",
+    "x": "1169.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP014",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0302": {
+    "id": "P|PA0302",
+    "tipo": "APROXIMACAO",
+    "rotulo": "GS INTERNACIONAL",
+    "x": "1030.0",
+    "y": "1665",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP133",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0315": {
+    "id": "P|PA0315",
+    "tipo": "APROXIMACAO",
+    "rotulo": "JAVICK BY SUTT",
+    "x": "1538.0",
+    "y": "2380",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP138",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0391": {
+    "id": "P|PA0391",
+    "tipo": "APROXIMACAO",
+    "rotulo": "SCALLA CERÂMICA",
+    "x": "2276",
+    "y": "1933.5",
+    "rua": "",
+    "avenida": "Avenida O",
+    "id_expositor": "EXP168",
+    "lado": "Oeste (voltado para a Avenida O)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0666": {
+    "id": "P|PA0666",
+    "tipo": "APROXIMACAO",
+    "rotulo": "XDX",
+    "x": "1538.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP277",
+    "lado": "Norte (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0668": {
+    "id": "P|PA0668",
+    "tipo": "APROXIMACAO",
+    "rotulo": "XDX",
+    "x": "2205.5",
+    "y": "2160",
+    "rua": "Rua 5",
+    "avenida": "",
+    "id_expositor": "EXP277",
+    "lado": "Sul (voltado para a Rua 5)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0786": {
+    "id": "P|PA0786",
+    "tipo": "APROXIMACAO",
+    "rotulo": "LEHAVÍ",
+    "x": "1538.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP327",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0790": {
+    "id": "P|PA0790",
+    "tipo": "APROXIMACAO",
+    "rotulo": "LILY DESIGN",
+    "x": "649",
+    "y": "1618.5",
+    "rua": "",
+    "avenida": "Avenida E",
+    "id_expositor": "EXP328",
+    "lado": "Leste (voltado para a Avenida E)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   }
+  },
+  "arestas": {
+   "E0350": {
+    "id": "E0350",
+    "origem": "P|PA0029",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "369.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E0895": {
+    "id": "E0895",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "E0896": {
+    "id": "E0896",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Avenida G",
+    "sentido": "bidirecional"
+   },
+   "E1073": {
+    "id": "E1073",
+    "origem": "P|PA0391",
+    "destino": "X|Rua 6|Avenida O",
+    "peso": "107.5",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "E1621": {
+    "id": "E1621",
+    "origem": "P|PA0666",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "738.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E1624": {
+    "id": "E1624",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida N",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1625": {
+    "id": "E1625",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida O",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1859": {
+    "id": "E1859",
+    "origem": "P|PA0786",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "738.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E1866": {
+    "id": "E1866",
+    "origem": "P|PA0790",
+    "destino": "X|Rua 9|Avenida E",
+    "peso": "207.5",
+    "tipo": "ACESSO",
+    "via": "Avenida E",
+    "sentido": "bidirecional"
+   }
+  }
+ },
+ "contagens": {
+  "pois": 1,
+  "cruzamentos": 13,
+  "pontos_aproximacao": 50,
+  "arestas_incidentes": 178,
+  "pesos_alterados": 96,
+  "pesos_corredor": 20,
+  "pesos_acesso": 72,
+  "arestas_com_geometria": 5,
+  "geometrias_redefinidas": 1,
+  "geometrias_removidas": 2
+ },
+ "evidencias": {
+  "planta": "assets/reference/PLANTA-ABCASA-2026.png (2918x3040, mesmo referencial do MapFrame; local, fora do git). Pixel de estande: cor saturada ou escura não cinza.",
+  "rua8_leste": "Faixa horizontal livre y 1700-1755 em O-P, P-Q e Q-R (N-O: 1712-1791); base 1665, na fileira de estandes. Rótulo \"Rua 8\" em y ~1736.",
+  "rua7_leste": "Faixa livre y 1870-1903 em N-O, O-P, P-Q e Q-R. Eixo 1880: dentro da faixa e no mesmo nível do trecho N-O da M3.2.3B (E0163, PA0216, PA0785).",
+  "rua4_leste": "Faixa livre y 2299/2300-2342; base 2380 cortava DOLCE HOME, IMPORIENTE, ZEIN e INTERPONTE. Rótulo \"Rua 4\" em y ~2320.",
+  "avenidas": "Colunas livres: N 2122-2155, O 2261-2290, P 2361-2394, Q 2570-2603, R 2699-2734 — eixos da base dentro das faixas; nenhuma avenida se move.",
+  "rua15_q_r": "NIX HOUSE x 2604-2671; vão livre x 2672-2691 (y 350-530); CLEAN TECH x 2692-2721, y 347-530; Rua 14 piso y 531-573. O cruzamento antigo (2728, 413) ficava fora da parede do pavilhão. Percurso Q -> (2681, 413) -> (2681, 540) -> (2728, 540) sem pixel de estande nem área externa.",
+  "validacoes_humanas": "ZEIN: estande de esquina, acesso pela Rua 4 e pela Avenida Q. INTERPONTE: acesso pela Rua 4 e direto pela Avenida R. Passagem Rua 15 Q-R pelo vão NIX/CLEAN confirmada.",
+  "cruzamentos_proximos": "X|Rua 15|Avenida R (2728, 540) e X|Rua 14|Avenida R (2728, 551) ficam distintos (11 unidades): identidade e topologia preservadas."
+ }
+}

@@ -48,44 +48,67 @@ void main() {
   GraphEdge aresta(NavigableGraph g, String id) =>
       g.edges.singleWhere((e) => e.id == id);
 
-  test('A. asset real (gerado pelas campanhas M3.2.3B e F5.1A): 14 arestas, '
-      '15 pontos', () async {
+  test('A. asset real (gerado pelas campanhas M3.2.3B, F5.1A, F5.1B e '
+      'F5.1B.1): 21 arestas, 21 pontos', () async {
     // Até o M3.2.3A o asset era só o cabeçalho. Desde o M3.2.3B ele é
     // GERADO por tool/geometry_campaign a partir do manifesto do lote; o
     // F5.1A herda o traçado da M3.2.3B e acrescenta 6 arestas (degrau pela
-    // Avenida F, x 800).
+    // Avenida F, x 800). O F5.1B acrescenta 5 (degrau da Rua 8 pela Avenida
+    // N; Rua 15 pelo vão NIX/CLEAN), redefine E0163 e remove E0724/E1858. O
+    // F5.1B.1 remove E0054/E0802 (terminavam no falso cruzamento Rua 15 × R)
+    // e acrescenta os acessos E1049 (Rua 6 a leste de R, pela Avenida R),
+    // E1102/E1103 (TOP ÚTIL) e E1652/E1653 (ALLMIX), do eixo da Avenida R à
+    // própria fachada, e E2010 (TT BRASIL), do eixo da Rua 9 à fachada norte.
+    // A passagem NIX/CLEAN é reta entre dois nós próprios: sem traçado.
     final asset = read('arestas_geometria.csv');
     expect(asset.replaceAll('\r\n', '\n'), '$header'
+        'E0091,1,2135,1727\n'
         'E0156,1,1030,1869\n'
         'E0163,1,2135,1880\n'
-        'E0163,2,2276,1880\n'
         'E0267,1,800,2230\n'
         'E0647,1,800,2230\n'
         'E0672,1,800,2230\n'
+        'E0697,1,2135,1727\n'
+        'E0721,1,2135,1727\n'
         'E0723,1,2135,1880\n'
-        'E0724,1,2276,1880\n'
         'E0811,1,1030,1869\n'
         'E0921,1,800,2380\n'
+        'E1049,1,2728,2062\n'
+        'E1102,1,2728,1251\n'
+        'E1103,1,2728,1251\n'
         'E1226,1,800,2230\n'
         'E1281,1,1030,1869\n'
         'E1466,1,800,2230\n'
+        'E1652,1,2728,1343\n'
+        'E1653,1,2728,1343\n'
         'E1857,1,2135,1880\n'
-        'E1858,1,2276,1880\n');
+        'E2010,1,2772,1411\n');
 
     final l = load(asset);
     expect(l.isValid, isTrue, reason: l.report.format());
     expect(l.edgeGeometry.keys, [
-      'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0723', 'E0724', 'E0811',
-      'E0921', 'E1226', 'E1281', 'E1466', 'E1857', 'E1858',
+      'E0091', 'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0697', 'E0721',
+      'E0723', 'E0811', 'E0921', 'E1049', 'E1102', 'E1103', 'E1226', 'E1281',
+      'E1466', 'E1652', 'E1653', 'E1857', 'E2010',
     ]);
 
     final (db, g) = await importar(asset);
     expect(Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 15);
-    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(14));
-    // Ordem canônica origem → destino: E0163 vai de N para O.
-    expect(aresta(g, 'E0163').nodeAId, 'X|Rua 7|Avenida N');
-    expect(aresta(g, 'E0163').geometry.map((p) => p.x), [2135, 2276]);
+        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 21);
+    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(21));
+    // Ordem canônica origem → destino: E2010 vai da TT BRASIL ao cruzamento
+    // Rua 9 × R (a ordem de vários pontos é coberta pelo teste C/D).
+    expect(aresta(g, 'E2010').nodeAId, 'P|PA0862');
+    expect(aresta(g, 'E2010').nodeBId, 'X|Rua 9|Avenida R');
+    // A passagem não tem traçado: reta entre a entrada e a saída.
+    expect(aresta(g, 'E2129').geometry, isEmpty);
+    // Sequência completa (perder ou ganhar ponto, ou mudar x/y falha): no
+    // domínio e, de volta, na planta.
+    final maxY = (await GraphRepository(db).readMaxImageY())!;
+    expect(aresta(g, 'E2010').geometry, [EdgeGeometryPoint(2772, maxY - 1411)]);
+    final frame = MapFrame.abcasa(SpatialCoordinateTransform(maxImageY: maxY));
+    expect(aresta(g, 'E2010').geometry.map((p) => frame.projectDomain(p.x, p.y)),
+        const [MapPoint(2772, 1411)]);
   });
 
   test('A2. só cabeçalho continua aceito (traçado vazio = linha reta)',
@@ -102,7 +125,7 @@ void main() {
     final (_, g) = await importar(header);
     final ids = g.edges.map((e) => e.id).toList();
     expect(ids, everyElement(isNotNull));
-    expect(ids.toSet(), hasLength(2127), reason: 'ids únicos');
+    expect(ids.toSet(), hasLength(2117), reason: 'ids únicos');
     expect(aresta(g, 'E0160').nodeAId, 'X|Rua 7|Avenida K');
     expect(aresta(g, 'E0160').nodeBId, 'X|Rua 7|Avenida L');
   });
@@ -237,8 +260,8 @@ void main() {
 
       await BaseEspacialImporter(db).import(load(header));
       final g = await GraphRepository(db).loadGraph();
-      expect(g.nodes, hasLength(1099));
-      expect(g.edges, hasLength(2127));
+      expect(g.nodes, hasLength(1100));
+      expect(g.edges, hasLength(2117));
       expect(g.edges.every((e) => e.id != null), isTrue);
     });
   });

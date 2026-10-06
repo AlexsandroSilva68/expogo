@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Varredura oficial de rotas sobre a base OPERACIONAL (pós-M2 + M3.2.3B +
-/// F5.1A).
+/// F5.1A + F5.1B + F5.1B.1).
 ///
 /// A varredura é a da auditoria M3.2.2/M3.2.3: 12 origens (um ponto de
 /// aproximação a cada 74, em ordem de id) × os 372 expositores, todos os
@@ -44,15 +44,55 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 ///   mudanças de via, o critério do roteador), 127 com outro custo, 41 com
 ///   outro ponto de destino. Todas usam, na rota antiga ou na nova, uma aresta
 ///   cujo peso a campanha alterou; nenhuma diferença sem explicação.
+/// - F5.1B (Ala Leste: Ruas 8, 7 e 4 entre O e R; Rua 15 Q–R pelo vão
+///   NIX/CLEAN): digest F5.1A `19a4577db42bc79aaff995ac92ab9dee1286e6fcc8fc6fa8f2b2b322b1f372a5`
+///   -> [digestOperacional]. Rota a rota: 883 das 4.452 linhas mudam; 414 só
+///   nos pesos individuais; 220 com outra sequência de arestas (152: o
+///   caminho antigo ficou mais caro; 14: mesmo custo e menos mudanças de via;
+///   36: empate exato de custo e vias, desempatado pela ordem de exploração;
+///   18: dentro de 1,02 × Dmin com menos mudanças de via), 319 com outro
+///   custo, 50 com outro ponto de destino (27 mais baratos, 18 com menos
+///   mudanças de via, 5 empates com acesso coincidente). 876 usam aresta
+///   re-pesada pela campanha; as outras 7 são empates exatos (mesmo custo e
+///   mesmas vias), como os dois acessos empilhados da NATALUZ. Nenhuma rota
+///   com mais mudanças de via a custo igual; nenhuma diferença sem explicação.
+/// - F5.1B.1 (validação física da Ala Leste, versão final): sai o falso
+///   cruzamento Rua 15 × R; a passagem NIX/CLEAN ganha identidade própria
+///   (via "Passagem entre NIX HOUSE e CLEAN TECH", entre dois nós de
+///   circulação: entrada no fim da Rua 15 e saída na Rua 14); o PA0255 vira
+///   ponto sem saída na entrada; pontos de rua da coluna a leste da Avenida R
+///   do lado certo; pontos de avenida TOP ÚTIL, ALLMIX, LP HOUSE, MAXEB e L&T
+///   nas próprias fachadas, TOP ÚTIL, ALLMIX e TT BRASIL a 7 px delas. Digest
+///   F5.1B `b7159bfbc3ee4938fec1c535550e6859d5a7cb24efc154c72ea02bc8d0eb05f0`
+///   -> [digestOperacional]. Rota a rota: 112 das 4.452 linhas mudam; 76
+///   tinham o caminho antigo por uma aresta removida; 25 com a mesma sequência
+///   e só aresta re-pesada; 3 com o caminho antigo mais caro (fora de 1,02 ×
+///   Dmin); 2 dentro de 1,02 × Dmin com menos mudanças de via; 6 empates
+///   exatos (mesmo custo e mesmas vias, sem aresta alterada) desempatados pela
+///   ordem de exploração, que muda com o conjunto de arestas. 27 com outro
+///   ponto de destino: 22 porque a campanha moveu ou religou um dos pontos do
+///   expositor (outro custo) e 5 são empates exatos — NATALUZ
+///   e BTC DECOR, pontos na mesma coordenada, e HOME QUADROS. Nenhuma rota sem
+///   caminho; nenhuma com mais mudanças de via a custo igual. Contra a versão
+///   anterior da F5.1B.1 (digest `0a9d5506…`): 17 linhas — 7 só re-pesadas
+///   (ganchos de fachada), 2 que usavam a E0801 removida, 8 empates exatos.
+///   (A versão reprovada, digest `b33fea52…`, foi substituída pela anterior.)
 void main() {
   const totalRotas = 4452;
   const digestOperacional =
-      '19a4577db42bc79aaff995ac92ab9dee1286e6fcc8fc6fa8f2b2b322b1f372a5';
+      '637ffcdd2b4723c75913084c0445eb24701f0fa443bcaf8c3082fb286c969e07';
   const comTracado = {
-    // M3.2.3B (Rua 7 central)
-    'E0156', 'E0163', 'E0723', 'E0724', 'E0811', 'E1281', 'E1857', 'E1858',
+    // M3.2.3B (Rua 7 central). E0163 redefinida e E0724/E1858 sem traçado
+    // desde a F5.1B (o cruzamento Rua 7 × O passou a y 1880).
+    'E0156', 'E0163', 'E0723', 'E0811', 'E1281', 'E1857',
     // F5.1A (Anexo Oeste: degrau pela Avenida F)
     'E0267', 'E0647', 'E0672', 'E0921', 'E1226', 'E1466',
+    // F5.1B (degrau da Rua 8 pela Avenida N)
+    'E0091', 'E0697', 'E0721',
+    // F5.1B.1 (acesso do RIO DE OURO pela Rua 6 a leste de R; ganchos da
+    // TOP ÚTIL e da ALLMIX do eixo da Avenida R à própria fachada; da TT
+    // BRASIL do eixo da Rua 9 à fachada norte). A passagem NIX/CLEAN é reta.
+    'E1049', 'E1102', 'E1103', 'E1652', 'E1653', 'E2010',
   };
 
   setUpAll(() {

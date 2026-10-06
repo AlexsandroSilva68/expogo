@@ -467,11 +467,18 @@ void main() {
       );
 
       // Característica desta edição da base, não invariante permanente.
+      // Entram os cruzamentos com rua E avenida. Desde a F5.1B.1 há dois nós
+      // CRUZAMENTO só com a rua — a entrada (Rua 15) e a saída (Rua 14) da
+      // passagem NIX/CLEAN, nós de circulação —, que o catálogo não oferece
+      // (nada inventado); e o falso "Rua 15 × Avenida R" saiu da base.
       final cruzamentosNoGrafo = graph.nodes
-          .where((n) => n.type == GraphNodeType.crossing)
+          .where((n) => n.type == GraphNodeType.crossing);
+      final comAsDuasVias = cruzamentosNoGrafo
+          .where((n) => n.rua != null && n.avenida != null)
           .length;
-      expect(total, cruzamentosNoGrafo);
-      expect(total, 165);
+      expect(cruzamentosNoGrafo, hasLength(166));
+      expect(total, comAsDuasVias);
+      expect(total, 164);
 
       // Ordem natural: Rua 2 antes de Rua 10 (ordenação lexicográfica
       // colocaria "Rua 10" primeiro).

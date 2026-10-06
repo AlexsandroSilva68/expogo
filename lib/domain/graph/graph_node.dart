@@ -80,7 +80,7 @@ class GraphNode {
 
   /// Rua cadastrada do nó (`nos.csv/rua`), quando existe.
   ///
-  /// Preenchida em todos os 165 cruzamentos e em parte dos pontos de
+  /// Preenchida em todos os 166 nós CRUZAMENTO e em parte dos pontos de
   /// aproximação; vazia em nós que não pertencem a uma rua nomeada.
   ///
   /// Chega ao domínio pelo mesmo caminho do [wcLayout] e pelo mesmo motivo

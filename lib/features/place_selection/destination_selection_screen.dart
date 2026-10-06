@@ -137,7 +137,7 @@ class _DestinationSelectionScreenState
     final catalog = widget.controller.placeCatalog!;
     final expositores = await catalog.listExpositores();
     final pois = await catalog.listPois();
-    // Ruas e Avenidas: os cruzamentos reais da malha (165), como destino.
+    // Ruas e Avenidas: os cruzamentos reais da malha (164), como destino.
     // O serviço de rota já aceita cruzamento: o nó é o próprio destino.
     final cruzamentos = [
       for (final lista in (await catalog.crossingsByRua()).values)

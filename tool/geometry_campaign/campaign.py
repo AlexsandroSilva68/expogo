@@ -17,6 +17,23 @@ Modelo (ver README.md):
 Campanhas encadeadas (Fase 5.1A em diante): a baseline de uma campanha é a
 saída da anterior. O traçado que ela já trazia é declarado no manifesto como
 ``geometria_herdada`` e mantido nos dois lados (o arquivo é gerado inteiro).
+Um traçado herdado só muda se for declarado em ``geometria_herdada_alterada``
+com o valor ANTES (conferido na baseline) e o DEPOIS (lista vazia = remoção):
+apply exige o antes, revert exige o depois, e a derivação recalcula o peso pelo
+percurso de cada lado (Fase 5.1B). A ancestralidade é conferida pelos hashes:
+baseline igual à saída de uma campanha conhecida exige ``campanha_anterior``
+coerente; só a ``BASELINE_INICIAL`` dispensa o campo.
+
+Topologia (F5.1B.1): um nó pode mudar de x (``x_antes``/``x_depois``); arestas
+são removidas e adicionadas com a LINHA INTEIRA do CSV (``arestas_removidas`` /
+``arestas_adicionadas``, arquivo em ordem de id, revert byte a byte); um nó
+parado só deixa de coincidir com um movido se declarado em ``desempilhados``; e
+aresta de comprimento 0 (ponto empilhado) só com ``arestas_empilhadas`` (peso 1).
+Nós também entram e saem com a linha inteira (``nos_adicionados`` /
+``nos_removidos``); o ``lado`` cadastrado muda no nó e, igual, em
+``referencias_ponto.csv`` (``referencias_alteradas`` — o 4º arquivo, coberto por
+hash só nessa campanha). Antes de qualquer escrita, a base resultante inteira
+passa pelo esquema do importador do app (``check_schema``).
 
 - A **baseline** é um estado histórico imutável, identificado pelos SHA-256 dos
   três CSVs no manifesto.
@@ -60,11 +77,24 @@ NOS = 'assets/base_espacial/nos.csv'
 ARESTAS = 'assets/base_espacial/arestas.csv'
 GEOMETRIA = 'assets/base_espacial/arestas_geometria.csv'
 FILES = (NOS, ARESTAS, GEOMETRIA)
+# Quarto arquivo, só para a campanha que muda o `lado` cadastrado de um ponto
+# (é o que o app lê para dizer o lado do stand na chegada). Uma campanha que
+# não o declara não o toca (e ele precisa ficar idêntico).
+REFERENCIAS = 'assets/base_espacial/referencias_ponto.csv'
+ALL_FILES = FILES + (REFERENCIAS,)
 
 NOS_COLS = ['id', 'tipo', 'rotulo', 'x', 'y', 'rua', 'avenida', 'id_expositor', 'lado', 'modelo_wc', 'zona']
 ARESTAS_COLS = ['id', 'origem', 'destino', 'peso', 'tipo', 'via', 'sentido']
 GEOMETRIA_COLS = ['id_aresta', 'ordem', 'x', 'y']
 EDGE_IDENTITY = ('origem', 'destino', 'tipo', 'via', 'sentido')
+REFERENCIAS_COLS = ['id_no', 'id_ponto', 'id_expositor', 'via', 'lado', 'rotulo_app']
+
+# Esquema aceito pelo importador do app (base_espacial_types.dart e
+# BaseEspacialImporter.directionOf): conferido no manifesto e em TODA a base
+# resultante antes de qualquer escrita.
+NODE_TYPES = {'APROXIMACAO', 'CRUZAMENTO', 'POI_WC', 'POI', 'CONTROLE'}
+EDGE_TYPES = {'ACESSO', 'CORREDOR', 'ACESSO_WC', 'ACESSO_POI', 'PORTAO'}
+SENTIDOS = {'bidirecional', 'a_b', 'origem_destino', 'b_a', 'destino_origem'}
 
 JOURNAL = 'assets/base_espacial/.m3transaction.json'
 LOCK = 'assets/base_espacial/.m3lock'
@@ -77,6 +107,16 @@ M2_RESIDUE_SUFFIXES = ('.m2tmp', '.m2bak', '.m2restore')
 
 BASELINE = 'BASELINE'
 APLICADO = 'APLICADO'
+
+# Única baseline que pode existir sem ``campanha_anterior``: a raiz da cadeia,
+# pós-M2 (commit af1e402) com ``arestas_geometria.csv`` só com o cabeçalho
+# (M3.2.3A) — a baseline da M3.2.3B. Toda outra baseline é a saída de uma
+# campanha conhecida e precisa declará-la (ver ``check_ancestry``).
+BASELINE_INICIAL = {
+    NOS: '8fe5da2284fde3ee09eeeae68f5de6e5252e22fd7f3579b98079f613c7951135',
+    ARESTAS: '10096e7c746a22fd983cd82d7675641a585795c1e65798fd8a27ef6588f22739',
+    GEOMETRIA: '2718457c92dfca13a5f24a148f795c2262c0c7ce95f6a9d47328bb87765e2791',
+}
 
 # Ponto de falha simulada (só testes). Levanta BaseException: atravessa o
 # rollback de exceção tratada, como um processo morto.
@@ -207,10 +247,114 @@ COUNT_KEYS = {'cruzamentos', 'pontos_aproximacao', 'arestas_incidentes', 'pesos_
               'pesos_corredor', 'pesos_acesso', 'arestas_com_geometria'}
 # Chaves opcionais (campanhas encadeadas, Fase 5.1A em diante). Um manifesto
 # sem elas se comporta exatamente como antes.
-OPTIONAL_KEYS = {'geometria_herdada', 'arestas_incidentes_peso_mantido'}
-# Contagem opcional: nós CONTROLE movidos junto com o cruzamento em que estão
-# (sem a chave, mover um CONTROLE é recusado).
-OPTIONAL_COUNT_KEYS = {'controles'}
+OPTIONAL_KEYS = {'geometria_herdada', 'arestas_incidentes_peso_mantido',
+                 'geometria_herdada_alterada', 'protegidos_movidos',
+                 # Topologia (F5.1B.1): arestas removidas/adicionadas com a linha
+                 # inteira, nós parados que deixam de coincidir com um movido, e
+                 # arestas que ficam com comprimento zero (peso 1, ponto empilhado).
+                 'arestas_removidas', 'arestas_adicionadas', 'desempilhados', 'arestas_empilhadas',
+                 # Nós adicionados/removidos com a linha inteira; lado cadastrado
+                 # (nos.csv) espelhado em referencias_ponto.csv.
+                 'nos_adicionados', 'nos_removidos', 'referencias_alteradas'}
+# Contagens opcionais. 'controles' / 'pois': permitem mover nós CONTROLE /
+# POI e POI_WC (sem a chave, movê-los é recusado). 'geometrias_redefinidas' /
+# 'geometrias_removidas': obrigatórias quando há geometria herdada alterada.
+OPTIONAL_COUNT_KEYS = {'controles', 'pois', 'geometrias_redefinidas', 'geometrias_removidas',
+                       'arestas_removidas', 'arestas_adicionadas', 'deslocamentos_x',
+                       'nos_adicionados', 'nos_removidos', 'lados_alterados'}
+NODE_KEYS = {'id', 'identidade', 'y_antes', 'y_depois', 'justificativa'}
+NODE_X_KEYS = {'x_antes', 'x_depois'}  # opcionais: o nó também muda de x (F5.1B.1)
+NODE_LADO_KEYS = {'lado_antes', 'lado_depois'}  # opcionais: muda o lado cadastrado
+
+
+def _com_x(n: dict) -> bool:
+    return 'x_antes' in n or 'x_depois' in n
+
+
+def _com_lado(n: dict) -> bool:
+    return 'lado_antes' in n or 'lado_depois' in n
+
+
+def _pos(n: dict, side: str) -> tuple:
+    """Estado declarado de um nó do delta: (x ou None, y, lado ou None)."""
+    return (n['x_%s' % side] if _com_x(n) else None, n['y_%s' % side],
+            n['lado_%s' % side] if _com_lado(n) else None)
+
+
+def _row_pos(row: dict, n: dict) -> tuple:
+    return (row['x'] if _com_x(n) else None, row['y'], row['lado'] if _com_lado(n) else None)
+
+
+def files_of(man: dict) -> tuple:
+    """Arquivos que esta campanha cobre (os três de sempre, mais as
+    referências quando ela altera o lado cadastrado)."""
+    return tuple(rel for rel in ALL_FILES if rel in man['baseline']['sha256'])
+
+
+def _core(hashes: dict) -> dict:
+    """Só os três arquivos da malha: a identidade de um estado da cadeia."""
+    return {rel: hashes.get(rel) for rel in FILES}
+
+
+def _node_row_problems(row: dict) -> list:
+    out = []
+    if not isinstance(row, dict) or list(row) != NOS_COLS:
+        return ['colunas %s' % (list(row) if isinstance(row, dict) else row)]
+    if not all(isinstance(v, str) for v in row.values()):
+        return ['valores não textuais']
+    if not row['id'].strip():
+        out.append('id vazio')
+    if row['tipo'] not in NODE_TYPES:
+        out.append('tipo de nó %r fora de %s' % (row['tipo'], sorted(NODE_TYPES)))
+    for k in ('x', 'y'):
+        try:
+            float(row[k])
+        except ValueError:
+            out.append('%s não numérico %r' % (k, row[k]))
+    return out
+
+
+def _edge_row_problems(row: dict) -> list:
+    out = []
+    if not isinstance(row, dict) or list(row) != ARESTAS_COLS:
+        return ['colunas %s' % (list(row) if isinstance(row, dict) else row)]
+    if not all(isinstance(v, str) for v in row.values()):
+        return ['valores não textuais']
+    for k in ('id', 'origem', 'destino'):
+        if not row[k].strip():
+            out.append('%s vazio' % k)
+    if row['tipo'] not in EDGE_TYPES:
+        out.append('tipo de aresta %r fora de %s' % (row['tipo'], sorted(EDGE_TYPES)))
+    if row['sentido'].lower() not in SENTIDOS:
+        out.append('sentido %r fora de %s' % (row['sentido'], sorted(SENTIDOS)))
+    if row['tipo'] != 'PORTAO' and not row['via'].strip():
+        out.append('via vazia')
+    try:
+        if not float(row['peso']) > 0:
+            out.append('peso não positivo %r' % row['peso'])
+    except ValueError:
+        out.append('peso não numérico %r' % row['peso'])
+    if row['origem'] == row['destino']:
+        out.append('laço (origem = destino)')
+    return out
+
+
+def check_schema(base: 'Base') -> None:
+    """Toda a base resultante dentro do esquema que o app importa: tipos,
+    sentidos, pesos, campos obrigatórios e extremos existentes. Chamada antes
+    de qualquer escrita (prepare)."""
+    for nid, row in base.nodes.items():
+        p = _node_row_problems(dict(row))
+        if p:
+            raise CampaignError('esquema: nó %s: %s' % (nid, '; '.join(p)))
+    for eid, row in base.edges.items():
+        p = _edge_row_problems(dict(row))
+        if p:
+            raise CampaignError('esquema: aresta %s: %s' % (eid, '; '.join(p)))
+        for k in ('origem', 'destino'):
+            if row[k] not in base.nodes:
+                raise CampaignError('esquema: aresta %s: %s %s inexistente' % (eid, k, row[k]))
+NODE_TYPES_BY_COUNT = {'controles': {'CONTROLE'}, 'pois': {'POI', 'POI_WC'}}
 
 
 def load_manifest(path: str) -> dict:
@@ -232,8 +376,11 @@ def validate_manifest(man: dict) -> None:
     need(isinstance(man, dict) and MANIFEST_KEYS <= set(man) <= MANIFEST_KEYS | OPTIONAL_KEYS,
          'chaves %s' % sorted((set(man) - OPTIONAL_KEYS) ^ MANIFEST_KEYS) if isinstance(man, dict)
          else 'não é objeto')
+    com_refs = bool(man.get('referencias_alteradas'))
+    esperados = set(ALL_FILES) if com_refs else set(FILES)
     for side in ('baseline', 'saida'):
-        need(set(man[side].get('sha256', {})) == set(FILES), '%s.sha256 precisa cobrir %s' % (side, FILES))
+        need(set(man[side].get('sha256', {})) == esperados,
+             '%s.sha256 precisa cobrir exatamente %s' % (side, sorted(esperados)))
     need(man['baseline']['sha256'] != man['saida']['sha256'], 'baseline e saída idênticas')
     need(COUNT_KEYS <= set(man['contagens']) <= COUNT_KEYS | OPTIONAL_COUNT_KEYS,
          'contagens %s' % sorted((set(man['contagens']) - OPTIONAL_COUNT_KEYS) ^ COUNT_KEYS))
@@ -241,9 +388,13 @@ def validate_manifest(man: dict) -> None:
     node_ids = [n['id'] for n in man['nos']]
     need(len(node_ids) == len(set(node_ids)), 'nó repetido')
     for n in man['nos']:
-        need(set(n) == {'id', 'identidade', 'y_antes', 'y_depois', 'justificativa'}, 'nó %s com chaves erradas' % n['id'])
-        need(set(n['identidade']) == set(NOS_COLS) - {'id', 'y'}, 'nó %s: identidade incompleta' % n['id'])
-        need(n['y_antes'] != n['y_depois'], 'nó %s sem mudança' % n['id'])
+        com_x, com_lado = _com_x(n), _com_lado(n)
+        need(set(n) == NODE_KEYS | (NODE_X_KEYS if com_x else set()) | (NODE_LADO_KEYS if com_lado else set()),
+             'nó %s com chaves erradas' % n['id'])
+        need(set(n['identidade']) == set(NOS_COLS) - {'id', 'y'} - ({'x'} if com_x else set())
+             - ({'lado'} if com_lado else set()),
+             'nó %s: identidade incompleta' % n['id'])
+        need(_pos(n, 'antes') != _pos(n, 'depois'), 'nó %s sem mudança' % n['id'])
         need(n['justificativa'].strip() != '', 'nó %s sem justificativa' % n['id'])
 
     edge_ids = [e['id'] for e in man['arestas']]
@@ -271,6 +422,44 @@ def validate_manifest(man: dict) -> None:
              'herdada %s: geometria' % e['id'])
     need(not set(inherited) & set(edge_ids), 'aresta com geometria herdada redefinida no delta')
 
+    # Traçado herdado alterado: antes (como está na baseline) e depois.
+    altered = man.get('geometria_herdada_alterada', [])
+    alt_ids = [e['id'] for e in altered]
+    need(len(alt_ids) == len(set(alt_ids)), 'geometria herdada alterada repetida')
+    need(not set(alt_ids) & set(inherited), 'aresta ao mesmo tempo herdada intacta e alterada')
+    own = {e['id']: e for e in man['arestas']}
+    for e in altered:
+        need(set(e) == {'id', 'identidade', 'antes', 'depois', 'justificativa'},
+             'alterada %s com chaves erradas' % e['id'])
+        need(set(e['identidade']) == set(EDGE_IDENTITY), 'alterada %s: identidade incompleta' % e['id'])
+        need(e['antes'] and all(isinstance(p, list) and len(p) == 2 for p in e['antes']),
+             'alterada %s: antes precisa ser o traçado herdado (não vazio)' % e['id'])
+        need(all(isinstance(p, list) and len(p) == 2 for p in e['depois']), 'alterada %s: depois' % e['id'])
+        need(e['antes'] != e['depois'], 'alterada %s sem mudança' % e['id'])
+        need(e['justificativa'].strip() != '', 'alterada %s sem justificativa' % e['id'])
+        if e['id'] in own:
+            need(own[e['id']]['geometria'] == e['depois'],
+                 'alterada %s: geometria da aresta difere do depois' % e['id'])
+    if altered:
+        need({'geometrias_redefinidas', 'geometrias_removidas'} <= set(man['contagens']),
+             'geometria herdada alterada exige contagens geometrias_redefinidas/removidas')
+
+    moved_prot = man.get('protegidos_movidos', [])
+    need(isinstance(moved_prot, list), 'protegidos_movidos precisa ser lista')
+    prot_ids = [e.get('id') for e in moved_prot]
+    need(len(prot_ids) == len(set(prot_ids)), 'protegido movido repetido')
+    by_id = {n['id']: n for n in man['nos']}
+    for e in moved_prot:
+        need(set(e) == {'id', 'y_antes', 'y_depois', 'justificativa'} and e['justificativa'].strip() != '',
+             'protegido movido %s mal declarado' % e.get('id'))
+        need(e['id'] in by_id, 'protegido movido %s não está no delta' % e['id'])
+        need(not _com_x(by_id[e['id']]) and not _com_lado(by_id[e['id']]),
+             'protegido movido %s: mudança de x/lado não é autorizável' % e['id'])
+        need(e['y_antes'] == by_id[e['id']]['y_antes'],
+             'protegido movido %s: y_antes declarado %r, delta %r' % (e['id'], e['y_antes'], by_id[e['id']]['y_antes']))
+        need(e['y_depois'] == by_id[e['id']]['y_depois'],
+             'protegido movido %s: y_depois declarado %r, delta %r' % (e['id'], e['y_depois'], by_id[e['id']]['y_depois']))
+
     kept = [e['id'] for e in man.get('arestas_incidentes_peso_mantido', [])]
     need(len(kept) == len(set(kept)), 'incidente de peso mantido repetida')
     need(not set(kept) & (set(edge_ids) | set(unchanged)), 'aresta de peso mantido também em outra lista')
@@ -281,7 +470,202 @@ def validate_manifest(man: dict) -> None:
     prot = man['protegidos']
     need(set(prot) == {'nos', 'arestas'}, 'protegidos precisa de nos e arestas')
     need(not set(prot['nos']) & set(node_ids), 'nó protegido no delta')
-    need(not set(prot['arestas']) & (set(edge_ids) | set(unchanged) | set(kept)), 'aresta protegida no delta')
+    need(not set(prot['arestas']) & (set(edge_ids) | set(unchanged) | set(kept) | set(alt_ids)),
+         'aresta protegida no delta')
+
+    # Topologia: remoção e adição de arestas com a linha completa (antes /
+    # depois), para o revert reconstruir byte a byte.
+    removed = man.get('arestas_removidas', [])
+    added = man.get('arestas_adicionadas', [])
+    for lst, nome in ((removed, 'removida'), (added, 'adicionada')):
+        ids = [e.get('id') for e in lst]
+        need(len(ids) == len(set(ids)), 'aresta %s repetida' % nome)
+        for e in lst:
+            need(set(e) == {'id', 'linha', 'geometria', 'justificativa'}, 'aresta %s %s com chaves erradas' % (nome, e.get('id')))
+            need(isinstance(e['linha'], dict) and list(e['linha']) == ARESTAS_COLS,
+                 'aresta %s %s: linha precisa ter as colunas %s' % (nome, e['id'], ARESTAS_COLS))
+            need(e['linha']['id'] == e['id'], 'aresta %s %s: id da linha difere' % (nome, e['id']))
+            need(all(isinstance(v, str) for v in e['linha'].values()), 'aresta %s %s: valores da linha' % (nome, e['id']))
+            problemas = _edge_row_problems(e['linha'])
+            need(not problemas, 'aresta %s %s: %s' % (nome, e['id'], '; '.join(problemas)))
+            need(all(isinstance(p, list) and len(p) == 2 for p in e['geometria']), 'aresta %s %s: geometria' % (nome, e['id']))
+            need(e['justificativa'].strip() != '', 'aresta %s %s sem justificativa' % (nome, e['id']))
+        if lst:
+            need('arestas_%ss' % nome in man['contagens'], 'arestas %ss exigem a contagem arestas_%ss' % (nome, nome))
+    rem_ids = {e['id'] for e in removed}
+    add_ids = {e['id'] for e in added}
+    others = set(edge_ids) | set(unchanged) | set(kept) | set(inherited) | set(alt_ids)
+    need(not rem_ids & add_ids, 'aresta removida e adicionada ao mesmo tempo')
+    need(not rem_ids & others, 'aresta removida também em outra lista: %s' % sorted(rem_ids & others))
+    need(not add_ids & others, 'aresta adicionada também em outra lista: %s' % sorted(add_ids & others))
+    need(not (rem_ids | add_ids) & set(prot['arestas']), 'aresta protegida na topologia')
+    for e in removed + added:
+        need(not {e['linha']['origem'], e['linha']['destino']} & set(prot['nos']),
+             'aresta %s toca nó protegido' % e['id'])
+
+    stacked = [e.get('id') for e in man.get('arestas_empilhadas', [])]
+    need(len(stacked) == len(set(stacked)), 'aresta empilhada repetida')
+    for e in man.get('arestas_empilhadas', []):
+        need(set(e) == {'id', 'justificativa'} and e['justificativa'].strip() != '', 'empilhada %s mal declarada' % e.get('id'))
+        need(e['id'] in set(edge_ids) | add_ids, 'empilhada %s fora do delta' % e['id'])
+
+    parados = [d.get('parado') for d in man.get('desempilhados', [])]
+    need(len(parados) == len(set(parados)), 'desempilhado repetido')
+    for d in man.get('desempilhados', []):
+        need(set(d) == {'parado', 'movidos', 'justificativa'} and d['justificativa'].strip() != '',
+             'desempilhado %s mal declarado' % d.get('parado'))
+        need(d['parado'] not in node_ids, 'desempilhado %s está no delta (precisa estar parado)' % d['parado'])
+        need(d['movidos'] and set(d['movidos']) <= set(node_ids) and len(d['movidos']) == len(set(d['movidos'])),
+             'desempilhado %s: movidos fora do delta' % d['parado'])
+    if any(_com_x(n) for n in man['nos']):
+        need('deslocamentos_x' in man['contagens'], 'mudança de x exige a contagem deslocamentos_x')
+
+    # Nós adicionados / removidos: linha inteira, dentro do esquema.
+    nadd = man.get('nos_adicionados', [])
+    nrem = man.get('nos_removidos', [])
+    for lst, nome in ((nrem, 'removido'), (nadd, 'adicionado')):
+        ids = [e.get('id') for e in lst]
+        need(len(ids) == len(set(ids)), 'nó %s repetido' % nome)
+        for e in lst:
+            need(set(e) == {'id', 'linha', 'justificativa'}, 'nó %s %s com chaves erradas' % (nome, e.get('id')))
+            problemas = _node_row_problems(e['linha'])
+            need(not problemas, 'nó %s %s: %s' % (nome, e['id'], '; '.join(problemas)))
+            need(e['linha']['id'] == e['id'], 'nó %s %s: id da linha difere' % (nome, e['id']))
+            need(e['justificativa'].strip() != '', 'nó %s %s sem justificativa' % (nome, e['id']))
+        if lst:
+            need('nos_%ss' % nome in man['contagens'], 'nós %ss exigem a contagem nos_%ss' % (nome, nome))
+    nrem_ids, nadd_ids = {e['id'] for e in nrem}, {e['id'] for e in nadd}
+    need(not nrem_ids & nadd_ids, 'nó removido e adicionado ao mesmo tempo')
+    need(not (nrem_ids | nadd_ids) & set(node_ids), 'nó da topologia também no delta de posição')
+    need(not (nrem_ids | nadd_ids) & set(prot['nos']), 'nó protegido na topologia')
+    need(not (nrem_ids | nadd_ids) & {d['parado'] for d in man.get('desempilhados', [])},
+         'nó da topologia declarado como desempilhado')
+
+    # Lado cadastrado: muda em nos.csv (no nó do delta) e, exatamente igual,
+    # em referencias_ponto.csv — é dali que o app lê o lado do stand.
+    refs = man.get('referencias_alteradas', [])
+    ref_ids = [r.get('id') for r in refs]
+    need(len(ref_ids) == len(set(ref_ids)), 'referência alterada repetida')
+    for r in refs:
+        need(set(r) == {'id', 'lado_antes', 'lado_depois', 'justificativa'} and r['justificativa'].strip() != '',
+             'referência %s mal declarada' % r.get('id'))
+        need(r['lado_antes'] != r['lado_depois'], 'referência %s sem mudança' % r['id'])
+    lados = {n['id']: (n['lado_antes'], n['lado_depois']) for n in man['nos'] if _com_lado(n)}
+    need(lados == {r['id']: (r['lado_antes'], r['lado_depois']) for r in refs},
+         'lado alterado em nos.csv e em referencias_ponto.csv precisa ser o mesmo, ponto a ponto')
+    if lados:
+        need('lados_alterados' in man['contagens'], 'mudança de lado exige a contagem lados_alterados')
+
+
+# ---------------------------------------------------------------------------
+# Proteção herdada (campanhas encadeadas)
+# ---------------------------------------------------------------------------
+def known_manifests() -> list:
+    """Os manifestos das campanhas conhecidas (lote_*.json, ao lado da ferramenta)."""
+    out = []
+    for name in sorted(os.listdir(TOOL_DIR)):
+        if name.startswith('lote_') and name.endswith('.json'):
+            with open(os.path.join(TOOL_DIR, name), encoding='utf-8') as f:
+                m = json.load(f)
+            validate_manifest(m)
+            out.append(m)
+    return out
+
+
+def find_manifest(campanha: str) -> dict:
+    """O manifesto da campanha [campanha]."""
+    found = [m for m in known_manifests() if m['campanha'] == campanha]
+    if len(found) != 1:
+        raise CampaignError('campanha anterior %s: %d manifestos encontrados' % (campanha, len(found)))
+    return found[0]
+
+
+def check_ancestry(man: dict):
+    """Ancestralidade conferida pelos HASHES, não só pela declaração. Se a
+    baseline é a saída de uma campanha conhecida, ``campanha_anterior`` é
+    obrigatória e precisa ser exatamente essa campanha; sem ela, a baseline
+    precisa ser a ``BASELINE_INICIAL`` reconhecida. Omitir o campo não faz uma
+    campanha encadeada passar por inicial (nem perder a proteção herdada).
+    Devolve o manifesto da anterior (ou None na raiz)."""
+    baseline = _core(man['baseline']['sha256'])
+    produtores = sorted(m['campanha'] for m in known_manifests() if _core(m['saida']['sha256']) == baseline)
+    anterior = man['baseline'].get('campanha_anterior')
+    if not anterior:
+        if produtores:
+            raise CampaignError('ancestralidade: a baseline é a saída de %s; campanha_anterior é obrigatória'
+                                % ', '.join(produtores))
+        if baseline != BASELINE_INICIAL:
+            raise CampaignError('ancestralidade: sem campanha_anterior, a baseline precisa ser a inicial '
+                                'reconhecida (pós-M2 + traçado vazio)')
+        return None
+    if produtores != [anterior]:
+        raise CampaignError('ancestralidade: campanha_anterior %s, mas a baseline é a saída de %s'
+                            % (anterior, produtores or 'nenhuma campanha conhecida'))
+    return find_manifest(anterior)
+
+
+def reverter_ate(base: 'Base', alvo: dict) -> 'Base':
+    """Estado [alvo] (hashes) reconstruído EM MEMÓRIA a partir de [base],
+    revertendo do topo para baixo as campanhas conhecidas aplicadas. Nada é
+    escrito; cada passo exige o estado APLICADO da campanha do topo."""
+    manifests = known_manifests()
+    alvo = _core(alvo)
+    for _ in range(len(manifests) + 1):
+        if _core(base.hashes) == alvo:
+            return base
+        topo = [m for m in manifests if _core(m['saida']['sha256']) == _core(base.hashes)]
+        if len(topo) != 1 or classify(topo[0], base) != APLICADO:
+            raise CampaignError('estado sem campanha conhecida aplicada no topo; não chega ao alvo')
+        base = parse(build(topo[0], base, 'revert'))
+    raise CampaignError('alvo não alcançado revertendo a cadeia')
+
+
+def inherited_protection(man: dict) -> dict:
+    """Proteções que a campanha anterior entrega a esta (vazias só na raiz)."""
+    prev = check_ancestry(man)
+    return prev['protegidos'] if prev else {'nos': {}, 'arestas': {}}
+
+
+def check_protection_chain(man: dict) -> None:
+    """Toda proteção herdada continua (com o mesmo snapshot) ou sai por
+    declaração explícita: nó protegido movido só com entrada própria em
+    ``protegidos_movidos`` (y antes = snapshot herdado, y depois = delta), e
+    nada além dos protegidos que o delta de fato move. Aresta protegida só sai
+    da lista se o delta a tratar (incidente a nó movido; a derivação confere)."""
+    def need(cond, msg):
+        if not cond:
+            raise CampaignError('proteção herdada: ' + msg)
+
+    inh = inherited_protection(man)
+    prot = man['protegidos']
+    moved = {n['id']: n for n in man['nos']}
+    required = set(inh['nos']) & set(moved)
+    need(not required or 'protegidos_movidos' in man,
+         'nós protegidos movidos sem a chave protegidos_movidos: %s' % sorted(required))
+    decl = {e['id']: e for e in man.get('protegidos_movidos', [])}
+    need(not required or decl, 'protegidos_movidos vazio, mas o delta move %s' % sorted(required))
+    need(not required - set(decl), 'nó protegido movido sem declaração: %s' % sorted(required - set(decl)))
+    need(not set(decl) - required,
+         'declaração sem nó protegido herdado movido: %s' % sorted(set(decl) - required))
+    for pid in sorted(decl):
+        snap, n = inh['nos'][pid], moved[pid]
+        need(decl[pid]['y_antes'] == snap['y'],
+             '%s: y_antes declarado %r, protegido herdado em %r' % (pid, decl[pid]['y_antes'], snap['y']))
+        need(n['identidade'] == {k: v for k, v in snap.items() if k not in ('id', 'y')},
+             '%s: identidade difere do snapshot herdado' % pid)
+    for pid, snap in sorted(inh['nos'].items()):
+        if pid in decl:
+            continue
+        need(pid in prot['nos'], 'proteção de %s retirada sem declaração' % pid)
+        need(prot['nos'][pid] == snap, 'snapshot de %s difere do herdado' % pid)
+    treated = ({e['id'] for e in man['arestas']} | {e['id'] for e in man['arestas_incidentes_sem_alteracao']}
+               | {e['id'] for e in man.get('arestas_incidentes_peso_mantido', [])}
+               | {e['id'] for e in man.get('arestas_removidas', [])})
+    for eid, snap in sorted(inh['arestas'].items()):
+        if eid in prot['arestas']:
+            need(prot['arestas'][eid] == snap, 'snapshot da aresta %s difere do herdado' % eid)
+        else:
+            need(eid in treated, 'proteção da aresta %s retirada sem tratá-la no delta' % eid)
 
 
 # ---------------------------------------------------------------------------
@@ -296,15 +680,31 @@ class Base:
 
     @property
     def hashes(self) -> dict:
-        return {rel: sha256(self.raw[rel]) for rel in FILES}
+        return {rel: sha256(self.raw[rel]) for rel in ALL_FILES if rel in self.raw}
+
+    def hashes_of(self, files) -> dict:
+        missing = [rel for rel in files if rel not in self.raw]
+        if missing:
+            raise CampaignError('arquivo ausente da base: %s' % missing)
+        return {rel: sha256(self.raw[rel]) for rel in files}
 
 
 def read_files(root: str) -> dict:
+    """Os três arquivos da malha (obrigatórios) e as referências, se houver."""
     out = {}
-    for rel in FILES:
-        with open(os.path.join(root, *rel.split('/')), 'rb') as f:
+    for rel in ALL_FILES:
+        p = os.path.join(root, *rel.split('/'))
+        if rel == REFERENCIAS and not os.path.exists(p):
+            continue
+        with open(p, 'rb') as f:
             out[rel] = f.read()
     return out
+
+
+def _referencias(base: 'Base') -> dict:
+    if REFERENCIAS not in base.raw:
+        raise CampaignError('referencias_ponto.csv ausente da base')
+    return parse_csv(base.raw[REFERENCIAS], REFERENCIAS_COLS, REFERENCIAS)
 
 
 def parse(raw: dict) -> Base:
@@ -318,8 +718,14 @@ def _side_values(man: dict, side: str):
     ny = {n['id']: n['y_%s' % side] for n in man['nos']}
     ew = {e['id']: e['peso_%s' % side] for e in man['arestas']}
     inherited = list(man.get('geometria_herdada', []))
-    own = [e for e in man['arestas'] if e['geometria']] if side == 'depois' else []
-    return ny, ew, geometry_csv(inherited + own)
+    altered = man.get('geometria_herdada_alterada', [])
+    alt_ids = {e['id'] for e in altered}
+    alt = [{'id': e['id'], 'geometria': e[side]} for e in altered if e[side]]
+    own = [e for e in man['arestas'] if e['geometria'] and e['id'] not in alt_ids] if side == 'depois' else []
+    # Arestas removidas existem (com o traçado) só antes; adicionadas, só depois.
+    topo = man.get('arestas_removidas' if side == 'antes' else 'arestas_adicionadas', [])
+    topo = [{'id': e['id'], 'geometria': e['geometria']} for e in topo if e['geometria']]
+    return ny, ew, geometry_csv(inherited + alt + own + topo)
 
 
 def record_state(man: dict, base: Base) -> dict:
@@ -334,8 +740,9 @@ def record_state(man: dict, base: Base) -> dict:
         for k, v in n['identidade'].items():
             if row[k] != v:
                 raise CampaignError('nó %s: identidade estrutural %s=%r, esperado %r' % (n['id'], k, row[k], v))
-        out['N:' + n['id']] = ('antes' if row['y'] == n['y_antes'] else
-                               'depois' if row['y'] == n['y_depois'] else 'outro')
+        pos = _row_pos(row, n)
+        out['N:' + n['id']] = ('antes' if pos == _pos(n, 'antes') else
+                               'depois' if pos == _pos(n, 'depois') else 'outro')
     for e in man['arestas']:
         row = base.edges.get(e['id'])
         if row is None:
@@ -345,11 +752,31 @@ def record_state(man: dict, base: Base) -> dict:
                 raise CampaignError('aresta %s: identidade estrutural %s=%r, esperado %r' % (e['id'], k, row[k], v))
         out['E:' + e['id']] = ('antes' if row['peso'] == e['peso_antes'] else
                                'depois' if row['peso'] == e['peso_depois'] else 'outro')
+    for e in man.get('nos_removidos', []):
+        row = base.nodes.get(e['id'])
+        out['NR:' + e['id']] = 'antes' if row == e['linha'] else 'depois' if row is None else 'outro'
+    for e in man.get('nos_adicionados', []):
+        row = base.nodes.get(e['id'])
+        out['NA:' + e['id']] = 'depois' if row == e['linha'] else 'antes' if row is None else 'outro'
+    if man.get('referencias_alteradas'):
+        refs = _referencias(base)
+        for r in man['referencias_alteradas']:
+            row = refs.get(r['id'])
+            if row is None:
+                raise CampaignError('referência %s ausente' % r['id'])
+            out['RF:' + r['id']] = ('antes' if row['lado'] == r['lado_antes'] else
+                                    'depois' if row['lado'] == r['lado_depois'] else 'outro')
+    for e in man.get('arestas_removidas', []):
+        row = base.edges.get(e['id'])
+        out['R:' + e['id']] = 'antes' if row == e['linha'] else 'depois' if row is None else 'outro'
+    for e in man.get('arestas_adicionadas', []):
+        row = base.edges.get(e['id'])
+        out['A:' + e['id']] = 'depois' if row == e['linha'] else 'antes' if row is None else 'outro'
     for e in man['arestas_incidentes_sem_alteracao'] + man.get('arestas_incidentes_peso_mantido', []):
         row = base.edges.get(e['id'])
         if row is None or {k: row[k] for k in EDGE_IDENTITY} != e['identidade'] or row['peso'] != e['peso']:
             raise CampaignError('aresta incidente sem alteração %s difere do manifesto' % e['id'])
-    for e in man.get('geometria_herdada', []):
+    for e in man.get('geometria_herdada', []) + man.get('geometria_herdada_alterada', []):
         row = base.edges.get(e['id'])
         if row is None or {k: row[k] for k in EDGE_IDENTITY} != e['identidade']:
             raise CampaignError('aresta com geometria herdada %s difere do manifesto' % e['id'])
@@ -369,9 +796,11 @@ def record_state(man: dict, base: Base) -> dict:
 def classify(man: dict, base: Base) -> str:
     """BASELINE ou APLICADO, reconhecidos por hash E por registro. Qualquer
     outra coisa é recusada: parcial, adulterado ou desconhecido."""
+    check_protection_chain(man)
     states = record_state(man, base)
     sides = set(states.values())
-    hashes = base.hashes
+    files = files_of(man)
+    hashes = base.hashes_of(files)
     if hashes == man['baseline']['sha256'] and sides == {'antes'}:
         return BASELINE
     if hashes == man['saida']['sha256'] and sides == {'depois'}:
@@ -385,7 +814,7 @@ def classify(man: dict, base: Base) -> str:
         lado = sides.pop()
         ref = man['baseline' if lado == 'antes' else 'saida']['sha256']
         detail = 'registros no lado %r, mas arquivos com hash inesperado: %s' % (
-            lado, sorted(rel for rel in FILES if hashes[rel] != ref[rel]))
+            lado, sorted(rel for rel in files if hashes[rel] != ref[rel]))
     raise CampaignError('estado desconhecido — %s' % detail)
 
 
@@ -400,30 +829,65 @@ def derive(man: dict, before: Base) -> dict:
     xy = {k: (float(v['x']), float(v['y'])) for k, v in before.nodes.items()}
     new_xy = dict(xy)
     for n in man['nos']:
-        new_xy[n['id']] = (xy[n['id']][0], float(n['y_depois']))
+        new_xy[n['id']] = (float(n['x_depois']) if _com_x(n) else xy[n['id']][0], float(n['y_depois']))
+    nos_rem = {e['id']: e for e in man.get('nos_removidos', [])}
+    nos_add = {e['id']: e for e in man.get('nos_adicionados', [])}
+    for nid, e in nos_rem.items():
+        if before.nodes.get(nid) != e['linha']:
+            raise CampaignError('nó removido %s difere da baseline' % nid)
+    for nid, e in nos_add.items():
+        if nid in before.nodes:
+            raise CampaignError('nó adicionado %s já existe na baseline' % nid)
+        new_xy[nid] = (float(e['linha']['x']), float(e['linha']['y']))
     moved = {n['id'] for n in man['nos']}
-    geom = {e['id']: [tuple(map(float, p)) for p in e['geometria']] for e in man['arestas'] if e['geometria']}
+    removed = {e['id']: e for e in man.get('arestas_removidas', [])}
+    added = man.get('arestas_adicionadas', [])
+    stacked = {e['id'] for e in man.get('arestas_empilhadas', [])}
+    for eid, e in removed.items():
+        if before.edges.get(eid) != e['linha']:
+            raise CampaignError('aresta removida %s difere da baseline' % eid)
+    for e in added:
+        if e['id'] in before.edges:
+            raise CampaignError('aresta adicionada %s já existe na baseline' % e['id'])
+    altered = man.get('geometria_herdada_alterada', [])
+    alt_before = {e['id']: [tuple(map(float, p)) for p in e['antes']] for e in altered}
+    alt_after = {e['id']: [tuple(map(float, p)) for p in e['depois']] for e in altered}
+    geom = {e['id']: [tuple(map(float, p)) for p in e['geometria']] for e in man['arestas']
+            if e['geometria'] and e['id'] not in alt_before}
+    own_new = set(geom)
+    geom.update({k: v for k, v in alt_after.items() if v})
     inherited = {e['id']: [tuple(map(float, p)) for p in e['geometria']]
                  for e in man.get('geometria_herdada', [])}
     kept = {e['id']: e for e in man.get('arestas_incidentes_peso_mantido', [])}
 
-    allowed = {'CRUZAMENTO', 'APROXIMACAO'} | ({'CONTROLE'} if 'controles' in man['contagens'] else set())
+    allowed = {'CRUZAMENTO', 'APROXIMACAO'}
+    for key, types in NODE_TYPES_BY_COUNT.items():
+        if key in man['contagens']:
+            allowed |= types
     for n in moved:
         if before.nodes[n]['tipo'] not in allowed:
             raise CampaignError('nó %s do tipo %s não pode ser movido por este manifesto'
                                 % (n, before.nodes[n]['tipo']))
 
-    # Um nó parado que coincidia com um nó movido deixaria de coincidir.
+    # Um nó parado que coincidia com um nó movido deixaria de coincidir — só
+    # com declaração explícita em 'desempilhados' (exatamente os movidos).
+    desemp = {d['parado']: set(d['movidos']) for d in man.get('desempilhados', [])}
     for pid, p in xy.items():
-        if pid not in moved and any(p == xy[m] for m in moved):
-            raise CampaignError('nó %s coincide com um nó movido e ficaria para trás' % pid)
+        if pid in moved:
+            continue
+        co = {m for m in moved if xy[m] == p}
+        if co and desemp.get(pid) != co:
+            raise CampaignError('nó %s coincide com %s e ficaria para trás' % (pid, sorted(co)))
+        if not co and pid in desemp:
+            raise CampaignError('desempilhado %s não coincide com nenhum nó movido' % pid)
 
     def path(eid, coords, mids=None):
         e = before.edges[eid]
         return [coords[e['origem']]] + (geom.get(eid, []) if mids is None else mids) + [coords[e['destino']]]
 
     incident = sorted(eid for eid, e in before.edges.items()
-                      if e['origem'] in moved or e['destino'] in moved or eid in geom)
+                      if (e['origem'] in moved or e['destino'] in moved or eid in geom or eid in alt_before)
+                      and eid not in removed)
     for eid in incident:
         if eid in inherited:
             raise CampaignError('aresta %s tem traçado herdado e seria afetada pelo delta' % eid)
@@ -438,17 +902,18 @@ def derive(man: dict, before: Base) -> dict:
     for eid in incident:
         e = before.edges[eid]
         old = float(e['peso'])
+        before_mids = alt_before.get(eid, [])
         if eid in kept:
             # Fora da regra L1 já na baseline (ex.: acesso de POI com peso 1):
             # o peso fica como está — corrigi-lo não é desta campanha —, mas o
             # percurso continua precisando ser ortogonal.
-            if round(l1(path(eid, xy, [])), 1) == old:
+            if round(l1(path(eid, xy, before_mids)), 1) == old:
                 raise CampaignError('aresta %s segue a regra L1; não é caso de peso mantido' % eid)
             if not orthogonal(path(eid, new_xy)):
                 raise CampaignError('aresta %s ficaria diagonal (atravessaria quarteirão): %s'
                                     % (eid, path(eid, new_xy)))
             continue
-        if round(l1([xy[e['origem']], xy[e['destino']]]), 1) != old:
+        if round(l1(path(eid, xy, before_mids)), 1) != old:
             # Na baseline não há traçado. A regra L1 só é imposta às arestas
             # desta campanha, e elas já a seguiam; se não seguirem, a premissa
             # do lote não vale.
@@ -456,6 +921,12 @@ def derive(man: dict, before: Base) -> dict:
         if not orthogonal(path(eid, new_xy)):
             raise CampaignError('aresta %s ficaria diagonal (atravessaria quarteirão): %s' % (eid, path(eid, new_xy)))
         new = round(l1(path(eid, new_xy)), 1)
+        if eid in stacked:
+            if new != 0:
+                raise CampaignError('aresta %s declarada empilhada, mas o percurso mede %s' % (eid, new))
+            new = 1.0   # piso intencional da base para ponto empilhado (comprimento 0)
+        elif new == 0:
+            raise CampaignError('aresta %s ficaria com comprimento zero sem declaração' % eid)
         if new == old:
             if eid in declared:
                 raise CampaignError('aresta %s declarada como alterada, mas o peso não muda' % eid)
@@ -469,16 +940,60 @@ def derive(man: dict, before: Base) -> dict:
             raise CampaignError('aresta %s: peso_depois %r, L1 recalculado %s' % (eid, d['peso_depois'], fmt_like(e['peso'], new)))
         changed.append((eid, e['tipo'], e['via'], e['origem'], e['destino'], e['peso'], d['peso_depois'], geom.get(eid, [])))
 
+    for eid in stacked - {e['id'] for e in added}:
+        if eid not in {c[0] for c in changed}:
+            raise CampaignError('empilhada %s não é aresta alterada do delta' % eid)
+    # Nó removido só sem nenhuma aresta restante; nó adicionado só ligado
+    # por arestas adicionadas (e por pelo menos uma).
+    for nid in nos_rem:
+        resta = sorted(eid for eid, e in before.edges.items()
+                       if nid in (e['origem'], e['destino']) and eid not in removed)
+        if resta:
+            raise CampaignError('nó removido %s ainda tem arestas: %s' % (nid, resta))
+    for nid in nos_add:
+        if not any(nid in (e['linha']['origem'], e['linha']['destino']) for e in added):
+            raise CampaignError('nó adicionado %s sem aresta' % nid)
+    added_geo = 0
+    for e in added:
+        row = e['linha']
+        for k in ('origem', 'destino'):
+            if row[k] in nos_rem or (row[k] not in before.nodes and row[k] not in nos_add):
+                raise CampaignError('aresta adicionada %s: nó %s inexistente' % (e['id'], row[k]))
+        pts = [new_xy[row['origem']]] + [tuple(map(float, p)) for p in e['geometria']] + [new_xy[row['destino']]]
+        if not orthogonal(pts):
+            raise CampaignError('aresta adicionada %s ficaria diagonal: %s' % (e['id'], pts))
+        new = round(l1(pts), 1)
+        if e['id'] in stacked:
+            if new != 0:
+                raise CampaignError('aresta %s declarada empilhada, mas o percurso mede %s' % (e['id'], new))
+            new = 1.0
+        elif new == 0:
+            raise CampaignError('aresta adicionada %s com comprimento zero sem declaração' % e['id'])
+        if float(row['peso']) != new:
+            raise CampaignError('aresta adicionada %s: peso %r, L1 recalculado %s' % (e['id'], row['peso'], new))
+        added_geo += bool(e['geometria'])
+
     counts = {
+        **({'arestas_removidas': len(removed)} if 'arestas_removidas' in man['contagens'] else {}),
+        **({'arestas_adicionadas': len(added)} if 'arestas_adicionadas' in man['contagens'] else {}),
+        **({'deslocamentos_x': sum(_com_x(n) for n in man['nos'])} if 'deslocamentos_x' in man['contagens'] else {}),
+        **({'nos_adicionados': len(nos_add)} if 'nos_adicionados' in man['contagens'] else {}),
+        **({'nos_removidos': len(nos_rem)} if 'nos_removidos' in man['contagens'] else {}),
+        **({'lados_alterados': sum(_com_lado(n) for n in man['nos'])} if 'lados_alterados' in man['contagens'] else {}),
         **({'controles': sum(before.nodes[n]['tipo'] == 'CONTROLE' for n in moved)}
            if 'controles' in man['contagens'] else {}),
+        **({'pois': sum(before.nodes[n]['tipo'] in ('POI', 'POI_WC') for n in moved)}
+           if 'pois' in man['contagens'] else {}),
+        **({'geometrias_redefinidas': sum(1 for v in alt_after.values() if v),
+            'geometrias_removidas': sum(1 for v in alt_after.values() if not v)}
+           if 'geometrias_redefinidas' in man['contagens'] else {}),
         'cruzamentos': sum(before.nodes[n]['tipo'] == 'CRUZAMENTO' for n in moved),
         'pontos_aproximacao': sum(before.nodes[n]['tipo'] == 'APROXIMACAO' for n in moved),
         'arestas_incidentes': len(incident),
         'pesos_alterados': len(changed),
         'pesos_corredor': sum(c[1] == 'CORREDOR' for c in changed),
         'pesos_acesso': sum(c[1] == 'ACESSO' for c in changed),
-        'arestas_com_geometria': len(geom),
+        'arestas_com_geometria': len(own_new) + added_geo,
     }
     if counts != man['contagens']:
         raise CampaignError('contagens recalculadas %s diferem do manifesto %s' % (counts, man['contagens']))
@@ -490,7 +1005,49 @@ def derive(man: dict, before: Base) -> dict:
 # Transformações puras
 # ---------------------------------------------------------------------------
 def _node_changes(man, a, b):
-    return {n['id']: {'y': (n['y_%s' % a], n['y_%s' % b])} for n in man['nos']}
+    out = {}
+    for n in man['nos']:
+        out[n['id']] = {'y': (n['y_%s' % a], n['y_%s' % b])}
+        if _com_x(n):
+            out[n['id']]['x'] = (n['x_%s' % a], n['x_%s' % b])
+        if _com_lado(n):
+            out[n['id']]['lado'] = (n['lado_%s' % a], n['lado_%s' % b])
+    return out
+
+
+def splice_rows(data: bytes, cols: list, remove: list, insert: list, rel: str) -> bytes:
+    """Remove e insere linhas inteiras (dicts com todas as colunas) num CSV em
+    ordem de id. A linha removida precisa reproduzir os próprios bytes; a
+    inserida entra na posição da ordem de id. Sem remoção nem inserção, os
+    bytes voltam intactos."""
+    if not remove and not insert:
+        return data
+    _check_crlf(data, rel)
+    lines = data[:-2].split(b'\r\n')
+    header, body = lines[0], lines[1:]
+    ids = [line.decode('utf-8').split(',', 1)[0] for line in body]
+    if ids != sorted(ids):
+        raise CampaignError('%s: linhas fora da ordem de id; topologia recusada' % rel)
+    pos = {k: i for i, k in enumerate(ids)}
+    drop = set()
+    for row in remove:
+        i = pos.get(row['id'])
+        if i is None:
+            raise CampaignError('%s: linha a remover %s ausente' % (rel, row['id']))
+        if body[i] != _ser([row[c] for c in cols]).encode('utf-8'):
+            raise CampaignError('%s: linha a remover %s difere do manifesto' % (rel, row['id']))
+        drop.add(i)
+    out = [line for i, line in enumerate(body) if i not in drop]
+    for row in insert:
+        if row['id'] in pos and pos[row['id']] not in drop:
+            raise CampaignError('%s: linha a inserir %s já existe' % (rel, row['id']))
+        fields = [row[c] for c in cols]
+        line = _ser(fields)
+        if next(csv.reader([line])) != fields:
+            raise CampaignError('%s: linha a inserir %s não se reproduz' % (rel, row['id']))
+        out.append(line.encode('utf-8'))
+    out.sort(key=lambda line: line.decode('utf-8').split(',', 1)[0])
+    return b'\r\n'.join([header] + out) + b'\r\n'
 
 
 def _edge_changes(man, a, b):
@@ -501,34 +1058,91 @@ def build(man: dict, base: Base, direction: str) -> dict:
     """Bytes do estado de destino: 'apply' (antes -> depois) ou 'revert'."""
     a, b = ('antes', 'depois') if direction == 'apply' else ('depois', 'antes')
     _, _, geom = _side_values(man, b)
-    return {
-        NOS: rewrite_csv(base.raw[NOS], NOS_COLS, _node_changes(man, a, b), NOS),
-        ARESTAS: rewrite_csv(base.raw[ARESTAS], ARESTAS_COLS, _edge_changes(man, a, b), ARESTAS),
+    removed = [e['linha'] for e in man.get('arestas_removidas', [])]
+    added = [e['linha'] for e in man.get('arestas_adicionadas', [])]
+    if direction == 'revert':
+        removed, added = added, removed
+    nrem = [e['linha'] for e in man.get('nos_removidos', [])]
+    nadd = [e['linha'] for e in man.get('nos_adicionados', [])]
+    if direction == 'revert':
+        nrem, nadd = nadd, nrem
+    arestas = rewrite_csv(base.raw[ARESTAS], ARESTAS_COLS, _edge_changes(man, a, b), ARESTAS)
+    nos = rewrite_csv(base.raw[NOS], NOS_COLS, _node_changes(man, a, b), NOS)
+    out = dict(base.raw)   # arquivos fora desta campanha passam intactos
+    out.update({
+        NOS: splice_rows(nos, NOS_COLS, nrem, nadd, NOS),
+        ARESTAS: splice_rows(arestas, ARESTAS_COLS, removed, added, ARESTAS),
         GEOMETRIA: geom,
-    }
+    })
+    if man.get('referencias_alteradas'):
+        if REFERENCIAS not in base.raw:
+            raise CampaignError('referencias_ponto.csv ausente da base')
+        out[REFERENCIAS] = rewrite_csv(
+            base.raw[REFERENCIAS], REFERENCIAS_COLS,
+            {r['id']: {'lado': (r['lado_%s' % a], r['lado_%s' % b])} for r in man['referencias_alteradas']},
+            REFERENCIAS)
+    return out
 
 
 def check_only_targets(man: dict, old: Base, new: Base) -> None:
-    """Nada fora do delta mudou: mesmas linhas, mesmos ids, e nas linhas-alvo
-    só o campo autorizado."""
-    if list(old.nodes) != list(new.nodes) or list(old.edges) != list(new.edges):
+    """Nada fora do delta mudou: mesmos nós, as mesmas arestas a menos da
+    topologia declarada (sempre em ordem de id), e nas linhas-alvo só os campos
+    autorizados (y, e x quando declarado; peso)."""
+    rem = {e['id'] for e in man.get('arestas_removidas', [])}
+    add = {e['id'] for e in man.get('arestas_adicionadas', [])}
+    nrem = {e['id'] for e in man.get('nos_removidos', [])}
+    nadd = {e['id'] for e in man.get('nos_adicionados', [])}
+    if nrem or nadd:
+        on, nn = set(old.nodes), set(new.nodes)
+        forward = nrem <= on and not nadd & on and nn == (on - nrem) | nadd
+        backward = nadd <= on and not nrem & on and nn == (on - nadd) | nrem
+        if not (forward or backward) or list(new.nodes) != sorted(new.nodes):
+            raise CampaignError('conjunto ou ordem de nós mudou fora da topologia declarada')
+    elif list(old.nodes) != list(new.nodes):
         raise CampaignError('conjunto ou ordem de ids mudou')
-    tn = {n['id'] for n in man['nos']}
+    if rem or add:
+        oe, ne = set(old.edges), set(new.edges)
+        forward = rem <= oe and not add & oe and ne == (oe - rem) | add
+        backward = add <= oe and not rem & oe and ne == (oe - add) | rem
+        if not (forward or backward) or list(new.edges) != sorted(new.edges):
+            raise CampaignError('conjunto ou ordem de arestas mudou fora da topologia declarada')
+    elif list(old.edges) != list(new.edges):
+        raise CampaignError('conjunto ou ordem de ids mudou')
+    tn = {n['id']: {'y'} | ({'x'} if _com_x(n) else set()) | ({'lado'} if _com_lado(n) else set())
+          for n in man['nos']}
     te = {e['id'] for e in man['arestas']}
-    for k in old.nodes:
+    for k in set(old.nodes) & set(new.nodes):
         diff = {c for c in NOS_COLS if old.nodes[k][c] != new.nodes[k][c]}
-        if diff - ({'y'} if k in tn else set()):
+        if diff - tn.get(k, set()):
             raise CampaignError('nó %s: campos não autorizados alterados %s' % (k, sorted(diff)))
-    for k in old.edges:
+    for k in set(old.edges) & set(new.edges):
         diff = {c for c in ARESTAS_COLS if old.edges[k][c] != new.edges[k][c]}
         if diff - ({'peso'} if k in te else set()):
             raise CampaignError('aresta %s: campos não autorizados alterados %s' % (k, sorted(diff)))
     for rel in (NOS, ARESTAS):
         lo, ln = old.raw[rel].split(b'\r\n'), new.raw[rel].split(b'\r\n')
-        targets = tn if rel == NOS else te
-        for x, y in zip(lo, ln):
-            if x != y and x.split(b',', 1)[0].decode('utf-8') not in targets:
+        targets = set(tn) if rel == NOS else te
+        if lo[0] != ln[0]:
+            raise CampaignError('%s: cabeçalho alterado' % rel)
+        bo = {x.split(b',', 1)[0]: x for x in lo[1:] if x}
+        bn = {x.split(b',', 1)[0]: x for x in ln[1:] if x}
+        for key in bo.keys() & bn.keys():
+            if bo[key] != bn[key] and key.decode('utf-8') not in targets:
                 raise CampaignError('%s: linha fora do delta alterada' % rel)
+    if REFERENCIAS in old.raw or REFERENCIAS in new.raw:
+        if REFERENCIAS not in files_of(man):
+            if old.raw.get(REFERENCIAS) != new.raw.get(REFERENCIAS):
+                raise CampaignError('%s alterado por campanha que não o cobre' % REFERENCIAS)
+        else:
+            ro, rn = parse_csv(old.raw[REFERENCIAS], REFERENCIAS_COLS, REFERENCIAS), \
+                parse_csv(new.raw[REFERENCIAS], REFERENCIAS_COLS, REFERENCIAS)
+            alvo = {r['id'] for r in man['referencias_alteradas']}
+            if list(ro) != list(rn):
+                raise CampaignError('%s: conjunto ou ordem de linhas mudou' % REFERENCIAS)
+            for k in ro:
+                diff = {c for c in REFERENCIAS_COLS if ro[k][c] != rn[k][c]}
+                if diff - ({'lado'} if k in alvo else set()):
+                    raise CampaignError('%s: %s com campos não autorizados alterados %s' % (REFERENCIAS, k, sorted(diff)))
 
 
 @dataclass
@@ -552,11 +1166,13 @@ def prepare(man: dict, root: str, operation: str) -> Plan:
     if operation == 'revert' and state == BASELINE:
         raise CampaignError('campanha %s não está aplicada — nada a reverter' % man['campanha'])
     new = parse(build(man, cur, operation))
+    check_schema(new)
     check_only_targets(man, cur, new)
     expected = man['saida' if operation == 'apply' else 'baseline']['sha256']
-    if new.hashes != expected:
+    got = new.hashes_of(files_of(man))
+    if got != expected:
         raise CampaignError('resultado com hash diferente do manifesto: %s' % sorted(
-            rel for rel in FILES if new.hashes[rel] != expected[rel]))
+            rel for rel in got if got[rel] != expected[rel]))
     if classify(man, new) != (APLICADO if operation == 'apply' else BASELINE):
         raise CampaignError('resultado não reconhecido')
     baseline = cur if operation == 'apply' else new
@@ -576,7 +1192,7 @@ def residues(root: str) -> list:
     for rel in (JOURNAL, JOURNAL + '.tmp', LOCK):
         if os.path.exists(_abs(root, rel)):
             out.append(rel)
-    for rel in FILES:
+    for rel in ALL_FILES:
         for s in (TMP_SUFFIX, BAK_SUFFIX):
             if os.path.exists(_abs(root, rel) + s):
                 out.append(rel + s)
@@ -629,7 +1245,7 @@ def _release_lock(root: str) -> None:
 
 
 def _cleanup(root: str) -> None:
-    for rel in FILES:
+    for rel in ALL_FILES:
         for s in (TMP_SUFFIX, BAK_SUFFIX):
             p = _abs(root, rel) + s
             if os.path.exists(p):
@@ -669,31 +1285,32 @@ def commit(plan: Plan) -> None:
     """Grava o plano: temporários e backups duráveis, journal PREPARED, trocas
     um a um com conferência, COMMITTED, limpeza."""
     root = plan.root
+    files = files_of(plan.man)
+    before_h, after_h = plan.before.hashes_of(files), plan.after.hashes_of(files)
     _acquire_lock(root)
     try:
         check_no_residues_except_lock(root)
         cur = read_files(root)
-        if {rel: sha256(cur[rel]) for rel in FILES} != plan.before.hashes:
+        if {rel: sha256(cur[rel]) for rel in files if rel in cur} != before_h:
             raise CampaignError('a base mudou depois da validação — nada foi escrito')
         journal = {
             'versao': JOURNAL_VERSION, 'campanha': plan.man['campanha'], 'operacao': plan.operation,
             'fase': 'PREPARED',
-            'arquivos': [{'arquivo': rel, 'antes': plan.before.hashes[rel], 'depois': plan.after.hashes[rel]}
-                         for rel in FILES],
+            'arquivos': [{'arquivo': rel, 'antes': before_h[rel], 'depois': after_h[rel]} for rel in files],
         }
-        for rel in FILES:
+        for rel in files:
             _write_durable(_abs(root, rel) + TMP_SUFFIX, plan.after.raw[rel])
             _write_durable(_abs(root, rel) + BAK_SUFFIX, cur[rel])
         _save_journal(root, journal)
         _crashpoint('prepared')
         try:
-            for i, rel in enumerate(FILES):
+            for i, rel in enumerate(files):
                 p = _abs(root, rel)
-                if sha256(_read(p)) != plan.before.hashes[rel]:
+                if sha256(_read(p)) != before_h[rel]:
                     raise CampaignError('%s alterado durante a transação' % rel)
                 os.replace(p + TMP_SUFFIX, p)
                 _crashpoint('troca_%d' % i)
-            if {rel: sha256(_read(_abs(root, rel))) for rel in FILES} != plan.after.hashes:
+            if {rel: sha256(_read(_abs(root, rel))) for rel in files} != after_h:
                 raise CampaignError('resultado gravado difere do plano')
         except Exception:
             _rollback(root, journal)
@@ -731,7 +1348,7 @@ def recover(root: str = PROJECT_ROOT) -> str:
     try:
         journal = json.loads(_read(jp).decode('utf-8'))
         assert journal['versao'] == JOURNAL_VERSION and journal['fase'] in ('PREPARED', 'COMMITTED')
-        assert [f['arquivo'] for f in journal['arquivos']] == list(FILES)
+        assert [f['arquivo'] for f in journal['arquivos']] in (list(FILES), list(ALL_FILES))
     except Exception as exc:  # noqa: BLE001
         raise CampaignError('journal ilegível — intervenção manual (%s)' % exc)
     if journal['fase'] == 'COMMITTED':
@@ -758,7 +1375,7 @@ def render(plan: Plan, written: bool) -> str:
     for eid, tipo, via, a, b, p0, p1, g in s['alteradas']:
         out.append('  %s %-8s %-10s %s -> %s  %s -> %s%s' % (
             eid, tipo, via, a, b, p0, p1, ('  traçado %s' % g) if g else ''))
-    for rel in FILES:
+    for rel in files_of(plan.man):
         out.append('  %s  %s -> %s' % (rel, plan.before.hashes[rel][:16], plan.after.hashes[rel][:16]))
     return '\n'.join(out) + '\n'
 
@@ -774,7 +1391,7 @@ def validate(man: dict, root: str) -> dict:
     st = status(man, root)
     cur = parse(read_files(root))
     baseline = cur if st == BASELINE else parse(build(man, cur, 'revert'))
-    if baseline.hashes != man['baseline']['sha256']:
+    if baseline.hashes_of(files_of(man)) != man['baseline']['sha256']:
         raise CampaignError('baseline reconstruída com hash diferente do manifesto')
     return {'estado': st, **derive(man, baseline)}
 

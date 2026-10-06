@@ -123,7 +123,9 @@ class CatalogoRepository {
   /// roteamento.
   ///
   /// Um cruzamento sem `rua` ou sem `avenida` preenchida é ignorado em vez
-  /// de ganhar texto inventado. Na base atual os 165 têm os dois campos.
+  /// de ganhar texto inventado. Na base atual há 166 nós CRUZAMENTO: os
+  /// 164 cruzamentos reais têm os dois campos; os 2 nós de circulação da
+  /// passagem NIX/CLEAN (F5.1B.1) só têm `rua` e não são oferecidos.
   Future<List<Crossing>> allCruzamentos() async {
     final rows = await _db.query(
       'nodes',

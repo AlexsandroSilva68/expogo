@@ -1,0 +1,1853 @@
+{
+ "campanha": "F5.1B.1",
+ "versao": 1,
+ "descricao": "Fase 5.1B.1 — correções da validação física da Ala Leste (teste no Android e reauditoria): o falso cruzamento Rua 15 x Avenida R sai; a passagem NIX/CLEAN desemboca numa junção da Rua 14 (nó de circulação, não selecionável), ligada a oeste e a leste; os pontos de rua da coluna a leste da Avenida R vão para o lado certo da avenida, sem a ligação falsa com a Avenida Q; pontos de avenida TOP ÚTIL / ALLMIX / LP HOUSE / MAXEB / L&T vão ao centro da própria fachada; lado cadastrado da CLEAN TECH (PA0254, PA0255) corrigido. Campanha encadeada: parte da saída da F5.1B.",
+ "convencao_coordenadas": "Coordenada de IMAGEM da planta (+y para baixo), unidades da planta, como em nos.csv. O traçado é gravado assim em arestas_geometria.csv e convertido para o domínio (+y para cima) só na importação do app (CLAUDE.md §7.4). Ordem dos pontos: da origem para o destino da aresta (orientação canônica do arestas.csv).",
+ "regra_peso": "Só para as arestas desta campanha: peso = soma L1 dos segmentos origem -> pontos do traçado -> destino, arredondada a 0,1, no formato do valor anterior. Incidentes que já estavam fora da regra L1 na baseline mantêm o peso (arestas_incidentes_peso_mantido). Peso é custo geométrico relativo, não metro (CLAUDE.md §7.1).",
+ "baseline": {
+  "descricao": "Base operacional pós-M2 + M3.2.3B + F5.1A + F5.1B (saída do lote_f51b.json).",
+  "campanha_anterior": "F5.1B",
+  "sha256": {
+   "assets/base_espacial/nos.csv": "54787d7aeb83035a0b114413d047b6c645159aa135731b33744e834a333859e2",
+   "assets/base_espacial/arestas.csv": "5e00bb013257d391eca62ece65ded4a8f1cd1db309c2df4bba7ae20ba0282490",
+   "assets/base_espacial/arestas_geometria.csv": "b4cddcc601c71d659e5432eb54908e4ddeb37ffc68bed02d7538679eb7c7d949",
+   "assets/base_espacial/referencias_ponto.csv": "bc703d445355b6cbf6b08fd614fb80295237c4a298686bd3504e614fae8ef0ac"
+  }
+ },
+ "saida": {
+  "sha256": {
+   "assets/base_espacial/nos.csv": "3a2b2fa6759c4c167cf3d4e68d0bceb2719fa868a4d8eb6db188d16d8245dec4",
+   "assets/base_espacial/arestas.csv": "6caffe003072666d4ec17114bba76aa482dec2b53ac5c7c1af2cb5bfbdfd6eb6",
+   "assets/base_espacial/arestas_geometria.csv": "3029f2c51c1abbf6471390e263dcb7dcb4abce513f63e1da100c93ea9f552ecb",
+   "assets/base_espacial/referencias_ponto.csv": "80ad526c340518c55f0d383781e85872778c5101a262845797e7dab295f9e0a5"
+  }
+ },
+ "nos": [
+  {
+   "id": "P|PA0080",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "FU XING / COSY",
+    "rua": "Rua 11",
+    "avenida": "",
+    "id_expositor": "EXP037",
+    "lado": "Norte (voltado para a Rua 11)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2772.0",
+   "y_antes": "930",
+   "y_depois": "930",
+   "justificativa": "FU XING / COSY (a leste da Avenida R, x 2735-2808): fachada norte (y 949) voltada para a Rua 11. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 11 a leste de R, no centro da fachada."
+  },
+  {
+   "id": "P|PA0081",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "FU XING / COSY",
+    "rua": "Rua 10",
+    "avenida": "",
+    "id_expositor": "EXP037",
+    "lado": "Sul (voltado para a Rua 10)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2772.0",
+   "y_antes": "1197",
+   "y_depois": "1197",
+   "justificativa": "FU XING / COSY (a leste da Avenida R, x 2735-2808): fachada sul (y 1173) voltada para a Rua 10. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 10 a leste de R, no centro da fachada."
+  },
+  {
+   "id": "P|PA0112",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "LP HOUSE",
+    "rua": "Rua 10",
+    "avenida": "",
+    "id_expositor": "EXP051",
+    "lado": "Norte (voltado para a Rua 10)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2772.0",
+   "y_antes": "1197",
+   "y_depois": "1197",
+   "justificativa": "LP HOUSE (a leste da Avenida R, x 2735-2808): fachada norte (y 1217) voltada para a Rua 10. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 10 a leste de R, no centro da fachada."
+  },
+  {
+   "id": "P|PA0113",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "LP HOUSE",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP051",
+    "lado": "Oeste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1304.0",
+   "y_depois": "1251.0",
+   "justificativa": "LP HOUSE (y 1217-1285): fachada oeste voltada para a Avenida R. Estava em 1304, ponto médio do quarteirão, na fachada do vizinho; vai ao centro da própria fachada."
+  },
+  {
+   "id": "P|PA0123",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "MAXEB",
+    "rua": "Rua 9",
+    "avenida": "",
+    "id_expositor": "EXP055",
+    "lado": "Sul (voltado para a Rua 9)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2772.0",
+   "y_antes": "1411",
+   "y_depois": "1411",
+   "justificativa": "MAXEB (a leste da Avenida R, x 2735-2808): fachada sul (y 1356) voltada para a Rua 9. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 9 a leste de R, no centro da fachada."
+  },
+  {
+   "id": "P|PA0124",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "MAXEB",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP055",
+    "lado": "Oeste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1304.0",
+   "y_depois": "1322.0",
+   "justificativa": "MAXEB (y 1288-1356): fachada oeste voltada para a Avenida R. Estava em 1304, ponto médio do quarteirão, na fachada do vizinho; vai ao centro da própria fachada."
+  },
+  {
+   "id": "P|PA0254",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CLEAN TECH",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP114",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "lado_antes": "Oeste (voltado para a Avenida R)",
+   "lado_depois": "Leste (voltado para a Avenida R)",
+   "y_antes": "482.0",
+   "y_depois": "482.0",
+   "justificativa": "CLEAN TECH (Avenida R): posição mantida; muda só o lado cadastrado. CLEAN TECH fica a OESTE da faixa da Avenida R (x 2691-2720; PA0254 em x 2728): a fachada voltada para a avenida é a leste. Com \"Oeste\" o app dizia \"à direita\" para quem sobe pela Avenida R — o stand fica à esquerda."
+  },
+  {
+   "id": "P|PA0255",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CLEAN TECH",
+    "rua": "Rua 15",
+    "avenida": "",
+    "id_expositor": "EXP114",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2686.0",
+   "lado_antes": "Norte (voltado para a Rua 15)",
+   "lado_depois": "Oeste (voltado para a Rua 15)",
+   "y_antes": "413",
+   "y_depois": "413",
+   "justificativa": "CLEAN TECH (Rua 15): o ponto estava em x 2661, junto à NIX HOUSE; vai ao fim da Rua 15, entre a entrada do vão (2681) e a fachada oeste (2691), ligado só à entrada. A face da CLEAN TECH voltada para a Rua 15 é a oeste: a Rua 15 termina nela. Fachada perpendicular à via — quem chega pela Rua 15 tem o stand à frente, não ao lado —, e o modelo não afirma lado (frase neutra) em vez do \"à sua direita\" falso de \"Norte\"."
+  },
+  {
+   "id": "P|PA0256",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "CLEAN TECH",
+    "rua": "Rua 14",
+    "avenida": "",
+    "id_expositor": "EXP114",
+    "lado": "Sul (voltado para a Rua 14)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2706.0",
+   "y_antes": "551",
+   "y_depois": "551",
+   "justificativa": "CLEAN TECH (Rua 14): centro da fachada sul (x 2691-2720); estava em x 2661, junto à NIX HOUSE e a USUAL UTILIDADES."
+  },
+  {
+   "id": "P|PA0378",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RIO DE OURO",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP163",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2773.0",
+   "y_antes": "2321",
+   "y_depois": "2321",
+   "justificativa": "RIO DE OURO (sul) (a leste da Avenida R, x 2735-2811): fachada sul (y 2285) voltada para a Rua 4. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 4 a leste de R, no centro da fachada."
+  },
+  {
+   "id": "P|PA0379",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "RIO DE OURO",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP163",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2773.0",
+   "y_antes": "2041",
+   "y_depois": "2062",
+   "justificativa": "RIO DE OURO (norte) (a leste da Avenida R, x 2735-2811): fachada sul (y 2046) voltada para a Rua 6. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 6 a leste de R, no centro da fachada."
+  },
+  {
+   "id": "P|PA0405",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "TOP ÚTIL",
+    "x": "2594",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP174",
+    "lado": "Oeste (voltado para a Avenida Q)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1304.0",
+   "y_depois": "1251.0",
+   "justificativa": "TOP ÚTIL (y 1217-1285): fachada oeste voltada para a Avenida Q. Estava em 1304, ponto médio do quarteirão, na fachada do vizinho; vai ao centro da própria fachada."
+  },
+  {
+   "id": "P|PA0406",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "TOP ÚTIL",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP174",
+    "lado": "Leste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2728",
+   "x_depois": "2705",
+   "y_antes": "1304.0",
+   "y_depois": "1251.0",
+   "justificativa": "TOP ÚTIL (y 1217-1285): fachada leste voltada para a Avenida R. Estava em 1304, ponto médio do quarteirão, na fachada do vizinho; vai ao centro da própria fachada. TOP ÚTIL (Avenida R): no eixo (2728) o ponto ficava a 7 da LP HOUSE e a 30 da TOP ÚTIL; fica a 7 da própria fachada (x 2705), ainda no piso da avenida."
+  },
+  {
+   "id": "P|PA0681",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ALLMIX",
+    "x": "2594",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP282",
+    "lado": "Oeste (voltado para a Avenida Q)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1304.0",
+   "y_depois": "1343.0",
+   "justificativa": "ALLMIX (y 1288-1398): fachada oeste voltada para a Avenida Q. Estava em 1304, ponto médio do quarteirão, na fachada do vizinho; vai ao centro da própria fachada."
+  },
+  {
+   "id": "P|PA0682",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "ALLMIX",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP282",
+    "lado": "Leste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2728",
+   "x_depois": "2705",
+   "y_antes": "1304.0",
+   "y_depois": "1343.0",
+   "justificativa": "ALLMIX (y 1288-1398): fachada leste voltada para a Avenida R. Estava em 1304, ponto médio do quarteirão, na fachada do vizinho; vai ao centro da própria fachada. ALLMIX (Avenida R): no eixo (2728) o ponto ficava a 7 da MAXEB e a 30 da ALLMIX; fica a 7 da própria fachada (x 2705), ainda no piso da avenida."
+  },
+  {
+   "id": "P|PA0783",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "L&T IMPORTADORA",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP326",
+    "lado": "Norte (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2728.0",
+   "y_antes": "1727",
+   "y_depois": "1727",
+   "justificativa": "L&T (Rua 8): a Rua 8 não continua a leste de R — termina na fachada oeste da L&T (1688-1760). O ponto vai ao fim da Rua 8, no cruzamento Rua 8 x R (esquina, empilhado)."
+  },
+  {
+   "id": "P|PA0784",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "L&T IMPORTADORA",
+    "x": "2728",
+    "rua": "",
+    "avenida": "Avenida R",
+    "id_expositor": "EXP326",
+    "lado": "Oeste (voltado para a Avenida R)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "y_antes": "1803.5",
+   "y_depois": "1743.5",
+   "justificativa": "L&T (Avenida R, quadra Rua 8-Rua 7): a F5.1B o levou a 1803.5, na fachada da SAKÕES (1762-1830). Vai ao centro da fachada da L&T ao sul da Rua 8 (1727-1760)."
+  },
+  {
+   "id": "P|PA0841",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "SAK’ES",
+    "rua": "Rua 7",
+    "avenida": "",
+    "id_expositor": "EXP350",
+    "lado": "Sul (voltado para a Rua 7)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2772.0",
+   "y_antes": "1880",
+   "y_depois": "1880",
+   "justificativa": "SAKÕES (a leste da Avenida R, x 2734-2811): fachada sul (y 1830) voltada para a Rua 7. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 7 a leste de R, no centro da fachada."
+  },
+  {
+   "id": "P|PA0862",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "TT BRASIL",
+    "rua": "Rua 9",
+    "avenida": "",
+    "id_expositor": "EXP362",
+    "lado": "Norte (voltado para a Rua 9)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2661.0",
+   "x_depois": "2772.0",
+   "y_antes": "1411",
+   "y_depois": "1462",
+   "justificativa": "TT BRASIL (a leste da Avenida R, x 2734-2811): fachada norte (y 1469) voltada para a Rua 9. O ponto estava no trecho Q-R (x 2661), do outro lado da avenida; vai para a Rua 9 a leste de R, no centro da fachada. TT BRASIL (Rua 9): no eixo (1411) o ponto ficava a 58 da TT BRASIL e a 55 da MAXEB, coincidente com o ponto da MAXEB; fica a 7 da própria fachada (y 1462), ainda no piso da rua."
+  }
+ ],
+ "arestas": [
+  {
+   "id": "E0452",
+   "identidade": {
+    "origem": "P|PA0080",
+    "destino": "X|Rua 11|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 11",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "44.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 44.0."
+  },
+  {
+   "id": "E0454",
+   "identidade": {
+    "origem": "P|PA0081",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 10",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "44.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 44.0."
+  },
+  {
+   "id": "E0516",
+   "identidade": {
+    "origem": "P|PA0112",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 10",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "44.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 44.0."
+  },
+  {
+   "id": "E0517",
+   "identidade": {
+    "origem": "P|PA0113",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "160.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 160.0."
+  },
+  {
+   "id": "E0518",
+   "identidade": {
+    "origem": "P|PA0113",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "54.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 54.0."
+  },
+  {
+   "id": "E0538",
+   "identidade": {
+    "origem": "P|PA0123",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 9",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "44.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 44.0."
+  },
+  {
+   "id": "E0539",
+   "identidade": {
+    "origem": "P|PA0124",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "125.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 125.0."
+  },
+  {
+   "id": "E0540",
+   "identidade": {
+    "origem": "P|PA0124",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "89.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 89.0."
+  },
+  {
+   "id": "E0804",
+   "identidade": {
+    "origem": "P|PA0256",
+    "destino": "X|Rua 14|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "22.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 22.0."
+  },
+  {
+   "id": "E1047",
+   "identidade": {
+    "origem": "P|PA0378",
+    "destino": "X|Rua 4|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "45.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 45.0."
+  },
+  {
+   "id": "E1049",
+   "identidade": {
+    "origem": "P|PA0379",
+    "destino": "X|Rua 6|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "66.0",
+   "geometria": [
+    [
+     2728,
+     2062
+    ]
+   ],
+   "justificativa": "Acesso RIO DE OURO (Rua 6 a leste de R) -> Rua 6 x R: desce pela Avenida R até o centro da faixa (y 2062) e segue para leste. L1 66.0."
+  },
+  {
+   "id": "E1100",
+   "identidade": {
+    "origem": "P|PA0405",
+    "destino": "X|Rua 9|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "160.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 160.0."
+  },
+  {
+   "id": "E1101",
+   "identidade": {
+    "origem": "P|PA0405",
+    "destino": "X|Rua 10|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "54.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 54.0."
+  },
+  {
+   "id": "E1102",
+   "identidade": {
+    "origem": "P|PA0406",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "183.0",
+   "geometria": [
+    [
+     2728,
+     1251
+    ]
+   ],
+   "justificativa": "Acesso de PA0406, junto à própria fachada: chega pelo eixo da via e só no fim encosta na fachada (traçado [[2728, 1251]]). L1 183.0."
+  },
+  {
+   "id": "E1103",
+   "identidade": {
+    "origem": "P|PA0406",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "77.0",
+   "geometria": [
+    [
+     2728,
+     1251
+    ]
+   ],
+   "justificativa": "Acesso de PA0406, junto à própria fachada: chega pelo eixo da via e só no fim encosta na fachada (traçado [[2728, 1251]]). L1 77.0."
+  },
+  {
+   "id": "E1650",
+   "identidade": {
+    "origem": "P|PA0681",
+    "destino": "X|Rua 10|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "146.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 146.0."
+  },
+  {
+   "id": "E1651",
+   "identidade": {
+    "origem": "P|PA0681",
+    "destino": "X|Rua 9|Avenida Q",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "68.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 68.0."
+  },
+  {
+   "id": "E1652",
+   "identidade": {
+    "origem": "P|PA0682",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "169.0",
+   "geometria": [
+    [
+     2728,
+     1343
+    ]
+   ],
+   "justificativa": "Acesso de PA0682, junto à própria fachada: chega pelo eixo da via e só no fim encosta na fachada (traçado [[2728, 1343]]). L1 169.0."
+  },
+  {
+   "id": "E1653",
+   "identidade": {
+    "origem": "P|PA0682",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "107.0",
+   "peso_depois": "91.0",
+   "geometria": [
+    [
+     2728,
+     1343
+    ]
+   ],
+   "justificativa": "Acesso de PA0682, junto à própria fachada: chega pelo eixo da via e só no fim encosta na fachada (traçado [[2728, 1343]]). L1 91.0."
+  },
+  {
+   "id": "E1854",
+   "identidade": {
+    "origem": "P|PA0783",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "1.0",
+   "geometria": [],
+   "justificativa": "PA0783 (L&T, Rua 8): a Rua 8 termina na fachada da L&T no cruzamento Rua 8 x R; ponto empilhado no cruzamento, peso 1 (piso intencional da base, como ZEIN/INTERPONTE)."
+  },
+  {
+   "id": "E1855",
+   "identidade": {
+    "origem": "P|PA0784",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "76.5",
+   "peso_depois": "136.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 136.5."
+  },
+  {
+   "id": "E1856",
+   "identidade": {
+    "origem": "P|PA0784",
+    "destino": "X|Rua 8|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "76.5",
+   "peso_depois": "16.5",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 16.5."
+  },
+  {
+   "id": "E1968",
+   "identidade": {
+    "origem": "P|PA0841",
+    "destino": "X|Rua 7|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "44.0",
+   "geometria": [],
+   "justificativa": "Incidente a nó movido pela F5.1B.1, percurso reto e ortogonal; peso = L1: 44.0."
+  },
+  {
+   "id": "E2010",
+   "identidade": {
+    "origem": "P|PA0862",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 9",
+    "sentido": "bidirecional"
+   },
+   "peso_antes": "67.0",
+   "peso_depois": "95.0",
+   "geometria": [
+    [
+     2772,
+     1411
+    ]
+   ],
+   "justificativa": "Acesso de PA0862, junto à própria fachada: chega pelo eixo da via e só no fim encosta na fachada (traçado [[2772, 1411]]). L1 95.0."
+  }
+ ],
+ "arestas_incidentes_sem_alteracao": [
+  {
+   "id": "E0800",
+   "identidade": {
+    "origem": "P|PA0254",
+    "destino": "X|Rua 14|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "peso": "69.0"
+  }
+ ],
+ "geometria_herdada": [
+  {
+   "id": "E0091",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida N",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ]
+  },
+  {
+   "id": "E0156",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida G",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E0163",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida N",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  },
+  {
+   "id": "E0267",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida E",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "CORREDOR",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0647",
+   "identidade": {
+    "origem": "P|PA0178",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0672",
+   "identidade": {
+    "origem": "P|PA0190",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0697",
+   "identidade": {
+    "origem": "P|PA0203",
+    "destino": "X|Rua 8|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ]
+  },
+  {
+   "id": "E0721",
+   "identidade": {
+    "origem": "P|PA0215",
+    "destino": "X|Rua 8|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ]
+  },
+  {
+   "id": "E0723",
+   "identidade": {
+    "origem": "P|PA0216",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  },
+  {
+   "id": "E0811",
+   "identidade": {
+    "origem": "P|PA0260",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E0921",
+   "identidade": {
+    "origem": "P|PA0315",
+    "destino": "X|Rua 4|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2380
+    ]
+   ]
+  },
+  {
+   "id": "E1226",
+   "identidade": {
+    "origem": "P|PA0468",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E1281",
+   "identidade": {
+    "origem": "P|PA0496",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E1466",
+   "identidade": {
+    "origem": "P|PA0588",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E1857",
+   "identidade": {
+    "origem": "P|PA0785",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  }
+ ],
+ "arestas_removidas": [
+  {
+   "id": "E0054",
+   "linha": {
+    "id": "E0054",
+    "origem": "X|Rua 15|Avenida Q",
+    "destino": "X|Rua 15|Avenida R",
+    "peso": "261",
+    "tipo": "CORREDOR",
+    "via": "Rua 15",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2681,
+     413
+    ],
+    [
+     2681,
+     540
+    ]
+   ],
+   "justificativa": "Rua 15 Q->\"R\": a Rua 15 não cruza a Avenida R; termina na entrada do vão. Vira E2128 (Rua 15 x Q -> entrada) + E2129 (passagem, entrada -> junção da Rua 14)."
+  },
+  {
+   "id": "E0115",
+   "linha": {
+    "id": "E0115",
+    "origem": "X|Rua 14|Avenida Q",
+    "destino": "X|Rua 14|Avenida R",
+    "peso": "134",
+    "tipo": "CORREDOR",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Rua 14 Q->R: dividida na junção da passagem (E2130 Q->junção, E2131 junção->R)."
+  },
+  {
+   "id": "E0286",
+   "linha": {
+    "id": "E0286",
+    "origem": "X|Rua 14|Avenida R",
+    "destino": "X|Rua 15|Avenida R",
+    "peso": "11",
+    "tipo": "CORREDOR",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Avenida R entre a Rua 14 e o falso \"Rua 15 x R\": o nó sai; a faixa sem saída fica só com o acesso PA0254 (E0800)."
+  },
+  {
+   "id": "E0451",
+   "linha": {
+    "id": "E0451",
+    "origem": "P|PA0080",
+    "destino": "X|Rua 11|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 11",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0080 (FU XING / COSY) -> Rua 11|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  },
+  {
+   "id": "E0453",
+   "linha": {
+    "id": "E0453",
+    "origem": "P|PA0081",
+    "destino": "X|Rua 10|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 10",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0081 (FU XING / COSY) -> Rua 10|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  },
+  {
+   "id": "E0515",
+   "linha": {
+    "id": "E0515",
+    "origem": "P|PA0112",
+    "destino": "X|Rua 10|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 10",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0112 (LP HOUSE) -> Rua 10|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  },
+  {
+   "id": "E0537",
+   "linha": {
+    "id": "E0537",
+    "origem": "P|PA0123",
+    "destino": "X|Rua 9|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 9",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0123 (MAXEB) -> Rua 9|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  },
+  {
+   "id": "E0799",
+   "linha": {
+    "id": "E0799",
+    "origem": "P|PA0254",
+    "destino": "X|Rua 15|Avenida R",
+    "peso": "58.0",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso PA0254 -> falso \"Rua 15 x R\": o nó sai; PA0254 fica ligado à Rua 14 x R (E0800)."
+  },
+  {
+   "id": "E0801",
+   "linha": {
+    "id": "E0801",
+    "origem": "P|PA0255",
+    "destino": "X|Rua 15|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 15",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso PA0255 -> Rua 15 x Q: com a entrada do vão no fim da Rua 15, o PA0255 é ponto sem saída ligado a ela (E2134); a ligação direta passaria pela entrada sem ligar a ela e faria do PA0255 um atalho entre a Rua 15 e a passagem."
+  },
+  {
+   "id": "E0802",
+   "linha": {
+    "id": "E0802",
+    "origem": "P|PA0255",
+    "destino": "X|Rua 15|Avenida R",
+    "peso": "194.0",
+    "tipo": "ACESSO",
+    "via": "Rua 15",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2681,
+     413
+    ],
+    [
+     2681,
+     540
+    ]
+   ],
+   "justificativa": "Acesso PA0255 -> \"Rua 15 x R\": o nó sai; PA0255 fica ligado só à entrada do vão (E2134)."
+  },
+  {
+   "id": "E0803",
+   "linha": {
+    "id": "E0803",
+    "origem": "P|PA0256",
+    "destino": "X|Rua 14|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso PA0256 (CLEAN TECH) -> Rua 14 x Q: passaria pela junção sem ligar a ela; vira E2133 (PA0256 -> junção)."
+  },
+  {
+   "id": "E1046",
+   "linha": {
+    "id": "E1046",
+    "origem": "P|PA0378",
+    "destino": "X|Rua 4|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0378 (RIO DE OURO (sul)) -> Rua 4|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  },
+  {
+   "id": "E1048",
+   "linha": {
+    "id": "E1048",
+    "origem": "P|PA0379",
+    "destino": "X|Rua 6|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0379 (RIO DE OURO (norte)) -> Rua 6|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  },
+  {
+   "id": "E1123",
+   "linha": {
+    "id": "E1123",
+    "origem": "P|PA0416",
+    "destino": "X|Rua 14|Avenida R",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso PA0416 (USUAL UTILIDADES) -> Rua 14 x R: passaria pela junção sem ligar a ela; vira E2132 (PA0416 -> junção)."
+  },
+  {
+   "id": "E1853",
+   "linha": {
+    "id": "E1853",
+    "origem": "P|PA0783",
+    "destino": "X|Rua 8|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0783 (L&T) -> Rua 8 x Q: o ponto passa ao fim da Rua 8, empilhado no cruzamento Rua 8 x R; a ligação com Q atravessaria o cruzamento sem passar por ele."
+  },
+  {
+   "id": "E1967",
+   "linha": {
+    "id": "E1967",
+    "origem": "P|PA0841",
+    "destino": "X|Rua 7|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0841 (SAKÕES) -> Rua 7|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  },
+  {
+   "id": "E2009",
+   "linha": {
+    "id": "E2009",
+    "origem": "P|PA0862",
+    "destino": "X|Rua 9|Avenida Q",
+    "peso": "67.0",
+    "tipo": "ACESSO",
+    "via": "Rua 9",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "PA0862 (TT BRASIL) -> Rua 9|Avenida Q: o ponto passa a leste da Avenida R; a ligação com Q atravessaria o cruzamento com R sem passar por ele (conexão fisicamente falsa)."
+  }
+ ],
+ "arestas_adicionadas": [
+  {
+   "id": "E2128",
+   "linha": {
+    "id": "E2128",
+    "origem": "X|Rua 15|Avenida Q",
+    "destino": "X|Rua 15|Passagem NIX-CLEAN",
+    "peso": "87",
+    "tipo": "CORREDOR",
+    "via": "Rua 15",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Rua 15 de Q até o fim dela, na entrada do vão (x 2681)."
+  },
+  {
+   "id": "E2129",
+   "linha": {
+    "id": "E2129",
+    "origem": "X|Rua 15|Passagem NIX-CLEAN",
+    "destino": "X|Rua 14|Passagem NIX-CLEAN",
+    "peso": "138",
+    "tipo": "CORREDOR",
+    "via": "Passagem entre NIX HOUSE e CLEAN TECH",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "A passagem entre NIX HOUSE e CLEAN TECH: vão x 2672-2690, da Rua 15 (413) até a Rua 14 (551). Via própria — as curvas na entrada e na saída viram instrução."
+  },
+  {
+   "id": "E2130",
+   "linha": {
+    "id": "E2130",
+    "origem": "X|Rua 14|Avenida Q",
+    "destino": "X|Rua 14|Passagem NIX-CLEAN",
+    "peso": "87",
+    "tipo": "CORREDOR",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Rua 14 de Q até a junção da passagem (metade oeste da E0115)."
+  },
+  {
+   "id": "E2131",
+   "linha": {
+    "id": "E2131",
+    "origem": "X|Rua 14|Passagem NIX-CLEAN",
+    "destino": "X|Rua 14|Avenida R",
+    "peso": "47",
+    "tipo": "CORREDOR",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Rua 14 da junção da passagem até R (metade leste da E0115)."
+  },
+  {
+   "id": "E2132",
+   "linha": {
+    "id": "E2132",
+    "origem": "P|PA0416",
+    "destino": "X|Rua 14|Passagem NIX-CLEAN",
+    "peso": "20.0",
+    "tipo": "ACESSO",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso USUAL UTILIDADES (Rua 14) até a junção: o trecho do ponto passou a ser Q-junção. Substitui E1123."
+  },
+  {
+   "id": "E2133",
+   "linha": {
+    "id": "E2133",
+    "origem": "P|PA0256",
+    "destino": "X|Rua 14|Passagem NIX-CLEAN",
+    "peso": "25.0",
+    "tipo": "ACESSO",
+    "via": "Rua 14",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso CLEAN TECH (Rua 14) até a junção: o trecho do ponto passou a ser junção-R. Substitui E0803."
+  },
+  {
+   "id": "E2134",
+   "linha": {
+    "id": "E2134",
+    "origem": "P|PA0255",
+    "destino": "X|Rua 15|Passagem NIX-CLEAN",
+    "peso": "5.0",
+    "tipo": "ACESSO",
+    "via": "Rua 15",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso CLEAN TECH pelo fim da Rua 15: da entrada do vão até a fachada oeste. Ponto sem saída (substitui E0801/E0802)."
+  }
+ ],
+ "desempilhados": [
+  {
+   "parado": "P|PA0219",
+   "movidos": [
+    "P|PA0080"
+   ],
+   "justificativa": "AMIGOLD (Rua 11, trecho Q-R): fica; o FU XING vai para a Rua 11 a leste de R."
+  },
+  {
+   "parado": "P|PA0317",
+   "movidos": [
+    "P|PA0123",
+    "P|PA0862"
+   ],
+   "justificativa": "KE HOME (Rua 9, trecho Q-R): fica; MAXEB e TT BRASIL vão para a Rua 9 a leste de R."
+  },
+  {
+   "parado": "P|PA0318",
+   "movidos": [
+    "P|PA0783"
+   ],
+   "justificativa": "KE HOME (Rua 8, trecho Q-R): fica; o ponto Rua 8 da L&T vai ao fim da Rua 8."
+  },
+  {
+   "parado": "P|PA0394",
+   "movidos": [
+    "P|PA0405",
+    "P|PA0681"
+   ],
+   "justificativa": "Ponto da Avenida Q do quarteirão P-Q: fica (fora do escopo); TOP ÚTIL e ALLMIX vão às próprias fachadas."
+  },
+  {
+   "parado": "P|PA0404",
+   "movidos": [
+    "P|PA0081",
+    "P|PA0112"
+   ],
+   "justificativa": "TOP ÚTIL (Rua 10, trecho Q-R): fica; FU XING e LP HOUSE vão para a Rua 10 a leste de R."
+  },
+  {
+   "parado": "P|PA0411",
+   "movidos": [
+    "P|PA0379"
+   ],
+   "justificativa": "TUUT (Rua 6, trecho Q-R): fica; o RIO DE OURO vai para a Rua 6 a leste de R."
+  },
+  {
+   "parado": "P|PA0416",
+   "movidos": [
+    "P|PA0256"
+   ],
+   "justificativa": "USUAL UTILIDADES (Rua 14, trecho Q-junção): fica; o da CLEAN TECH vai ao centro da fachada sul dela (x 2706)."
+  },
+  {
+   "parado": "P|PA0450",
+   "movidos": [
+    "P|PA0784"
+   ],
+   "justificativa": "Ponto da Avenida R do quarteirão Q-R (fora do escopo): fica."
+  },
+  {
+   "parado": "P|PA0533",
+   "movidos": [
+    "P|PA0405",
+    "P|PA0681"
+   ],
+   "justificativa": "Idem PA0394."
+  },
+  {
+   "parado": "P|PA0534",
+   "movidos": [
+    "P|PA0378"
+   ],
+   "justificativa": "GIRA IMPORT (Rua 4, trecho Q-R): fica; o RIO DE OURO vai para a Rua 4 a leste de R."
+  },
+  {
+   "parado": "P|PA0617",
+   "movidos": [
+    "P|PA0784"
+   ],
+   "justificativa": "Idem PA0450."
+  },
+  {
+   "parado": "P|PA0680",
+   "movidos": [
+    "P|PA0123",
+    "P|PA0862"
+   ],
+   "justificativa": "ALLMIX (Rua 9, trecho Q-R): fica; idem."
+  },
+  {
+   "parado": "P|PA0713",
+   "movidos": [
+    "P|PA0080"
+   ],
+   "justificativa": "CASCAVEL (Rua 11, trecho Q-R): fica; o FU XING vai para a Rua 11 a leste de R."
+  },
+  {
+   "parado": "P|PA0714",
+   "movidos": [
+    "P|PA0081",
+    "P|PA0112"
+   ],
+   "justificativa": "CASCAVEL (Rua 10, trecho Q-R): fica; idem."
+  },
+  {
+   "parado": "P|PA0842",
+   "movidos": [
+    "P|PA0784"
+   ],
+   "justificativa": "SAKÕES (Avenida R): fica, já em frente à SAKÕES (1762-1830); a L&T vai à própria fachada."
+  }
+ ],
+ "arestas_empilhadas": [
+  {
+   "id": "E1854",
+   "justificativa": "PA0783 (L&T, Rua 8): a Rua 8 termina na fachada da L&T no cruzamento Rua 8 x R; ponto empilhado no cruzamento, peso 1 (piso intencional da base, como ZEIN/INTERPONTE)."
+  }
+ ],
+ "nos_removidos": [
+  {
+   "id": "X|Rua 15|Avenida R",
+   "linha": {
+    "id": "X|Rua 15|Avenida R",
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 15 × Avenida R",
+    "x": "2728",
+    "y": "540",
+    "rua": "Rua 15",
+    "avenida": "Avenida R",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "justificativa": "Cruzamento inexistente: a Rua 15 não cruza a Avenida R (termina na CLEAN TECH). Era oferecido como origem/destino e citado nas instruções (\"até Rua 15 x Avenida R\")."
+  }
+ ],
+ "nos_adicionados": [
+  {
+   "id": "X|Rua 15|Passagem NIX-CLEAN",
+   "linha": {
+    "id": "X|Rua 15|Passagem NIX-CLEAN",
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 15 — entrada da passagem NIX/CLEAN",
+    "x": "2681",
+    "y": "413",
+    "rua": "Rua 15",
+    "avenida": "",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "justificativa": "Entrada da passagem NIX/CLEAN no fim da Rua 15 (x 2681): a Rua 15 acaba na CLEAN TECH e a passagem começa. Mudança de via reconhecível (curva de 90 graus), que antes ficava escondida dentro do traçado da aresta."
+  },
+  {
+   "id": "X|Rua 14|Passagem NIX-CLEAN",
+   "linha": {
+    "id": "X|Rua 14|Passagem NIX-CLEAN",
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 14 — saída da passagem NIX/CLEAN",
+    "x": "2681",
+    "y": "551",
+    "rua": "Rua 14",
+    "avenida": "",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "justificativa": "Saída da passagem NIX/CLEAN na Rua 14 (x 2681): liga o vão às duas direções da Rua 14. Contraexemplo da reauditoria: PA0255 -> USUAL UTILIDADES pela planta."
+  }
+ ],
+ "referencias_alteradas": [
+  {
+   "id": "P|PA0254",
+   "lado_antes": "Oeste (voltado para a Avenida R)",
+   "lado_depois": "Leste (voltado para a Avenida R)",
+   "justificativa": "CLEAN TECH fica a OESTE da faixa da Avenida R (x 2691-2720; PA0254 em x 2728): a fachada voltada para a avenida é a leste. Com \"Oeste\" o app dizia \"à direita\" para quem sobe pela Avenida R — o stand fica à esquerda."
+  },
+  {
+   "id": "P|PA0255",
+   "lado_antes": "Norte (voltado para a Rua 15)",
+   "lado_depois": "Oeste (voltado para a Rua 15)",
+   "justificativa": "A face da CLEAN TECH voltada para a Rua 15 é a oeste: a Rua 15 termina nela. Fachada perpendicular à via — quem chega pela Rua 15 tem o stand à frente, não ao lado —, e o modelo não afirma lado (frase neutra) em vez do \"à sua direita\" falso de \"Norte\"."
+  }
+ ],
+ "protegidos": {
+  "nos": {
+   "P|PA0029": {
+    "id": "P|PA0029",
+    "tipo": "APROXIMACAO",
+    "rotulo": "BONO HOME",
+    "x": "1169.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP014",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0302": {
+    "id": "P|PA0302",
+    "tipo": "APROXIMACAO",
+    "rotulo": "GS INTERNACIONAL",
+    "x": "1030.0",
+    "y": "1665",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP133",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0315": {
+    "id": "P|PA0315",
+    "tipo": "APROXIMACAO",
+    "rotulo": "JAVICK BY SUTT",
+    "x": "1538.0",
+    "y": "2380",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP138",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0391": {
+    "id": "P|PA0391",
+    "tipo": "APROXIMACAO",
+    "rotulo": "SCALLA CERÂMICA",
+    "x": "2276",
+    "y": "1933.5",
+    "rua": "",
+    "avenida": "Avenida O",
+    "id_expositor": "EXP168",
+    "lado": "Oeste (voltado para a Avenida O)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0666": {
+    "id": "P|PA0666",
+    "tipo": "APROXIMACAO",
+    "rotulo": "XDX",
+    "x": "1538.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP277",
+    "lado": "Norte (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0668": {
+    "id": "P|PA0668",
+    "tipo": "APROXIMACAO",
+    "rotulo": "XDX",
+    "x": "2205.5",
+    "y": "2160",
+    "rua": "Rua 5",
+    "avenida": "",
+    "id_expositor": "EXP277",
+    "lado": "Sul (voltado para a Rua 5)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0786": {
+    "id": "P|PA0786",
+    "tipo": "APROXIMACAO",
+    "rotulo": "LEHAVÍ",
+    "x": "1538.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP327",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0790": {
+    "id": "P|PA0790",
+    "tipo": "APROXIMACAO",
+    "rotulo": "LILY DESIGN",
+    "x": "649",
+    "y": "1618.5",
+    "rua": "",
+    "avenida": "Avenida E",
+    "id_expositor": "EXP328",
+    "lado": "Leste (voltado para a Avenida E)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   }
+  },
+  "arestas": {
+   "E0350": {
+    "id": "E0350",
+    "origem": "P|PA0029",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "369.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E0895": {
+    "id": "E0895",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "E0896": {
+    "id": "E0896",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Avenida G",
+    "sentido": "bidirecional"
+   },
+   "E1073": {
+    "id": "E1073",
+    "origem": "P|PA0391",
+    "destino": "X|Rua 6|Avenida O",
+    "peso": "107.5",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "E1621": {
+    "id": "E1621",
+    "origem": "P|PA0666",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "738.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E1624": {
+    "id": "E1624",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida N",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1625": {
+    "id": "E1625",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida O",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1859": {
+    "id": "E1859",
+    "origem": "P|PA0786",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "738.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E1866": {
+    "id": "E1866",
+    "origem": "P|PA0790",
+    "destino": "X|Rua 9|Avenida E",
+    "peso": "207.5",
+    "tipo": "ACESSO",
+    "via": "Avenida E",
+    "sentido": "bidirecional"
+   }
+  }
+ },
+ "contagens": {
+  "cruzamentos": 0,
+  "pontos_aproximacao": 19,
+  "arestas_incidentes": 25,
+  "pesos_alterados": 24,
+  "pesos_corredor": 0,
+  "pesos_acesso": 24,
+  "arestas_com_geometria": 6,
+  "arestas_removidas": 17,
+  "arestas_adicionadas": 7,
+  "deslocamentos_x": 13,
+  "nos_adicionados": 2,
+  "nos_removidos": 1,
+  "lados_alterados": 2
+ },
+ "evidencias": {
+  "planta": "assets/reference/PLANTA-ABCASA-2026.png (local, fora do git). Caixas por preenchimento contínuo do estande; faixas por corrida de piso cinza.",
+  "investigacao": "Teste no Android: Rua 15 x R a 11 unidades da Rua 14 x R; destinos de LP HOUSE, MAXEB e TT BRASIL do outro lado da Avenida R; TOP ÚTIL começando na altura da MAXEB.",
+  "coluna_leste": "Os 9 expositores com fachada voltada para a Avenida R pelo leste (FU XING, LP HOUSE, MAXEB, CLEAN TECH, RIO DE OURO, CLINK, L&T, SAKÕES, TT BRASIL) tinham os pontos de rua em x 2661 (trecho Q-R). CLEAN TECH, na verdade, fica no quarteirão Q-R (x 2691-2720).",
+  "rua8_leste_de_r": "Não há corredor da Rua 8 a leste de R: L&T ocupa y 1688-1760 (x 2735-2810).",
+  "rua6_leste_de_r": "Faixa de piso y 2048-2077 entre os dois estandes do RIO DE OURO; o eixo da Rua 6 (2041) cai no estande norte.",
+  "avenida_r_norte": "Em x 2728 o piso começa em y 439 (acima, área externa); a faixa entre CLEAN TECH e a parede diagonal se alarga para o sul.",
+  "passagem": "Vão NIX/CLEAN x 2672-2690 de y 399 até a Rua 14 (531-573); na saída do vão a Rua 14 segue livre para oeste (USUAL UTILIDADES, Avenida Q) e para leste (CLEAN TECH, Avenida R).",
+  "rua15_r": "Rua 15 termina na fachada oeste da CLEAN TECH (x 2691); a Avenida R ao norte da Rua 14 é faixa sem saída (piso em x 2728 desde y 439). Não há cruzamento Rua 15 x Avenida R.",
+  "contraexemplo": "PA0255 -> USUAL UTILIDADES: pela planta (2681,413) -> (2681,551) -> (2661,551) = 158; sem a junção a base forçava 250 (pela Avenida R).",
+  "clean_tech_lado": "CLEAN TECH x 2691-2720, y 349-530: fachada oeste no fim da Rua 15 / vão, fachada leste na faixa da Avenida R, fachada sul na Rua 14.",
+  "regra": "Ponto de rua: x = centro da fachada (arredondado), y = eixo do corredor. Ponto de avenida: x = eixo da avenida, y = centro da fachada. Coincidência só quando duas fachadas se encaram no mesmo trecho com a mesma extensão (FU XING/LP HOUSE na Rua 10, MAXEB/TT BRASIL na Rua 9, TOP ÚTIL/LP HOUSE na Avenida R).",
+  "estandes": {
+   "FU XING / COSY": [
+    2735,
+    949,
+    2808,
+    1173
+   ],
+   "LP HOUSE": [
+    2735,
+    1217,
+    2808,
+    1285
+   ],
+   "MAXEB": [
+    2735,
+    1288,
+    2808,
+    1356
+   ],
+   "TT BRASIL": [
+    2734,
+    1469,
+    2811,
+    1685
+   ],
+   "L&T IMPORTADORA": [
+    2735,
+    1688,
+    2810,
+    1760
+   ],
+   "SAKÕES": [
+    2734,
+    1762,
+    2811,
+    1830
+   ],
+   "RIO DE OURO (norte)": [
+    2735,
+    1904,
+    2811,
+    2046
+   ],
+   "RIO DE OURO (sul)": [
+    2735,
+    2079,
+    2811,
+    2285
+   ],
+   "TOP ÚTIL": [
+    2604,
+    1217,
+    2698,
+    1285
+   ],
+   "ALLMIX": [
+    2604,
+    1288,
+    2698,
+    1398
+   ],
+   "CLEAN TECH": [
+    2691,
+    349,
+    2720,
+    530
+   ]
+  },
+  "corredores_leste_de_r": {
+   "Rua 11": [
+    878,
+    947,
+    930
+   ],
+   "Rua 10": [
+    1174,
+    1216,
+    1197
+   ],
+   "Rua 9": [
+    1357,
+    1468,
+    1411
+   ],
+   "Rua 7": [
+    1831,
+    1903,
+    1880
+   ],
+   "Rua 6": [
+    2048,
+    2077,
+    2062
+   ],
+   "Rua 4": [
+    2287,
+    2342,
+    2321
+   ]
+  }
+ }
+}

@@ -161,8 +161,8 @@ MVP.
 
 A base espacial da ABCasa é a fonte dos dados do grafo:
 
-- `assets/base_espacial/` — `nos.csv` (1.099 nós) e `arestas.csv` (2.127
-  arestas). São os assets da base espacial declarados no `pubspec.yaml`;
+- `assets/base_espacial/` — `nos.csv` (1.100 nós e 2.117 arestas em
+  `arestas.csv` desde a campanha F5.1B.1; 1.099/2.127 até a F5.1B). São os assets da base espacial declarados no `pubspec.yaml`;
   viajam no APK. Além deles, só `assets/map/` (infraestrutura visual do
   mapa, M3) está declarado: a pasta é versionada, mas a planta oficial que
   vai nela é cópia local, fora do git — declarar a pasta não torna a planta
@@ -178,7 +178,10 @@ As planilhas continuam fonte histórica/de desenvolvimento da baseline
 Campanhas geométricas posteriores (`tool/geometry_campaign/`) materializam
 deltas versionados nos CSVs: o manifesto de cada uma é a autoridade do seu
 delta, e os CSVs operacionais — incluindo `arestas_geometria.csv`, gerado
-pela campanha — são o artefato que o app consome.
+pela campanha — são o artefato que o app consome. **Proveniência do APK:**
+nenhum teste Android de campanha espacial é válido se os assets espaciais
+do APK instalado não tiverem os hashes da versão em teste
+(`tool/geometry_campaign/conferir_apk.py --adb`).
 
 Os CSVs trazem **coordenadas de imagem, com +y para baixo**. O domínio do
 ExpoGo usa **+y para cima**, convenção já validada fisicamente no Módulo 4

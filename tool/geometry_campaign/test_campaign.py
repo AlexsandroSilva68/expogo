@@ -444,22 +444,27 @@ class Cli(Base):
 
 # ---------------------------------------------------------------------------
 F51A = os.path.join(HERE, 'lote_f51a.json')
+F51B = os.path.join(HERE, 'lote_f51b.json')
+F51B1 = os.path.join(HERE, 'lote_f51b1.json')
 
 
 def operacional_ate_m323b() -> str:
-    """Cópia da base operacional (working tree) com a campanha seguinte, F5.1A,
-    revertida: é a base operacional no fim da M3.2.3B. A working tree só é lida."""
+    """Cópia da base operacional (working tree) com as campanhas seguintes
+    revertidas, do topo para baixo (F5.1B.1, F5.1B, F5.1A): é a base operacional
+    no fim da M3.2.3B. A working tree só é lida."""
     op = POS.make_copy()
-    for rel in C.FILES:
+    for rel in C.ALL_FILES:
         shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
-    C.commit(C.prepare(C.load_manifest(F51A), op, 'revert'))
+    for manifesto in (F51B1, F51B, F51A):
+        C.commit(C.prepare(C.load_manifest(manifesto), op, 'revert'))
     return op
 
 
 class BaseOperacional(Base):
-    """Integridade da base operacional: pós-M2 + M3.2.3B (+ F5.1A, a campanha
-    seguinte, encadeada — ver test_campaign_f51a.py). Só leitura da working
-    tree; a reconstrução acontece em cópias."""
+    """Integridade da base operacional: pós-M2 + M3.2.3B (+ F5.1A + F5.1B +
+    F5.1B.1, as campanhas seguintes, encadeadas — ver test_campaign_f51a.py,
+    test_campaign_f51b.py e test_campaign_f51b1.py). Só leitura da working tree; a reconstrução
+    acontece em cópias."""
 
     def test_working_tree_e_pos_m2_mais_m323b(self):
         self.applied_copy()

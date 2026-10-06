@@ -112,11 +112,10 @@ def gerar(root: str = C.PROJECT_ROOT) -> dict:
     revert puro da ferramenta (nada é escrito)."""
     base = C.parse(C.read_files(root))
     m323b = C.load_manifest(M323B)
-    if base.hashes != m323b['saida']['sha256'] and os.path.exists(SAIDA):
-        atual = C.load_manifest(SAIDA)
-        if C.classify(atual, base) == C.APLICADO:
-            base = C.parse(C.build(atual, base, 'revert'))
-    if base.hashes != m323b['saida']['sha256']:
+    if C._core(base.hashes) != m323b['saida']['sha256']:
+        # Este lote (e os de cima) aplicados: reverte a cadeia em memória.
+        base = C.reverter_ate(base, m323b['saida']['sha256'])
+    if C._core(base.hashes) != m323b['saida']['sha256']:
         raise SystemExit('A baseline não é a saída da M3.2.3B — o lote 5.1A parte dela.')
 
     moves = dict(CRUZAMENTOS)
@@ -231,7 +230,7 @@ def gerar(root: str = C.PROJECT_ROOT) -> dict:
     # Hashes de saída: o próprio build da ferramenta, em memória.
     man['saida']['sha256'] = {rel: 'pendente' for rel in C.FILES}
     out = C.parse(C.build(man, base, 'apply'))
-    man['saida']['sha256'] = out.hashes
+    man['saida']['sha256'] = out.hashes_of(C.FILES)
     C.validate_manifest(man)
     C.derive(man, base)
     return man

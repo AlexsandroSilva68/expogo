@@ -6792,3 +6792,722 @@ flutter test --no-pub test/domain/map/anexo_oeste_real_base_test.dart
   - pesos de POI abaixo de L1.
 - **Validação humana:** que o Controle de acesso Sudoeste pertence mesmo ao
   cruzamento Rua 4 × Avenida F (a planta não marca o portão).
+
+## [Fase 5.1B] Correção espacial da Ala Leste — 2026-10-04
+
+### O que foi implementado
+- **Motivo.** As Ruas 8, 7 e 4 da Ala Leste usavam o y do salão principal,
+  e não o eixo do corredor real da planta. Por isso, 75 dos 78 alertas de
+  aresta sobre estande estavam ali.
+- **Campanha F5.1B** (`tool/geometry_campaign/lote_f51b.json`, gerada por
+  `gerar_lote_f51b.py`), encadeada M3.2.3B → F5.1A → F5.1B:
+  - 13 cruzamentos:
+    - Rua 8 × O/P/Q/R: 1665 → 1727;
+    - Rua 7 × O/P/Q/R: 1826 → 1880;
+    - Rua 4 × O/P/Q/R: 2380 → 2321;
+    - Rua 15 × R: (2728, 413) → (2728, 540).
+  - 50 pontos de aproximação: as ruas, os 13 pontos de avenida da quadra
+    Rua 8–Rua 7 (1745,5 → 1803,5) e 5 protegidos.
+  - O WC026.
+  - 96 pesos recalculados.
+  - Traçados: 5 novos (E0091, E0697, E0721, E0054, E0802), 1 redefinido
+    (E0163) e 2 removidos (E0724, E1858).
+- **Fronteiras com a Avenida N.** Rua 8 × N (1665) e Rua 7 × N (1869) não
+  se movem; a passagem para o nível leste é feita por degrau ortogonal pela
+  Avenida N.
+- **Rua 15 Q–R.** O trecho passa pelo vão entre NIX HOUSE e CLEAN TECH
+  (x 2681) até o nível da Rua 14. O cruzamento antigo ficava fora da parede
+  do pavilhão. Rua 15 × R e Rua 14 × R continuam nós distintos, a 11
+  unidades um do outro.
+- **Extensão de `campaign.py`.** A ferramenta passou a aceitar
+  `geometria_herdada_alterada`: redefinir ou remover traçado herdado com
+  antes e depois verificados (apply exige o antes, revert exige o depois).
+  Também ganhou `protegidos_movidos` e as contagens `pois`,
+  `geometrias_redefinidas` e `geometrias_removidas`. M3.2.3B e F5.1A
+  continuam reproduzíveis.
+- **Testes novos:**
+  - `test_campaign_f51b.py` (40);
+  - `test/domain/map/ala_leste_real_base_test.dart` (25: oráculos A–D,
+    Rua 15, ZEIN/INTERPONTE e invariantes);
+  - regiões medidas da Ala Leste e da Rua 15 em `test/support/planta_oracle.dart`.
+
+### Decisões técnicas e por quê
+- **Eixos medidos na planta**, com a mesma faixa nas colunas O–P, P–Q e Q–R:
+  - Rua 8: 1700–1755;
+  - Rua 7: 1870–1903 (1880 por continuidade com a M3.2.3B);
+  - Rua 4: 2299–2342.
+  As avenidas já estavam dentro das colunas livres.
+- **Validação humana:**
+  - ZEIN é estande de esquina, com acesso pela Rua 4 e pela Avenida Q;
+  - INTERPONTE tem acesso pela Rua 4 e direto pela Avenida R;
+  - a passagem da Rua 15 pelo vão NIX/CLEAN foi confirmada.
+  Os protegidos acompanham a malha sem mudar classificação; os acessos de
+  esquina ficaram preservados (os pontos continuam empilhados nos
+  cruzamentos, com peso 1).
+- **Exceções de peso 1 / comprimento 0** (E0703, E0704, E1845, E1846)
+  mantidas, como o PORTAO na F5.1A.
+- **Os 27 REVIEW da Ala Leste** não foram tocados: a classificação deles é
+  topológica e vai para a 5.1C.
+
+### Como testar
+```
+python tool/geometry_campaign/campaign.py validate lote_f51b.json
+python -m unittest discover -s tool/geometry_campaign -p "test_*.py"
+python -m unittest discover -s tool/approach_audit -p "test_*.py"
+python tool/geometry_campaign/validar_planta.py --detalhe   # só com a planta local
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- `flutter analyze`: sem issues.
+- `flutter test`: 826/826 (801 + 25).
+- Campanhas: 124/124 (41 + 43 + 40).
+- approach_audit: 221/221.
+- **Planta:**
+  - arestas sobre estande: 78 → 7 (3 da Rua 6 e 4 da Rua 16 P–Q, todas
+    preexistentes e pendentes para a 5.1C; ver a correção da auditoria
+    abaixo);
+  - Ala Leste: 75 → 4;
+  - pontos de aproximação sobre estande: 40 → 3 (Ala Leste: 37 → 0);
+  - acessos sobre estande: 46 → 6;
+  - nenhum alerta novo.
+- **Varredura** (4.452 rotas): 883 linhas mudam; 220 com outra sequência,
+  215 com outra sequência de vias, 319 com outro custo e 50 com outro acesso.
+  Todas são explicadas por pesos re-pesados, pelo critério de 1,02 × Dmin
+  com menos mudanças de via, ou por empates exatos. Não há rota com mais
+  mudanças de via a custo igual, e a varredura é determinística.
+- **Oráculos antigos** (3UD → 5L e BELA FLOR → HWJ) inalterados.
+- **Novos oráculos:**
+  - MIMO STYLE: Rua 7 em 1880; acesso PA0344, porque a rota pela Rua 7
+    até PA0342 sai da tolerância;
+  - MARÍLIA: virada em 1727;
+  - PLASTSU: Rua 4 em 2321;
+  - FULL FIT: degrau pela Avenida N.
+- **Prova:** com a F5.1B revertida, 15 testes da Ala Leste falham;
+  reaplicada, os hashes voltam aos do manifesto.
+
+### Problemas encontrados e como foram resolvidos
+- A ferramenta recusava alterar traçado herdado. Foi estendida com antes e
+  depois explícitos, sem bypass.
+- Os testes de integridade operacional da M3.2.3B e da F5.1A afirmavam
+  "working tree = até a minha campanha". Foram re-apontados para a cadeia:
+  as campanhas de cima são revertidas numa cópia.
+- Os testes da M3.2.3B que fixavam valores mudados por decisão da F5.1B
+  (cruzamento O, protegidos da Rua 4, E0163/E0724/E1858) foram atualizados
+  com nota.
+
+### Pendências / próximos passos (5.1C)
+- 27 REVIEW da Ala Leste.
+- PA0254 / PA0255 / PA0256 (CLEAN TECH).
+- PA0029 / PA0315 / PA0666 / PA0786.
+- Coluna F–G (ZOOP TOYS e outros).
+- Nomes duplicados.
+- Lados suspeitos.
+- **Rua 16 P–Q** (E0139, E0464, E1503, E1850): divergência espacial
+  preexistente identificada na planta, pendente de validação/correção.
+
+### Correções da auditoria Codex (ressalva não bloqueante)
+- **`protegidos_movidos` virou autorização obrigatória.** Antes era só
+  registro: a auditoria removeu a chave de uma cópia do manifesto e a CLI
+  aplicou mesmo assim os cinco movimentos protegidos.
+  - Agora `campaign.py` (`check_protection_chain`, chamada em toda
+    classificação: apply, revert, status, validate) lê os protegidos da
+    campanha anterior (`baseline.campanha_anterior`) e os compara com o
+    delta.
+  - Todo protegido herdado continua protegido, com o mesmo snapshot, ou sai
+    por entrada própria em `protegidos_movidos` (`id`, `y_antes`, `y_depois`,
+    justificativa). O `y_antes` precisa ser igual ao snapshot herdado, e os
+    dois valores iguais aos do delta.
+  - O conjunto declarado é exatamente o dos protegidos herdados que o delta
+    move: chave ausente, lista vazia, id faltando ou id extra são recusados.
+  - Aresta protegida só sai da lista se o delta a tratar.
+  - M3.2.3B e F5.1A não movem protegido e continuam sem declaração.
+  - O gerador da F5.1B não subtrai mais "todos os movidos": compara os
+    protegidos movidos com os cinco autorizados (PA0309, PA0205, PA0206,
+    PA0778, PA0779; Rua 4, 2380 → 2321) e aborta em qualquer diferença.
+  - O manifesto regenerado só ganhou `y_antes`/`y_depois` nas cinco
+    declarações; os hashes de saída e os CSVs não mudaram.
+  - 17 testes novos em `test_campaign_f51b.py` (classe `ProtegidosMovidos`)
+    reproduzem o experimento pela CLI.
+- **Rua 16 P–Q reclassificada.** Não é "toque aceitável": o segmento em
+  y=291 atravessa o preenchimento de JMD II (x ~2505–2533, 29 px
+  consecutivos). É divergência espacial preexistente identificada na planta,
+  pendente de validação/correção em fase posterior; o corredor não foi
+  validado fisicamente. Um teste prova só que ela já existia antes da F5.1B,
+  não é tocada pelo lote e não foi agravada. Nada da Rua 16 foi alterado.
+- **E0054 em `edge_geometry_import_test.dart`.** A asserção comparava só os
+  x ([2681, 2681]) e não distinguia a ordem dos pontos. Agora compara a
+  sequência completa de `EdgeGeometryPoint` no domínio e a projeção de volta
+  na planta: (2681, 413) → (2681, 540).
+
+### Correção da reauditoria Codex (ancestralidade)
+- **Bypass encontrado.** `inherited_protection` só carregava a proteção da
+  campanha anterior quando `baseline.campanha_anterior` estava declarada.
+  Removendo esse campo e `protegidos_movidos` de uma cópia do manifesto
+  F5.1B (hashes e movimentos intactos), status, validate, apply --write e
+  revert --write aceitavam e moviam os cinco protegidos.
+- **Regra nova (`check_ancestry`).** A ancestralidade é conferida pelos
+  hashes, contra os manifestos conhecidos (`lote_*.json`).
+  - Se a baseline é a saída de uma campanha conhecida, `campanha_anterior`
+    é obrigatória e precisa ser exatamente essa campanha.
+  - Sem o campo, a baseline precisa ser a `BASELINE_INICIAL` reconhecida
+    pela ferramenta: pós-M2 (af1e402) com traçado só com cabeçalho, a raiz da
+    M3.2.3B.
+  - A regra roda em toda classificação, antes de qualquer escrita.
+- **Por que uma âncora explícita.** Sem ela, apagar também o manifesto da
+  anterior faria uma campanha encadeada parecer inicial. A constante é
+  conferida em teste contra `lote_m323b.json` e contra a fixture pós-M2.
+- **Testes.** Classe `Ancestralidade` em `test_campaign_f51b.py` (11):
+  - o bypass do Codex nos quatro fluxos da CLI, com recusa e base byte a
+    byte idêntica, sem journal nem lock;
+  - omissão só de `campanha_anterior`;
+  - anterior divergente;
+  - baseline desconhecida sem anterior;
+  - raiz declarando anterior;
+  - controles da cadeia legítima.
+- **Sem efeito espacial.** CSVs, manifestos e digest da varredura
+  inalterados.
+
+## [Fase 5.1B.1] Validação física da Ala Leste (teste no Android) — 2026-10-05
+
+### O que foi implementado
+- **Motivo.** O teste no Android reprovou o fechamento da F5.1B:
+  - "Rua 15 × Avenida R" aparecia na altura da Rua 14;
+  - os destinos de LP HOUSE, MAXEB e TT BRASIL terminavam do outro lado da
+    Avenida R;
+  - a TOP ÚTIL como origem começava na altura da MAXEB.
+  A investigação (só leitura) achou as causas na planta.
+- **Campanha F5.1B.1** (`lote_f51b1.json`, gerada por `gerar_lote_f51b1.py`),
+  encadeada sobre a F5.1B:
+  - **"Rua 15 × Avenida R" saiu da base.** Na planta, a Rua 15 termina na
+    fachada oeste da CLEAN TECH e não cruza a Avenida R; a Avenida R ao norte
+    da Rua 14 é uma faixa sem saída (só o PA0254). O nó e as 4 arestas que
+    chegavam nele (E0054, E0802, E0286, E0799) foram removidos.
+  - **Passagem NIX/CLEAN e junção da Rua 14:** o vão desemboca na Rua 14 em
+    x 2681. O nó novo `X|Rua 14|Passagem NIX-CLEAN` é do tipo CRUZAMENTO só
+    com a rua; o catálogo não o oferece e as instruções não o nomeiam. Ele
+    se liga:
+    - à Rua 15 × Q pelo vão (E2128, 225);
+    - ao PA0255 (E2129, 138,0);
+    - à Rua 14 dos dois lados, com a E0115 dividida em E2130 (87) e E2131
+      (47);
+    - aos acessos USUAL UTILIDADES (E2132) e CLEAN TECH Rua 14 (E2133).
+  - **Lado da CLEAN TECH:** PA0254 "Oeste" → "Leste (voltado para a Avenida
+    R)"; PA0255 "Norte" → "Oeste (voltado para a Rua 15)". A mudança vale em
+    `nos.csv` e, igual, em `referencias_ponto.csv` (o quarto arquivo).
+  - **Coluna a leste da Avenida R:** os pontos de rua de FU XING (PA0080,
+    PA0081), LP HOUSE (PA0112), MAXEB (PA0123), TT BRASIL (PA0862), SAKÕES
+    (PA0841) e RIO DE OURO (PA0378, PA0379) saem do trecho Q–R (x 2661) para
+    o corredor a leste de R, em frente à fachada (x 2772/2773). A ligação de
+    cada um com Rua × Q, que atravessava o cruzamento com R, foi removida.
+  - **L&T:** a Rua 8 não continua a leste de R (a L&T ocupa y 1688–1760).
+    O PA0783 vai ao fim da Rua 8, empilhado no cruzamento (E1854, peso 1), e
+    o PA0784 vai para 1743,5. A F5.1B o tinha levado para a fachada da SAKÕES.
+  - **Pontos de avenida:** TOP ÚTIL (PA0405/0406) e LP HOUSE (PA0113) para
+    1251; MAXEB (PA0124) para 1322; ALLMIX (PA0681/0682) para 1343. Antes,
+    todos estavam em 1304, o ponto médio do quarteirão.
+  - **CLEAN TECH:** PA0255 na boca do vão (2681, 413); PA0256 no centro da
+    fachada sul (2706, 551).
+  - **Totais:**
+    - pontos: 19 no delta (11 também mudam x; o PA0254 muda só o lado);
+    - nós: 1 removido e 1 adicionado;
+    - arestas: 16 removidas e 6 adicionadas;
+    - 25 pesos recalculados e 2 traçados novos (E1049, E2128);
+    - base final: 1.099 nós e 2.117 arestas (ACESSO 1.753, CORREDOR 293).
+- **Ferramenta (`campaign.py`), extensão de topologia:**
+  - `x_antes`/`x_depois` no nó;
+  - `arestas_removidas`/`arestas_adicionadas` com a linha inteira do CSV
+    (arquivo em ordem de id, revert byte a byte);
+  - `desempilhados` (separar pontos que coincidiam exige declaração);
+  - `arestas_empilhadas` (comprimento 0, peso 1);
+  - `reverter_ate` (estado de qualquer campanha da cadeia, em memória);
+  - `nos_removidos`/`nos_adicionados` (linha inteira; nó removido sem
+    aresta restante, nó adicionado ligado por aresta adicionada);
+  - `lado_antes`/`lado_depois` no nó, espelhados em `referencias_alteradas`.
+    O `referencias_ponto.csv` entra nos hashes só da campanha que o declara;
+  - `check_schema`: antes de qualquer escrita, a base resultante inteira
+    passa pelo esquema do importador (tipos de nó e de aresta, sentidos,
+    pesos, campos obrigatórios, extremos existentes). Linhas adicionadas
+    fora do esquema já são recusadas no manifesto.
+  M3.2.3B, F5.1A e F5.1B continuam idênticas.
+- **Oráculo de fachada** (`validar_planta.py --fachadas`, `conferir_fachadas`):
+  o ponto precisa encarar, na direção do `lado` cadastrado, um estande só
+  do próprio expositor. O validador anterior só verificava se o ponto
+  estava em cima de algum estande, e por isso o erro sistemático passou.
+- **App:** as contagens esperadas da Fase 1
+  (`base_espacial_validation.dart`) passam de ACESSO 1763 / total 2127 para
+  1753 / 2117. É a primeira mudança de topologia da base. Roteador,
+  instruções e UI não mudaram.
+
+### Decisões técnicas e por quê
+- **Nó de junção na saída da passagem.** A primeira versão (reprovada)
+  dispensava esse nó, afirmando que nenhum caminho físico ficaria mais
+  curto com ele. A afirmação estava errada. Contraexemplo da reauditoria:
+  PA0255 → USUAL UTILIDADES.
+  - Pela planta, o caminho vai de (2681, 413) a (2681, 551) e depois a
+    (2661, 551), comprimento 158. Sem a junção, a base forçava 250, passando
+    pela Avenida R.
+  - O nó é do tipo CRUZAMENTO só com a rua, e não um tipo novo. O domínio
+    já trata assim um conector: `CrossingReference` exige rua e avenida, e
+    o catálogo ignora cruzamento sem as duas. Por isso o nó não aparece na
+    seleção e as instruções não o nomeiam.
+- **Remover o falso cruzamento, em vez de renomear.** Na planta não existe
+  cruzamento Rua 15 × Avenida R. A faixa da Avenida R ao norte da Rua 14 só
+  leva ao PA0254. Manter o nó, mesmo escondido, deixaria a modelagem
+  enganosa.
+- **Lado de fachada perpendicular à via.** O modelo de lado (`stand_side`)
+  só afirma esquerda/direita para fachada paralela à via; nos outros casos
+  devolve `null`.
+  - O lado verdadeiro do PA0255 é "Oeste" (a Rua 15 termina na fachada),
+    então o app diz a frase neutra "Siga pela Rua 15 até CLEAN TECH.".
+  - Nenhum valor novo foi inventado.
+- **Coordenadas derivadas, não digitadas.**
+  - Caixas dos estandes e faixas dos corredores ficam no gerador; ponto de
+    rua = centro da fachada × eixo do corredor; ponto de avenida = eixo ×
+    centro da fachada.
+  - O teste local mede de novo na planta (tolerância de 1 px da borda).
+- **Coincidências restantes têm justificativa física:** duas fachadas se
+  encaram no mesmo trecho com a mesma extensão (FU XING/LP HOUSE na Rua 10;
+  MAXEB/TT BRASIL na Rua 9; TOP ÚTIL/LP HOUSE na Avenida R).
+- **CLINK IMPORT (E1270)** fica fora: ainda passa por cima da Rua 13 × R,
+  mas não estava entre os pontos autorizados.
+
+### Como testar
+```
+python tool/geometry_campaign/campaign.py validate lote_f51b1.json
+python tool/geometry_campaign/gerar_lote_f51b1.py
+python -m unittest discover -s tool/geometry_campaign -p "test_*.py"
+python -m unittest discover -s tool/approach_audit -p "test_*.py"
+python tool/geometry_campaign/validar_planta.py --fachadas --xmin 2594   # só com a planta local
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- **Campanhas:** 41 + 43 + 69 + 55 (F5.1B.1).
+- **Flutter:** 842/842. Na Ala Leste, 16 testes novos:
+  - Rua 15, passagem, junção, seleção e contraexemplo;
+  - pontos junto ao estande certo;
+  - texto de chegada sem lado falso, com roteador e renderer reais.
+- **Varredura** (4.452 rotas): digest `b7159bfb…` → `0a9d5506…`. Mudam 118
+  linhas, nenhuma fica sem rota e nenhuma ganha mudança de via a custo igual:
+  - 75 usavam aresta removida;
+  - 26 têm a mesma sequência com aresta re-pesada;
+  - 3 tiveram o caminho antigo encarecido;
+  - 2 estão dentro de 1,02 × Dmin com menos mudanças de via;
+  - 12 são empates exatos sem aresta da campanha (ordem de exploração).
+
+  Em 30 o ponto de destino muda:
+  - 10 ficaram mais baratos;
+  - 12 ficaram mais caros: o ponto antigo estava do lado errado da avenida
+    ou tinha a ligação falsa com a Avenida Q;
+  - 8 são empates exatos: NATALUZ (6) e BTC DECOR (1) na mesma coordenada,
+    e HOME QUADROS (1) com mesmo custo e vias.
+
+  Não é verdade que todas as chegadas ficaram "mais perto".
+- **Oráculo de fachada** (faixa x ≥ 2594): antes, 9 conflitos de estande
+  envolvendo os expositores do lote; depois, nenhum. Restam as pendências
+  abaixo.
+- **Planta:** nenhum alerta novo de aresta sobre estande; todos os
+  percursos novos só em piso.
+
+### Problemas encontrados e como foram resolvidos
+- **Base rejeitada no boot.** As contagens fixas da Fase 1 reprovaram a
+  base nova (2118 arestas) e derrubaram o boot. Atualizei a constante e os
+  literais 2127/1763 dos testes.
+- **Varredura "antes".** A base F5.1B não importava mais com a contagem
+  nova. Gerei o despejo "antes" com as constantes antigas repostas
+  temporariamente; o arquivo de validação voltou idêntico (hash conferido).
+- **WC TERMINAL.** WC014, WC025 e WC026 deixaram de receber "até o fim da
+  via": agora há fachadas de expositor entre o cruzamento e o banheiro, e a
+  regra (inalterada) não confirma mais o fim da via. A frase cai no texto
+  normal.
+- **`dart format` em `planta_oracle.dart`** reformatou linhas existentes;
+  foram restauradas.
+- **`approach_audit`.** É a primeira campanha que muda a topologia lida pela
+  auditoria.
+  - A auditoria passou a entender a junção: cruzamento só com uma via não
+    delimita trecho e é atravessado (`through_junctions`, `corridor_linked`).
+    Com isso PA0416 e PA0256 continuam no trecho Q–R.
+  - O teste da base oficial declara exatamente o que mudou
+    (`F51B1_TOPOLOGIA`):
+    - os 9 pontos da coluna leste mudam só de trecho, mantendo a classe M1;
+    - PA0783 vira COERENTE_CRUZAMENTO;
+    - PA0254 e PA0255 ficam além do último cruzamento da via e passam a
+      SEM_EVIDENCIA (REVIEW); o lado deles é conferido no texto de chegada;
+    - PA0812 (NIX HOUSE) passa de M2_VALIDAR a M1_INDETERMINADO, ainda em
+      REVIEW.
+  - A contagem de arestas foi para 2117.
+
+### Correções da reauditoria Codex (bloqueantes da primeira versão)
+- **CLEAN TECH com lado falso.** Com o roteador e o renderer reais, o app
+  dizia "à sua direita" chegando de oeste pela Rua 15 (o estande fica à
+  frente) e ao subir a Avenida R até o PA0254 (o estande fica à esquerda).
+  - O `lado` vem de `referencias_ponto.csv` e alimenta o `stand_side`.
+  - Agora fica "Leste" no PA0254 e "Oeste" no PA0255, com testes sobre o
+    texto. Uma checagem genérica cobre as rotas de cada cruzamento até cada
+    expositor do lote: se o texto afirma um lado, ele precisa ser o lado
+    real do estande na planta.
+- **"Rua 15 × Avenida R" oferecido como cruzamento.** O nó existia, era
+  selecionável e aparecia nas instruções ("até Rua 15 × Avenida R"). Foi
+  removido, e a junção da Rua 14 entrou no lugar como nó de circulação.
+- **Validação semântica da campanha.** A reauditoria gravou tipo e sentido
+  inválidos com hashes coerentes. Agora o manifesto e a base resultante
+  passam pelo esquema do importador antes de qualquer escrita, com testes
+  negativos pela CLI.
+- **Documentação.** `CLAUDE.md` passou a citar 2.117 arestas. A explicação
+  das chegadas da varredura foi corrigida (8 empates, não "todas mais
+  perto"). A justificativa errada para dispensar o nó estrutural foi
+  removida.
+
+### Pendências / próximos passos (5.1C)
+- NIX HOUSE (quarteirão Q–R): os pontos de rua PA0812/PA0813 estão no
+  trecho P–Q, o mesmo padrão da coluna leste (REVIEW no `approach_audit`).
+- A passagem usa a via "Rua 15": o texto diz "Siga pela Rua 15." ao descer
+  o vão. Não é falso (a passagem continua a circulação da Rua 15), mas um
+  nome próprio para a passagem fica para validação humana.
+- E1270 (CLINK) atravessa a Rua 13 × R.
+- Pontos sem fachada à frente: LILA HOME, BEST KAZA, JMD.
+- 10 pares de pontos de avenida no ponto médio que encaram o mesmo estande
+  (ANALENI/KI-CERÂMICA, ALUMINNI/RELOBRAZ, A5/PEDREIRA, CASART/XPERT,
+  GIRA/TUUT, e quatro no quarteirão P–Q).
+- No mapa inteiro, o oráculo lista 96 pontos sem fachada e 158 estandes
+  disputados para triagem humana (há falsos positivos de estandes vizinhos
+  sem borda escura).
+- Pendências anteriores: 27 REVIEW, Rua 16 P–Q, coluna F–G, nomes
+  duplicados.
+
+## [Fase 5.1B.1 final] Passagem NIX/CLEAN com identidade própria, pontos junto à fachada e proveniência do APK — 2026-10-06
+
+### O que foi implementado
+- **Motivo.** A segunda investigação no Android (só leitura) achou defeitos
+  reais que sobravam na F5.1B.1:
+  - a descida do vão era anunciada como "Siga pela Rua 15." (a passagem não
+    tinha identidade);
+  - o PA0255 (CLEAN TECH, Rua 15) dependia de um empate frágil de custo:
+    E0801 + E2129 = E2128 + E2129;
+  - nos pontos de TOP ÚTIL, ALLMIX (eixo da Avenida R) e TT BRASIL (eixo da
+    Rua 9), o pin parecia do stand vizinho.
+
+  A mesma investigação mostrou que o APK do aparelho era o da F5.1B, e não o
+  da versão em teste.
+- **Campanha F5.1B.1 regenerada** (`gerar_lote_f51b1.py` →
+  `lote_f51b1.json`), ainda encadeada sobre a F5.1B. Tudo está no
+  manifesto (antes→depois, justificativa, hashes); nenhum CSV foi editado à
+  mão.
+  - **Passagem com identidade própria.** Dois nós estruturais mínimos, do
+    tipo CRUZAMENTO só com a rua: não selecionáveis, não se passam por
+    rua × avenida e as instruções não os nomeiam.
+    - entrada `X|Rua 15|Passagem NIX-CLEAN` (2681, 413), no fim da Rua 15;
+    - saída `X|Rua 14|Passagem NIX-CLEAN` (2681, 551), na Rua 14.
+
+    Arestas:
+    - E2128: Rua 15 × Q → entrada (Rua 15, 87);
+    - **E2129: entrada → saída, via "Passagem entre NIX HOUSE e CLEAN
+      TECH" (138, reta)**;
+    - E2130/E2131: a Rua 14 Q–R dividida na saída (87 + 47);
+    - E2132/E2133: acessos de USUAL UTILIDADES e CLEAN TECH (Rua 14);
+    - E2134: PA0255 → entrada (5).
+  - **PA0255** vai para x 2686, entre a entrada (2681) e a fachada oeste da
+    CLEAN TECH (2691), ligado só à entrada. A E0801 (PA0255 → Rua 15 × Q)
+    foi removida: passava pela entrada sem se ligar a ela.
+  - **Junto à própria fachada** (`AJUSTE_FACHADA`, medido na planta). A
+    folga é de 7 px, a mesma do eixo da Avenida R à coluna leste
+    (2735 − 2728), sempre no piso:
+    - PA0406 (TOP ÚTIL) e PA0682 (ALLMIX): x 2728 → 2705 (fachada 2698 + 7).
+      Antes ficavam a 7 px da LP HOUSE/MAXEB e a 30/31 do próprio stand;
+    - PA0862 (TT BRASIL): y 1411 → 1462 (fachada 1469 − 7). Antes ficava a
+      58 dela e a 55 da MAXEB, coincidente com o PA0123.
+    - Novos ganchos de chegada ortogonais (traçado de 1 ponto):
+      E1102/E1103, E1652/E1653 e E2010.
+  - **Totais:**
+    - delta de 19 pontos (13 mudam x);
+    - nós: 1 removido (Rua 15 × R) e 2 adicionados;
+    - arestas: 17 removidas e 7 adicionadas;
+    - 24 pesos recalculados e 6 traçados no lote.
+    - base final:
+      - 1.100 nós (CRUZAMENTO 166, dos quais 164 selecionáveis);
+      - 2.117 arestas (ACESSO 1.752, CORREDOR 294);
+      - 21 arestas com traçado.
+- **Oráculo/auditoria** (`validar_planta.py`; triagem, não verdade absoluta):
+  - `--ambiguidade` / `conferir_ambiguidade`: ponto mais perto do stand do
+    outro lado do corredor do que do próprio, e empate em corredor largo;
+  - `--semantica` / `conferir_semantica`:
+    - curva > 45° dentro de uma aresta;
+    - CORREDOR cujo nome não descreve a direção do trecho;
+    - pontos coincidentes de expositores com fachadas opostas.
+- **Proveniência do APK** (`conferir_apk.py`): compara o SHA-256 dos 4
+  arquivos espaciais dentro do APK (`assets/flutter_assets/…`) com a saída
+  do manifesto e com a working tree. `--adb` puxa o APK instalado no
+  aparelho. A regra entrou no `CLAUDE.md` (§7.4) e no README da ferramenta.
+- **App:** só a constante de aceite da Fase 1
+  (`base_espacial_validation.dart`: 1.100 nós, CRUZAMENTO 166, ACESSO
+  1.752, CORREDOR 294). Roteador, gerador de instruções e renderer não
+  mudaram.
+- **Testes:**
+  - `test_campaign_f51b1.py`: topologia final, derivação, oráculo novo e
+    proveniência;
+  - `test_approach_audit.py`: contagens;
+  - literais de contagem nos testes Dart;
+  - `ala_leste_real_base_test.dart`: grupo da passagem reescrito e grupo
+    novo com os casos A–I;
+  - digest e histórico da varredura.
+
+### Decisões técnicas e por quê
+- **A passagem como via própria, e não como exceção no gerador.** O gerador
+  já cria instrução em toda troca de via. Bastou dar à passagem o seu nome:
+  a regra global "curva dentro da mesma via não gera instrução" e a
+  tolerância 1,02 ficaram intactas, e nenhuma frase foi fixada no código. Os
+  textos saem do pipeline real:
+  - "Siga pela Rua 15."
+  - "Vire à esquerda e siga pela Passagem entre NIX HOUSE e CLEAN TECH."
+  - "Vire à direita e siga pela Rua 14 até USUAL UTILIDADES. O stand fica à
+    sua esquerda."
+- **Dois nós mínimos e não mais.** A entrada é necessária: sem ela, a
+  passagem começaria no meio da E2128, e a troca Rua 15 → passagem não
+  existiria no grafo. A saída já existia. Os dois seguem o padrão do
+  conector de circulação (rua sem avenida), que o catálogo e o renderer já
+  tratam.
+- **PA0255 como ponto sem saída.** É a forma de não depender do empate. Com
+  a E0801, o ponto do expositor era atalho entre a Rua 15 e a passagem
+  (custos iguais, desempate pela ordem de exploração). Ligado só à entrada,
+  nenhuma rota que atravessa a Rua 15 passa por ele (teste).
+- **Caso A (Rua 15 × Q → Rua 14 × R) não passa pela passagem, e isso é
+  correto.** Pela passagem o custo é 87 + 138 + 47 = 272; pela Avenida Q e
+  Rua 14 é 138 + 87 + 47 = 272. É simetria de Manhattan. A passagem tem 2
+  mudanças de via e a outra rota tem 1, e o roteador prefere menos mudanças.
+  Forçar a passagem exigiria mudar a tolerância ou o critério, o que é
+  proibido. A troca explícita Rua 15 → passagem → Rua 14 é testada com
+  origem na própria Rua 15 (PA0255 → Rua 14 × R e PA0255 → USUAL).
+- **Folga de 7 px.** Não é número arbitrário: é a distância já existente do
+  eixo da Avenida R à fachada da coluna leste. LP HOUSE (PA0113) e MAXEB
+  (PA0124) já ficavam a 7 px da própria fachada e funcionam como controle.
+  Os pontos continuam dentro do piso (Avenida R 2700–2734; Rua 9 1357–1468).
+- **Texto neutro na chegada a TT BRASIL/TOP ÚTIL/ALLMIX.** O último trecho
+  agora aponta para a fachada (gancho). Por isso `stand_side` não afirma
+  lado e a frase fica neutra ("até TT BRASIL." / "Fica depois da Rua 10.").
+  É verdadeiro; antes havia a ambiguidade visual.
+- **Triagem não edita a base.** Os achados preexistentes fora do escopo
+  ficam como pendência para validação humana, com a lista fixada em teste.
+
+### Como testar
+```
+python tool/geometry_campaign/gerar_lote_f51b1.py
+python tool/geometry_campaign/campaign.py validate tool/geometry_campaign/lote_f51b1.json
+python -W ignore -m unittest discover -s tool/geometry_campaign -p "test_campaign*.py"
+python -W ignore -m unittest discover -s tool/approach_audit -p "test_*.py"
+python tool/geometry_campaign/validar_planta.py
+python tool/geometry_campaign/validar_planta.py --fachadas [--xmin 2594]
+python tool/geometry_campaign/validar_planta.py --ambiguidade [--xmin 2594]
+python tool/geometry_campaign/validar_planta.py --semantica
+python tool/geometry_campaign/conferir_apk.py [APK | --adb]
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- **Python:**
+  - campanhas: 218/218 (M3.2.3B 41, F5.1A 43, F5.1B 69, F5.1B.1 65);
+  - `approach_audit`: 221/221.
+- **Flutter:** 851/851; `flutter analyze` sem achados.
+- **Cadeia:**
+  - F5.1B → apply → saída final;
+  - final → revert → F5.1B byte a byte nos 4 arquivos;
+  - gerador reproduz o manifesto; `validate` APLICADO.
+- **Hashes finais (SHA-256):**
+  - `nos.csv` 3a2b2fa6759c4c167cf3d4e68d0bceb2719fa868a4d8eb6db188d16d8245dec4
+  - `arestas.csv` 6caffe003072666d4ec17114bba76aa482dec2b53ac5c7c1af2cb5bfbdfd6eb6
+  - `arestas_geometria.csv` 3029f2c51c1abbf6471390e263dcb7dcb4abce513f63e1da100c93ea9f552ecb
+  - `referencias_ponto.csv` 80ad526c340518c55f0d383781e85872778c5101a262845797e7dab295f9e0a5
+- **Varredura** (4.452 rotas): digest `637ffcdd…`.
+  - **Contra a F5.1B:** 112 linhas mudam:
+    - 76 usavam aresta removida;
+    - 25 só re-pesadas;
+    - 3 com o caminho antigo mais caro;
+    - 2 dentro de 1,02 × Dmin com menos mudanças de via;
+    - 6 empates exatos.
+
+    27 com outro destino: 22 porque a campanha moveu ou religou um ponto,
+    e 5 empates exatos (NATALUZ, BTC DECOR, HOME QUADROS). Nenhuma fica sem
+    rota, e nenhuma ganha mudança de via a custo igual.
+  - **Contra a F5.1B.1 anterior:** 17 linhas:
+    - 7 só re-pesadas (ganchos de fachada);
+    - 2 usavam a E0801;
+    - 8 empates exatos (4 + 1 com outro destino empatado).
+  - A passagem (E2129) não aparece na varredura: as 12 origens ficam longe
+    dela.
+- **Casos A–I** (pipeline do app, origem da CLEAN TECH escolhida pela lista
+  "Por qual lado você está?"):
+
+  | Caso | Origem → destino | Resultado |
+  |---|---|---|
+  | A | Rua 15 × Q → Rua 14 × R | Avenida Q + Rua 14, 272, 1 mudança de via |
+  | A | PA0255 → Rua 14 × R | Rua 15 → passagem → Rua 14, explícito |
+  | B | Rua 15 × Q → CLEAN TECH | PA0255, 92, "Siga pela Rua 15 até CLEAN TECH." |
+  | C | PA0255 → USUAL | 163 = 5 + 138 + 20, só em piso |
+  | D | PA0254 → USUAL | PA0419, 134 |
+  | D | PA0255 → USUAL | PA0416, 163 |
+  | D | PA0256 → USUAL | PA0416, 45 |
+  | E | CLEAN TECH → TT BRASIL | PA0862 nos 3 lados |
+  | F | CLEAN TECH → TOP ÚTIL | PA0406 nos 3 lados |
+  | G | CLEAN TECH → ALLMIX | PA0682; do PA0255, PA0681 |
+  | H | CLEAN TECH → LP HOUSE | PA0113, inalterado |
+  | I | CLEAN TECH → MAXEB | PA0124, inalterado |
+
+  - No caso G, a origem PA0255 chega ao PA0681 pela Avenida Q: 1.022 com 1
+    mudança de via, contra 1.005 com 3 (dentro de 1,02 × Dmin).
+  - Nos casos E–I, o ponto de chegada é o stand medido mais próximo.
+- **Oráculo, números finais:**
+  - padrão: 7 arestas sinalizadas, todas fora do recorte; 21 com traçado e
+    0 px sobre stand;
+  - `--fachadas`, mapa inteiro: 9 esquinas, **96 sem fachada** e 158
+    disputados. Na faixa x ≥ 2594: 3 esquinas, 4 sem fachada e 10
+    disputados, todos pendências preexistentes;
+  - `--ambiguidade`, mapa inteiro: 171 vizinho-mais-perto e 1 empate largo.
+    Na faixa x ≥ 2594: 33 e 1 (PA0123, MAXEB na Rua 9). Nenhum ponto
+    auditado entra na lista;
+  - `--semantica`:
+    - 21 curvas > 45° dentro de aresta: 4 CORREDOR preexistentes (E0091,
+      E0156, E0163, E0267) e 17 ganchos ACESSO de chegada;
+    - 0 vias incoerentes;
+    - 504 pares coincidentes opostos (convenção dos pontos de avenida),
+      nenhum novo.
+- **`conferir_apk.py`** contra o `app-release.apk` existente: DIVERGENTE. Os
+  4 hashes são os da F5.1B (`54787d7a…`), o que confirma a causa da
+  investigação inválida.
+
+### Problemas encontrados e como foram resolvidos
+- **APK antigo no aparelho.** A investigação no Android rodou a F5.1B. A
+  regra de proveniência e o script impedem que isso se repita.
+- **`dart format` reflui arquivos antigos inteiros.** O HEAD não está
+  uniformemente formatado. Reconstruí `edge_geometry_import_test`,
+  `planta_oracle_test`, `place_catalog_test` e `route_sweep_real_base_test`
+  a partir do HEAD, só com as mudanças semânticas. O formatador ficou
+  apenas no arquivo novo da Ala Leste.
+- **Régua do teste.** O vão termina em y 545 e a passagem chega a 551, já no
+  piso da Rua 14; a conferência passou a usar a união dos dois retângulos.
+  O PA0112 (controle) fica a 20 px da LP HOUSE, no eixo da Rua 10 estreita:
+  o critério de associação passou a ser "o próprio stand é o mais
+  próximo", com teto de 30 px.
+- **Número do log.** A entrada anterior dizia "98 pontos sem fachada"; o
+  valor medido na base final é 96 (corrigido lá).
+
+### Pendências / próximos passos
+- Triagem de ambiguidade na faixa x ≥ 2594: 33 pontos em que o vizinho fica
+  mais perto. São o mesmo padrão sistemático, fora do escopo autorizado:
+  - pontos no eixo das Avenidas Q/R voltados para o quarteirão do outro
+    lado;
+  - pontos de rua no meio do quarteirão.
+
+  Vão para validação humana; a triagem não autoriza edição automática.
+- PA0123 (MAXEB, Rua 9): empate largo (55 × 58 px, corredor de 111 px). É
+  controle e não foi alterado.
+- 4 curvas escondidas em CORREDOR preexistentes (Rua 8, Rua 7, Rua 5).
+- Pendências 5.1C mantidas: E1270/CLINK, PA0812/PA0813 NIX HOUSE, pontos
+  sem fachada (LILA HOME, BEST KAZA, JMD), 10 pares disputados e achados
+  globais.
+- Novo teste no Android **só** com APK conferido por `conferir_apk.py --adb`.
+
+## [Fase 5.1B.1 final] Proveniência completa, comentários e APK certificado — 2026-10-06
+
+### O que foi implementado
+- **`conferir_apk.py`:** a certificação completa passou a exigir os quatro
+  arquivos espaciais (`nos.csv`, `arestas.csv`, `arestas_geometria.csv`,
+  `referencias_ponto.csv`). Achado não bloqueante do Codex.
+  - Antes, manifesto sem algum hash (ex.: o da F5.1B, só três) fazia o
+    arquivo ser ignorado e certificava parcialmente.
+  - Agora é recusado ("sem hash no manifesto — certificação completa
+    recusada"). Manifesto inválido também é recusado, sem exceção solta.
+- **Testes novos (`ProvenienciaDoApk`, 8 no total):**
+  - manifesto com três arquivos;
+  - manifesto sem cada um dos quatro hashes;
+  - APK sem cada um dos quatro assets;
+  - hash divergente em cada um;
+  - APK correto.
+- **Comentários e documentação** (sem mudança de comportamento):
+  - contagens antigas "165" em `catalogo_repository.dart`, `crossing.dart`,
+    `graph_node.dart`, `crossing_origin_screen.dart` e
+    `destination_selection_screen.dart`. Estado atual: 1.100 nós, 166
+    CRUZAMENTO estruturais, 164 cruzamentos selecionáveis e 2.117 arestas;
+  - README da ferramenta: manifesto e transação com quatro arquivos na
+    F5.1B.1.
+- **APK gerado, certificado e instalado.** Nenhuma alteração de base,
+  geometria, roteamento ou instruções.
+
+### Decisões técnicas e por quê
+- Recusar em vez de ignorar: um APK só serve de base a teste no aparelho se
+  os quatro assets forem conferidos.
+- Instalação com `adb install -r` (substitui preservando dados). A assinatura
+  do release (chave de debug) é a mesma do APK anterior.
+
+### Como testar
+```
+python -W ignore -m unittest tool/geometry_campaign/test_campaign_f51b1.py
+python tool/geometry_campaign/conferir_apk.py build/app/outputs/flutter-apk/app-release.apk --manifesto tool/geometry_campaign/lote_f51b1.json
+python tool/geometry_campaign/conferir_apk.py --adb --manifesto tool/geometry_campaign/lote_f51b1.json
+```
+
+### Resultados dos testes
+- F5.1B.1: 69/69 (proveniência 8/8). `flutter analyze` sem achados.
+  `git diff --check` limpo.
+- **Identidade do APK de teste:**
+  - HEAD `83d50c2ef80982009db52f32e410750bf68e7e7e` + working tree F5.1B.1
+    final;
+  - release `build/app/outputs/flutter-apk/app-release.apk`, 54.334.889
+    bytes, build de 2026-10-06 19:18:22 (-03:00);
+  - SHA-256 `a742f19ad683aca26f4acd1f6ac54b6ad3d8a33b1885a59ccc54921ca52b5d39`;
+  - assets dentro do APK = hashes aprovados: nos `3a2b2fa6…`, arestas
+    `6caffe00…`, geometria `3029f2c5…`, referências `80ad526c…`.
+- **Instalação:** aparelho `ZX4LTWGYWSOVB6PF` (2409BRN2CA), `Success`,
+  lastUpdateTime 2026-10-06 19:18:41.
+  - `conferir_apk.py --adb`: conforme, 4/4;
+  - o `base.apk` puxado do aparelho tem o mesmo SHA-256 do APK gerado.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum nesta rodada.
+
+### Pendências / próximos passos
+- Teste Android pelo usuário com este APK.
+- As pendências da entrada anterior continuam.
+
+## [Fase 5.1B.1 final] Validação física no Android e fechamento da Fase 5.1B — 2026-10-06
+
+### O que foi implementado
+- Nenhuma mudança de implementação. Esta entrada registra a validação física
+  e o fechamento da fase.
+- **F5.1B.1 validada fisicamente no Android pelo usuário.** O APK foi
+  certificado antes do teste:
+  - os quatro hashes da base (`nos.csv` `3a2b2fa6…`, `arestas.csv`
+    `6caffe00…`, `arestas_geometria.csv` `3029f2c5…`,
+    `referencias_ponto.csv` `80ad526c…`) conferem dentro do APK;
+  - o APK instalado é o APK gerado (SHA-256 `a742f19a…`);
+  - `conferir_apk.py --adb` deu conforme.
+
+### Decisões técnicas e por quê
+- A fase foi fechada só depois da validação no aparelho com APK de
+  proveniência comprovada, para evitar repetir o caso do APK antigo.
+
+### Como testar
+- Testes de aparelho feitos pelo usuário. Antes do commit, regressão completa
+  (`flutter test`, `flutter analyze`, `approach_audit`, campanhas M3.2.3B,
+  F5.1A, F5.1B e F5.1B.1, `git diff --check`).
+
+### Resultados dos testes
+- Rotas, chegadas e instruções foram consideradas corretas pelo usuário no
+  aparelho, nos cinco testes:
+  - Rua 15 × Avenida Q → CLEAN TECH;
+  - CLEAN TECH (PA0255) → USUAL UTILIDADES;
+  - CLEAN TECH (PA0255) → TT BRASIL;
+  - CLEAN TECH (PA0255) → TOP ÚTIL;
+  - CLEAN TECH (PA0255) → ALLMIX.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum nesta etapa.
+
+### Pendências / próximos passos (F5.1C)
+- E1270/CLINK.
+- PA0812/PA0813 (NIX HOUSE).
+- PA0123 (MAXEB, empate largo na Rua 9).
+- Os 33 casos de ambiguidade na faixa x ≥ 2594.
+- Os achados globais dos oráculos.

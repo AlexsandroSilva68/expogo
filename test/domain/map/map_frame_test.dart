@@ -85,7 +85,7 @@ void main() {
 
       expect(
         frame.project(graph.nodeById('X|Rua 4|Avenida R')!),
-        const MapPoint(2728, 2380),
+        const MapPoint(2728, 2321), // Rua 4 leste desde a F5.1B
       );
       expect(
         frame.project(graph.nodeById('C|CTR001')!),
@@ -93,9 +93,9 @@ void main() {
       );
     });
 
-    test('todos os 1.099 nós voltam exatamente ao x/y do CSV', () {
-      expect(graph.nodes, hasLength(1099));
-      expect(csvNodes, hasLength(1099));
+    test('todos os 1.100 nós voltam exatamente ao x/y do CSV', () {
+      expect(graph.nodes, hasLength(1100));
+      expect(csvNodes, hasLength(1100));
       for (final node in graph.nodes) {
         final (_, x, y) = csvNodes[node.id]!;
         expect(frame.project(node), MapPoint(x, y), reason: node.id);
@@ -128,7 +128,7 @@ void main() {
   });
 
   group('MapDiagnostics', () {
-    test('cruzamentos: exatamente os 165 estruturais da base, no x/y do CSV',
+    test('cruzamentos: exatamente os 166 estruturais da base, no x/y do CSV',
         () {
       final pontos = MapDiagnostics.crossings(graph, frame);
       final esperados = csvNodes.entries
@@ -136,8 +136,8 @@ void main() {
           .map((e) => MapPoint(e.value.$2, e.value.$3))
           .toSet();
 
-      expect(pontos, hasLength(165));
-      expect(esperados, hasLength(165));
+      expect(pontos, hasLength(166));
+      expect(esperados, hasLength(166));
       expect(pontos.toSet(), esperados);
       expect(pontos.every(frame.contains), isTrue);
     });
@@ -154,11 +154,11 @@ void main() {
       );
     });
 
-    test('corredores: as 293 arestas CORREDOR, entre cruzamentos da base', () {
+    test('corredores: as 294 arestas CORREDOR, entre cruzamentos da base', () {
       final segmentos = MapDiagnostics.corridors(graph, frame);
       final cruzamentos = MapDiagnostics.crossings(graph, frame).toSet();
 
-      expect(segmentos, hasLength(293));
+      expect(segmentos, hasLength(294));
       for (final s in segmentos) {
         expect(cruzamentos, contains(s.a));
         expect(cruzamentos, contains(s.b));

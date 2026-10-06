@@ -70,12 +70,24 @@ def historical_fraction(src: Sources, point_row, via: str) -> float:
 
 
 def _current_segment(src: Sources, pid: str, via: str) -> list:
-    """Cruzamentos ligados ao ponto pela própria via (estado ATUAL, só p/ diff)."""
-    out = set()
+    """Cruzamentos ligados ao ponto pela própria via (estado ATUAL, só p/ diff).
+    Ligação a uma junção de circulação segue pela via até o cruzamento real
+    seguinte; ficam os mais próximos de cada lado do ponto."""
+    ids = set()
     for nb, v, _w, _id in src.current_access(pid):
         n = src.nodes.get(nb)
-        if n and n['tipo'] == 'CRUZAMENTO' and v == via:
-            out.add(n['avenida'] if via.startswith('Rua') else n['rua'])
+        if not n or n['tipo'] != 'CRUZAMENTO' or v != via:
+            continue
+        if src.junction(nb):
+            ids |= src.through_junctions(nb, via)
+        else:
+            ids.add(nb)
+    axis = 0 if via.startswith('Rua') else 1
+    p = src.xy(pid)[axis]
+    lados = ([c for c in ids if src.xy(c)[axis] <= p], [c for c in ids if src.xy(c)[axis] > p])
+    ids = {max(lados[0], key=lambda c: src.xy(c)[axis])} if lados[0] else set()
+    ids |= {min(lados[1], key=lambda c: src.xy(c)[axis])} if lados[1] else set()
+    out = {src.nodes[c]['avenida'] if via.startswith('Rua') else src.nodes[c]['rua'] for c in ids}
     order = [name for _c, name, _i in src.crossings_on(via)]
     return sorted(out, key=lambda x: order.index(x) if x in order else 999)
 

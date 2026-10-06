@@ -108,7 +108,7 @@ void main() {
       );
     });
 
-    test('BFS a partir dos nós CONTROLE alcança os 1.099 nós', () {
+    test('BFS a partir dos nós CONTROLE alcança os 1.100 nós', () {
       expect(
         result.report.bfsReachable.obtained,
         result.report.bfsReachable.expected,
@@ -133,7 +133,7 @@ void main() {
       for (final node in result.nodes) {
         zonas[node.zona] = (zonas[node.zona] ?? 0) + 1;
       }
-      expect(zonas, {'FEIRA': 1096, 'PORTAO': 3});
+      expect(zonas, {'FEIRA': 1097, 'PORTAO': 3});
 
       // `modelo_wc` é campo à parte de `zona` — TERMINAL e INTERIOR vivem
       // aqui, não em zona. Confundir os dois foi exatamente o efeito de
@@ -144,7 +144,7 @@ void main() {
       }
       // Base regenerada: WC023, WC024 e WC027 foram reclassificados de
       // TERMINAL para INTERIOR após revisão espacial/topológica.
-      expect(modelos, {null: 1067, 'TERMINAL': 21, 'INTERIOR': 11});
+      expect(modelos, {null: 1068, 'TERMINAL': 21, 'INTERIOR': 11});
     });
   });
 

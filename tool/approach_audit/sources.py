@@ -76,7 +76,11 @@ class Sources:
 
     def __post_init__(self):
         for n in self.nodes.values():
-            if n['tipo'] == 'CRUZAMENTO':
+            # Cruzamento, para a auditoria, é rua x avenida. Um CRUZAMENTO só
+            # com uma via é junção de circulação (F5.1B.1: a passagem NIX/CLEAN
+            # com a Rua 14): não delimita trecho e é atravessado (ver
+            # junction / corridor_linked / through_junctions).
+            if n['tipo'] == 'CRUZAMENTO' and n['rua'] and n['avenida']:
                 self.crossing_of[(n['rua'], n['avenida'])] = n['id']
         for e in self.edges:
             via = e['via'] or None
@@ -101,10 +105,31 @@ class Sources:
                 out.append((y, rua, cid))
         return sorted(out)
 
+    def junction(self, node_id: str) -> bool:
+        """Junção de circulação: CRUZAMENTO sem as duas vias cadastradas."""
+        n = self.nodes.get(node_id)
+        return bool(n) and n['tipo'] == 'CRUZAMENTO' and not (n['rua'] and n['avenida'])
+
+    def through_junctions(self, start: str, via: str) -> set:
+        """Cruzamentos (rua x avenida) alcançados a partir de [start] por
+        arestas CORREDOR da [via], atravessando só junções."""
+        seen, todo, out = {start}, [start], set()
+        while todo:
+            cur = todo.pop()
+            for nb, v, tipo, _w, _id in self.adjacency.get(cur, []):
+                if v != via or tipo != 'CORREDOR' or nb in seen:
+                    continue
+                seen.add(nb)
+                if self.junction(nb):
+                    todo.append(nb)
+                elif nb in self.crossing_of.values():
+                    out.add(nb)
+        return out
+
     def corridor_linked(self, a: str, b: str, via: str) -> bool:
-        """Existe aresta CORREDOR na via ligando os dois cruzamentos?"""
-        return any(nb == b and v == via and tipo == 'CORREDOR'
-                   for nb, v, tipo, _w, _id in self.adjacency.get(a, []))
+        """Existe CORREDOR na via ligando os dois cruzamentos (direto ou
+        atravessando junções de circulação)?"""
+        return b in self.through_junctions(a, via)
 
     # ---------------- estado atual do PA (somente para o diff) ----------------
     def current_access(self, pid: str) -> list[tuple[str, str, float, str]]:

@@ -98,8 +98,8 @@ void main() {
       // nós) continua asserida no controller — a Home não expõe contagem
       // técnica ao visitante.
       expect(controller.status, NavigationSessionStatus.ready);
-      expect(controller.graph!.nodes, hasLength(1099));
-      expect(controller.graph!.edges, hasLength(2127));
+      expect(controller.graph!.nodes, hasLength(1100));
+      expect(controller.graph!.edges, hasLength(2117));
       expect(controller.graph!.nodes.length, isNot(7));
     },
   );

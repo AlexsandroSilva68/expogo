@@ -47,9 +47,9 @@ void main() {
   tearDownAll(() async => db.close());
 
   group('Contagens persistidas × esperadas', () {
-    test('grava 1.099 nós e 2.127 arestas', () {
-      expect(imported.nodesInserted, 1099);
-      expect(imported.edgesInserted, 2127);
+    test('grava 1.100 nós e 2.117 arestas', () {
+      expect(imported.nodesInserted, 1100);
+      expect(imported.edgesInserted, 2117);
     });
 
     test('o banco realmente contém essas linhas', () async {
@@ -57,13 +57,13 @@ void main() {
             await db.rawQuery('SELECT COUNT(*) FROM $table'),
           )!;
 
-      expect(await count('nodes'), 1099);
-      expect(await count('edges'), 2127);
+      expect(await count('nodes'), 1100);
+      expect(await count('edges'), 2117);
     });
 
-    test('o grafo relido pelo domínio tem 1.099 nós e 2.127 arestas', () {
-      expect(graph.nodes, hasLength(1099));
-      expect(graph.edges, hasLength(2127));
+    test('o grafo relido pelo domínio tem 1.100 nós e 2.117 arestas', () {
+      expect(graph.nodes, hasLength(1100));
+      expect(graph.edges, hasLength(2117));
     });
 
     test('contagem por tipo de nó sobrevive ao ciclo', () {
@@ -71,7 +71,7 @@ void main() {
           graph.nodes.where((n) => n.type == type).length;
 
       expect(count(GraphNodeType.exhibitorAccess), 885, reason: 'APROXIMACAO');
-      expect(count(GraphNodeType.crossing), 165, reason: 'CRUZAMENTO');
+      expect(count(GraphNodeType.crossing), 166, reason: 'CRUZAMENTO');
       expect(count(GraphNodeType.poiWc), 32, reason: 'POI_WC');
       expect(count(GraphNodeType.pointOfInterest), 14, reason: 'POI');
       expect(count(GraphNodeType.accessControl), 3, reason: 'CONTROLE');
@@ -81,8 +81,8 @@ void main() {
       int count(GraphEdgeType type) =>
           graph.edges.where((e) => e.type == type).length;
 
-      expect(count(GraphEdgeType.access), 1763, reason: 'ACESSO');
-      expect(count(GraphEdgeType.corridor), 293, reason: 'CORREDOR');
+      expect(count(GraphEdgeType.access), 1752, reason: 'ACESSO');
+      expect(count(GraphEdgeType.corridor), 294, reason: 'CORREDOR');
       expect(count(GraphEdgeType.accessWc), 35, reason: 'ACESSO_WC');
       expect(count(GraphEdgeType.accessPoi), 33, reason: 'ACESSO_POI');
       expect(count(GraphEdgeType.gate), 3, reason: 'PORTAO');
@@ -104,7 +104,7 @@ void main() {
       final comVia = graph.edges.where((e) => e.via != null).length;
       final semVia = graph.edges.where((e) => e.via == null).toList();
 
-      expect(comVia, 2124);
+      expect(comVia, 2114); // 2117 - 3 portões (F5.1B.1: 2127 -> 2117)
       expect(semVia, hasLength(3));
       expect(
         semVia.every((e) => e.type == GraphEdgeType.gate),
@@ -138,7 +138,7 @@ void main() {
         final zona = row['zona'] as String?;
         zonas[zona] = (zonas[zona] ?? 0) + 1;
       }
-      expect(zonas, {'FEIRA': 1096, 'PORTAO': 3});
+      expect(zonas, {'FEIRA': 1097, 'PORTAO': 3});
 
       final controle = await repository.readNodeAttributes('C|CTR001');
       expect(controle!['zona'], 'PORTAO');
@@ -198,7 +198,7 @@ void main() {
       // 170 ACESSO do lote, 48 perderam e 24 ganharam parte decimal); o L3
       // levou a 995 (nas 92 ACESSO do lote, 12 perderam e 16 ganharam).
       // Valor da base oficial pós-L3: muda a cada lote M2 aplicado.
-      expect(comDecimal, 995, reason: 'de 2127 arestas');
+      expect(comDecimal, 995, reason: 'de 2117 arestas');
     });
 
     test(
@@ -439,7 +439,7 @@ void main() {
 
     test(
       'reversibilidade: domínio lido do banco volta à coordenada de imagem '
-      'original para TODOS os 1.099 nós, usando o maxImageY persistido',
+      'original para TODOS os 1.100 nós, usando o maxImageY persistido',
       () async {
         final maxImageY = await repository.readMaxImageY();
         expect(maxImageY, isNotNull);

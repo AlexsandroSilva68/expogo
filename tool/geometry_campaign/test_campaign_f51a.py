@@ -54,6 +54,22 @@ PESO_MANTIDO = {'E2059': 'PORTAO', 'E2117': 'ACESSO_POI', 'E2118': 'ACESSO_POI'}
 FORA_DO_ESCOPO = ['P|PA0666', 'P|PA0786', 'P|PA0315']
 
 
+F51B = os.path.join(HERE, 'lote_f51b.json')
+F51B1 = os.path.join(HERE, 'lote_f51b1.json')
+
+
+def operacional_ate_f51a() -> str:
+    """Cópia da base operacional (working tree) com as campanhas seguintes
+    revertidas, do topo para baixo (F5.1B.1, F5.1B): é a base operacional no fim
+    da F5.1A. A working tree só é lida."""
+    op = POS.make_copy()
+    for rel in C.ALL_FILES:
+        shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
+    for manifesto in (F51B1, F51B):
+        C.commit(C.prepare(C.load_manifest(manifesto), op, 'revert'))
+    return op
+
+
 def baseline_copy() -> str:
     """Pós-M2 (do Git) + traçado vazio do M3.2.3A + M3.2.3B aplicada."""
     root = POS.make_copy()
@@ -161,7 +177,9 @@ class Manifesto(Base):
         # baseline reconstruída do Git e da working tree (lote já aplicado).
         esperado = json.load(open(MANIFEST, encoding='utf-8'))
         self.assertEqual(G.gerar(self.root), esperado)
-        self.assertEqual(G.gerar(C.PROJECT_ROOT), esperado)
+        op = operacional_ate_f51a()
+        self.addCleanup(shutil.rmtree, op, True)
+        self.assertEqual(G.gerar(op), esperado)
 
     def test_manifesto_malformado_recusado(self):
         for mut in (
@@ -433,25 +451,29 @@ class Cli(Base):
 
 # ---------------------------------------------------------------------------
 class BaseOperacional(Base):
-    """A working tree é pós-M2 + M3.2.3B + F5.1A (só leitura)."""
+    """A base operacional é pós-M2 + M3.2.3B + F5.1A (+ F5.1B, a campanha
+    seguinte, encadeada — ver test_campaign_f51b.py). Só leitura da working
+    tree; a reconstrução acontece em cópias."""
 
     def test_working_tree_e_pos_m2_mais_m323b_mais_f51a(self):
         self.applied_copy()
+        op = operacional_ate_f51a()
+        self.addCleanup(shutil.rmtree, op, True)
         for rel in C.FILES:
             with self.subTest(rel=rel):
-                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(C.PROJECT_ROOT, rel)))
-        self.assertEqual(C.status(self.man, C.PROJECT_ROOT), C.APLICADO)
+                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(op, rel)))
+        self.assertEqual(C.status(self.man, op), C.APLICADO)
 
     def test_validate_da_working_tree(self):
-        r = C.validate(self.man, C.PROJECT_ROOT)
+        op = operacional_ate_f51a()
+        self.addCleanup(shutil.rmtree, op, True)
+        r = C.validate(self.man, op)
         self.assertEqual(r['estado'], C.APLICADO)
         self.assertEqual(r['contagens'], self.man['contagens'])
 
     def test_revert_da_cadeia_e_o_pos_m2(self):
-        op = POS.make_copy()
+        op = operacional_ate_f51a()
         self.addCleanup(shutil.rmtree, op, True)
-        for rel in C.FILES:
-            shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
         C.commit(C.prepare(self.man, op, 'revert'))
         C.commit(C.prepare(self.m323b, op, 'revert'))
         self.assertEqual(sha(fpath(op, C.NOS)), POS.POS_M2_SHA256[C.NOS])

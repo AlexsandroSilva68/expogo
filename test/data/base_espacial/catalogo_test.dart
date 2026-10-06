@@ -66,8 +66,8 @@ void main() {
 
   group('Contagens importadas', () {
     test('grafo e catálogo gravados com as quantidades esperadas', () async {
-      expect(imported.nodesInserted, 1099);
-      expect(imported.edgesInserted, 2127);
+      expect(imported.nodesInserted, 1100);
+      expect(imported.edgesInserted, 2117);
       expect(imported.expositoresInserted,
           BaseEspacialExpectations.totalExpositores);
       expect(imported.poisInserted, BaseEspacialExpectations.totalPois);
@@ -78,8 +78,8 @@ void main() {
             await db.rawQuery('SELECT COUNT(*) FROM $table'),
           )!;
 
-      expect(await count('nodes'), 1099);
-      expect(await count('edges'), 2127);
+      expect(await count('nodes'), 1100);
+      expect(await count('edges'), 2117);
       expect(await count('catalogo_expositores'), 372);
       expect(await count('catalogo_pois'), 70);
       expect(await count('catalogo_referencias'), 885);
@@ -308,10 +308,10 @@ void main() {
     test('sem FK inválida, sem órfão, alcançabilidade total', () {
       expect(load.report.danglingEndpoints, isEmpty);
       expect(load.report.orphanApproximationNodeIds, isEmpty);
-      expect(load.report.bfsReachable.obtained, 1099);
-      expect(load.report.bfsReachable.expected, 1099);
-      expect(load.report.nodeTotal.obtained, 1099);
-      expect(load.report.edgeTotal.obtained, 2127);
+      expect(load.report.bfsReachable.obtained, 1100);
+      expect(load.report.bfsReachable.expected, 1100);
+      expect(load.report.nodeTotal.obtained, 1100);
+      expect(load.report.edgeTotal.obtained, 2117);
     });
   });
 }

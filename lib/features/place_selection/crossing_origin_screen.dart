@@ -9,7 +9,7 @@ import 'searchable_picker.dart';
 
 /// "Em qual rua você está?" — primeiro passo da origem por via.
 ///
-/// A malha traz os 165 cruzamentos como nós próprios, com `rua` e
+/// A malha traz os 164 cruzamentos como nós próprios, com `rua` e
 /// `avenida` **estruturados**. A tela usa esses campos direto: nenhuma
 /// coordenada é criada, nenhum nó é criado e o rótulo nunca é parseado.
 class CrossingOriginScreen extends StatelessWidget {

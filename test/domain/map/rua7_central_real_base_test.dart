@@ -93,12 +93,14 @@ void main() {
   };
 
   group('dados do lote', () {
-    test('7 cruzamentos em y 1869, x preservado; G e O no nível antigo', () {
+    test('7 cruzamentos em y 1869, x preservado; G no nível antigo e O no '
+        'nível da Rua 7 leste', () {
       cruzamentosX.forEach((a, x) {
         expect(naPlanta('X|Rua 7|Avenida $a'), MapPoint(x, 1869), reason: a);
       });
       expect(naPlanta('X|Rua 7|Avenida G'), const MapPoint(1030, 1826));
-      expect(naPlanta('X|Rua 7|Avenida O'), const MapPoint(2276, 1826));
+      // O ficou em 1826 na M3.2.3B; a F5.1B o levou à Rua 7 leste (1880).
+      expect(naPlanta('X|Rua 7|Avenida O'), const MapPoint(2276, 1880));
     });
 
     test('19 pontos de aproximação: 17 em y 1869 e PA0216/PA0785 em y 1880',
@@ -113,15 +115,17 @@ void main() {
     test('retidos, PA0668, GS INTERNACIONAL, ZEIN e INTERPONTE intactos', () {
       const protegidos = {
         'P|PA0029': MapPoint(1169, 2041), // retido
-        'P|PA0309': MapPoint(2293.5, 2380), // retido
+        'P|PA0309': MapPoint(2293.5, 2321), // retido; Rua 4 leste (F5.1B)
         'P|PA0391': MapPoint(2276, 1933.5), // retido
         'P|PA0790': MapPoint(649, 1618.5), // retido
         'P|PA0668': MapPoint(2205.5, 2160),
         'P|PA0302': MapPoint(1030, 1665), // GS INTERNACIONAL
-        'P|PA0205': MapPoint(2487.5, 2380), // ZEIN
-        'P|PA0206': MapPoint(2594, 2380), // ZEIN
-        'P|PA0778': MapPoint(2705.7, 2380), // INTERPONTE
-        'P|PA0779': MapPoint(2728, 2380), // INTERPONTE
+        // ZEIN e INTERPONTE acompanham a Rua 4 leste desde a F5.1B (decisão
+        // humana); posição relativa à rua e acessos preservados.
+        'P|PA0205': MapPoint(2487.5, 2321), // ZEIN
+        'P|PA0206': MapPoint(2594, 2321), // ZEIN
+        'P|PA0778': MapPoint(2705.7, 2321), // INTERPONTE
+        'P|PA0779': MapPoint(2728, 2321), // INTERPONTE
       };
       protegidos.forEach((id, p) => expect(naPlanta(id), p, reason: id));
       for (final id in protegidos.keys) {
@@ -137,7 +141,9 @@ void main() {
         for (final p in pa17X.keys) 'P|$p',
         'P|PA0216', 'P|PA0785',
       };
-      // Traçado desta campanha (a F5.1A, no Anexo Oeste, tem o seu).
+      // Traçado desta campanha (a F5.1A e a F5.1B têm o seu; a F5.1B
+      // redefiniu E0163 e removeu o de E0724/E1858 — a identidade das
+      // arestas da campanha continua a mesma).
       const tracadoM323b = {
         'E0156', 'E0163', 'E0723', 'E0724', 'E0811', 'E1281', 'E1857', 'E1858',
       };
@@ -160,8 +166,10 @@ void main() {
             id: graph.edges.singleWhere((e) => e.id == id).weight,
         },
         {
-          'E0156': 217.0, 'E0163': 206.0, 'E0811': 130.0, 'E1281': 130.0,
-          'E0723': 81.5, 'E0724': 124.5, 'E1857': 81.5, 'E1858': 124.5,
+          // E0163 206 -> 152 e E0724/E1858 124,5 -> 70,5 desde a F5.1B: sem o
+          // degrau de 54 na Avenida O.
+          'E0156': 217.0, 'E0163': 152.0, 'E0811': 130.0, 'E1281': 130.0,
+          'E0723': 81.5, 'E0724': 70.5, 'E1857': 81.5, 'E1858': 70.5,
         },
       );
     });

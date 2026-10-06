@@ -211,8 +211,9 @@ void main() {
     final comTracado =
         graph.edges.where((e) => e.geometry.isNotEmpty).map((e) => e.id!).toList();
     expect(comTracado..sort(), [
-      'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0723', 'E0724', 'E0811',
-      'E0921', 'E1226', 'E1281', 'E1466', 'E1857', 'E1858',
+      'E0091', 'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0697', 'E0721',
+      'E0723', 'E0811', 'E0921', 'E1049', 'E1102', 'E1103', 'E1226', 'E1281',
+      'E1466', 'E1652', 'E1653', 'E1857', 'E2010',
     ]);
     for (final id in comTracado) {
       for (final s in stands) {
@@ -236,8 +237,12 @@ void main() {
   });
 
   test('o traçado chega ao domínio como EdgeGeometryPoint', () {
-    final e = graph.edges.singleWhere((e) => e.id == 'E0163');
+    // Desde a F5.1B.1 nenhum traçado da base tem mais de um ponto: a E0054
+    // (dois pontos, F5.1B) terminava no falso cruzamento Rua 15 × R e saiu; a
+    // passagem NIX/CLEAN é reta entre dois nós próprios. Exemplo: o gancho da
+    // E2010 (TT BRASIL), do eixo da Rua 9 à fachada norte, um canto.
+    final e = graph.edges.singleWhere((e) => e.id == 'E2010');
     expect(e.geometry, everyElement(isA<EdgeGeometryPoint>()));
-    expect(e.geometry, hasLength(2));
+    expect(e.geometry, hasLength(1));
   });
 }
