@@ -67,7 +67,10 @@ const _casos = [
   _Caso('P|PA0538', 'GP6 UTILIDADES', 'X|Rua 16|Avenida O', {
     'X|Rua 14|Avenida O': 'Avenida O',
     'X|Rua 16|Avenida M': 'Rua 16',
-    'X|Rua 16|Avenida Q': 'Rua 16',
+    // Desde a F5.1C.1 a Rua 16 termina no JMD, antes da Avenida Q (o
+    // "Rua 16 × Avenida Q" ficava fora da parede e saiu): quem vem do leste
+    // pela Rua 16 parte da Rua 16 × P.
+    'X|Rua 16|Avenida P': 'Rua 16',
   }),
   _Caso('P|PA0206', 'ZEIN IMPORTADORA / ART HOUSE', 'X|Rua 4|Avenida Q', {
     'X|Rua 6|Avenida Q': 'Avenida Q',

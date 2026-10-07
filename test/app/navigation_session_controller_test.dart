@@ -125,7 +125,7 @@ void main() {
       expect(controller.status, NavigationSessionStatus.ready);
       expect(controller.graph, isNotNull);
       expect(controller.graph!.nodes, hasLength(1100));
-      expect(controller.graph!.edges, hasLength(2117));
+      expect(controller.graph!.edges, hasLength(2112));
       // Explicitamente não é o corredor fictício de 7 nós.
       expect(controller.graph!.nodes.length, isNot(7));
       expect(controller.error, isNull);
@@ -387,7 +387,7 @@ void main() {
 
         final db = controller.database!;
         expect(await countRows(db, 'nodes'), 1100, reason: 'sem duplicação');
-        expect(await countRows(db, 'edges'), 2117, reason: 'sem duplicação');
+        expect(await countRows(db, 'edges'), 2112, reason: 'sem duplicação');
       },
     );
 
@@ -422,7 +422,7 @@ void main() {
 
       final db = second.database!;
       expect(await countRows(db, 'nodes'), 1100);
-      expect(await countRows(db, 'edges'), 2117);
+      expect(await countRows(db, 'edges'), 2112);
     });
   });
 

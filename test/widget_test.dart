@@ -99,7 +99,7 @@ void main() {
       // técnica ao visitante.
       expect(controller.status, NavigationSessionStatus.ready);
       expect(controller.graph!.nodes, hasLength(1100));
-      expect(controller.graph!.edges, hasLength(2117));
+      expect(controller.graph!.edges, hasLength(2112));
       expect(controller.graph!.nodes.length, isNot(7));
     },
   );

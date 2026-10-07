@@ -47,9 +47,9 @@ void main() {
   tearDownAll(() async => db.close());
 
   group('Contagens persistidas × esperadas', () {
-    test('grava 1.100 nós e 2.117 arestas', () {
+    test('grava 1.100 nós e 2.112 arestas', () {
       expect(imported.nodesInserted, 1100);
-      expect(imported.edgesInserted, 2117);
+      expect(imported.edgesInserted, 2112);
     });
 
     test('o banco realmente contém essas linhas', () async {
@@ -58,12 +58,12 @@ void main() {
           )!;
 
       expect(await count('nodes'), 1100);
-      expect(await count('edges'), 2117);
+      expect(await count('edges'), 2112);
     });
 
-    test('o grafo relido pelo domínio tem 1.100 nós e 2.117 arestas', () {
+    test('o grafo relido pelo domínio tem 1.100 nós e 2.112 arestas', () {
       expect(graph.nodes, hasLength(1100));
-      expect(graph.edges, hasLength(2117));
+      expect(graph.edges, hasLength(2112));
     });
 
     test('contagem por tipo de nó sobrevive ao ciclo', () {
@@ -81,8 +81,8 @@ void main() {
       int count(GraphEdgeType type) =>
           graph.edges.where((e) => e.type == type).length;
 
-      expect(count(GraphEdgeType.access), 1752, reason: 'ACESSO');
-      expect(count(GraphEdgeType.corridor), 294, reason: 'CORREDOR');
+      expect(count(GraphEdgeType.access), 1749, reason: 'ACESSO');
+      expect(count(GraphEdgeType.corridor), 292, reason: 'CORREDOR');
       expect(count(GraphEdgeType.accessWc), 35, reason: 'ACESSO_WC');
       expect(count(GraphEdgeType.accessPoi), 33, reason: 'ACESSO_POI');
       expect(count(GraphEdgeType.gate), 3, reason: 'PORTAO');
@@ -104,7 +104,7 @@ void main() {
       final comVia = graph.edges.where((e) => e.via != null).length;
       final semVia = graph.edges.where((e) => e.via == null).toList();
 
-      expect(comVia, 2114); // 2117 - 3 portões (F5.1B.1: 2127 -> 2117)
+      expect(comVia, 2109); // 2112 - 3 portões (F5.1B.1: 2127 -> 2117; F5.1C.1: -> 2112)
       expect(semVia, hasLength(3));
       expect(
         semVia.every((e) => e.type == GraphEdgeType.gate),
@@ -197,8 +197,10 @@ void main() {
       // perdas e ganhos de decimal se compensaram); o L2 levou a 991 (nas
       // 170 ACESSO do lote, 48 perderam e 24 ganharam parte decimal); o L3
       // levou a 995 (nas 92 ACESSO do lote, 12 perderam e 16 ganharam).
-      // Valor da base oficial pós-L3: muda a cada lote M2 aplicado.
-      expect(comDecimal, 995, reason: 'de 2117 arestas');
+      // A F5.1C.1 levou a 993: saíram E0464/E1503/E1850 (106,5) e E1270
+      // (189,5); entraram E2135 (59,5) e E2136 (56,5).
+      // Valor da base oficial: muda a cada campanha aplicada.
+      expect(comDecimal, 993, reason: 'de 2112 arestas');
     });
 
     test(

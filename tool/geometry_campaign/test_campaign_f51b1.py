@@ -36,6 +36,7 @@ import validar_planta as V  # noqa: E402
 from test_campaign import HEADER_ONLY, XLSX, edit_csv_field, fpath, hashes, sha, working_tree_hashes  # noqa: E402
 
 MANIFEST = os.path.join(HERE, 'lote_f51b1.json')
+F51C1 = os.path.join(HERE, 'lote_f51c1.json')
 F51B = os.path.join(HERE, 'lote_f51b.json')
 F51A = os.path.join(HERE, 'lote_f51a.json')
 M323B = os.path.join(HERE, 'lote_m323b.json')
@@ -96,6 +97,17 @@ def baseline_copy() -> str:
     for m in (M323B, F51A, F51B):
         C.commit(C.prepare(C.load_manifest(m), root, 'apply'))
     return root
+
+
+def operacional_ate_f51b1() -> str:
+    """Cópia da base operacional (working tree) com a campanha seguinte,
+    F5.1C.1, revertida: é a base operacional no fim da F5.1B.1. A working tree
+    só é lida."""
+    op = POS.make_copy()
+    for rel in C.ALL_FILES:
+        shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
+    C.commit(C.prepare(C.load_manifest(F51C1), op, 'revert'))
+    return op
 
 
 def edge_line(root, eid) -> bytes:
@@ -616,17 +628,29 @@ class Cli(Base):
 
 # ---------------------------------------------------------------------------
 class BaseOperacional(Base):
-    """A working tree é pós-M2 + M3.2.3B + F5.1A + F5.1B + F5.1B.1 (só leitura)."""
+    """A working tree é pós-M2 + M3.2.3B + F5.1A + F5.1B + F5.1B.1 (+ F5.1C.1,
+    encadeada — ver test_campaign_f51c1.py). Só leitura; a F5.1C.1 é revertida
+    numa cópia."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.op = operacional_ate_f51b1()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.op, True)
+        super().tearDownClass()
 
     def test_working_tree_e_a_cadeia_ate_f51b1(self):
         self.applied_copy()
         for rel in C.ALL_FILES:
             with self.subTest(rel=rel):
-                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(C.PROJECT_ROOT, rel)))
-        self.assertEqual(C.status(self.man, C.PROJECT_ROOT), C.APLICADO)
+                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(self.op, rel)))
+        self.assertEqual(C.status(self.man, self.op), C.APLICADO)
 
     def test_validate_da_working_tree(self):
-        r = C.validate(self.man, C.PROJECT_ROOT)
+        r = C.validate(self.man, self.op)
         self.assertEqual(r['estado'], C.APLICADO)
         self.assertEqual(r['contagens'], self.man['contagens'])
 
@@ -637,9 +661,10 @@ class BaseOperacional(Base):
         """Conexão fisicamente falsa: a aresta atravessa um cruzamento sem se
         ligar a ele (era o padrão das ligações com a Avenida Q). Na base toda,
         só resta a E1270 (CLINK IMPORT -> Rua 14 x R, passando pela Rua 13 x
-        R) — preexistente, fora do escopo autorizado, pendência 5.1C."""
-        base = C.parse(C.read_files(C.PROJECT_ROOT))
-        _, geo = V.carregar(C.PROJECT_ROOT)
+        R) — preexistente, fora do escopo autorizado; resolvida pela F5.1C.1
+        (test_campaign_f51c1.py)."""
+        base = C.parse(C.read_files(self.op))
+        _, geo = V.carregar(self.op)
         cruz = {(float(n['x']), float(n['y'])): k for k, n in base.nodes.items() if n['tipo'] == 'CRUZAMENTO'}
         achadas = set()
         for eid, e in base.edges.items():
@@ -818,7 +843,18 @@ class ContraAPlanta(Base):
 class ProvenienciaDoApk(Base):
     """conferir_apk: o teste no aparelho só vale com a base em teste no APK.
     APK sintético (zip com os assets no caminho do Flutter) — nada é gerado
-    pelo Flutter nem instalado."""
+    pelo Flutter nem instalado. A working tree está na F5.1C.1; o estado
+    F5.1B.1 é reconstruído numa cópia (``self.op``)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.op = operacional_ate_f51b1()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.op, True)
+        super().tearDownClass()
 
     def apk(self, root, trocar=None, faltar=None):
         path = os.path.join(self.root, 'teste.apk')
@@ -832,11 +868,9 @@ class ProvenienciaDoApk(Base):
         return path
 
     def test_apk_com_a_base_da_campanha_confere(self):
-        apk = self.apk(C.PROJECT_ROOT)
-        self.assertEqual(APK.conferir(apk, MANIFEST), [])
+        apk = self.apk(self.op)
+        self.assertEqual(APK.conferir(apk, MANIFEST, root=self.op), [])
         self.assertEqual(APK.hashes_do_apk(apk), self.man['saida']['sha256'])
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(APK.main([apk, '--manifesto', MANIFEST]), 0)
 
     def test_apk_da_campanha_anterior_nao_vale(self):
         # O caso real: APK da F5.1B instalado, working tree já na F5.1B.1.
@@ -844,7 +878,7 @@ class ProvenienciaDoApk(Base):
         # (a F5.1B só versiona 3 arquivos; o 4º é a baseline desta campanha)
         self.assertEqual(APK.hashes_do_apk(apk), {**self.f51b['saida']['sha256'],
                                                   C.REFERENCIAS: self.man['baseline']['sha256'][C.REFERENCIAS]})
-        erros = APK.conferir(apk, MANIFEST)
+        erros = APK.conferir(apk, MANIFEST, root=self.op)
         self.assertEqual(len(erros), 4)
         self.assertTrue(all('APK' in e for e in erros))
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -854,7 +888,7 @@ class ProvenienciaDoApk(Base):
     def test_um_byte_ou_um_arquivo_a_menos_nao_vale(self):
         for kw in ({'trocar': C.REFERENCIAS}, {'faltar': C.GEOMETRIA}):
             with self.subTest(**kw):
-                erros = APK.conferir(self.apk(C.PROJECT_ROOT, **kw), MANIFEST)
+                erros = APK.conferir(self.apk(self.op, **kw), MANIFEST, root=self.op)
                 self.assertEqual(len(erros), 1, erros)
 
     def test_manifesto_com_tres_arquivos_nao_certifica(self):
@@ -878,29 +912,29 @@ class ProvenienciaDoApk(Base):
                 with open(path, 'w', encoding='utf-8') as f:
                     json.dump(m, f, ensure_ascii=False)
                 # O manifesto declara o arquivo e omite o hash: inválido, recusado.
-                erros = APK.conferir(self.apk(C.PROJECT_ROOT), path)
+                erros = APK.conferir(self.apk(self.op), path, root=self.op)
                 self.assertEqual(len(erros), 1, erros)
                 self.assertTrue(erros[0].startswith('manifesto inválido'), erros)
                 self.assertTrue(erros[0].endswith('certificação completa recusada'), erros)
                 with contextlib.redirect_stdout(io.StringIO()):
-                    self.assertEqual(APK.main([self.apk(C.PROJECT_ROOT), '--manifesto', path]), 1)
+                    self.assertEqual(APK.main([self.apk(self.op), '--manifesto', path]), 1)
 
     def test_apk_sem_cada_um_dos_quatro_assets_nao_certifica(self):
         for rel in C.ALL_FILES:
             with self.subTest(rel=rel):
-                self.assertEqual(APK.conferir(self.apk(C.PROJECT_ROOT, faltar=rel), MANIFEST),
+                self.assertEqual(APK.conferir(self.apk(self.op, faltar=rel), MANIFEST, root=self.op),
                                  ['%s: ausente no APK' % rel])
 
     def test_hash_divergente_em_cada_um_dos_quatro_nao_certifica(self):
         for rel in C.ALL_FILES:
             with self.subTest(rel=rel):
-                erros = APK.conferir(self.apk(C.PROJECT_ROOT, trocar=rel), MANIFEST)
+                erros = APK.conferir(self.apk(self.op, trocar=rel), MANIFEST, root=self.op)
                 self.assertEqual(len(erros), 1, erros)
                 self.assertTrue(erros[0].startswith(rel + ': APK '), erros)
 
     def test_working_tree_fora_do_manifesto_tambem_acusa(self):
         # APK certo, mas a working tree (o que o próximo build empacotaria) não.
-        apk = self.apk(C.PROJECT_ROOT)
+        apk = self.apk(self.op)
         self.assertEqual(len(APK.conferir(apk, MANIFEST, root=self.root)), 4)
 
 
@@ -915,14 +949,15 @@ class Semantica(Base):
                          'E1103', 'E1226', 'E1281', 'E1466', 'E1652', 'E1653', 'E1857', 'E2010'}
 
     def test_curvas_escondidas(self):
-        s = V.conferir_semantica(C.PROJECT_ROOT)
+        root = self.applied_copy()   # estado F5.1B.1 (a working tree já tem a F5.1C.1)
+        s = V.conferir_semantica(root)
         curvas = {eid: tipo for eid, tipo, _, _, _ in s['curva_escondida']}
         self.assertEqual({e for e, t in curvas.items() if t == 'CORREDOR'}, self.CURVA_CORREDOR_PENDENTE)
         self.assertEqual({e for e, t in curvas.items() if t != 'CORREDOR'}, self.GANCHO_DE_CHEGADA)
         # Na passagem e nas ruas que ela liga, nenhuma curva escondida.
         self.assertFalse(set(curvas) & (ADICIONADAS | {'E0054'}))
         # Todo gancho termina num ponto de aproximação (é a chegada, não meio de rota).
-        base = C.parse(C.read_files(C.PROJECT_ROOT))
+        base = C.parse(C.read_files(root))
         for eid in self.GANCHO_DE_CHEGADA:
             self.assertTrue(base.edges[eid]['origem'].startswith('P|'), eid)
 

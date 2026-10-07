@@ -71,9 +71,9 @@ void main() {
   }
 
   group('Base carregada', () {
-    test('o grafo roteado tem 1.100 nós e 2.117 arestas', () {
+    test('o grafo roteado tem 1.100 nós e 2.112 arestas', () {
       expect(graph.nodes, hasLength(1100));
-      expect(graph.edges, hasLength(2117));
+      expect(graph.edges, hasLength(2112));
     });
 
     test('as arestas paralelas da base não foram colapsadas', () {

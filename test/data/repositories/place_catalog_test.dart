@@ -470,7 +470,9 @@ void main() {
       // Entram os cruzamentos com rua E avenida. Desde a F5.1B.1 há dois nós
       // CRUZAMENTO só com a rua — a entrada (Rua 15) e a saída (Rua 14) da
       // passagem NIX/CLEAN, nós de circulação —, que o catálogo não oferece
-      // (nada inventado); e o falso "Rua 15 × Avenida R" saiu da base.
+      // (nada inventado); e o falso "Rua 15 × Avenida R" saiu da base. Desde
+      // a F5.1C.1 o falso "Rua 16 × Avenida Q" (fora da parede) também saiu;
+      // no lugar dele está o fim norte da Avenida Q, só com a avenida.
       final cruzamentosNoGrafo = graph.nodes
           .where((n) => n.type == GraphNodeType.crossing);
       final comAsDuasVias = cruzamentosNoGrafo
@@ -478,7 +480,7 @@ void main() {
           .length;
       expect(cruzamentosNoGrafo, hasLength(166));
       expect(total, comAsDuasVias);
-      expect(total, 164);
+      expect(total, 163);
 
       // Ordem natural: Rua 2 antes de Rua 10 (ordenação lexicográfica
       // colocaria "Rua 10" primeiro).

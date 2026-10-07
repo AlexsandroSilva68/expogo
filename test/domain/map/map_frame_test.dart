@@ -154,11 +154,11 @@ void main() {
       );
     });
 
-    test('corredores: as 294 arestas CORREDOR, entre cruzamentos da base', () {
+    test('corredores: as 292 arestas CORREDOR, entre cruzamentos da base', () {
       final segmentos = MapDiagnostics.corridors(graph, frame);
       final cruzamentos = MapDiagnostics.crossings(graph, frame).toSet();
 
-      expect(segmentos, hasLength(294));
+      expect(segmentos, hasLength(292));
       for (final s in segmentos) {
         expect(cruzamentos, contains(s.a));
         expect(cruzamentos, contains(s.b));

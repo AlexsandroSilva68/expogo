@@ -7511,3 +7511,206 @@ python tool/geometry_campaign/conferir_apk.py --adb --manifesto tool/geometry_ca
 - PA0123 (MAXEB, empate largo na Rua 9).
 - Os 33 casos de ambiguidade na faixa x ≥ 2594.
 - Os achados globais dos oráculos.
+
+## [Fase 5.1C.1] Topologia crítica: Rua 12 J–K, Rua 16 / fim da Avenida Q / JMD, CLINK — 2026-10-07
+
+### O que foi implementado
+- **Contexto.** A auditoria visual global e o teste no Android confirmaram,
+  entre outros, a linha da Rua 12 atravessando o WC entre as Avenidas J e K.
+  O plano da F5.1C foi aprovado em quatro subfases. Esta entrada cobre **só a
+  F5.1C.1**; as subfases .2, .3 e .4 seguem bloqueadas.
+- **Campanha F5.1C.1** (`gerar_lote_f51c1.py` → `lote_f51c1.json`), encadeada
+  sobre a F5.1B.1. Tudo está declarado no manifesto, com antes/depois,
+  justificativa e hashes.
+  - **Rua 12 J–K.** O bloco do WC ocupa a largura toda do quarteirão (x
+    1532–1615, y 736–911). A aresta **E0068 sai**. Não houve traçado
+    artificial nem nó novo: os contornos físicos, Rua 13 e Rua 11 entre J e
+    K, já existiam.
+  - **Rua 16 P–Q, fim da Avenida Q e JMD.**
+    - Em y 291 o JMD ocupa x 2505–2533, e a parede diagonal começa em x 2584.
+      Em x 2594 o piso só começa em y 302.
+    - O falso cruzamento `X|Rua 16|Avenida Q` (2594, 291), que fica fora da
+      parede, sai com as 9 arestas dele e mais a E1848.
+    - Entra o nó de circulação `X|Avenida Q|Fim norte` (2594, 320). Ele tem
+      só a avenida, não é selecionável e não é nomeado nas instruções.
+    - Esse nó recebe a Avenida Q desde a Rua 15 (E2137), a GRUPO MB pela
+      avenida (E2138, sem mover o ponto) e os WCs externos WC007/WC008
+      (E2140/E2141, pela mesma reta de antes).
+    - O acesso da **JMD pela Avenida Q (PA0780)** passa de (2594, 352), que
+      ficava em frente à GRUPO MB, para (2540, 285): a 7 px da face leste do
+      JMD, com lado "Leste". O gancho ortogonal (E2139) passa pelo triângulo
+      de piso sob a parede.
+  - **CLINK IMPORT.** A E1270 ia até a Rua 14 × R passando por cima da Rua
+    13 × R. Foi trocada por **E2135** (Rua 13 × R, 59,5) e **E2136** (Rua 12 ×
+    R, 56,5), os cruzamentos do próprio trecho. A linha desenhada é a mesma.
+  - **Totais:**
+    - 12 arestas removidas e 7 adicionadas; 1 nó removido e 1 adicionado;
+      1 ponto movido, com lado alterado;
+    - base: 1.100 nós (CRUZAMENTO continua 166, agora 163 selecionáveis) e
+      2.112 arestas (ACESSO 1.749, CORREDOR 292, ACESSO_WC 35);
+    - 22 arestas com traçado (23 pontos).
+- **App:** só as contagens de aceite da Fase 1 (`base_espacial_validation.dart`).
+  Roteador, gerador, renderer e UI não mudaram.
+- **Ferramentas.**
+  - `conferir_apk.py` passa a usar por padrão o manifesto da versão em teste
+    (`lote_f51c1.json`).
+  - Os testes antigos que reconstroem a cadeia a partir da árvore de trabalho
+    passam a reverter também a F5.1C.1, no mesmo padrão da F5.1B.1.
+- **Testes novos:**
+  - `test_campaign_f51c1.py` (30): manifesto e escopo fechado, derivação com
+    casos negativos, apply e revert byte a byte, cadeia completa até o
+    pós-M2, árvore de trabalho e conferência contra a planta;
+  - `test/domain/map/topologia_critica_real_base_test.dart` (10): itens A–H
+    pelo pipeline real.
+  - A `approach_audit` declara as 7 reclassificações em `F51C1_TOPOLOGIA`.
+
+### Decisões técnicas e por quê
+- **Remover, e não contornar, a E0068.** A planta não tem passagem entre J e
+  K na Rua 12. Um traçado contornando o WC duplicaria a Rua 13 ou a Rua 11,
+  que já existem; o roteador escolhe sozinho o caminho físico.
+- **Fim da Avenida Q como nó novo, e não o cruzamento renomeado.** Segue o
+  precedente da F5.1B.1, que removeu o falso "Rua 15 × R": o id antigo
+  afirmaria um cruzamento inexistente.
+  - O nó fica só com a avenida: o catálogo e o renderer já tratam como
+    conector qualquer CRUZAMENTO sem uma das vias.
+  - A posição (y 320) é o primeiro ponto do eixo com folga de 14 px até a
+    parede.
+- **JMD pela face leste, com a folga de 7 px da F5.1B.1.** A face leste é
+  alcançável pelo triângulo de piso (y 247–295). O ponto anterior encarava a
+  GRUPO MB. Agora a frase de chegada é neutra ("Siga pela Avenida Q até JMD
+  IMPORTS."), porque o último trecho aponta para a fachada.
+- **PA0781 (JMD pela Rua 16) fora do escopo.** O ponto fica a 17 px a oeste do
+  JMD, no fim da Rua 16, sem atravessar o stand. A frase atual, "à sua
+  esquerda", não é claramente falsa, já que o JMD sobe para o norte a partir
+  dali. Mudar o lado exigiria alterar a regra de coincidência da ferramenta,
+  então a decisão fica para a subfase de pontos.
+- **Fresta de 8 px sob o JMD** (entre y 295 e 304): é espaçamento entre
+  contornos de stand, não corredor (as ruas têm 35–50 px). Ficou registrada
+  como evidência.
+- **WC007/WC008 ficam fora da parede, como antes.** Só foram religados ao fim
+  da Avenida Q. Consequência: como a chegada da JMD pela Avenida Q fica além
+  desse fim, a regra inalterada de "WC TERMINAL" deixa de afirmar "até o fim"
+  para os dois. A frase cai no texto normal, sem afirmação falsa.
+
+### Como testar
+```
+python tool/geometry_campaign/gerar_lote_f51c1.py
+python tool/geometry_campaign/campaign.py validate tool/geometry_campaign/lote_f51c1.json
+python -W ignore -m unittest discover -s tool/geometry_campaign -p "test_campaign*.py"
+python -W ignore -m unittest discover -s tool/approach_audit -p "test_*.py"
+python tool/geometry_campaign/validar_planta.py [--fachadas|--ambiguidade|--semantica]
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- **Python:**
+  - campanhas 41 + 43 + 69 + 69 + 30 (F5.1C.1), todas passando;
+  - `approach_audit` 221/221.
+- **Flutter:** 861/861; `flutter analyze` sem achados.
+- **Hashes de saída:**
+  - `nos.csv` e0a261a7a92243dae17041e5206ee2823eb3a080a7c044e6dc75433914202c45
+  - `arestas.csv` c625d760bf18c84b4d0a5a1e2465a4a1a22bd8e71575333d6100bb0af98fb469
+  - `arestas_geometria.csv` 54b82ed53a0954c77c2816a1ca1c115543c8c2ffce7b66cb9ecc4678e7b552f6
+  - `referencias_ponto.csv` 79e2cf7cca554c19a1295d3dae244ec662f51bfb3fdcaaebbdaa6a47d582da4d
+- **Revert:** volta byte a byte à F5.1B.1 nos 4 arquivos.
+- **Varredura oficial** (4.452 rotas): digest `637ffcdd…` → `23d37f25…`. Mudam
+  93 linhas:
+  - 69 usavam a E0068;
+  - 12 usavam a E1270;
+  - 4 usavam arestas da região JMD / Avenida Q;
+  - 8 são empates exatos.
+
+  Em 27 o ponto de chegada muda.
+- **Varredura completa** pelo roteador real (porte validado 4.452/4.452):
+  60.636 rotas comparáveis (163 cruzamentos × 372 expositores). Mudam 2.605,
+  todas explicadas, e nenhuma fica sem caminho:
+  - 2.173 por causa da E0068;
+  - 159 por causa da CLINK;
+  - 154 pela região JMD / Avenida Q;
+  - 119 são empates exatos.
+
+  Em 701 o ponto de chegada muda.
+- **Oráculos:**
+  - `validar_planta`: de 7 para 3 arestas sobre stand (ficam só as da "Rua 6"
+    fantasma, da F5.1C.3);
+  - `--fachadas`: 95 pontos sem fachada (eram 96);
+  - `--semantica`: 23 curvas internas (+2, do gancho da JMD) e 503 pares
+    coincidentes (eram 504);
+  - nenhuma aresta passa por cima de cruzamento (a E1270 era a última).
+
+### Problemas encontrados e como foram resolvidos
+- **Coincidência.** A regra da ferramenta trata como "movido" todo ponto
+  listado, e o PA0781 coincide com GRUPO MB e PLASDURAN. A mudança só de lado
+  do PA0781 foi retirada do escopo, em vez de alterar a ferramenta ou
+  declarar um desempilhamento falso.
+- **Testes de pixel da Rua 12.** A coluna central do WC tem uma divisória fina
+  entre os sanitários. O teste passou a exigir que nenhuma faixa de piso
+  dentro do bloco tenha mais de 4 px.
+
+### Pendências / próximos passos
+- **Validação Android da F5.1C.1**, com APK certificado (`conferir_apk.py --adb`).
+- **Decisões humanas antes das próximas subfases:** o Food Truck Park (antes
+  da .2) e a Rua 6 entre N e O (antes da .3).
+- **F5.1C.2 a F5.1C.4** continuam bloqueadas.
+- **Lado do PA0781** (JMD pela Rua 16): rever na subfase de pontos.
+
+## [Fase 5.1C.1 final] Validação física no Android e fechamento da F5.1C.1 — 2026-10-07
+
+### O que foi implementado
+- Nenhuma mudança na base espacial nem no app. Esta entrada registra a
+  validação física e o fechamento da F5.1C.1.
+- **APK certificado antes do teste:**
+  - SHA-256 do APK `899eae1e63b8101c1dedc1270db4f8fbf21f3f42067a645456beba9c4a4baa6a`;
+  - os 4 assets espaciais dentro do APK conferem com os hashes da F5.1C.1 (4/4);
+  - o APK puxado do aparelho (`conferir_apk.py --adb`) tem o mesmo SHA-256
+    do APK gerado;
+  - aparelho: modelo 2409BRN2CA, serial ZX4LTWGYWSOVB6PF.
+
+### Decisões técnicas e por quê
+- Os problemas visuais encontrados depois dos 5 testes (NATALUZ, NOVO TEMPO,
+  CIDADE PROIBIDA) **não bloqueiam o fechamento**: a investigação read-only
+  mostrou que já existiam antes da F5.1C.1. Corrigi-los agora misturaria as
+  subfases .3/.4 neste commit.
+
+### Como testar
+- Testes de aparelho feitos pelo usuário. Antes do commit, regressão completa
+  (`flutter test`, `flutter analyze`, campanhas M3.2.3B a F5.1C.1,
+  `approach_audit`, `git diff --check`).
+
+### Resultados dos testes
+- **Testes físicos principais, todos aprovados:**
+  1. Rua 12 × Avenida J → Rua 12 × Avenida K: a rota não atravessa mais o WC.
+  2. Rua 16 × Avenida P → JMD IMPORTS: PA0781 aprovado fisicamente (marcador,
+     aproximação e orientação de chegada).
+  3. Rua 14 × Avenida R → CLINK IMPORT: rota visualmente contínua.
+  4. Rua 15 × Avenida Q → JMD IMPORTS: PA0780 aprovado fisicamente (gancho e
+     chegada neutra).
+  5. Rua 16 × Avenida Q não aparece mais como cruzamento selecionável.
+
+### Problemas encontrados e como foram resolvidos
+- **Achados posteriores, não bloqueantes.** Testes exploratórios mostraram
+  marcadores fora do lugar em três expositores. A investigação read-only
+  (roteador portado, comparação antes/depois da C.1) concluiu:
+  - **NATALUZ:** PA0347 e PA0349 estão espacialmente errados e compartilham
+    a mesma coordenada, em frente à BAZAR ROSA. A troca PA0349 → PA0347
+    observada depois da C.1 é um empate exato na mesma coordenada e não
+    deslocou o marcador. Problema preexistente.
+  - **NOVO TEMPO:** pontos ligados a trecho ou quarteirão inadequado (rótulos
+    "entre F e G" gerados no trecho E–F, porque o anexo não tem cruzamento com
+    a Avenida G nas Ruas 3 e 4). Problema preexistente.
+  - **CIDADE PROIBIDA:** mesma causa; além disso, o ponto da Avenida F repete
+    a coordenada do NOVO TEMPO no trecho errado. Problema preexistente.
+  - A investigação também achou uma classe mais ampla de inconsistências:
+    rótulo que descreve outro trecho que não o das arestas (41 divergências) e
+    pontos coincidentes com rótulos de trechos diferentes (20 grupos).
+  - Nada disso foi corrigido nesta rodada.
+
+### Pendências / próximos passos
+- **F5.1C.3:** pontos em trecho ou quarteirão errado (NOVO TEMPO, CIDADE
+  PROIBIDA, NATALUZ PA0349 e a classe rótulo × topologia).
+- **F5.1C.4:** ponto médio, aproximação e fachada, quando aplicável
+  (NATALUZ PA0347 e os pontos com a ponta fora do próprio stand).
+- **Decisões humanas** antes das próximas subfases: o Food Truck Park (antes
+  da .2) e a Rua 6 entre N e O (antes da .3).
+- O lado do PA0781 deixa de ser pendência: foi aprovado no aparelho.

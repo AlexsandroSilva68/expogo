@@ -402,7 +402,7 @@ void main() {
           reason: '$rua × $av',
         );
       }
-      expect(ids, hasLength(164));
+      expect(ids, hasLength(163));  // F5.1C.1: sai Rua 16 × Avenida Q
     });
 
     test('entrada e saída: nós de circulação mínimos, sem avenida', () {
@@ -1263,7 +1263,7 @@ void main() {
           }
         }
       }
-      expect(conferidas, 164 * 9);
+      expect(conferidas, 163 * 9);
     });
   });
 

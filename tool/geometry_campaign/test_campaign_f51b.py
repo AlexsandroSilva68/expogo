@@ -35,6 +35,7 @@ MANIFEST = os.path.join(HERE, 'lote_f51b.json')
 F51A = os.path.join(HERE, 'lote_f51a.json')
 M323B = os.path.join(HERE, 'lote_m323b.json')
 F51B1 = os.path.join(HERE, 'lote_f51b1.json')
+F51C1 = os.path.join(HERE, 'lote_f51c1.json')
 SCRIPT = os.path.join(HERE, 'campaign.py')
 
 CRUZ = {'X|Rua %s|Avenida %s' % (r, a): y for r, y in (('8', '1727'), ('7', '1880'), ('4', '2321'))
@@ -73,13 +74,14 @@ def baseline_copy() -> str:
 
 
 def operacional_ate_f51b() -> str:
-    """Cópia da base operacional (working tree) com a campanha seguinte,
-    F5.1B.1, revertida: é a base operacional no fim da F5.1B. A working tree só
-    é lida."""
+    """Cópia da base operacional (working tree) com as campanhas seguintes
+    revertidas, do topo para baixo (F5.1C.1, F5.1B.1): é a base operacional no
+    fim da F5.1B. A working tree só é lida."""
     op = POS.make_copy()
     for rel in C.ALL_FILES:
         shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
-    C.commit(C.prepare(C.load_manifest(F51B1), op, 'revert'))
+    for manifesto in (F51C1, F51B1):
+        C.commit(C.prepare(C.load_manifest(manifesto), op, 'revert'))
     return op
 
 

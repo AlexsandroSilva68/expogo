@@ -8,11 +8,11 @@ APK revelou.
 
 Compara o SHA-256 dos 4 arquivos espaciais (nos, arestas, arestas_geometria,
 referencias_ponto) empacotados em `assets/flutter_assets/` com:
-- a `saida` do manifesto da campanha (padrão: lote_f51b1.json);
+- a `saida` do manifesto da campanha (padrão: lote_f51c1.json, a versão em teste);
 - e com a working tree (o que `flutter build` empacotaria agora).
 
 Uso:
-    python conferir_apk.py [APK] [--manifesto lote_f51b1.json]
+    python conferir_apk.py [APK] [--manifesto lote_f51c1.json]
     python conferir_apk.py --adb           # puxa o APK INSTALADO no aparelho
 
 Saída 0 = APK conforme; 1 = divergente (o teste no aparelho não vale); 2 =
@@ -101,7 +101,7 @@ def puxar_apk_instalado(destino: str) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('apk', nargs='?', default=APK_PADRAO)
-    ap.add_argument('--manifesto', default=os.path.join(HERE, 'lote_f51b1.json'))
+    ap.add_argument('--manifesto', default=os.path.join(HERE, 'lote_f51c1.json'))
     ap.add_argument('--adb', action='store_true', help='confere o APK instalado no aparelho')
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):

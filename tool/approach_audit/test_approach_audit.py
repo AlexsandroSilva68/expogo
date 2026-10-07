@@ -120,6 +120,28 @@ F51B1_TOPOLOGIA = {
     'P|PA0812': ('M1_INDETERMINADO', 'Avenida P -> Avenida Q'),
 }
 
+# F5.1C.1 (topologia crítica) muda a âncora de 7 pontos, todos na região tratada
+# e todos em REVIEW (contra o PRE-L0):
+# - o falso cruzamento Rua 16 x Avenida Q (fora da parede) saiu: GRUPO MB (Rua 16
+#   e Avenida Q), PLASDURAN, JMD (Rua 16 e Avenida Q) perdem a âncora e ficam
+#   SEM_EVIDENCIA / M1 — a Rua 16 agora termina no JMD (P é o último cruzamento)
+#   e a Avenida Q termina no fim norte dela (nó de circulação, sem rua);
+# - OLYMPORT (Rua 16 O-P): a Rua 16 passa a terminar em P, a regra lê corredor
+#   curto (M2_VALIDAR -> M1_CORREDOR_CURTO, continua REVIEW);
+# - CLINK IMPORT (Avenida R): o trecho passa a ser o do próprio ponto, Rua 13 ->
+#   Rua 12 (a E1270 ia até a Rua 14, por cima da Rua 13 x R).
+F51C1_TOPOLOGIA = {
+    'P|PA0086': ('SEM_EVIDENCIA', 'Avenida P'),
+    'P|PA0088': ('SEM_EVIDENCIA', 'Rua 15'),
+    'P|PA0140': ('M1_CORREDOR_CURTO', 'Avenida O -> Avenida P'),
+    'P|PA0490': ('TRECHO_MULTISEGMENTO', 'Rua 13 -> Rua 12'),
+    'P|PA0607': ('M1_CORREDOR_CURTO', 'Avenida P'),
+    'P|PA0780': ('SEM_EVIDENCIA', 'Rua 15'),
+    'P|PA0781': ('SEM_EVIDENCIA', 'Avenida P'),
+}
+assert not set(F51B1_TOPOLOGIA) & set(F51C1_TOPOLOGIA)
+TOPOLOGIA = {**F51B1_TOPOLOGIA, **F51C1_TOPOLOGIA}
+
 
 def sha256(path):
     with open(path, 'rb') as f:
@@ -155,7 +177,10 @@ class AuditTest(unittest.TestCase):
         self.assertEqual(len(self.src.nodes), 1100)
         # F5.1B.1: -17 arestas (ligações falsas, as do cruzamento inexistente,
         # a Rua 14 Q-R dividida na junção e o acesso direto do PA0255), +7.
-        self.assertEqual(len(self.src.edges), 2117)
+        # F5.1C.1: -12 (Rua 12 J-K, Rua 16 P-Q e o falso Rua 16 x Avenida Q,
+        # o acesso da CLINK por cima da Rua 13 x R), +7. O falso cruzamento sai
+        # e entra o fim norte da Avenida Q: CRUZAMENTO continua 166.
+        self.assertEqual(len(self.src.edges), 2112)
         self.assertEqual(sum(n['tipo'] == 'APROXIMACAO' for n in nodes), 885)
         self.assertEqual(sum(n['tipo'] == 'CRUZAMENTO' for n in nodes), 166)
         self.assertEqual(sum(n['tipo'] in ('POI', 'POI_WC') for n in nodes), 46)
@@ -186,14 +211,15 @@ class AuditTest(unittest.TestCase):
     def test_totais_da_base_oficial_derivados_da_transicao_m2(self):
         # Base oficial = PRE-L0 + lotes M2 aplicados (+ campanhas geométricas).
         # Todo M2 do PRE-L0 continua M2 idêntico ou virou COERENTE no próprio
-        # trecho proposto; fora isso, só o que a F5.1B.1 mudou (F51B1_TOPOLOGIA).
+        # trecho proposto; fora isso, só o que as campanhas de topologia mudaram
+        # (F51B1_TOPOLOGIA e F51C1_TOPOLOGIA).
         from collections import Counter
         movidos = 0
         for pid, pre in self.pre_rows.items():
             cur = self.rows[pid]
-            if pid in F51B1_TOPOLOGIA:
+            if pid in TOPOLOGIA:
                 with self.subTest(pid=pid):
-                    self.assertEqual((cur['classificacao'], cur['trecho_atual']), F51B1_TOPOLOGIA[pid])
+                    self.assertEqual((cur['classificacao'], cur['trecho_atual']), TOPOLOGIA[pid])
                 continue
             if pre['classificacao'] == 'M2_ALTA_CONFIANCA' and cur['classificacao'] == 'COERENTE':
                 movidos += 1
@@ -206,8 +232,8 @@ class AuditTest(unittest.TestCase):
                     self.assertEqual(cur['trecho_atual'], pre['trecho_atual'])
         c = Counter(r['classificacao'] for r in self.rows.values())
         c_pre = Counter(r['classificacao'] for r in self.pre_rows.values())
-        # Saldo da F5.1B.1 (F51B1_TOPOLOGIA): classes que mudam de contagem.
-        for pid, (classe, _) in F51B1_TOPOLOGIA.items():
+        # Saldo das campanhas de topologia: classes que mudam de contagem.
+        for pid, (classe, _) in TOPOLOGIA.items():
             c_pre[self.pre_rows[pid]['classificacao']] -= 1
             c_pre[classe] += 1
         self.assertEqual(c['M2_ALTA_CONFIANCA'], c_pre['M2_ALTA_CONFIANCA'] - movidos)

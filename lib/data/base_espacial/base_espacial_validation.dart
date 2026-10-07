@@ -220,6 +220,14 @@ class ModeloWcCrossCheck {
 /// com a rua (entrada e saída da passagem; não selecionáveis). Nós 1099 ->
 /// 1100; CRUZAMENTO 165 -> 166; ACESSO 1763 -> 1752; CORREDOR 293 -> 294;
 /// total de arestas 2127 -> 2117.
+///
+/// A F5.1C.1 (`lote_f51c1.json`, topologia crítica) remove 12 arestas (7
+/// ACESSO, 3 CORREDOR, 2 ACESSO_WC: a Rua 12 J–K, que atravessava o WC, a
+/// Rua 16 P–Q e o falso cruzamento Rua 16 × Avenida Q, fora da parede, com
+/// as ligações dele, e o acesso da CLINK que pulava a Rua 13 × R) e adiciona
+/// 7 (4 ACESSO, 1 CORREDOR, 2 ACESSO_WC). O falso CRUZAMENTO sai e entra o
+/// fim norte da Avenida Q (CRUZAMENTO só com a avenida; não selecionável).
+/// ACESSO 1752 -> 1749; CORREDOR 294 -> 292; total de arestas 2117 -> 2112.
 class BaseEspacialExpectations {
   const BaseEspacialExpectations._();
 
@@ -232,15 +240,15 @@ class BaseEspacialExpectations {
   };
 
   static const Map<BaseEspacialEdgeType, int> edgesByType = {
-    BaseEspacialEdgeType.acesso: 1752,
-    BaseEspacialEdgeType.corredor: 294,
+    BaseEspacialEdgeType.acesso: 1749,
+    BaseEspacialEdgeType.corredor: 292,
     BaseEspacialEdgeType.acessoWc: 35,
     BaseEspacialEdgeType.acessoPoi: 33,
     BaseEspacialEdgeType.portao: 3,
   };
 
   static const int totalNodes = 1100;
-  static const int totalEdges = 2117;
+  static const int totalEdges = 2112;
   static const int controlNodes = 3;
 
   /// Contagens dos catálogos de apresentação.

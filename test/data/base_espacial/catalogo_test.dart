@@ -67,7 +67,7 @@ void main() {
   group('Contagens importadas', () {
     test('grafo e catálogo gravados com as quantidades esperadas', () async {
       expect(imported.nodesInserted, 1100);
-      expect(imported.edgesInserted, 2117);
+      expect(imported.edgesInserted, 2112);
       expect(imported.expositoresInserted,
           BaseEspacialExpectations.totalExpositores);
       expect(imported.poisInserted, BaseEspacialExpectations.totalPois);
@@ -79,7 +79,7 @@ void main() {
           )!;
 
       expect(await count('nodes'), 1100);
-      expect(await count('edges'), 2117);
+      expect(await count('edges'), 2112);
       expect(await count('catalogo_expositores'), 372);
       expect(await count('catalogo_pois'), 70);
       expect(await count('catalogo_referencias'), 885);
@@ -311,7 +311,7 @@ void main() {
       expect(load.report.bfsReachable.obtained, 1100);
       expect(load.report.bfsReachable.expected, 1100);
       expect(load.report.nodeTotal.obtained, 1100);
-      expect(load.report.edgeTotal.obtained, 2117);
+      expect(load.report.edgeTotal.obtained, 2112);
     });
   });
 }

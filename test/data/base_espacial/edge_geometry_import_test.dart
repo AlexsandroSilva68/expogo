@@ -48,8 +48,8 @@ void main() {
   GraphEdge aresta(NavigableGraph g, String id) =>
       g.edges.singleWhere((e) => e.id == id);
 
-  test('A. asset real (gerado pelas campanhas M3.2.3B, F5.1A, F5.1B e '
-      'F5.1B.1): 21 arestas, 21 pontos', () async {
+  test('A. asset real (gerado pelas campanhas M3.2.3B, F5.1A, F5.1B, '
+      'F5.1B.1 e F5.1C.1): 22 arestas, 23 pontos', () async {
     // Até o M3.2.3A o asset era só o cabeçalho. Desde o M3.2.3B ele é
     // GERADO por tool/geometry_campaign a partir do manifesto do lote; o
     // F5.1A herda o traçado da M3.2.3B e acrescenta 6 arestas (degrau pela
@@ -59,7 +59,10 @@ void main() {
     // e acrescenta os acessos E1049 (Rua 6 a leste de R, pela Avenida R),
     // E1102/E1103 (TOP ÚTIL) e E1652/E1653 (ALLMIX), do eixo da Avenida R à
     // própria fachada, e E2010 (TT BRASIL), do eixo da Rua 9 à fachada norte.
-    // A passagem NIX/CLEAN é reta entre dois nós próprios: sem traçado.
+    // A passagem NIX/CLEAN é reta entre dois nós próprios: sem traçado. A
+    // F5.1C.1 acrescenta o acesso E2139 da JMD pela Avenida Q: do fim norte
+    // da avenida, pelo triângulo de piso sob a parede, até a face leste do
+    // JMD (dois cantos).
     final asset = read('arestas_geometria.csv');
     expect(asset.replaceAll('\r\n', '\n'), '$header'
         'E0091,1,2135,1727\n'
@@ -82,20 +85,22 @@ void main() {
         'E1652,1,2728,1343\n'
         'E1653,1,2728,1343\n'
         'E1857,1,2135,1880\n'
-        'E2010,1,2772,1411\n');
+        'E2010,1,2772,1411\n'
+        'E2139,1,2560,285\n'
+        'E2139,2,2560,320\n');
 
     final l = load(asset);
     expect(l.isValid, isTrue, reason: l.report.format());
     expect(l.edgeGeometry.keys, [
       'E0091', 'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0697', 'E0721',
       'E0723', 'E0811', 'E0921', 'E1049', 'E1102', 'E1103', 'E1226', 'E1281',
-      'E1466', 'E1652', 'E1653', 'E1857', 'E2010',
+      'E1466', 'E1652', 'E1653', 'E1857', 'E2010', 'E2139',
     ]);
 
     final (db, g) = await importar(asset);
     expect(Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 21);
-    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(21));
+        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 23);
+    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(22));
     // Ordem canônica origem → destino: E2010 vai da TT BRASIL ao cruzamento
     // Rua 9 × R (a ordem de vários pontos é coberta pelo teste C/D).
     expect(aresta(g, 'E2010').nodeAId, 'P|PA0862');
@@ -125,7 +130,7 @@ void main() {
     final (_, g) = await importar(header);
     final ids = g.edges.map((e) => e.id).toList();
     expect(ids, everyElement(isNotNull));
-    expect(ids.toSet(), hasLength(2117), reason: 'ids únicos');
+    expect(ids.toSet(), hasLength(2112), reason: 'ids únicos');
     expect(aresta(g, 'E0160').nodeAId, 'X|Rua 7|Avenida K');
     expect(aresta(g, 'E0160').nodeBId, 'X|Rua 7|Avenida L');
   });
@@ -261,7 +266,7 @@ void main() {
       await BaseEspacialImporter(db).import(load(header));
       final g = await GraphRepository(db).loadGraph();
       expect(g.nodes, hasLength(1100));
-      expect(g.edges, hasLength(2117));
+      expect(g.edges, hasLength(2112));
       expect(g.edges.every((e) => e.id != null), isTrue);
     });
   });

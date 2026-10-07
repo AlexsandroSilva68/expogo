@@ -77,10 +77,19 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 ///   anterior da F5.1B.1 (digest `0a9d5506…`): 17 linhas — 7 só re-pesadas
 ///   (ganchos de fachada), 2 que usavam a E0801 removida, 8 empates exatos.
 ///   (A versão reprovada, digest `b33fea52…`, foi substituída pela anterior.)
+/// - F5.1C.1 (topologia crítica: sai a Rua 12 J–K, que atravessava o WC; a
+///   Rua 16 termina no JMD e o falso cruzamento Rua 16 × Avenida Q, fora da
+///   parede, dá lugar ao fim norte da Avenida Q; JMD pela Avenida Q chega à
+///   face leste do próprio JMD; o acesso da CLINK respeita a Rua 13 × R).
+///   Digest F5.1B.1 `637ffcdd…` -> [digestOperacional]. Rota a rota: 93 das
+///   4.452 linhas mudam; 69 usavam a E0068 (Rua 12 J–K), 12 a E1270 (CLINK),
+///   4 arestas da região JMD/Avenida Q; 8 são empates exatos (mesmo custo e
+///   mesmas mudanças de via) desempatados pela ordem de exploração. 27 com
+///   outro ponto de destino. Nenhuma rota sem caminho.
 void main() {
   const totalRotas = 4452;
   const digestOperacional =
-      '637ffcdd2b4723c75913084c0445eb24701f0fa443bcaf8c3082fb286c969e07';
+      '23d37f25b3a2747571ea00d03ccb93be3fbb19f06eb884e3d613234e49de2b99';
   const comTracado = {
     // M3.2.3B (Rua 7 central). E0163 redefinida e E0724/E1858 sem traçado
     // desde a F5.1B (o cruzamento Rua 7 × O passou a y 1880).
@@ -93,6 +102,9 @@ void main() {
     // TOP ÚTIL e da ALLMIX do eixo da Avenida R à própria fachada; da TT
     // BRASIL do eixo da Rua 9 à fachada norte). A passagem NIX/CLEAN é reta.
     'E1049', 'E1102', 'E1103', 'E1652', 'E1653', 'E2010',
+    // F5.1C.1 (acesso da JMD pela Avenida Q: gancho pelo triângulo de piso
+    // sob a parede diagonal até a face leste do JMD)
+    'E2139',
   };
 
   setUpAll(() {

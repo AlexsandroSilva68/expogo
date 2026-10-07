@@ -1,0 +1,950 @@
+{
+ "campanha": "F5.1C.1",
+ "versao": 1,
+ "descricao": "Fase 5.1C.1 — topologia crítica: a Rua 12 não atravessa o WC entre J e K (E0068 sai); a Rua 16 termina na face oeste do JMD e o falso cruzamento Rua 16 x Avenida Q (fora da parede) sai, com o fim norte da Avenida Q como nó de circulação dentro do piso; a JMD é alcançada pela própria face leste; o acesso da CLINK IMPORT respeita a Rua 13 x R. Campanha encadeada: parte da saída da F5.1B.1.",
+ "convencao_coordenadas": "Coordenada de IMAGEM da planta (+y para baixo), unidades da planta, como em nos.csv. O traçado é gravado assim em arestas_geometria.csv e convertido para o domínio (+y para cima) só na importação do app (CLAUDE.md §7.4). Ordem dos pontos: da origem para o destino da aresta (orientação canônica do arestas.csv).",
+ "regra_peso": "Só para as arestas desta campanha: peso = soma L1 dos segmentos origem -> pontos do traçado -> destino, arredondada a 0,1, no formato do valor anterior. Incidentes que já estavam fora da regra L1 na baseline mantêm o peso (arestas_incidentes_peso_mantido). Peso é custo geométrico relativo, não metro (CLAUDE.md §7.1).",
+ "baseline": {
+  "descricao": "Base operacional pós-M2 + M3.2.3B + F5.1A + F5.1B + F5.1B.1 (saída do lote_f51b1.json).",
+  "campanha_anterior": "F5.1B.1",
+  "sha256": {
+   "assets/base_espacial/nos.csv": "3a2b2fa6759c4c167cf3d4e68d0bceb2719fa868a4d8eb6db188d16d8245dec4",
+   "assets/base_espacial/arestas.csv": "6caffe003072666d4ec17114bba76aa482dec2b53ac5c7c1af2cb5bfbdfd6eb6",
+   "assets/base_espacial/arestas_geometria.csv": "3029f2c51c1abbf6471390e263dcb7dcb4abce513f63e1da100c93ea9f552ecb",
+   "assets/base_espacial/referencias_ponto.csv": "80ad526c340518c55f0d383781e85872778c5101a262845797e7dab295f9e0a5"
+  }
+ },
+ "saida": {
+  "sha256": {
+   "assets/base_espacial/nos.csv": "e0a261a7a92243dae17041e5206ee2823eb3a080a7c044e6dc75433914202c45",
+   "assets/base_espacial/arestas.csv": "c625d760bf18c84b4d0a5a1e2465a4a1a22bd8e71575333d6100bb0af98fb469",
+   "assets/base_espacial/arestas_geometria.csv": "54b82ed53a0954c77c2816a1ca1c115543c8c2ffce7b66cb9ecc4678e7b552f6",
+   "assets/base_espacial/referencias_ponto.csv": "79e2cf7cca554c19a1295d3dae244ec662f51bfb3fdcaaebbdaa6a47d582da4d"
+  }
+ },
+ "nos": [
+  {
+   "id": "P|PA0780",
+   "identidade": {
+    "tipo": "APROXIMACAO",
+    "rotulo": "JMD IMPORTS",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "EXP324",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "x_antes": "2594",
+   "x_depois": "2540",
+   "lado_antes": "Oeste (voltado para a Avenida Q)",
+   "lado_depois": "Leste (voltado para a Avenida Q)",
+   "y_antes": "352.0",
+   "y_depois": "285.0",
+   "justificativa": "JMD IMPORTS (Avenida Q): estava em (2594, 352), em frente à GRUPO MB (quarteirão x 2395-2543); vai a 7 px da face leste do JMD (x 2533), no triângulo de piso sob a parede diagonal. O ponto passa à face leste do JMD (x 2533), que dá para o triângulo de piso no fim da Avenida Q. \"Oeste\" descrevia a fachada da GRUPO MB, em frente ao ponto antigo."
+  }
+ ],
+ "arestas": [],
+ "arestas_incidentes_sem_alteracao": [],
+ "geometria_herdada": [
+  {
+   "id": "E0091",
+   "identidade": {
+    "origem": "X|Rua 8|Avenida N",
+    "destino": "X|Rua 8|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ]
+  },
+  {
+   "id": "E0156",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida G",
+    "destino": "X|Rua 7|Avenida H",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E0163",
+   "identidade": {
+    "origem": "X|Rua 7|Avenida N",
+    "destino": "X|Rua 7|Avenida O",
+    "tipo": "CORREDOR",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  },
+  {
+   "id": "E0267",
+   "identidade": {
+    "origem": "X|Rua 5|Avenida E",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "CORREDOR",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0647",
+   "identidade": {
+    "origem": "P|PA0178",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0672",
+   "identidade": {
+    "origem": "P|PA0190",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E0697",
+   "identidade": {
+    "origem": "P|PA0203",
+    "destino": "X|Rua 8|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ]
+  },
+  {
+   "id": "E0721",
+   "identidade": {
+    "origem": "P|PA0215",
+    "destino": "X|Rua 8|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1727
+    ]
+   ]
+  },
+  {
+   "id": "E0723",
+   "identidade": {
+    "origem": "P|PA0216",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  },
+  {
+   "id": "E0811",
+   "identidade": {
+    "origem": "P|PA0260",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E0921",
+   "identidade": {
+    "origem": "P|PA0315",
+    "destino": "X|Rua 4|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 4",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2380
+    ]
+   ]
+  },
+  {
+   "id": "E1049",
+   "identidade": {
+    "origem": "P|PA0379",
+    "destino": "X|Rua 6|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2728,
+     2062
+    ]
+   ]
+  },
+  {
+   "id": "E1102",
+   "identidade": {
+    "origem": "P|PA0406",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2728,
+     1251
+    ]
+   ]
+  },
+  {
+   "id": "E1103",
+   "identidade": {
+    "origem": "P|PA0406",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2728,
+     1251
+    ]
+   ]
+  },
+  {
+   "id": "E1226",
+   "identidade": {
+    "origem": "P|PA0468",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E1281",
+   "identidade": {
+    "origem": "P|PA0496",
+    "destino": "X|Rua 7|Avenida G",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     1030,
+     1869
+    ]
+   ]
+  },
+  {
+   "id": "E1466",
+   "identidade": {
+    "origem": "P|PA0588",
+    "destino": "X|Rua 5|Avenida F",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     800,
+     2230
+    ]
+   ]
+  },
+  {
+   "id": "E1652",
+   "identidade": {
+    "origem": "P|PA0682",
+    "destino": "X|Rua 10|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2728,
+     1343
+    ]
+   ]
+  },
+  {
+   "id": "E1653",
+   "identidade": {
+    "origem": "P|PA0682",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2728,
+     1343
+    ]
+   ]
+  },
+  {
+   "id": "E1857",
+   "identidade": {
+    "origem": "P|PA0785",
+    "destino": "X|Rua 7|Avenida N",
+    "tipo": "ACESSO",
+    "via": "Rua 7",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2135,
+     1880
+    ]
+   ]
+  },
+  {
+   "id": "E2010",
+   "identidade": {
+    "origem": "P|PA0862",
+    "destino": "X|Rua 9|Avenida R",
+    "tipo": "ACESSO",
+    "via": "Rua 9",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2772,
+     1411
+    ]
+   ]
+  }
+ ],
+ "arestas_removidas": [
+  {
+   "id": "E0022",
+   "linha": {
+    "id": "E0022",
+    "origem": "X|Rua 15|Avenida Q",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "122",
+    "tipo": "CORREDOR",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Avenida Q Rua 15 -> falso \"Rua 16 x Q\" (2594, 291, fora da parede): vira E2137, até o fim norte da Avenida Q dentro do piso (y 320)."
+  },
+  {
+   "id": "E0068",
+   "linha": {
+    "id": "E0068",
+    "origem": "X|Rua 12|Avenida J",
+    "destino": "X|Rua 12|Avenida K",
+    "peso": "122",
+    "tipo": "CORREDOR",
+    "via": "Rua 12",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Rua 12 J->K: o bloco do WC ocupa a largura toda do quarteirão (x 1532-1615, y 736-911). Em y 797 o piso existe a oeste de J (até x 1531) e a leste de K (desde x 1616), não entre eles. A Rua 12 termina em J e recomeça em K; os contornos físicos são a Rua 13 (E0236) e a Rua 11 (E0198), já existentes."
+  },
+  {
+   "id": "E0139",
+   "linha": {
+    "id": "E0139",
+    "origem": "X|Rua 16|Avenida P",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "213",
+    "tipo": "CORREDOR",
+    "via": "Rua 16",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Rua 16 P->\"Q\": em y 291 o JMD ocupa x 2505-2533 e, depois do triângulo, a parede começa em x 2584. A Rua 16 termina na face oeste do JMD; não chega à Avenida Q."
+  },
+  {
+   "id": "E0464",
+   "linha": {
+    "id": "E0464",
+    "origem": "P|PA0086",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "106.5",
+    "tipo": "ACESSO",
+    "via": "Rua 16",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso GRUPO MB (Rua 16) -> falso \"Rua 16 x Q\": atravessaria o JMD. O ponto fica ligado só à Rua 16 x P (E0463), no fim da Rua 16."
+  },
+  {
+   "id": "E0467",
+   "linha": {
+    "id": "E0467",
+    "origem": "P|PA0088",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "61.0",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso GRUPO MB (Avenida Q) -> falso nó: religado ao fim norte da Avenida Q (E2138). O ponto não se move."
+  },
+  {
+   "id": "E1270",
+   "linha": {
+    "id": "E1270",
+    "origem": "P|PA0490",
+    "destino": "X|Rua 14|Avenida R",
+    "peso": "189.5",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso CLINK IMPORT (Avenida R, entre a Rua 13 e a Rua 12) -> Rua 14 x R: passava por cima da Rua 13 x R sem se ligar a ele. Vira E2135 (Rua 13 x R) + E2136 (Rua 12 x R)."
+  },
+  {
+   "id": "E1503",
+   "linha": {
+    "id": "E1503",
+    "origem": "P|PA0607",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "106.5",
+    "tipo": "ACESSO",
+    "via": "Rua 16",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso PLASDURAN (Rua 16) -> falso \"Rua 16 x Q\": idem E0464; fica a E1504 (Rua 16 x P)."
+  },
+  {
+   "id": "E1847",
+   "linha": {
+    "id": "E1847",
+    "origem": "P|PA0780",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "61.0",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso JMD (Avenida Q) -> falso nó: o ponto (2594, 352) ficava em frente à GRUPO MB; vai à face leste do JMD e se liga ao fim norte da Avenida Q (E2139)."
+  },
+  {
+   "id": "E1848",
+   "linha": {
+    "id": "E1848",
+    "origem": "P|PA0780",
+    "destino": "X|Rua 15|Avenida Q",
+    "peso": "61.0",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso JMD (Avenida Q) -> Rua 15 x Q: com o ponto além do fim norte da avenida, a ligação direta passaria pelo fim da avenida sem ligar a ele."
+  },
+  {
+   "id": "E1850",
+   "linha": {
+    "id": "E1850",
+    "origem": "P|PA0781",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "106.5",
+    "tipo": "ACESSO",
+    "via": "Rua 16",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso JMD (Rua 16) -> falso \"Rua 16 x Q\": idem; fica a E1849 (Rua 16 x P), chegando à face oeste do JMD."
+  },
+  {
+   "id": "E2066",
+   "linha": {
+    "id": "E2066",
+    "origem": "W|WC007",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "120",
+    "tipo": "ACESSO_WC",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso WC007 -> falso nó: religado ao fim norte da Avenida Q (E2140), mesmo percurso vertical."
+  },
+  {
+   "id": "E2067",
+   "linha": {
+    "id": "E2067",
+    "origem": "W|WC008",
+    "destino": "X|Rua 16|Avenida Q",
+    "peso": "120",
+    "tipo": "ACESSO_WC",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Acesso WC008 -> falso nó: religado ao fim norte da Avenida Q (E2141), mesmo percurso vertical."
+  }
+ ],
+ "arestas_adicionadas": [
+  {
+   "id": "E2135",
+   "linha": {
+    "id": "E2135",
+    "origem": "P|PA0490",
+    "destino": "X|Rua 13|Avenida R",
+    "peso": "59.5",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "CLINK IMPORT (Avenida R, y 740.5) até o cruzamento norte do próprio trecho."
+  },
+  {
+   "id": "E2136",
+   "linha": {
+    "id": "E2136",
+    "origem": "P|PA0490",
+    "destino": "X|Rua 12|Avenida R",
+    "peso": "56.5",
+    "tipo": "ACESSO",
+    "via": "Avenida R",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "CLINK IMPORT (Avenida R, y 740.5) até o cruzamento sul do próprio trecho."
+  },
+  {
+   "id": "E2137",
+   "linha": {
+    "id": "E2137",
+    "origem": "X|Rua 15|Avenida Q",
+    "destino": "X|Avenida Q|Fim norte",
+    "peso": "93",
+    "tipo": "CORREDOR",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "Avenida Q da Rua 15 até o fim norte dela, sob a parede diagonal (substitui E0022)."
+  },
+  {
+   "id": "E2138",
+   "linha": {
+    "id": "E2138",
+    "origem": "P|PA0088",
+    "destino": "X|Avenida Q|Fim norte",
+    "peso": "32.0",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "GRUPO MB (Avenida Q, y 352): o cruzamento norte do trecho passa a ser o fim da avenida (substitui E0467). O ponto não se move."
+  },
+  {
+   "id": "E2139",
+   "linha": {
+    "id": "E2139",
+    "origem": "P|PA0780",
+    "destino": "X|Avenida Q|Fim norte",
+    "peso": "89.0",
+    "tipo": "ACESSO",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [
+    [
+     2560,
+     285
+    ],
+    [
+     2560,
+     320
+    ]
+   ],
+   "justificativa": "JMD pela Avenida Q: do fim norte da avenida, pelo triângulo de piso sob a parede, até a face leste do JMD. Ponto sem saída (substitui E1847/E1848)."
+  },
+  {
+   "id": "E2140",
+   "linha": {
+    "id": "E2140",
+    "origem": "W|WC007",
+    "destino": "X|Avenida Q|Fim norte",
+    "peso": "149",
+    "tipo": "ACESSO_WC",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "WC007 religado ao fim norte da Avenida Q (substitui E2066); mesmo percurso vertical, o WC não muda."
+  },
+  {
+   "id": "E2141",
+   "linha": {
+    "id": "E2141",
+    "origem": "W|WC008",
+    "destino": "X|Avenida Q|Fim norte",
+    "peso": "149",
+    "tipo": "ACESSO_WC",
+    "via": "Avenida Q",
+    "sentido": "bidirecional"
+   },
+   "geometria": [],
+   "justificativa": "WC008 religado ao fim norte da Avenida Q (substitui E2067)."
+  }
+ ],
+ "desempilhados": [
+  {
+   "parado": "P|PA0088",
+   "movidos": [
+    "P|PA0780"
+   ],
+   "justificativa": "GRUPO MB (Avenida Q, y 352): fica, em frente à própria fachada; o ponto da JMD vai à face leste do JMD."
+  }
+ ],
+ "arestas_empilhadas": [],
+ "nos_removidos": [
+  {
+   "id": "X|Rua 16|Avenida Q",
+   "linha": {
+    "id": "X|Rua 16|Avenida Q",
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Rua 16 × Avenida Q",
+    "x": "2594",
+    "y": "291",
+    "rua": "Rua 16",
+    "avenida": "Avenida Q",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "justificativa": "Cruzamento inexistente: a Rua 16 termina na face oeste do JMD e o ponto (2594, 291) fica fora da parede diagonal (piso em x 2594 só desde y 302). Era oferecido como origem/destino."
+  }
+ ],
+ "nos_adicionados": [
+  {
+   "id": "X|Avenida Q|Fim norte",
+   "linha": {
+    "id": "X|Avenida Q|Fim norte",
+    "tipo": "CRUZAMENTO",
+    "rotulo": "Avenida Q — fim norte (parede diagonal)",
+    "x": "2594",
+    "y": "320",
+    "rua": "",
+    "avenida": "Avenida Q",
+    "id_expositor": "",
+    "lado": "",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "justificativa": "Fim norte da Avenida Q, dentro do piso sob a parede diagonal: nó de circulação (só com a avenida, sem rua) — não é oferecido como cruzamento nem nomeado nas instruções. Recebe a Avenida Q, os acessos GRUPO MB e JMD pela avenida e os WCs externos WC007/WC008."
+  }
+ ],
+ "referencias_alteradas": [
+  {
+   "id": "P|PA0780",
+   "lado_antes": "Oeste (voltado para a Avenida Q)",
+   "lado_depois": "Leste (voltado para a Avenida Q)",
+   "justificativa": "O ponto passa à face leste do JMD (x 2533), que dá para o triângulo de piso no fim da Avenida Q. \"Oeste\" descrevia a fachada da GRUPO MB, em frente ao ponto antigo."
+  }
+ ],
+ "protegidos": {
+  "nos": {
+   "P|PA0029": {
+    "id": "P|PA0029",
+    "tipo": "APROXIMACAO",
+    "rotulo": "BONO HOME",
+    "x": "1169.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP014",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0302": {
+    "id": "P|PA0302",
+    "tipo": "APROXIMACAO",
+    "rotulo": "GS INTERNACIONAL",
+    "x": "1030.0",
+    "y": "1665",
+    "rua": "Rua 8",
+    "avenida": "",
+    "id_expositor": "EXP133",
+    "lado": "Sul (voltado para a Rua 8)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0315": {
+    "id": "P|PA0315",
+    "tipo": "APROXIMACAO",
+    "rotulo": "JAVICK BY SUTT",
+    "x": "1538.0",
+    "y": "2380",
+    "rua": "Rua 4",
+    "avenida": "",
+    "id_expositor": "EXP138",
+    "lado": "Sul (voltado para a Rua 4)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0391": {
+    "id": "P|PA0391",
+    "tipo": "APROXIMACAO",
+    "rotulo": "SCALLA CERÂMICA",
+    "x": "2276",
+    "y": "1933.5",
+    "rua": "",
+    "avenida": "Avenida O",
+    "id_expositor": "EXP168",
+    "lado": "Oeste (voltado para a Avenida O)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0666": {
+    "id": "P|PA0666",
+    "tipo": "APROXIMACAO",
+    "rotulo": "XDX",
+    "x": "1538.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP277",
+    "lado": "Norte (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0668": {
+    "id": "P|PA0668",
+    "tipo": "APROXIMACAO",
+    "rotulo": "XDX",
+    "x": "2205.5",
+    "y": "2160",
+    "rua": "Rua 5",
+    "avenida": "",
+    "id_expositor": "EXP277",
+    "lado": "Sul (voltado para a Rua 5)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0786": {
+    "id": "P|PA0786",
+    "tipo": "APROXIMACAO",
+    "rotulo": "LEHAVÍ",
+    "x": "1538.0",
+    "y": "2041",
+    "rua": "Rua 6",
+    "avenida": "",
+    "id_expositor": "EXP327",
+    "lado": "Sul (voltado para a Rua 6)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   },
+   "P|PA0790": {
+    "id": "P|PA0790",
+    "tipo": "APROXIMACAO",
+    "rotulo": "LILY DESIGN",
+    "x": "649",
+    "y": "1618.5",
+    "rua": "",
+    "avenida": "Avenida E",
+    "id_expositor": "EXP328",
+    "lado": "Leste (voltado para a Avenida E)",
+    "modelo_wc": "",
+    "zona": "FEIRA"
+   }
+  },
+  "arestas": {
+   "E0350": {
+    "id": "E0350",
+    "origem": "P|PA0029",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "369.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E0895": {
+    "id": "E0895",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Rua 8",
+    "sentido": "bidirecional"
+   },
+   "E0896": {
+    "id": "E0896",
+    "origem": "P|PA0302",
+    "destino": "X|Rua 8|Avenida G",
+    "peso": "1",
+    "tipo": "ACESSO",
+    "via": "Avenida G",
+    "sentido": "bidirecional"
+   },
+   "E1073": {
+    "id": "E1073",
+    "origem": "P|PA0391",
+    "destino": "X|Rua 6|Avenida O",
+    "peso": "107.5",
+    "tipo": "ACESSO",
+    "via": "Avenida O",
+    "sentido": "bidirecional"
+   },
+   "E1621": {
+    "id": "E1621",
+    "origem": "P|PA0666",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "738.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E1624": {
+    "id": "E1624",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida N",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1625": {
+    "id": "E1625",
+    "origem": "P|PA0668",
+    "destino": "X|Rua 5|Avenida O",
+    "peso": "70.5",
+    "tipo": "ACESSO",
+    "via": "Rua 5",
+    "sentido": "bidirecional"
+   },
+   "E1859": {
+    "id": "E1859",
+    "origem": "P|PA0786",
+    "destino": "X|Rua 6|Avenida F",
+    "peso": "738.0",
+    "tipo": "ACESSO",
+    "via": "Rua 6",
+    "sentido": "bidirecional"
+   },
+   "E1866": {
+    "id": "E1866",
+    "origem": "P|PA0790",
+    "destino": "X|Rua 9|Avenida E",
+    "peso": "207.5",
+    "tipo": "ACESSO",
+    "via": "Avenida E",
+    "sentido": "bidirecional"
+   }
+  }
+ },
+ "contagens": {
+  "cruzamentos": 0,
+  "pontos_aproximacao": 1,
+  "arestas_incidentes": 0,
+  "pesos_alterados": 0,
+  "pesos_corredor": 0,
+  "pesos_acesso": 0,
+  "arestas_com_geometria": 1,
+  "arestas_removidas": 12,
+  "arestas_adicionadas": 7,
+  "deslocamentos_x": 1,
+  "nos_adicionados": 1,
+  "nos_removidos": 1,
+  "lados_alterados": 1
+ },
+ "evidencias": {
+  "planta": "assets/reference/PLANTA-ABCASA-2026.png (local, fora do git); medidas por corrida de pixels.",
+  "investigacao": "Auditoria visual global e teste no Android (2026-10-06): Rua 12 x J -> Rua 12 x K atravessando o WC, confirmado. Plano F5.1C aprovado; esta é só a subfase .1.",
+  "rua12_jk": "Coluna x 1573: RESIMETAL 695-734, WC 736-911 (branco), Rua 11 913-947; Rua 13 670-694. Linha y 797: piso até 1531, WC 1532-1615, piso desde 1616. Linhas y 681 e y 930: piso contínuo de J a K.",
+  "rua16_jmd": "Linha y 291: piso 2470-2503, JMD 2505-2533, piso 2535-2583, área externa desde 2584. Coluna x 2594: área externa até 301, piso desde 302. Sob o JMD (y 295) e o quarteirão PLASDURAN/GRUPO MB (y 304) há fresta de 8 px — espaçamento entre contornos, não corredor (as ruas têm 35-50 px).",
+  "triangulo_q": "Face leste do JMD alcançável de y 247 a 295 pelo triângulo sob a parede; em y 285 piso de x 2535 a 2576; coluna x 2558 piso desde y 268; linha y 320 piso de 2544 a 2608.",
+  "clink": "PA0490 em (2728, 740.5), entre Rua 13 x R (681) e Rua 12 x R (797); CLINK IMPORT ocupa y 575-877 a leste da Avenida R.",
+  "fora_do_escopo": "Não tocados: Rua 1, Rua 7, Rua 9, Food Truck Park, ruas fantasmas, Rua 6 N-O, NIX HOUSE e demais pontos das subfases .2/.3/.4.",
+  "jmd": [
+   2505,
+   34,
+   2533,
+   295
+  ],
+  "cabeca_avenida_q": [
+   2594,
+   320
+  ],
+  "pa0780": [
+   2540,
+   285
+  ]
+ }
+}

@@ -442,9 +442,14 @@ void main() {
       // (Rua 11: FU XING; Rua 9: MAXEB e TT BRASIL; Rua 7: SAKÕES), então o
       // cruzamento deixou de ser o último ponto navegável da via e a regra,
       // inalterada, recusa afirmar "o fim da via" para esses três: a frase cai
-      // no texto normal, sem afirmação falsa.
-      expect(validos, hasLength(18));
+      // no texto normal, sem afirmação falsa. Desde a F5.1C.1 o WC007/WC008
+      // (externos, além da parede diagonal) ligam-se ao fim norte da Avenida
+      // Q, e o acesso da JMD pela Avenida Q fica além dele, no triângulo sob a
+      // parede: pela mesma regra, sem "até o fim".
+      expect(validos, hasLength(16));
       expect(invalidos, {
+        'W|WC007': 'vizinho não é o último ponto navegável',
+        'W|WC008': 'vizinho não é o último ponto navegável',
         'W|WC014': 'vizinho não é o último ponto navegável',
         'W|WC025': 'vizinho não é o último ponto navegável',
         'W|WC026': 'vizinho não é o último ponto navegável',

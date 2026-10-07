@@ -180,6 +180,32 @@ python tool/geometry_campaign/gerar_lote_f51b1.py --write    # regrava
 da cadeia revertendo as de cima — os geradores partem da própria baseline mesmo com
 campanhas posteriores aplicadas.
 
+### F5.1C.1 — topologia crítica
+
+Primeira subfase da F5.1C (plano aprovado; as subfases .2/.3/.4 seguem bloqueadas).
+`gerar_lote_f51c1.py` → `lote_f51c1.json`, encadeada sobre a F5.1B.1. Só três
+problemas, todos medidos na planta:
+
+- **Rua 12 entre J e K**: o bloco do WC ocupa a largura toda do quarteirão (x 1532-1615,
+  y 736-911). A E0068 sai; a Rua 12 termina em J e recomeça em K. Os contornos físicos
+  (Rua 13 e Rua 11 entre J e K) já existiam — nenhum traçado artificial, nenhum nó novo.
+- **Rua 16 P–Q / Avenida Q / JMD**: em y 291 o JMD ocupa x 2505-2533 e a parede diagonal
+  começa em x 2584; em x 2594 o piso só começa em y 302. O falso cruzamento
+  `X|Rua 16|Avenida Q` (2594, 291) sai com as 9 arestas dele (E0139, E0464, E1503, E1850,
+  E0022, E0467, E1847, E2066, E2067) e mais a E1848. Entra o nó de circulação
+  `X|Avenida Q|Fim norte` (2594, 320; só com a avenida, não selecionável), que recebe a
+  Avenida Q (E2137), a GRUPO MB pela avenida (E2138, ponto não movido) e os WCs externos
+  WC007/WC008 (E2140/E2141, mesma reta de antes). A JMD pela Avenida Q (PA0780) vai a
+  7 px da face leste do próprio JMD (2540, 285), com gancho ortogonal pelo triângulo de
+  piso sob a parede (E2139), lado "Leste". A JMD pela Rua 16 (PA0781) fica como está.
+- **CLINK IMPORT**: a E1270 (até a Rua 14 x R, por cima da Rua 13 x R) vira E2135 (Rua 13
+  x R) + E2136 (Rua 12 x R), os cruzamentos do próprio trecho. A linha desenhada é a mesma.
+
+```
+python tool/geometry_campaign/gerar_lote_f51c1.py            # confere o JSON
+python tool/geometry_campaign/gerar_lote_f51c1.py --write    # regrava
+```
+
 ### Conferência local contra a planta
 
 `validar_planta.py` mede cada aresta desenhada sobre a planta oficial (local, fora
@@ -223,7 +249,8 @@ python tool/geometry_campaign/conferir_apk.py build/app/outputs/flutter-apk/app-
 
 O script compara o SHA-256 de `nos.csv`, `arestas.csv`, `arestas_geometria.csv` e
 `referencias_ponto.csv` dentro do APK (`assets/flutter_assets/…`) com a `saida` do
-manifesto (padrão `lote_f51b1.json`; `--manifesto` para outro) e com a working tree.
+manifesto (padrão `lote_f51c1.json`, a versão em teste; `--manifesto` para outro) e com a
+working tree.
 A certificação completa exige os **quatro** hashes no manifesto e os quatro assets no APK:
 manifesto que não versiona algum deles (ex.: `lote_f51b.json`, só três) ou inválido é
 recusado, nunca ignorado. Saída 0 = conforme; 1 = divergente (o teste não vale); 2 = erro. Só leitura.

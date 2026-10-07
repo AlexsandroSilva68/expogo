@@ -795,7 +795,7 @@ P|PA0776,APROXIMACAO,INDÚSTRIA BANDEIRANTE,2487.5,681,Rua 13,,EXP322,Sul (volta
 P|PA0777,APROXIMACAO,INDÚSTRIA BANDEIRANTE,2594,616.0,,Avenida Q,EXP322,Leste (voltado para a Avenida Q),,FEIRA
 P|PA0778,APROXIMACAO,INTERPONTE COMERCIAL,2705.7,2321,Rua 4,,EXP323,Norte (voltado para a Rua 4),,FEIRA
 P|PA0779,APROXIMACAO,INTERPONTE COMERCIAL,2728,2321,,Avenida R,EXP323,Leste (voltado para a Avenida R),,FEIRA
-P|PA0780,APROXIMACAO,JMD IMPORTS,2594,352.0,,Avenida Q,EXP324,Oeste (voltado para a Avenida Q),,FEIRA
+P|PA0780,APROXIMACAO,JMD IMPORTS,2540,285.0,,Avenida Q,EXP324,Leste (voltado para a Avenida Q),,FEIRA
 P|PA0781,APROXIMACAO,JMD IMPORTS,2487.5,291,Rua 16,,EXP324,Sul (voltado para a Rua 16),,FEIRA
 P|PA0782,APROXIMACAO,KEPHALON TAPETES,1514,1063.5,,Avenida J,EXP325,Oeste (voltado para a Avenida J),,FEIRA
 P|PA0783,APROXIMACAO,L&T IMPORTADORA,2728.0,1727,Rua 8,,EXP326,Norte (voltado para a Rua 8),,FEIRA
@@ -933,6 +933,7 @@ W|WC029,POI_WC,WC Rua 4 / Avenida P — módulo lado IBC,2381.0,2500,,Avenida P,
 W|WC037,POI_WC,WC Rua 5 / Avenida N,2135.0,2280,,Avenida N,,,TERMINAL,FEIRA
 W|WC038,POI_WC,WC Rua 4 / Avenida P,2381.0,2500,,Avenida P,,,TERMINAL,FEIRA
 W|WC039,POI_WC,"WC Rua 1, Rua 2 / Avenida F",920,2775.0,Rua 2,,,,TERMINAL,FEIRA
+X|Avenida Q|Fim norte,CRUZAMENTO,Avenida Q — fim norte (parede diagonal),2594,320,,Avenida Q,,,,FEIRA
 X|Rua 10|Avenida G,CRUZAMENTO,Rua 10 × Avenida G,1030,1197,Rua 10,Avenida G,,,,FEIRA
 X|Rua 10|Avenida H,CRUZAMENTO,Rua 10 × Avenida H,1204,1197,Rua 10,Avenida H,,,,FEIRA
 X|Rua 10|Avenida I,CRUZAMENTO,Rua 10 × Avenida I,1293,1197,Rua 10,Avenida I,,,,FEIRA
@@ -1012,7 +1013,6 @@ X|Rua 16|Avenida M,CRUZAMENTO,Rua 16 × Avenida M,1969,291,Rua 16,Avenida M,,,,F
 X|Rua 16|Avenida N,CRUZAMENTO,Rua 16 × Avenida N,2135,291,Rua 16,Avenida N,,,,FEIRA
 X|Rua 16|Avenida O,CRUZAMENTO,Rua 16 × Avenida O,2276,291,Rua 16,Avenida O,,,,FEIRA
 X|Rua 16|Avenida P,CRUZAMENTO,Rua 16 × Avenida P,2381,291,Rua 16,Avenida P,,,,FEIRA
-X|Rua 16|Avenida Q,CRUZAMENTO,Rua 16 × Avenida Q,2594,291,Rua 16,Avenida Q,,,,FEIRA
 X|Rua 1|Avenida D,CRUZAMENTO,Rua 1 × Avenida D,510,2820,Rua 1,Avenida D,,,,FEIRA
 X|Rua 1|Avenida E,CRUZAMENTO,Rua 1 × Avenida E,649,2820,Rua 1,Avenida E,,,,FEIRA
 X|Rua 1|Avenida F,CRUZAMENTO,Rua 1 × Avenida F,800,2820,Rua 1,Avenida F,,,,FEIRA
