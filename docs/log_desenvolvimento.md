@@ -8559,3 +8559,100 @@ python tool/geometry_campaign/campaign.py validate tool/geometry_campaign/lote_f
   estiver disponível.
 - A `main` só recebe a integração depois da validação física e de
   autorização; push também só com autorização.
+
+## [Integração F5.1C.2 + F5.2 — encerramento] APK integrado certificado e validado no Android — 2026-10-20
+
+### O que foi implementado
+- **Integração** da F5.1C.2 com a F5.2 na branch `integ/f51c2-f52`
+  (worktree `ExpoGo-INT`):
+  - merge `--no-ff`: `7712f22720b337d7d519abc53309f577f3a3d2ac`;
+  - commit de registro: `75a3903ab37d37b1c6904e7a9c6a13e396f1f876`;
+  - commits de origem: F5.1C.2 `7bc77bc` e F5.2 `3185289`, sobre a base
+    comum `19dcfe6`.
+- **APK release integrado**, gerado em 20/10/2026 às 13:05 a partir do
+  `75a3903`:
+  - SHA-256 `8d2e8ae0508ed9d0779b027d586ff989bbe8a2b48533ae706dbc88c79d82106d`;
+  - 54.384.321 bytes; `com.expogo.expogo` 1.0.0 (versionCode 1);
+  - assinado com o mesmo certificado dos APKs anteriores.
+- **Instalação** com `adb install -r` no aparelho autorizado (2409BRN2CA),
+  em 20/10/2026 às 13:17. Os dados foram preservados: a data da primeira
+  instalação continua 18/09/2026; não houve desinstalação, `pm clear` nem
+  remoção de banco.
+- Nenhuma alteração de código, testes ou assets nesta etapa; só este
+  registro.
+
+### Decisões técnicas e por quê
+- **Certificação em duas camadas, antes e depois de instalar:**
+  - o `conferir_apk.py` com `lote_f51c2.json`, no APK gerado e no APK
+    puxado do aparelho (`--adb`);
+  - uma extração independente dos assets do APK, que conferiu também
+    `expositores.csv`, `pois.csv` e a planta do mapa.
+- **Presença da F5.2 conferida no binário, não pela lista de arquivos.**
+  Textos exclusivos da F5.2 (o diálogo de troca de rota, "Manter rota
+  atual", "Iniciar nova rota", "Cruzamento da …" e as chaves da busca)
+  aparecem no código compilado (`libapp.so`). Eles não aparecem no APK
+  anterior da F5.1C.2, que serviu de controle.
+- **Os 26 testes Python que dependem da planta** rodaram com uma cópia
+  temporária e idêntica da planta oficial em `assets/reference/`, criada
+  só para a execução e removida em seguida. A planta do mapa e a planta de
+  referência são byte a byte iguais (`29eaa2b9…0e08`).
+
+### Como testar
+```
+flutter analyze --no-pub
+flutter test --no-pub
+python -W ignore -m unittest tool/geometry_campaign/test_campaign*.py   # com a planta em assets/reference/
+flutter build apk --release
+python tool/geometry_campaign/conferir_apk.py build/app/outputs/flutter-apk/app-release.apk --manifesto tool/geometry_campaign/lote_f51c2.json
+python tool/geometry_campaign/conferir_apk.py --adb --manifesto tool/geometry_campaign/lote_f51c2.json
+```
+
+### Resultados dos testes
+- **Validação automatizada:**
+  - Flutter: **929/929**; `flutter analyze` sem achados.
+  - Python com a planta: **259/259**, nenhum pulado:
+    - F5.1A 43, F5.1B 69, F5.1B.1 69, F5.1C.1 30 e F5.1C.2 48;
+    - incluem os 26 testes contra a planta, antes pulados, todos
+      aprovados (piso e paredes, fachadas, acessos e os eixos das Ruas 1,
+      7 e 9).
+  - Codex: auditoria independente da integração aprovada.
+- **Certificação espacial:** os quatro CSVs no APK gerado e no APK
+  instalado têm os hashes da saída da F5.1C.2:
+  - `nos.csv` 36663124…;
+  - `arestas.csv` c58d92ef…;
+  - `arestas_geometria.csv` fd11dfa7…;
+  - `referencias_ponto.csv` 79e2cf7c….
+
+  O APK instalado tem o mesmo SHA-256 do APK gerado.
+- **Validação no Android, confirmada pelo usuário:**
+  - Home funcionando e planta carregando;
+  - favoritos e lista de visitas preservados após a atualização e a
+    reimportação da base;
+  - reabertura do app funcionando;
+  - funcionamento das rotas testadas.
+- No log do aparelho, desde a instalação, nenhuma exceção do Flutter,
+  crash ou ANR do ExpoGo.
+
+### Problemas encontrados e como foram resolvidos
+- **A primeira abertura assistida não pôde ser concluída pela leitura da
+  tela.** O aparelho entrou na tela de bloqueio, que não foi desbloqueada
+  remotamente. A Home, a planta, os favoritos, as visitas e a reabertura
+  foram conferidos pelo usuário no próprio aparelho.
+- **Comando inadequado para abrir o app:** usou-se primeiro o `adb shell
+  monkey`, que além de abrir o app injeta um evento aleatório; nas duas
+  vezes, esse evento abriu a gaveta de notificações. Passou-se a usar
+  `am start -n com.expogo.expogo/.MainActivity`, que não gera toque. Uma
+  captura que registrou notificações pessoais foi apagada na hora, e as
+  capturas seguintes passaram a ler só elementos do ExpoGo.
+
+### Pendências / próximos passos
+- **Ressalva sobre as rotas:** o usuário confirmou o funcionamento das
+  rotas testadas, mas não especificou quais dos cinco trajetos previstos
+  foram percorridos. Por isso, este registro **não** declara cobertura
+  individual de cada cenário; a cobertura por trajeto fica pendente de
+  registro.
+- **F5.1C.3** (Rua 6 fantasma; prioridade de BONATTO, PA0704)
+  permanece pendente.
+- **A F5.1 como um todo não está encerrada.**
+- A `main` só recebe a integração com autorização (`--ff-only` a partir
+  de `integ/f51c2-f52`); push também só com autorização.
