@@ -8893,3 +8893,118 @@ flutter test --no-pub test/data/user test/features/minha_feira
   edição, item ausente do catálogo, ciclo de vida, cópia de segurança e WAL.
 - **Nenhuma migração implementada.** As F5.3.2B/C ainda não foram
   iniciadas.
+
+## [F5.3.2B1] Classificador inerte do banco do visitante — 2026-10-20
+
+### O que foi implementado
+Módulos de produção **inertes**: nenhum código do app os importa, e eles
+não fazem nenhuma escrita no banco. Não houve integração com o
+`MinhaFeiraStore`, cópia de segurança nem migração.
+
+- **`lib/data/user/sql_tokens.dart`:** analisador léxico de SQL para
+  comparação estrutural.
+  - Preserva literais (com o escape `''`), identificadores entre aspas
+    (`"…"`, `[…]`, `` `…` ``), BLOBs, números e operadores compostos (`>=`,
+    `<>`, `!=`, `||`, …).
+  - Descarta só espaços, comentários e `IF NOT EXISTS` no início.
+  - Construções não terminadas ou caracteres desconhecidos lançam erro.
+- **`lib/data/user/user_database_schema.dart`:** especificações literais do
+  v0 (colunas, PKs, índices automáticos, SQL aceito, `AUTOINCREMENT`),
+  de `sqlite_sequence` e de `android_metadata`, além das classes do banco.
+  **Não há especificação v1.**
+- **`lib/data/user/user_database_inspector.dart`:** classificador
+  conservador sobre uma conexão já aberta pelo chamador.
+  - **Classes aceitas:** `vazia` e `v0Completo`.
+  - **Classes recusadas:** `v0Parcial` (H2), `desconhecido` (H3),
+    `naoValidavel`, `v1SemContrato`, `futura`, `versaoInvalida` e
+    `ilegivel`.
+  - **Validação:** o conjunto exato de objetos em `sqlite_master`; o SQL
+    por tokens; colunas, índices da PK, FKs e triggers; `sqlite_sequence`
+    existe se, e só se, há `AUTOINCREMENT`.
+  - **`android_metadata`:** reconhecimento restrito a `(locale TEXT)`, com
+    no máximo uma linha de texto.
+  - **Compatibilidade com SQLite antigo:** a capacidade é decidida pela
+    versão (`sqlite_version()`): `table_xinfo` a partir do 3.26, e
+    `table_info` mais a conferência do SQL abaixo disso (Android 7,
+    `minSdk 24`, mantido).
+- **`lib/data/user/user_database_snapshot.dart`:** snapshot lógico S0.
+  - **S0.app:** objetos, linhas com valor e tipo SQLite (`typeof`), ids,
+    `sqlite_sequence`, preferências e `user_version`.
+  - **S0.plat:** `android_metadata`.
+  - A comparação é **nos dois sentidos**. As únicas tolerâncias são a
+    presença e o locale de `android_metadata`.
+
+### Decisões técnicas e por quê
+- **Sem "v1 válido".** O ADR-F53-001 fixa só as chaves do v1, não um DDL
+  completo aprovado; por isso `user_version = 1` é recusado
+  (`v1SemContrato`).
+- **Capacidade pela versão, nunca por tentativa.** Um `PRAGMA` desconhecido
+  é ignorado em silêncio pelo SQLite e devolveria "tabela sem colunas".
+- **Classes que dependem dos arquivos ficaram para a B2.** `nova` e
+  `originalAusenteComBackup` exigem olhar o estado dos arquivos, e o
+  classificador recebe só uma conexão.
+- **S0 não detecta tudo:** não pega uma alteração externa transitória
+  desfeita entre duas capturas. Isso está documentado, e a proteção
+  contra esse caso é a premissa de processo único (P1 do plano).
+
+### Como testar
+```
+flutter analyze --no-pub lib/data/user test/data/user
+flutter test --no-pub test/data/user/sql_tokens_test.dart test/data/user/user_database_inspector_test.dart test/data/user/user_database_snapshot_test.dart
+flutter test --no-pub test/data/user test/features/minha_feira
+```
+
+### Resultados dos testes
+- **B1: 96 testes aprovados.**
+  - `sql_tokens_test` 23: equivalências aceitas, 12 pares que mudam o
+    esquema recusados, tokens preservados e construções inseguras.
+  - `user_database_inspector_test` 47:
+    - todas as classes;
+    - o v0 criado pelo `MinhaFeiraStore` real;
+    - 19 fixtures adversariais (sem `AUTOINCREMENT`, sem `CHECK`, `CHECK`
+      alterado, trigger, índices, view, FK, tipo, `NOT NULL`, padrão,
+      `WITHOUT ROWID`, caixa, aspas, `sqlite_stat1`, `sqlite_sequence`
+      estranha, objetos sem tabela convencional), todas conferindo que a
+      inspeção não altera o banco;
+    - 7 variações inválidas de `android_metadata`;
+    - caminho alternativo forçado (`3.9.2`) em 8 cenários.
+  - `user_database_snapshot_test` 26: divergências nos dois sentidos,
+    tolerâncias de S0.plat e os testes de regressão do `rowid`.
+- **Relacionados** (`test/data/user` mais `test/features/minha_feira`):
+  **138 aprovados**.
+- `flutter analyze`: sem achados.
+- Todos os testes usam só bancos fictícios em pastas temporárias, sem a
+  factory global e sem caminho real do app.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste de troca de tipo sem efeito.** Na coluna `INTEGER`, o SQLite
+  converte o texto `'…'` de volta para inteiro. O teste passou a usar
+  `sqlite_sequence.seq`, que não tem afinidade.
+- **Auditoria independente do Codex: um defeito bloqueante, perda
+  silenciosa de linhas no S0.**
+  - **Causa:** uma coluna declarada `rowid` (ou `_rowid_`, ou `oid`)
+    escondia o identificador interno, e linhas com o mesmo valor
+    sobrescreviam umas às outras no `Map`.
+  - **Correção:** a captura usa o primeiro nome interno não declarado.
+    Recusa com `SnapshotCaptureException` quando os três estão escondidos
+    ou a tabela é `WITHOUT ROWID`. Detecta chave repetida antes de inserir
+    e confere o total com `count(*)`. Nunca produz snapshot parcial.
+  - Foram acrescentados 9 testes de regressão, entre eles o exemplo exato
+    da auditoria (as duas linhas são preservadas).
+  - **Reauditoria do Codex: APROVADO**, com o defeito resolvido.
+
+### Pendências / próximos passos
+- **Os módulos continuam inertes:** nenhuma integração com o app, nenhuma
+  cópia de segurança, nenhuma migração.
+- **Contrato v1 completo pendente**, necessário antes da F5.3.2C.
+- **Testes no Android (H8) pendentes,** sob autorização separada:
+  - abertura real e `android_metadata` real;
+  - mudança de idioma;
+  - SQLite antigo de fato (API 24);
+  - corrupção com o tratamento do Android.
+- **F5.3.2B2/B3 continuam bloqueadas:**
+  - trava;
+  - proteção bruta;
+  - caminhos A e B da cópia de segurança;
+  - abertura versionada;
+  - pendências P2–P9 do plano.
