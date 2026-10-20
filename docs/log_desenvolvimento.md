@@ -8480,3 +8480,82 @@ flutter test --no-pub
 
 ### Pendências / próximos passos
 - Revisão; conferir no aparelho com novo APK, quando autorizado.
+
+## [Integração F5.1C.2 + F5.2] Eixos do Anexo Oeste e busca global na mesma base — 2026-10-19
+
+### O que foi implementado
+- **Branch de integração `integ/f51c2-f52`**, no worktree novo
+  `ExpoGo-INT`, criada a partir da F5.1C.2. As pastas de origem e a `main`
+  não foram alteradas.
+- **Commits de origem**, ambos sobre a base comum `19dcfe6`:
+  - F5.1C.2: `7bc77bcd8181864722516b408aae52c704040c85`
+    (`feat(f51c2): ajustar eixos do Anexo Oeste`);
+  - F5.2: `3185289efe5b197384904b1f6940e2ce8e5ae3a3`
+    (`feat(f52): integrar busca global na Home`).
+- **Merge `--no-ff`:** `7712f22720b337d7d519abc53309f577f3a3d2ac`.
+
+### Decisões técnicas e por quê
+- **Conflito único, neste log.** As duas fases só acrescentavam entradas no
+  fim do arquivo, no mesmo ponto. O Git espalhou o conflito em dois blocos,
+  porque alinhou linhas comuns dos dois lados (cabeçalhos repetidos). Em vez
+  de editar os marcadores à mão, o arquivo foi refeito a partir das três
+  versões do índice: base + acréscimo da F5.1C.2 + acréscimo da F5.2. Antes,
+  verificou-se que cada lado era só acréscimo sobre a base. A ordem é
+  cronológica (07 e 08/10, depois 19/10), e nenhuma entrada foi alterada.
+- **Nenhum outro arquivo conflitou.** Os 16 arquivos de código e testes da
+  F5.2 entraram idênticos ao commit dela, e a base espacial, a campanha e os
+  testes da F5.1C.2 continuaram idênticos ao commit dela.
+- **A planta do mapa** (`assets/map/planta_abcasa_2026.png`, fora do git) foi
+  copiada da pasta original, com SHA-256 conferido
+  (`29eaa2b9871f6e7e56bffa5edbb9a4351bf86052b310906d80c78e77ecc81e08`).
+
+### Como testar
+```
+flutter analyze --no-pub
+flutter test --no-pub
+python -W ignore -m unittest tool/geometry_campaign/test_campaign*.py
+python -W ignore -m unittest discover -s tool/approach_audit -p "test_*.py"
+python tool/geometry_campaign/campaign.py validate tool/geometry_campaign/lote_f51c2.json
+```
+
+### Resultados dos testes
+- `flutter analyze`: sem achados.
+- `flutter test`: **929/929**, isto é, 913 da F5.2 mais os 16 novos da
+  F5.1C.2, como previsto no diagnóstico de integração. Inclui a busca na
+  Home, expositores, cruzamentos e POIs, favoritos e visitas, troca de
+  viagem, rotas com A*, checkpoints e os testes de rota sobre a base real.
+  Os testes da busca que usam a base real (fluxo de busca e catálogo)
+  passaram sobre os eixos novos da F5.1C.2.
+- **Python:**
+  - campanhas: M3.2.3B 41, F5.1A 43, F5.1B 69, F5.1B.1 69, F5.1C.1 30 e
+    F5.1C.2 48, todas OK;
+  - os 26 testes pulados dependem da planta de referência local
+    (`assets/reference/`), que fica fora do git e não foi copiada para o
+    worktree;
+  - `approach_audit`: 221/221;
+  - `campaign.py validate lote_f51c2.json`: "APLICADO; derivação conferida".
+- **Integridade:** os quatro CSVs têm os hashes da saída da F5.1C.2
+  (`nos.csv` 36663124…, `arestas.csv` c58d92ef…, `arestas_geometria.csv`
+  fd11dfa7…, `referencias_ponto.csv` 79e2cf7c…). Continuam 1.100 nós e
+  2.112 arestas, com os mesmos ids; a única troca é E2122 → E2142, da
+  própria F5.1C.2. Nenhuma alteração em `pubspec`, esquema do banco,
+  importador, roteamento ou checkpoints.
+
+### Problemas encontrados e como foram resolvidos
+- `flutter pub get` resolveu as dependências, mas terminou com erro de
+  ambiente: o Windows sem Modo de Desenvolvedor não cria os links simbólicos
+  dos plugins de desktop. Como efeito colateral, reescreveu 7 arquivos
+  gerados de plugins (linux, macos, windows) só com fim de linha diferente;
+  o `git diff` mostra zero linhas alteradas. Esses arquivos não entram neste
+  commit.
+
+### Pendências / próximos passos
+- **F5.2:** validada no Android anteriormente, com APK da base espacial da
+  F5.1C.1; falta conferir a busca sobre a base nova.
+- **F5.1C.2: continua PENDENTE de validação física**, e não está encerrada.
+  Os testes no aparelho exigem APK certificado com
+  `conferir_apk.py --adb` contra o `lote_f51c2.json`.
+- Rodar os 26 testes Python que dependem da planta de referência onde ela
+  estiver disponível.
+- A `main` só recebe a integração depois da validação física e de
+  autorização; push também só com autorização.
