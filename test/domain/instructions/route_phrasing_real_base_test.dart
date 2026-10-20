@@ -121,6 +121,13 @@ void main() {
     // a alternativa pela Rua 9 e Avenida D, que já empatava em 2933, fica.
     // Até o M3.2.3A: Avenida Q → Rua 7 (checkpoints PA0394, Rua 7 × Q,
     // PA0395).
+    // F5.1C.2 mudou ESTA rota de novo (dado, não redação): com os eixos reais
+    // do Anexo Oeste, o caminho pela Rua 9 do anexo e pela passagem do Food
+    // Truck Park (Avenida D) passou de 2933 a 2977 (+31 na Rua 9 E→G, +13 na
+    // Avenida D), e o pela Avenida G e Rua 7 de 2933 a 2951 (+18, degrau da
+    // Rua 7 na Avenida F). Os dois têm 3 mudanças de via e cabem em 1,02 ×
+    // 2951: vence o mais barato. Até a F5.1C.1: Rua 9 → Avenida D → Rua 7
+    // (checkpoints PA0394, Rua 9 × Q, Rua 9 × D, Rua 7 × D, PA0395).
     (
       'SHOW HOUSE (Avenida Q) → SMO IMPORTADORA',
       'P|PA0394',
@@ -128,16 +135,16 @@ void main() {
       'SMO IMPORTADORA',
       [
         'Siga pela Avenida Q até a Rua 9.',
-        'Vire à direita e siga pela Rua 9 até a Avenida D.',
-        'Vire à esquerda e siga pela Avenida D até a Rua 7.',
+        'Vire à direita e siga pela Rua 9 até a Avenida G.',
+        'Vire à esquerda e siga pela Avenida G até a Rua 7.',
         'Vire à direita e siga pela Rua 7 até SMO IMPORTADORA. O stand fica '
             'à sua esquerda.',
       ],
       [
         'P|PA0394',
         'X|Rua 9|Avenida Q',
-        'X|Rua 9|Avenida D',
-        'X|Rua 7|Avenida D',
+        'X|Rua 9|Avenida G',
+        'X|Rua 7|Avenida G',
         'P|PA0395',
       ],
     ),

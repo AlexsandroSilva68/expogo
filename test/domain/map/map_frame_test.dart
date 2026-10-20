@@ -72,8 +72,9 @@ void main() {
         () {
       expect(frame.width, 2918);
       expect(frame.height, 3040);
-      // maxImageY é o eixo de reflexão (maior y da base), não a altura.
-      expect(transform.maxImageY, 2820);
+      // maxImageY é o eixo de reflexão (maior y da base), não a altura:
+      // 2795 desde a F5.1C.2 (Rua 1 corrigida; era 2820).
+      expect(transform.maxImageY, 2795);
       expect(transform.maxImageY, isNot(frame.height));
     });
 
@@ -81,7 +82,7 @@ void main() {
       final cruzamento = graph.nodeById('X|Rua 10|Avenida G')!;
       expect(frame.project(cruzamento), const MapPoint(1030, 1197));
       // No domínio o y está refletido — é a projeção que o desfaz.
-      expect(cruzamento.y, 2820 - 1197);
+      expect(cruzamento.y, 2795 - 1197);
 
       expect(
         frame.project(graph.nodeById('X|Rua 4|Avenida R')!),

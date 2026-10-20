@@ -146,8 +146,9 @@ void main() {
         await controller.initialize();
 
         final transform = controller.spatialTransform!;
-        // Eixo de reflexão = maior y da base (2820), não a altura da planta.
-        expect(transform.maxImageY, 2820);
+        // Eixo de reflexão = maior y da base (2795 desde a F5.1C.2, a Rua 1
+        // corrigida; era 2820), não a altura da planta.
+        expect(transform.maxImageY, 2795);
         expect(
           transform.maxImageY,
           await GraphRepository(controller.database!).readMaxImageY(),

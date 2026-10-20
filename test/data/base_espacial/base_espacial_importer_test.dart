@@ -357,17 +357,18 @@ void main() {
     });
 
     test('maxImageY é persistido nos metadados', () async {
-      expect(imported.maxImageY, 2820.0);
-      expect(await repository.readMaxImageY(), 2820.0);
+      expect(imported.maxImageY, 2795.0);
+      expect(await repository.readMaxImageY(), 2795.0);
     });
 
     test(
-      'maxImageY persistido vale exatamente 2820.0 — valor derivado da base '
+      'maxImageY persistido vale exatamente 2795.0 (Rua 1 corrigida na F5.1C.2; '
+      'era 2820.0) — valor derivado da base '
       'validada, não um default nem constante de código',
       () async {
         final persistido = await repository.readMaxImageY();
 
-        expect(persistido, 2820.0);
+        expect(persistido, 2795.0);
         // E é de fato o maior y de imagem da base, não um número solto.
         final maiorDaBase = load.nodes
             .map((n) => n.imageY)
@@ -398,7 +399,7 @@ void main() {
           where: 'id = ?',
           whereArgs: ['I|POI002'],
         )).single;
-        expect(row['y'], 2338.0);
+        expect(row['y'], 2795.0 - 482.0);
         expect(row['y'], isNot(482.0), reason: 'não é a coordenada de imagem');
       },
     );
@@ -423,7 +424,7 @@ void main() {
         final domain = graph.nodes.singleWhere((n) => n.id == nodeId);
         expect(domain.x, 1248.5, reason: 'x nunca é transformado');
         expect(domain.y, maxImageYPersistido! - 482.0);
-        expect(domain.y, 2338.0);
+        expect(domain.y, 2795.0 - 482.0);
 
         // domínio → imagem reconstruída
         final transform =

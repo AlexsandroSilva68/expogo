@@ -162,7 +162,7 @@ MVP.
 A base espacial da ABCasa é a fonte dos dados do grafo:
 
 - `assets/base_espacial/` — `nos.csv` (1.100 nós e 2.112 arestas em
-  `arestas.csv` desde a campanha F5.1C.1; 2.117 na F5.1B.1; 1.099/2.127 até a F5.1B). São os assets da base espacial declarados no `pubspec.yaml`;
+  `arestas.csv` desde a campanha F5.1C.1, mantidos na F5.1C.2; 2.117 na F5.1B.1; 1.099/2.127 até a F5.1B). São os assets da base espacial declarados no `pubspec.yaml`;
   viajam no APK. Além deles, só `assets/map/` (infraestrutura visual do
   mapa, M3) está declarado: a pasta é versionada, mas a planta oficial que
   vai nela é cópia local, fora do git — declarar a pasta não torna a planta
@@ -191,6 +191,10 @@ importação**:
 ```
 yApp = maxY - yCsv
 ```
+
+`maxY` é o maior y de imagem dos nós da base importada (2795 desde a
+F5.1C.2, quando a Rua 1 deixou de ficar dentro da Sala VIP; era 2820),
+persistido no banco junto com a base — nunca uma constante de código.
 
 A reflexão vertical não altera custos relativos, só a orientação do eixo.
 A coordenada de imagem original deve ser **preservada**, com uma

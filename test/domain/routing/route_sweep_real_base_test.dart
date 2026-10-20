@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Varredura oficial de rotas sobre a base OPERACIONAL (pós-M2 + M3.2.3B +
-/// F5.1A + F5.1B + F5.1B.1).
+/// F5.1A + F5.1B + F5.1B.1 + F5.1C.1 + F5.1C.2).
 ///
 /// A varredura é a da auditoria M3.2.2/M3.2.3: 12 origens (um ponto de
 /// aproximação a cada 74, em ordem de id) × os 372 expositores, todos os
@@ -86,10 +86,27 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 ///   4 arestas da região JMD/Avenida Q; 8 são empates exatos (mesmo custo e
 ///   mesmas mudanças de via) desempatados pela ordem de exploração. 27 com
 ///   outro ponto de destino. Nenhuma rota sem caminho.
+/// - F5.1C.2 (eixos do Anexo Oeste: Rua 1 D–F em y 2795, fora da Sala VIP;
+///   Rua 7 A–F em y 1808, no meio do corredor, com degrau pela Avenida F;
+///   Rua 9 do anexo em y 1380, pela abertura da parede do pavilhão, com
+///   degrau pela Avenida G; a passagem do Food Truck Park, E0186, fica, com
+///   peso 428; CORREIOS: E2122 → E2142). Digest F5.1C.1
+///   `23d37f25b3a2747571ea00d03ccb93be3fbb19f06eb884e3d613234e49de2b99`
+///   -> [digestOperacional]. Rota a rota: 752 das 4.452 linhas mudam; 419 só
+///   nos pesos individuais (mesma sequência); 333 com outra sequência de
+///   arestas, das quais 330 usam, na rota antiga ou na nova, aresta que a
+///   campanha re-pesou, trocou ou traçou, e 3 são empates exatos (mesmo custo
+///   e mesmas vias) desempatados pela ordem de exploração; 535 com outro
+///   custo; 43 com outro ponto de destino; 47 com mais mudanças de via (a
+///   rota antiga ficou mais cara ou saiu de 1,02 × Dmin). Nenhuma rota sem
+///   caminho. Na varredura de todos os cruzamentos selecionáveis (60.636
+///   rotas, roteador de produção) mudam 10.001, com 446 outros pontos de
+///   chegada; entre eles, a BONATTO passa ao PA0704, ponto em trecho errado já
+///   existente (F5.1C.3) — a chegada NÃO está validada visualmente.
 void main() {
   const totalRotas = 4452;
   const digestOperacional =
-      '23d37f25b3a2747571ea00d03ccb93be3fbb19f06eb884e3d613234e49de2b99';
+      'e2552012cd336fad052575471a3a4ddc962c1cc0061a4acebfddb9b4dd7c0bfd';
   const comTracado = {
     // M3.2.3B (Rua 7 central). E0163 redefinida e E0724/E1858 sem traçado
     // desde a F5.1B (o cruzamento Rua 7 × O passou a y 1880).
@@ -105,6 +122,9 @@ void main() {
     // F5.1C.1 (acesso da JMD pela Avenida Q: gancho pelo triângulo de piso
     // sob a parede diagonal até a face leste do JMD)
     'E2139',
+    // F5.1C.2 (eixos do Anexo Oeste): degraus da Rua 7 pela Avenida F e da
+    // Rua 9 pela Avenida G; acesso dos CORREIOS pela Avenida C (E2142).
+    'E0024', 'E0155', 'E0656', 'E0893', 'E1874', 'E1983', 'E2142',
   };
 
   setUpAll(() {
@@ -197,17 +217,21 @@ void main() {
   });
 
   test('as quatro rotas reais: destino e custo na base operacional', () {
-    // (origem, destinos, destino, custo M3.2.3B, custo M3.2.3A)
+    // (origem, destinos, destino, custo na base operacional, custo M3.2.3A)
     for (final (origem, destinos, destino, custo, _) in [
       // 3UD (Rua 11) → 5L: +43 (Avenida L Rua 8→Rua 7: 161 → 204).
       ('P|PA0001', {'P|PA0207', 'P|PA0208'}, 'P|PA0207', 1600.7, 1557.7),
       // 3UD (Avenida P) → 5L: +65 (Rua 7 N→O: 141 → 206).
       ('P|PA0002', {'P|PA0207', 'P|PA0208'}, 'P|PA0207', 1636.0, 1571.0),
-      // SHOW HOUSE (Rua 10) → SMO: não usa aresta alterada.
-      ('P|PA0393', {'P|PA0395', 'P|PA0396'}, 'P|PA0395', 2986.8, 2986.8),
-      // SHOW HOUSE (Avenida Q) → SMO: o caminho pela Rua 7 passou a 3041
-      // (fora de 1,02 × 2933); o empatado pela Rua 9 / Avenida D fica.
-      ('P|PA0394', {'P|PA0395', 'P|PA0396'}, 'P|PA0395', 2933.0, 2933.0),
+      // SHOW HOUSE (Rua 10) → SMO: até a F5.1C.1, 2986.8; F5.1C.2: +18 (o
+      // degrau da Rua 7 do anexo na Avenida F, E0155 230 → 248).
+      ('P|PA0393', {'P|PA0395', 'P|PA0396'}, 'P|PA0395', 3004.8, 2986.8),
+      // SHOW HOUSE (Avenida Q) → SMO: no M3.2.3B o caminho pela Rua 7 passou
+      // a 3041 (fora de 1,02 × 2933) e ficou o empatado pela Rua 9 / Avenida
+      // D (2933). F5.1C.2: esse passou a 2977 (+31 na Rua 9 E→G, +13 na
+      // Avenida D) e o pela Avenida G / Rua 7 a 2951 (+18): mesmas mudanças
+      // de via, vence o mais barato.
+      ('P|PA0394', {'P|PA0395', 'P|PA0396'}, 'P|PA0395', 2951.0, 2933.0),
     ]) {
       final r = const MulticriteriaRouter().findRoute(graph,
           originId: origem, destinationIds: destinos) as RoutePlanFound;

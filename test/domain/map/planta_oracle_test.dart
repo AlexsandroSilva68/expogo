@@ -210,10 +210,13 @@ void main() {
     ];
     final comTracado =
         graph.edges.where((e) => e.geometry.isNotEmpty).map((e) => e.id!).toList();
+    // F5.1C.2: + degraus da Rua 7 pela Avenida F (E0155, E0656, E0893,
+    // E1983) e da Rua 9 pela Avenida G (E0024, E1874), e a E2142 (CORREIOS).
     expect(comTracado..sort(), [
-      'E0091', 'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0697', 'E0721',
-      'E0723', 'E0811', 'E0921', 'E1049', 'E1102', 'E1103', 'E1226', 'E1281',
-      'E1466', 'E1652', 'E1653', 'E1857', 'E2010', 'E2139',
+      'E0024', 'E0091', 'E0155', 'E0156', 'E0163', 'E0267', 'E0647', 'E0656',
+      'E0672', 'E0697', 'E0721', 'E0723', 'E0811', 'E0893', 'E0921', 'E1049',
+      'E1102', 'E1103', 'E1226', 'E1281', 'E1466', 'E1652', 'E1653', 'E1857',
+      'E1874', 'E1983', 'E2010', 'E2139', 'E2142',
     ]);
     for (final id in comTracado) {
       for (final s in stands) {

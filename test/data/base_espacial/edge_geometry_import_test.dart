@@ -49,7 +49,7 @@ void main() {
       g.edges.singleWhere((e) => e.id == id);
 
   test('A. asset real (gerado pelas campanhas M3.2.3B, F5.1A, F5.1B, '
-      'F5.1B.1 e F5.1C.1): 22 arestas, 23 pontos', () async {
+      'F5.1B.1, F5.1C.1 e F5.1C.2): 29 arestas, 30 pontos', () async {
     // Até o M3.2.3A o asset era só o cabeçalho. Desde o M3.2.3B ele é
     // GERADO por tool/geometry_campaign a partir do manifesto do lote; o
     // F5.1A herda o traçado da M3.2.3B e acrescenta 6 arestas (degrau pela
@@ -62,19 +62,27 @@ void main() {
     // A passagem NIX/CLEAN é reta entre dois nós próprios: sem traçado. A
     // F5.1C.1 acrescenta o acesso E2139 da JMD pela Avenida Q: do fim norte
     // da avenida, pelo triângulo de piso sob a parede, até a face leste do
-    // JMD (dois cantos).
+    // JMD (dois cantos). A F5.1C.2 (eixos do Anexo Oeste) acrescenta os
+    // degraus da Rua 7 do anexo (y 1808) ao nível F–G (y 1826) pela Avenida F
+    // — E0155, E0656, E0893, E1983 —, os da Rua 9 do anexo (y 1380) ao nível
+    // do pavilhão (y 1411) pela Avenida G — E0024, E1874 — e a E2142
+    // (CORREIOS pela Avenida C até a Rua 1 corrigida, y 2795).
     final asset = read('arestas_geometria.csv');
     expect(asset.replaceAll('\r\n', '\n'), '$header'
+        'E0024,1,1030,1380\n'
         'E0091,1,2135,1727\n'
+        'E0155,1,800,1826\n'
         'E0156,1,1030,1869\n'
         'E0163,1,2135,1880\n'
         'E0267,1,800,2230\n'
         'E0647,1,800,2230\n'
+        'E0656,1,800,1826\n'
         'E0672,1,800,2230\n'
         'E0697,1,2135,1727\n'
         'E0721,1,2135,1727\n'
         'E0723,1,2135,1880\n'
         'E0811,1,1030,1869\n'
+        'E0893,1,800,1826\n'
         'E0921,1,800,2380\n'
         'E1049,1,2728,2062\n'
         'E1102,1,2728,1251\n'
@@ -85,22 +93,26 @@ void main() {
         'E1652,1,2728,1343\n'
         'E1653,1,2728,1343\n'
         'E1857,1,2135,1880\n'
+        'E1874,1,1030,1380\n'
+        'E1983,1,800,1826\n'
         'E2010,1,2772,1411\n'
         'E2139,1,2560,285\n'
-        'E2139,2,2560,320\n');
+        'E2139,2,2560,320\n'
+        'E2142,1,387,2795\n');
 
     final l = load(asset);
     expect(l.isValid, isTrue, reason: l.report.format());
     expect(l.edgeGeometry.keys, [
-      'E0091', 'E0156', 'E0163', 'E0267', 'E0647', 'E0672', 'E0697', 'E0721',
-      'E0723', 'E0811', 'E0921', 'E1049', 'E1102', 'E1103', 'E1226', 'E1281',
-      'E1466', 'E1652', 'E1653', 'E1857', 'E2010', 'E2139',
+      'E0024', 'E0091', 'E0155', 'E0156', 'E0163', 'E0267', 'E0647', 'E0656',
+      'E0672', 'E0697', 'E0721', 'E0723', 'E0811', 'E0893', 'E0921', 'E1049',
+      'E1102', 'E1103', 'E1226', 'E1281', 'E1466', 'E1652', 'E1653', 'E1857',
+      'E1874', 'E1983', 'E2010', 'E2139', 'E2142',
     ]);
 
     final (db, g) = await importar(asset);
     expect(Sqflite.firstIntValue(
-        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 23);
-    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(22));
+        await db.rawQuery('SELECT COUNT(*) FROM edge_geometry')), 30);
+    expect(g.edges.where((e) => e.geometry.isNotEmpty), hasLength(29));
     // Ordem canônica origem → destino: E2010 vai da TT BRASIL ao cruzamento
     // Rua 9 × R (a ordem de vários pontos é coberta pelo teste C/D).
     expect(aresta(g, 'E2010').nodeAId, 'P|PA0862');
@@ -201,10 +213,11 @@ void main() {
     final (db, g) = await importar('${header}E0160,1,1700,1869\n');
     final row = (await db.query('edge_geometry')).single;
     expect(row['x'], 1700);
-    expect(row['y'], 2820 - 1869, reason: 'banco guarda domínio');
+    // maxImageY = maior y dos nós da base: 2795 desde a F5.1C.2 (era 2820).
+    expect(row['y'], 2795 - 1869, reason: 'banco guarda domínio');
 
     final pt = aresta(g, 'E0160').geometry.single;
-    expect(pt, const EdgeGeometryPoint(1700, 2820 - 1869));
+    expect(pt, const EdgeGeometryPoint(1700, 2795 - 1869));
     final frame = MapFrame.abcasa(SpatialCoordinateTransform(
       maxImageY: (await GraphRepository(db).readMaxImageY())!,
     ));
@@ -215,8 +228,8 @@ void main() {
     // Um ponto de traçado muito abaixo de todos os nós (y imagem 5000).
     final l = load('${header}E0160,1,1700,5000\n');
     expect(l.isValid, isTrue);
-    expect(l.transform.maxImageY, 2820);
-    expect(load(header).transform.maxImageY, 2820);
+    expect(l.transform.maxImageY, 2795);
+    expect(load(header).transform.maxImageY, 2795);
   });
 
   group('migração do schema v3 → v4', () {

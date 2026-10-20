@@ -7714,3 +7714,245 @@ flutter test --no-pub
 - **Decisões humanas** antes das próximas subfases: o Food Truck Park (antes
   da .2) e a Rua 6 entre N e O (antes da .3).
 - O lado do PA0781 deixa de ser pendência: foi aprovado no aparelho.
+
+## [Fase 5.1C.2] Eixos do Anexo Oeste: Rua 1, Rua 7 e Rua 9 (NÃO VALIDADA fisicamente) — 2026-10-07
+
+### O que foi implementado
+- **Contexto.** O planejamento read-only da F5.1C.2 mediu, na planta, a faixa
+  de piso de todas as ruas e avenidas do Anexo Oeste. Só três eixos estavam
+  deslocados de forma sistemática; os demais ficam a até ±4,5 px do centro.
+- **Campanha F5.1C.2** (`gerar_lote_f51c2.py` → `lote_f51c2.json`), encadeada
+  sobre a F5.1C.1. Só o y dos nós muda; x, lado e expositor ficam iguais.
+  - **Rua 1, D–F: y 2820 → 2795.** O piso vai de 2783 a 2807; em y 2820 só
+    havia o branco do Restaurante Oficial / Sala VIP, e a Rua 1 × E ficava
+    dentro da Sala VIP. Movidos: os 3 cruzamentos e os PAs PA0287, PA0704,
+    PA0747 e PA0872.
+  - **Rua 7, A–F: y 1826 → 1808.** O piso vai de 1792 a 1825; o eixo antigo
+    corria sobre a borda dos stands da fileira sul (os PAs "Norte" ficavam a
+    1 px do stand, os "Sul" a 37 px; agora todos ficam a 19 px). Movidos: os
+    6 cruzamentos, o POI031 (POSTO, na mesma coordenada de A) e 12 PAs.
+    A Rua 7 × G não se move: é a fronteira com o pavilhão. A Rua 7 volta ao
+    nível F–G (y 1826) por um degrau na Avenida F, traçado `[(800, 1826)]` em
+    E0155, E0656, E0893 e E1983.
+  - **Rua 9 do anexo, D até a Avenida G: y 1411 → 1380.** O piso vai de 1357 a
+    1403. A parede oeste do pavilhão (x 870) só abre em y 1362–1398, então a
+    E0024 antiga atravessava a parede. Movidos: Rua 9 × D e E, os POIs
+    POI009 e POI010 (na mesma coordenada de E) e o PA0794. A Rua 9 do pavilhão
+    (y 1411) fica; a transição é um degrau na Avenida G, traçado
+    `[(1030, 1380)]` em E0024 e E1874.
+  - **Totais:** 11 cruzamentos, 17 PAs e 3 POIs movidos; 97 arestas
+    incidentes, das quais 49 mudam de peso (12 de corredor, 37 de acesso);
+    7 acessos de POI com peso 1 mantêm o peso; 7 arestas com traçado novo.
+    Continuam 1.100 nós, 2.112 arestas e 163 cruzamentos selecionáveis.
+- **Decisões humanas aprovadas e aplicadas:**
+  1. **E1866** (LILY DESIGN, PA0790 → Rua 9 × E) sai da lista de protegidos só
+     para o recálculo do peso (207,5 → 238,5). O PA0790 continua protegido e
+     parado; a entrada fantasma pela "Avenida E" fica para a F5.1C.3.
+  2. **E2122 → E2142** (CORREIOS). A E2122 já era diagonal e fora da regra L1
+     (peso 123). A E2142 desce pela Avenida C até a Rua 1 corrigida, com
+     traçado `[(387, 2795)]` e peso L1 143. O piso foi conferido na planta.
+  3. **BONATTO PA0704** não foi corrigido (ver pendências).
+- **Food Truck Park.** A passagem Rua 9 ↔ interior ↔ Avenida D (E0186, reta em
+  x 510) é preservada, com peso 415 → 428. Ela se sustenta na confirmação
+  física do usuário, apesar de a planta desenhar a parede norte do pavilhão
+  contínua em y 1636–1638. Agora a Rua 9 × D fica no piso da Rua 9, diante da
+  face norte do bloco (antes ficava 5 px dentro dele). Nenhum acesso novo.
+- **Ferramenta de campanha.**
+  - Nova chave opcional `referencias_intactas` em `campaign.py`. Ela faz o
+    manifesto cobrir os 4 arquivos e exige que `referencias_ponto.csv` tenha o
+    mesmo hash na baseline e na saída. Sem ela, um manifesto que não altera
+    referências cobriria só 3 arquivos, e o `conferir_apk.py` recusaria a
+    certificação do APK, como deve.
+  - Os manifestos antigos não mudam de comportamento.
+  - `conferir_apk.py` passa a usar por padrão o `lote_f51c2.json`.
+- **Testes novos:**
+  - `test_campaign_f51c2.py` (37): manifesto e escopo fechado; casos
+    negativos (peso, diagonal, coincidente deixado para trás, E1866 mantida
+    protegida, E2122 sem troca, referências); apply e revert byte a byte;
+    cadeia até o pós-M2; working tree; certificação do APK; conferência
+    contra a planta.
+  - `test/eixos_anexo_real_base_test.dart` (16), pelo pipeline real: os três
+    eixos; os degraus; pesos L1 e ortogonalidade; a passagem E0186;
+    invariantes; conectividade; os 5 casos Android.
+
+### Decisões técnicas e por quê
+- **Degrau da Rua 7 na Avenida F, e não mover a Rua 7 × G.** Mover G mudaria o
+  peso de três traçados herdados da M3.2.3B (E0156, E0811, E1281) sem mudar o
+  traçado, e a ferramenta recusa isso por desenho. O degrau na Avenida F
+  repete o precedente da Rua 5 na F5.1A. O trecho F–G em 1826 está dentro do
+  piso aberto (1780–1846).
+- **Degrau da Rua 9 na Avenida G.** A Rua 9 do pavilhão está certa em 1411
+  (piso 1392–1429). A Avenida G é piso livre de 1353 a 1429, e o padrão
+  repete o da E0156.
+- **Pontos coincidentes acompanham o eixo; pontos fora do eixo, não.** Os
+  POIs na mesma coordenada de um cruzamento se movem com ele, para manter a
+  relação de peso 1. Os PAs que só ligam por avenida a um cruzamento movido
+  ficam onde estão, e só o peso é recalculado:
+  - PA0069 e PA0202 (Avenida D, fora do pavilhão);
+  - PA0764 e PA0790 (Avenida E fantasma);
+  - os pontos médios Rua 6–7;
+  - os PAs do trecho F–G.
+
+  Esses pontos são da F5.1C.3 ou da F5.1C.4.
+- **`maxImageY` da transformação de eixo: 2820 → 2795.** O eixo de reflexão é
+  o maior y de imagem dos nós (CLAUDE.md §7.4), que era a Rua 1. Com a Rua 1
+  corrigida, todas as coordenadas de domínio mudam juntas. A transformação
+  continua explícita e reversível, e os custos não dependem dela. O app não
+  muda: o fingerprint dos assets força a reimportação, e `nodes` e
+  `edge_geometry` (as únicas tabelas com coordenadas) são regravados juntos.
+
+### Como testar
+```
+python tool/geometry_campaign/gerar_lote_f51c2.py
+python tool/geometry_campaign/campaign.py validate tool/geometry_campaign/lote_f51c2.json
+python -W ignore -m unittest discover -s tool/geometry_campaign -p "test_campaign*.py"
+python -W ignore -m unittest discover -s tool/approach_audit -p "test_*.py"
+python tool/geometry_campaign/validar_planta.py [--fachadas|--ambiguidade|--semantica]
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- **Python:**
+  - campanhas: M3.2.3B 41, F5.1A 43, F5.1B 69, F5.1B.1 69, F5.1C.1 30 e
+    F5.1C.2 37, todas passando;
+  - `approach_audit`: 221/221, sem nenhuma mudança de classificação.
+- **Flutter:** 877/877 (861 + 16 novos); `flutter analyze` sem achados.
+- **Hashes de saída:**
+  - `nos.csv` 36663124a98284ad736b2a6e865fe68c6251a0d73e258febc11968c91710c1bb
+  - `arestas.csv` c58d92ef56caebc81af696a728a7af36bcf1bca478160939156f99e1950a2533
+  - `arestas_geometria.csv` fd11dfa78ed8111790025d1dd28e43bddf9f13e4a05c014e2f856ffb73277061
+  - `referencias_ponto.csv` 79e2cf7cca554c19a1295d3dae244ec662f51bfb3fdcaaebbdaa6a47d582da4d (inalterado)
+- **Revert:** volta byte a byte à F5.1C.1 nos 4 arquivos.
+- **Varredura oficial (4.452 rotas):** digest
+  `23d37f25b3a2747571ea00d03ccb93be3fbb19f06eb884e3d613234e49de2b99` →
+  `e2552012cd336fad052575471a3a4ddc962c1cc0061a4acebfddb9b4dd7c0bfd`.
+  - Mudam 752 linhas: 419 só no peso, 333 com outro caminho (3 delas são
+    empates exatos).
+  - 43 trocam o ponto de destino.
+  - Nenhuma rota fica sem caminho.
+- **Varreduras com o roteador Dart de produção, comparando F5.1C.1 com
+  F5.1C.2.** A sonda reproduz o digest oficial, e os resultados são idênticos
+  aos da simulação do planejamento.
+
+  | | Cruzamentos × expositores | Todas as origens |
+  |---|---|---|
+  | Rotas comparáveis | 60.636 | 388.971 |
+  | Mudam | 10.001 | 57.232 |
+  | Só peso | 7.972 | 42.811 |
+  | Outro caminho | 2.029 | 14.421 |
+  | Outro ponto de chegada | 446 | 2.703 |
+  | Sem caminho | 0 | 0 |
+  | Mais mudanças de via | 455 | 2.613 |
+  | Empates exatos sem aresta alterada | 50 | 776 |
+
+  - Todas as rotas com mais mudanças de via têm explicação: a rota antiga
+    ficou mais cara ou saiu da janela de 1,02 × Dmin.
+  - **Trocas de chegada (cruzamentos):** 67 ruim → bom (a NATALUZ passa aos
+    pontos corretos da Rua 5 em 38 rotas) e 49 bom → ruim (32 da BONATTO).
+  - **Trocas de chegada (ampliada):** 392 ruim → bom e 323 bom → ruim:
+    BONATTO PA0704 em 216, BICHOS DE PANO PA0028 em 67, NATUARTE PA0594 em 29,
+    OLYMPORT PA0140 em 7 e LUNNE PA0793 em 4.
+  - Efeito físico legítimo: SHOW HOUSE (Avenida Q) → SMO deixa de atravessar o
+    Food Truck Park e passa pela Avenida G (2.951 contra 2.977).
+- **Oráculos:**
+  - planta: 3 arestas sinalizadas (só a Rua 6 fantasma, como antes);
+  - fachadas: 95 → 91 pontos sem fachada (os 4 PAs da Rua 1 saem da Sala VIP)
+    e 158 → 160 fachadas disputadas (BONATTO PA0704 encarando a FAZZOLETTI e
+    VELAS GLIMM encarando a ESTRELA D'ÁGUA, erros preexistentes que agora
+    ficam visíveis);
+  - ambiguidade: 171 e 1, sem mudança;
+  - semântica: 23 → 30 curvas internas (os 7 degraus) e 503 pares
+    coincidentes.
+
+### Problemas encontrados e como foram resolvidos
+- **Manifesto sem referências não certificaria APK.** Resolvido com a chave
+  `referencias_intactas`. Ao aplicar, um ponto de `check_only_targets` ainda
+  supunha `referencias_alteradas`; foi corrigido antes de qualquer escrita (o
+  erro ocorreu na preparação, e nada foi gravado).
+- **Testes que fixavam `maxImageY` 2820:** atualizados para o valor derivado
+  (2795), mantendo a exigência de que ele seja o maior y da base.
+- **Bloco do Food Truck atravessado também por E0429 e E0695** (EMPÓRIO e
+  WINMAX pela mesma reta x 510 da Avenida D). O invariante passou a exigir
+  que o bloco só seja atravessado pela reta da Avenida D ou pelas duas
+  entradas fantasmas já conhecidas.
+
+### Pendências / próximos passos
+- **A F5.1C.2 NÃO está validada fisicamente.** Falta revisão do Codex, APK
+  certificado (`conferir_apk.py --adb` com `lote_f51c2.json`) e testes Android:
+  1. Rua 9 × Avenida H → Rua 9 × Avenida D (abertura e alinhamento da Rua 9);
+  2. Rua 7 × Avenida D → LUNNE IMPORT (E0186, passagem pelo Food Truck Park);
+  3. Rua 7 × Avenida H → SMO IMPORTADORA (Rua 7 e degrau na Avenida F);
+  4. Rua 1 × Avenida D → ESTRELA D'ÁGUA (Rua 1 fora da Sala VIP);
+  5. Rua 10 × Avenida G → BONATTO PRESENTES (exposição do PA0704; não aprovar
+     se o pin continuar errado).
+- **F5.1C.3:**
+  - **BONATTO PA0704, prioridade obrigatória:** 216 rotas da varredura ampliada
+    passam a chegar a esse ponto, que está em trecho errado. A chegada NÃO
+    está validada visualmente.
+  - Entradas fantasmas de GRILLO (E1816) e LILY (E1866) pela "Avenida E",
+    através do Food Truck Park.
+  - Identidade de "Rua 9 × Avenida E" e dos POIs ABCASA TALKS / CASA CLUBE.
+  - EMPÓRIO (PA0068) e FLORIDIS (PA0078).
+  - NOVO TEMPO, CIDADE PROIBIDA e NATALUZ PA0349.
+  - Rua 6 entre N e O (decisão humana).
+- **F5.1C.4:** NATALUZ PA0347, PA0069 e PA0202 (Avenida D, fora do pavilhão),
+  VELAS GLIMM PA0872, LUNNE PA0794, e os PAs de ponto médio da Rua 6–7.
+
+## [Fase 5.1C.2 — ressalva do Codex] Proteção da E1866 restaurada após a exceção pontual — 2026-10-08
+
+### O que foi implementado
+- **Causa-raiz.** Pela regra da cadeia de proteção, uma aresta protegida só
+  saía da lista se o delta a tratasse, e saía de vez: `inherited_protection`
+  entregava à campanha seguinte só os `protegidos` da anterior. Por isso a E1866
+  (LILY DESIGN), liberada na F5.1C.2 para o recálculo de peso, deixaria de ser
+  protegida em todas as campanhas futuras.
+- **Correção em `campaign.py`:**
+  - nova chave opcional `protecao_suspensa`, uma lista de
+    `{id, antes, depois, justificativa}`. Ela suspende a proteção de uma aresta
+    só na campanha que a declara, e só para mudar o peso: `validate_manifest`
+    exige linha inteira, mesma identidade e pontas, sem traçado, e pesos iguais
+    aos da aresta no delta;
+  - `inherited_protection` entrega às campanhas seguintes as proteções
+    mantidas e também as suspensas, estas com o snapshot `depois`;
+  - nova função `restored_protection`: identifica as arestas com proteção
+    restaurada ao longo da cadeia;
+  - `check_protection_chain`: tratar uma aresta restaurada no delta não basta
+    mais para tirá-la da lista; é preciso uma nova `protecao_suspensa` cujo
+    `antes` seja o snapshot herdado.
+- **`gerar_lote_f51c2.py`:** declara a suspensão da E1866 (207,5 → 238,5).
+  - O manifesto muda só no registro; os CSVs e os hashes de saída ficam iguais.
+
+### Decisões técnicas e por quê
+- **A regra antiga continua valendo para as demais arestas.** A F5.1B liberou
+  11 arestas protegidas por tratamento, e torná-la estrita para todas
+  invalidaria um manifesto fechado. A exigência nova vale só para as arestas
+  com proteção restaurada.
+- **Nenhum manifesto anterior muda.** A cadeia histórica passa inteira.
+
+### Como testar
+```
+python -W ignore -m unittest discover -s tool/geometry_campaign -p "test_campaign*.py"
+```
+
+### Resultados dos testes
+- **Campanhas:** 41 / 43 / 69 / 69 / 30 / **48** (C.2: +11, classe
+  `ProtecaoE1866`). Os testes novos cobrem:
+  - a exceção pontual aplicada;
+  - a proteção restaurada com o snapshot de peso 238,5;
+  - a sucessora que mantém a proteção (passa);
+  - snapshot antigo recusado;
+  - alteração sem autorização recusada;
+  - nova autorização explícita (passa);
+  - propagação para a C.4;
+  - declarações malformadas recusadas;
+  - apply/revert byte a byte.
+- **Base e rotas:** os hashes espaciais e o digest
+  `e2552012cd336fad052575471a3a4ddc962c1cc0061a4acebfddb9b4dd7c0bfd` ficam
+  iguais.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum além da própria ressalva.
+
+### Pendências / próximos passos
+- As mesmas da entrada F5.1C.2 (validação física pendente).

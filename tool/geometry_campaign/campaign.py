@@ -32,7 +32,8 @@ aresta de comprimento 0 (ponto empilhado) só com ``arestas_empilhadas`` (peso 1
 Nós também entram e saem com a linha inteira (``nos_adicionados`` /
 ``nos_removidos``); o ``lado`` cadastrado muda no nó e, igual, em
 ``referencias_ponto.csv`` (``referencias_alteradas`` — o 4º arquivo, coberto por
-hash só nessa campanha). Antes de qualquer escrita, a base resultante inteira
+hash só nessa campanha; ou ``referencias_intactas``, que o cobre sem mudá-lo —
+mesmo hash na baseline e na saída). Antes de qualquer escrita, a base resultante inteira
 passa pelo esquema do importador do app (``check_schema``).
 
 - A **baseline** é um estado histórico imutável, identificado pelos SHA-256 dos
@@ -255,7 +256,16 @@ OPTIONAL_KEYS = {'geometria_herdada', 'arestas_incidentes_peso_mantido',
                  'arestas_removidas', 'arestas_adicionadas', 'desempilhados', 'arestas_empilhadas',
                  # Nós adicionados/removidos com a linha inteira; lado cadastrado
                  # (nos.csv) espelhado em referencias_ponto.csv.
-                 'nos_adicionados', 'nos_removidos', 'referencias_alteradas'}
+                 'nos_adicionados', 'nos_removidos', 'referencias_alteradas',
+                 # F5.1C.2: campanha encadeada sobre uma baseline de quatro
+                 # arquivos que NÃO muda referencias_ponto.csv, mas o cobre por
+                 # hash (mesmo valor na baseline e na saída) — é o que permite
+                 # certificar o APK com os quatro hashes.
+                 'referencias_intactas',
+                 # F5.1C.2: suspensão pontual da proteção de uma aresta, só para
+                 # mudar o peso nesta campanha; a proteção volta nas seguintes
+                 # com o snapshot depois (inherited_protection).
+                 'protecao_suspensa'}
 # Contagens opcionais. 'controles' / 'pois': permitem mover nós CONTROLE /
 # POI e POI_WC (sem a chave, movê-los é recusado). 'geometrias_redefinidas' /
 # 'geometrias_removidas': obrigatórias quando há geometria herdada alterada.
@@ -377,10 +387,16 @@ def validate_manifest(man: dict) -> None:
          'chaves %s' % sorted((set(man) - OPTIONAL_KEYS) ^ MANIFEST_KEYS) if isinstance(man, dict)
          else 'não é objeto')
     com_refs = bool(man.get('referencias_alteradas'))
-    esperados = set(ALL_FILES) if com_refs else set(FILES)
+    intactas = man.get('referencias_intactas')
+    need(intactas in (None, True), 'referencias_intactas só aceita true')
+    need(not (intactas and com_refs), 'referencias_intactas e referencias_alteradas são exclusivas')
+    esperados = set(ALL_FILES) if com_refs or intactas else set(FILES)
     for side in ('baseline', 'saida'):
         need(set(man[side].get('sha256', {})) == esperados,
              '%s.sha256 precisa cobrir exatamente %s' % (side, sorted(esperados)))
+    if intactas:
+        need(man['baseline']['sha256'][REFERENCIAS] == man['saida']['sha256'][REFERENCIAS],
+             'referencias_intactas: referencias_ponto.csv precisa ter o mesmo hash na baseline e na saída')
     need(man['baseline']['sha256'] != man['saida']['sha256'], 'baseline e saída idênticas')
     need(COUNT_KEYS <= set(man['contagens']) <= COUNT_KEYS | OPTIONAL_COUNT_KEYS,
          'contagens %s' % sorted((set(man['contagens']) - OPTIONAL_COUNT_KEYS) ^ COUNT_KEYS))
@@ -472,6 +488,30 @@ def validate_manifest(man: dict) -> None:
     need(not set(prot['nos']) & set(node_ids), 'nó protegido no delta')
     need(not set(prot['arestas']) & (set(edge_ids) | set(unchanged) | set(kept) | set(alt_ids)),
          'aresta protegida no delta')
+
+    # Suspensão pontual de proteção (F5.1C.2): só o peso muda, exatamente o
+    # do delta; identidade, pontas e traçado ficam.
+    susp = man.get('protecao_suspensa', [])
+    susp_ids = [s.get('id') for s in susp]
+    need(len(susp_ids) == len(set(susp_ids)), 'protecao_suspensa repetida')
+    by_edge = {e['id']: e for e in man['arestas']}
+    for s in susp:
+        need(set(s) == {'id', 'antes', 'depois', 'justificativa'} and s['justificativa'].strip() != '',
+             'protecao_suspensa %s mal declarada' % s.get('id'))
+        need(s['id'] in by_edge and not by_edge[s['id']]['geometria'],
+             'protecao_suspensa %s: precisa ser aresta com peso alterado, sem traçado' % s['id'])
+        need(s['id'] not in prot['arestas'], 'protecao_suspensa %s também protegida' % s['id'])
+        for lado in ('antes', 'depois'):
+            need(list(s[lado]) == ARESTAS_COLS and s[lado]['id'] == s['id'],
+                 'protecao_suspensa %s: %s precisa ser a linha inteira' % (s['id'], lado))
+        need({k: s['antes'][k] for k in s['antes'] if k != 'peso'}
+             == {k: s['depois'][k] for k in s['depois'] if k != 'peso'},
+             'protecao_suspensa %s: só o peso pode mudar' % s['id'])
+        e = by_edge[s['id']]
+        need({k: s['antes'][k] for k in EDGE_IDENTITY} == e['identidade'],
+             'protecao_suspensa %s: identidade difere da aresta do delta' % s['id'])
+        need((s['antes']['peso'], s['depois']['peso']) == (e['peso_antes'], e['peso_depois']),
+             'protecao_suspensa %s: pesos diferem dos da aresta do delta' % s['id'])
 
     # Topologia: remoção e adição de arestas com a linha completa (antes /
     # depois), para o revert reconstruir byte a byte.
@@ -621,9 +661,27 @@ def reverter_ate(base: 'Base', alvo: dict) -> 'Base':
 
 
 def inherited_protection(man: dict) -> dict:
-    """Proteções que a campanha anterior entrega a esta (vazias só na raiz)."""
+    """Proteções que a campanha anterior entrega a esta (vazias só na raiz):
+    as que ela manteve e as que ela suspendeu (``protecao_suspensa``), estas
+    com o snapshot DEPOIS — a suspensão vale só para aquela campanha."""
     prev = check_ancestry(man)
-    return prev['protegidos'] if prev else {'nos': {}, 'arestas': {}}
+    if not prev:
+        return {'nos': {}, 'arestas': {}}
+    arestas = dict(prev['protegidos']['arestas'])
+    arestas.update({s['id']: s['depois'] for s in prev.get('protecao_suspensa', [])})
+    return {'nos': prev['protegidos']['nos'], 'arestas': arestas}
+
+
+def restored_protection(man: dict) -> set:
+    """Arestas cuja proteção, herdada por [man], foi restaurada depois de uma
+    suspensão pontual em alguma campanha anterior da cadeia. Para elas, tratar
+    a aresta no delta não basta para tirar a proteção: só outra
+    ``protecao_suspensa`` explícita."""
+    prev = check_ancestry(man)
+    if not prev:
+        return set()
+    return ({s['id'] for s in prev.get('protecao_suspensa', [])}
+            | (restored_protection(prev) & set(prev['protegidos']['arestas'])))
 
 
 def check_protection_chain(man: dict) -> None:
@@ -631,7 +689,10 @@ def check_protection_chain(man: dict) -> None:
     declaração explícita: nó protegido movido só com entrada própria em
     ``protegidos_movidos`` (y antes = snapshot herdado, y depois = delta), e
     nada além dos protegidos que o delta de fato move. Aresta protegida só sai
-    da lista se o delta a tratar (incidente a nó movido; a derivação confere)."""
+    da lista se o delta a tratar (incidente a nó movido; a derivação confere).
+    Exceção pontual (F5.1C.2): ``protecao_suspensa`` autoriza mudar só o peso
+    de uma aresta protegida nesta campanha; a proteção volta nas seguintes com
+    o snapshot depois, e daí em diante tratar a aresta não basta."""
     def need(cond, msg):
         if not cond:
             raise CampaignError('proteção herdada: ' + msg)
@@ -661,10 +722,20 @@ def check_protection_chain(man: dict) -> None:
     treated = ({e['id'] for e in man['arestas']} | {e['id'] for e in man['arestas_incidentes_sem_alteracao']}
                | {e['id'] for e in man.get('arestas_incidentes_peso_mantido', [])}
                | {e['id'] for e in man.get('arestas_removidas', [])})
+    susp = {s['id']: s for s in man.get('protecao_suspensa', [])}
+    need(not set(susp) - set(inh['arestas']),
+         'protecao_suspensa de aresta não protegida: %s' % sorted(set(susp) - set(inh['arestas'])))
+    restauradas = restored_protection(man)
     for eid, snap in sorted(inh['arestas'].items()):
         if eid in prot['arestas']:
             need(prot['arestas'][eid] == snap, 'snapshot da aresta %s difere do herdado' % eid)
+        elif eid in susp:
+            need(susp[eid]['antes'] == snap, 'protecao_suspensa %s: antes difere do snapshot herdado' % eid)
         else:
+            # Proteção restaurada depois de suspensão pontual: só sai de novo
+            # com outra autorização explícita (protecao_suspensa).
+            need(eid not in restauradas,
+                 'aresta %s com proteção restaurada (F5.1C.2): alterá-la exige protecao_suspensa' % eid)
             need(eid in treated, 'proteção da aresta %s retirada sem tratá-la no delta' % eid)
 
 
@@ -1130,9 +1201,10 @@ def check_only_targets(man: dict, old: Base, new: Base) -> None:
             if bo[key] != bn[key] and key.decode('utf-8') not in targets:
                 raise CampaignError('%s: linha fora do delta alterada' % rel)
     if REFERENCIAS in old.raw or REFERENCIAS in new.raw:
-        if REFERENCIAS not in files_of(man):
+        if REFERENCIAS not in files_of(man) or man.get('referencias_intactas'):
+            # Não coberto, ou coberto como intacto: precisa ficar byte a byte.
             if old.raw.get(REFERENCIAS) != new.raw.get(REFERENCIAS):
-                raise CampaignError('%s alterado por campanha que não o cobre' % REFERENCIAS)
+                raise CampaignError('%s alterado por campanha que não o altera' % REFERENCIAS)
         else:
             ro, rn = parse_csv(old.raw[REFERENCIAS], REFERENCIAS_COLS, REFERENCIAS), \
                 parse_csv(new.raw[REFERENCIAS], REFERENCIAS_COLS, REFERENCIAS)

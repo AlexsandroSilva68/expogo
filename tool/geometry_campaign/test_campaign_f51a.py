@@ -57,16 +57,17 @@ FORA_DO_ESCOPO = ['P|PA0666', 'P|PA0786', 'P|PA0315']
 F51B = os.path.join(HERE, 'lote_f51b.json')
 F51B1 = os.path.join(HERE, 'lote_f51b1.json')
 F51C1 = os.path.join(HERE, 'lote_f51c1.json')
+F51C2 = os.path.join(HERE, 'lote_f51c2.json')
 
 
 def operacional_ate_f51a() -> str:
     """Cópia da base operacional (working tree) com as campanhas seguintes
-    revertidas, do topo para baixo (F5.1C.1, F5.1B.1, F5.1B): é a base operacional no fim
+    revertidas, do topo para baixo (F5.1C.2, F5.1C.1, F5.1B.1, F5.1B): é a base operacional no fim
     da F5.1A. A working tree só é lida."""
     op = POS.make_copy()
     for rel in C.ALL_FILES:
         shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
-    for manifesto in (F51C1, F51B1, F51B):
+    for manifesto in (F51C2, F51C1, F51B1, F51B):
         C.commit(C.prepare(C.load_manifest(manifesto), op, 'revert'))
     return op
 

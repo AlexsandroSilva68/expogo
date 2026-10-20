@@ -33,6 +33,7 @@ F51B1 = os.path.join(HERE, 'lote_f51b1.json')
 F51B = os.path.join(HERE, 'lote_f51b.json')
 F51A = os.path.join(HERE, 'lote_f51a.json')
 M323B = os.path.join(HERE, 'lote_m323b.json')
+F51C2 = os.path.join(HERE, 'lote_f51c2.json')
 
 NO_FALSO = 'X|Rua 16|Avenida Q'
 CABECA = 'X|Avenida Q|Fim norte'
@@ -59,6 +60,17 @@ def baseline_copy() -> str:
     for m in (M323B, F51A, F51B, F51B1):
         C.commit(C.prepare(C.load_manifest(m), root, 'apply'))
     return root
+
+
+def operacional_ate_f51c1() -> str:
+    """Cópia da base operacional (working tree) com a campanha seguinte,
+    F5.1C.2, revertida: é a base operacional no fim da F5.1C.1. A working tree
+    só é lida."""
+    op = POS.make_copy()
+    for rel in C.ALL_FILES:
+        shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
+    C.commit(C.prepare(C.load_manifest(F51C2), op, 'revert'))
+    return op
 
 
 def all_bytes(root) -> dict:
@@ -253,17 +265,29 @@ class ApplyRevert(Base):
 
 
 class BaseOperacional(Base):
-    """A working tree é pós-M2 + M3.2.3B + F5.1A + F5.1B + F5.1B.1 + F5.1C.1 (só leitura)."""
+    """A working tree é pós-M2 + M3.2.3B + F5.1A + F5.1B + F5.1B.1 + F5.1C.1 (+ F5.1C.2,
+    encadeada — ver test_campaign_f51c2.py). Só leitura; a F5.1C.2 é revertida
+    numa cópia (``self.op``)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.op = operacional_ate_f51c1()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.op, True)
+        super().tearDownClass()
 
     def test_working_tree_e_a_cadeia_ate_f51c1(self):
         self.applied_copy()
         for rel in C.ALL_FILES:
             with self.subTest(rel=rel):
-                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(C.PROJECT_ROOT, rel)))
-        self.assertEqual(C.status(self.man, C.PROJECT_ROOT), C.APLICADO)
+                self.assertEqual(sha(fpath(self.root, rel)), sha(fpath(self.op, rel)))
+        self.assertEqual(C.status(self.man, self.op), C.APLICADO)
 
     def test_validate_da_working_tree(self):
-        r = C.validate(self.man, C.PROJECT_ROOT)
+        r = C.validate(self.man, self.op)
         self.assertEqual(r['estado'], C.APLICADO)
         self.assertEqual(r['contagens'], self.man['contagens'])
 
@@ -272,8 +296,8 @@ class BaseOperacional(Base):
 
     def test_nenhuma_aresta_passa_por_cima_de_cruzamento(self):
         """A E1270 (CLINK, por cima da Rua 13 x R) era a última; não resta nenhuma."""
-        base = C.parse(C.read_files(C.PROJECT_ROOT))
-        _, geo = V.carregar(C.PROJECT_ROOT)
+        base = C.parse(C.read_files(self.op))
+        _, geo = V.carregar(self.op)
         cruz = {(float(n['x']), float(n['y'])): k for k, n in base.nodes.items() if n['tipo'] == 'CRUZAMENTO'}
         achadas = set()
         for eid, e in base.edges.items():
@@ -288,22 +312,23 @@ class BaseOperacional(Base):
         self.assertEqual(achadas, set())
 
     def test_nenhuma_linha_atravessa_o_wc_jk_nem_o_jmd(self):
-        base = C.parse(C.read_files(C.PROJECT_ROOT))
-        _, geo = V.carregar(C.PROJECT_ROOT)
+        base = C.parse(C.read_files(self.op))
+        _, geo = V.carregar(self.op)
         for eid in base.edges:
             pts = V.percurso(base, geo, eid)
             with self.subTest(eid=eid):
                 self.assertFalse(cruza(pts, WC_JK))
                 self.assertFalse(cruza(pts, JMD))
 
-    def test_apk_da_working_tree_certifica_com_o_manifesto_padrao(self):
+    def test_apk_da_f51c1_certifica_com_o_proprio_manifesto(self):
         path = os.path.join(self.root, 'teste.apk')
         with zipfile.ZipFile(path, 'w') as z:
             for rel in C.ALL_FILES:
-                z.writestr(APK.PREFIXO + rel, open(fpath(C.PROJECT_ROOT, rel), 'rb').read())
-        self.assertEqual(APK.conferir(path, MANIFEST), [])
+                z.writestr(APK.PREFIXO + rel, open(fpath(self.op, rel), 'rb').read())
+        self.assertEqual(APK.conferir(path, MANIFEST, root=self.op), [])
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(APK.main([path]), 0)              # padrão: lote_f51c1.json
+            # Padrão (lote_f51c2.json, a versão em teste): um APK da F5.1C.1 não vale.
+            self.assertEqual(APK.main([path]), 1)
             self.assertEqual(APK.main([path, '--manifesto', F51B1]), 1)
 
 

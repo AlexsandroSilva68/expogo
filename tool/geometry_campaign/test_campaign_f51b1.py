@@ -37,6 +37,7 @@ from test_campaign import HEADER_ONLY, XLSX, edit_csv_field, fpath, hashes, sha,
 
 MANIFEST = os.path.join(HERE, 'lote_f51b1.json')
 F51C1 = os.path.join(HERE, 'lote_f51c1.json')
+F51C2 = os.path.join(HERE, 'lote_f51c2.json')
 F51B = os.path.join(HERE, 'lote_f51b.json')
 F51A = os.path.join(HERE, 'lote_f51a.json')
 M323B = os.path.join(HERE, 'lote_m323b.json')
@@ -100,13 +101,14 @@ def baseline_copy() -> str:
 
 
 def operacional_ate_f51b1() -> str:
-    """Cópia da base operacional (working tree) com a campanha seguinte,
-    F5.1C.1, revertida: é a base operacional no fim da F5.1B.1. A working tree
+    """Cópia da base operacional (working tree) com as campanhas seguintes,
+    F5.1C.2 e F5.1C.1, revertidas: é a base operacional no fim da F5.1B.1. A working tree
     só é lida."""
     op = POS.make_copy()
     for rel in C.ALL_FILES:
         shutil.copyfile(fpath(C.PROJECT_ROOT, rel), fpath(op, rel))
-    C.commit(C.prepare(C.load_manifest(F51C1), op, 'revert'))
+    for manifesto in (F51C2, F51C1):
+        C.commit(C.prepare(C.load_manifest(manifesto), op, 'revert'))
     return op
 
 
@@ -628,9 +630,9 @@ class Cli(Base):
 
 # ---------------------------------------------------------------------------
 class BaseOperacional(Base):
-    """A working tree é pós-M2 + M3.2.3B + F5.1A + F5.1B + F5.1B.1 (+ F5.1C.1,
-    encadeada — ver test_campaign_f51c1.py). Só leitura; a F5.1C.1 é revertida
-    numa cópia."""
+    """A working tree é pós-M2 + M3.2.3B + F5.1A + F5.1B + F5.1B.1 (+ F5.1C.1 e
+    F5.1C.2, encadeadas — ver test_campaign_f51c1.py e test_campaign_f51c2.py).
+    Só leitura; as duas são revertidas numa cópia."""
 
     @classmethod
     def setUpClass(cls):
@@ -843,7 +845,7 @@ class ContraAPlanta(Base):
 class ProvenienciaDoApk(Base):
     """conferir_apk: o teste no aparelho só vale com a base em teste no APK.
     APK sintético (zip com os assets no caminho do Flutter) — nada é gerado
-    pelo Flutter nem instalado. A working tree está na F5.1C.1; o estado
+    pelo Flutter nem instalado. A working tree está na F5.1C.2; o estado
     F5.1B.1 é reconstruído numa cópia (``self.op``)."""
 
     @classmethod
@@ -949,7 +951,7 @@ class Semantica(Base):
                          'E1103', 'E1226', 'E1281', 'E1466', 'E1652', 'E1653', 'E1857', 'E2010'}
 
     def test_curvas_escondidas(self):
-        root = self.applied_copy()   # estado F5.1B.1 (a working tree já tem a F5.1C.1)
+        root = self.applied_copy()   # estado F5.1B.1 (a working tree já tem a F5.1C.1 e a F5.1C.2)
         s = V.conferir_semantica(root)
         curvas = {eid: tipo for eid, tipo, _, _, _ in s['curva_escondida']}
         self.assertEqual({e for e, t in curvas.items() if t == 'CORREDOR'}, self.CURVA_CORREDOR_PENDENTE)
