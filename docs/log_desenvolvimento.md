@@ -8799,3 +8799,97 @@ alterado.
 - **Segunda auditoria do Codex:** confirmou os três bloqueios como
   **RESOLVIDOS**.
 - **F5.3.2** (migração do banco do visitante) **ainda não foi iniciada**.
+
+## [F5.3.2A] Contrato e testes de caracterização do banco do visitante v0 — 2026-10-20
+
+### O que foi implementado
+Só testes e documentação de teste. Nenhum código de produção, migração,
+banco real ou asset foi alterado.
+
+- **`test/data/user/fixtures/legacy_user_database.dart`: fixtures do banco
+  legado v0** (`expogo_usuario.db`).
+  - `legacySchema` é o SQL congelado das 4 tabelas (`favoritos`, `visitas`,
+    `gastos`, `preferencias`), escrito à parte de propósito: não usa o
+    criador de esquema de produção, que vai mudar na F5.3.2B.
+  - `legacyRows` traz dados fictícios: nulos, aspas, vírgulas, acentos,
+    `ordem` com lacunas, gastos de ids 7 e 23 e uma preferência desconhecida.
+  - Há três formas de banco (completa, parcial, desconhecida) e um snapshot
+    SQL bruto.
+  - A forma completa grava a **sequência histórica 90** (`sqlite_sequence`)
+    com `MAX(id) = 23`.
+- **`test/data/user/legacy_user_database_test.dart`: 9 testes de
+  caracterização.**
+  - O esquema da fixture é igual ao que o store atual cria, constraints e
+    índices implícitos incluídos.
+  - Valores brutos, ids, timestamps e sequência sobrevivem a duas
+    reaberturas pelo store.
+  - O `AUTOINCREMENT` respeita o maior id histórico: o próximo gasto recebe
+    **91**, e não 24.
+  - A forma dos legados parcial e desconhecido.
+  - **O store v0 atual diante deles:** no parcial, cria as tabelas ausentes
+    vazias e preserva os favoritos; no desconhecido, abre sem alterar nada.
+    Ambos ficam na versão 0.
+  - Duas sondas do sqflite: um banco com `user_version = 0` aberto com
+    `version: 1` chama **`onCreate`**, não `onUpgrade` (a armadilha prevista
+    no ADR-F53-001 §4); e uma exceção no callback desfaz DDL, dados e versão.
+- **`test/data/user/MIGRATION_CONTRACT.md`:** cenários executáveis agora,
+  pendências M01–M15 da F5.3.2B/C e como substituir as caracterizações do
+  store v0 quando a migração existir.
+
+### Decisões técnicas e por quê
+- **Trabalho iniciado pelo Codex, aproveitado.** Por engano, o prompt de
+  implementação foi enviado primeiro ao Codex, que criou os três arquivos e
+  parou sem executar nada. A revisão do Claude conferiu que estavam corretos
+  e no escopo, e os aproveitou.
+- **Sem esquema v1 improvisado nos testes.** Os cenários que dependem da
+  migração (M01–M15) ficaram documentados como pendentes, sem `skip` nem
+  teste vazio contando como aprovado: um v1 de teste validaria só uma
+  implementação paralela.
+- **Caracterização, e não política.** O que o store atual faz com legados
+  parcial ou desconhecido é a linha de base para a decisão da F5.3.2B
+  (M06/M07), não a regra futura.
+
+### Como testar
+```
+flutter analyze --no-pub test/data/user
+flutter test --no-pub test/data/user/legacy_user_database_test.dart
+flutter test --no-pub test/data/user test/features/minha_feira
+```
+
+### Resultados dos testes
+- `legacy_user_database_test.dart`: **9/9**.
+- `test/data/user` mais `test/features/minha_feira`: **42/42**.
+- `flutter analyze`: sem achados.
+- Todos os testes usam só pastas temporárias exclusivas e o FFI injetado;
+  **nenhum dado real foi acessado ou modificado**, e nenhuma pasta
+  temporária ficou para trás.
+
+### Problemas encontrados e como foram resolvidos
+- **Revisão do Claude sobre os arquivos do Codex (duas lacunas):**
+  - os testes de legado parcial e desconhecido só conferiam a própria
+    fixture; foram acrescentados os dois testes do store v0 atual diante
+    deles;
+  - o contrato não avisava que 5 testes caracterizam o store v0 e vão
+    deixar de valer, por desenho, na F5.3.2B; foi acrescentada a orientação
+    de substituição.
+- **Auditoria independente do Codex: APROVADO COM RESSALVAS NÃO
+  BLOQUEANTES.** Duas ressalvas, ambas corrigidas:
+  1. O comentário do snapshot dizia incluir índices implícitos, mas a
+     consulta exclui os `sqlite_autoindex_*`. Só a descrição foi corrigida;
+     o comportamento não mudou.
+  2. A orientação para substituir o teste de esquema na F5.3.2B mandava
+     comparar a fixture com o próprio SQL que a criou, o que seria
+     tautológico. Passou a exigir expectativas independentes: colunas via
+     `PRAGMA table_info`, chaves, `AUTOINCREMENT` e constraints verificadas
+     por comportamento.
+- Na saída dos testes, `error Bad state: falha fictícia no callback during
+  open, closing...` é o log esperado da sonda de exceção do sqflite, não uma
+  falha.
+
+### Pendências / próximos passos
+- **M01–M15** (no contrato): migração completa, sequência, orçamento e voz,
+  idempotência, banco novo, política para legado parcial ou desconhecido,
+  rollback por ponto de falha, encerramento do processo, isolamento por
+  edição, item ausente do catálogo, ciclo de vida, cópia de segurança e WAL.
+- **Nenhuma migração implementada.** As F5.3.2B/C ainda não foram
+  iniciadas.
