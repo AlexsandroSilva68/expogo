@@ -86,6 +86,123 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
   });
 
+  testWidgets('a barra "Para onde você quer ir?" vira o campo da busca na '
+      'própria Home (F5.2): nenhuma tela nova; os atalhos não mudam', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      comApp(AppShell(controller: NavigationSessionController())),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('home-search')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-search-campo')), findsOneWidget);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(DestinationSelectionScreen), findsNothing);
+    expect(find.byKey(const Key('tab-Início')), findsOneWidget);
+
+    // Atalho: continua a escolha por categoria.
+    await tester.tap(find.byKey(const Key('home-shortcut-ruas')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DestinationSelectionScreen), findsOneWidget);
+  });
+
+  testWidgets('trocar de aba com a busca da Home aberta tira o foco e fecha o '
+      'teclado; o termo fica; voltar não reabre o teclado (Minha feira, '
+      'Expositores e Mais)', (tester) async {
+    await tester.pumpWidget(
+      comApp(AppShell(controller: NavigationSessionController())),
+    );
+    await tester.pumpAndSettle();
+    final campo = find.byKey(
+      const Key('home-search-campo'),
+      skipOffstage: false,
+    );
+    EditableText editavel() => tester.widget<EditableText>(
+      find.descendant(
+        of: campo,
+        matching: find.byType(EditableText, skipOffstage: false),
+        skipOffstage: false,
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('home-search')));
+    await tester.pumpAndSettle();
+    await tester.enterText(campo, 'bon');
+    await tester.pumpAndSettle();
+    expect(editavel().focusNode.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    for (final aba in ['Minha feira', 'Expositores', 'Mais']) {
+      await tester.tap(find.byKey(Key('tab-$aba')));
+      await tester.pumpAndSettle();
+      expect(editavel().focusNode.hasFocus, isFalse, reason: aba);
+      expect(tester.testTextInput.isVisible, isFalse, reason: aba);
+      expect(
+        tester.testTextInput.hasAnyClients,
+        isFalse,
+        reason: '$aba: o campo escondido não recebe digitação',
+      );
+
+      await tester.tap(find.byKey(const Key('tab-Início')));
+      await tester.pumpAndSettle();
+      expect(editavel().controller.text, 'bon', reason: aba);
+      expect(editavel().focusNode.hasFocus, isFalse, reason: aba);
+      expect(tester.testTextInput.isVisible, isFalse, reason: aba);
+
+      // Retomar a busca: tocar na barra.
+      await tester.tap(campo);
+      await tester.pumpAndSettle();
+      expect(editavel().focusNode.hasFocus, isTrue, reason: aba);
+      expect(tester.testTextInput.isVisible, isTrue, reason: aba);
+    }
+
+    // Os atalhos continuam levando à escolha por categoria.
+    await tester.tap(find.byKey(const Key('tab-Início')));
+    await tester.pumpAndSettle();
+    final atalho = find.byKey(const Key('home-search-fechar'));
+    await tester.tap(atalho);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-shortcut-expositores')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DestinationSelectionScreen), findsOneWidget);
+  });
+
+  testWidgets('"Trocar o destino" com destino vindo da busca da Home volta à '
+      'Home; sem essa marca, continua recomeçando pela escolha por categoria', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      comApp(AppShell(controller: NavigationSessionController())),
+    );
+    await tester.pumpAndSettle();
+    final shell = tester.state<AppShellState>(find.byType(AppShell));
+
+    // Sem marca (rota começada por outra entrada): comportamento de antes.
+    shell.backToSelection(destinationSelectionRouteName);
+    await tester.pumpAndSettle();
+    expect(find.byType(DestinationSelectionScreen), findsOneWidget);
+    shell.goHome();
+    await tester.pumpAndSettle();
+
+    // Com a marca da busca da Home: fica na Home, sem tela duplicada.
+    shell.noteDestinationFromHomeSearch();
+    shell.backToSelection(destinationSelectionRouteName);
+    await tester.pumpAndSettle();
+    expect(find.byType(DestinationSelectionScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget);
+
+    // Começar uma rota por um atalho desfaz a marca.
+    shell.startRoute();
+    await tester.pumpAndSettle();
+    shell.goHome();
+    await tester.pumpAndSettle();
+    shell.backToSelection(destinationSelectionRouteName);
+    await tester.pumpAndSettle();
+    expect(find.byType(DestinationSelectionScreen), findsOneWidget);
+  });
+
   testWidgets('Mais: como funciona, acessibilidade, orientação por voz e '
       'sobre — a chave de voz é guardada', (tester) async {
     final store = await storeEmMemoria(tester);

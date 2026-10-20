@@ -105,6 +105,16 @@ class AppShellState extends State<AppShell> {
       mounted ? Navigator.of(context, rootNavigator: true) : null;
 
   void selectTab(int index) {
+    if (index != _tab) {
+      // As abas ficam montadas (IndexedStack): um campo focado na aba que sai
+      // — a busca da Home, por exemplo — não pode manter o teclado aberto na
+      // outra nem receber digitação escondido. O IndexedStack do Flutter
+      // atual já exclui o foco das abas ocultas (ExcludeFocus); esta linha
+      // garante o mesmo sem depender desse detalhe interno. O termo digitado
+      // fica onde estava, e voltar à aba não reabre o teclado: o visitante
+      // retoma tocando na barra.
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
     if (index == _tab) {
       // Tocar de novo na aba volta ao começo dela.
       final nav = switch (index) {
@@ -130,6 +140,7 @@ class AppShellState extends State<AppShell> {
     DestinationTab destinationTab = DestinationTab.expositores,
     bool focusSearch = false,
   }) {
+    _destinationFromHomeSearch = false;
     widget.controller.finishNavigation();
     goHome();
     _homeNavigator.currentState?.push(
@@ -144,9 +155,19 @@ class AppShellState extends State<AppShell> {
     );
   }
 
+  /// O destino da viagem em preparo veio da **busca da Home** (F5.2), que
+  /// não é uma tela da pilha: "Trocar o destino" volta à Home (com a busca
+  /// e o termo) em vez de abrir a escolha por categoria. Qualquer outro
+  /// começo de rota ([startRoute], [startRouteTo]) desfaz a marca.
+  bool _destinationFromHomeSearch = false;
+
+  /// A busca da Home levou um resultado à escolha da origem.
+  void noteDestinationFromHomeSearch() => _destinationFromHomeSearch = true;
+
   /// "Criar rota até aqui" (detalhes do expositor): o destino já está
   /// escolhido; pergunta a origem.
   Future<void> startRouteTo(Place destination) async {
+    _destinationFromHomeSearch = false;
     widget.controller.finishNavigation();
     await widget.controller.selectDestination(destination);
     if (!mounted) return;
@@ -171,7 +192,13 @@ class AppShellState extends State<AppShell> {
       if (r.settings.name == routeName) found = true;
       return found || r.isFirst;
     });
-    if (!found) {
+    if (!found &&
+        routeName == destinationSelectionRouteName &&
+        _destinationFromHomeSearch) {
+      // O destino veio da busca da Home: a pilha já voltou à Home, que
+      // mantém a busca aberta com o termo.
+      setState(() => _tab = 0);
+    } else if (!found) {
       startRoute();
     } else {
       setState(() => _tab = 0);

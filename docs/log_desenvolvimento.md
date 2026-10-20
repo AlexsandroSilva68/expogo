@@ -7714,3 +7714,527 @@ flutter test --no-pub
 - **Decisões humanas** antes das próximas subfases: o Food Truck Park (antes
   da .2) e a Rua 6 entre N e O (antes da .3).
 - O lado do PA0781 deixa de ser pendência: foi aprovado no aparelho.
+
+## [F5.2] Busca global na barra "Para onde você quer ir?" — 2026-10-19
+
+### O que foi implementado
+- **Contexto.** A barra da Home abria a escolha de destino por categorias,
+  na aba Expositores, e a busca só filtrava dentro da aba ativa: "Rua 9" ou
+  "banheiro" digitados ali não achavam nada. O diagnóstico read-only da F5.2
+  foi aprovado com três decisões: tela de busca global sem abas, atalhos
+  intactos e o expositor abrindo os detalhes que já existem.
+- **Ambiente separado.** A F5.1C.2 continua sem commit na `main`, aguardando
+  os testes físicos. A F5.2 foi feita num `git worktree` próprio
+  (`../ExpoGo-F52`, branch `feat/f52-busca-global`, a partir de `19dcfe67`),
+  sem tocar na working tree da `main`.
+- **`Place.locationLabel`** (`lib/domain/catalog/place.dart`): campo opcional
+  com o endereço legível, preenchido só pelo catálogo e só com campos
+  cadastrais:
+  - expositor: `referencia_proxima` (ex.: "Cruzamento Rua 2 × Avenida D");
+  - ponto de interesse: `rua` e `avenida` do cadastro, como vierem (ex.:
+    "Rua 15, Rua 14 · Avenida H, Avenida I"), por `poiLocationLabel`;
+  - cruzamento: "Cruzamento da Rua 9 com a Avenida D", da rua e da avenida
+    estruturadas do nó.
+- **`searchPlaces`** (`lib/domain/catalog/place_search.dart`): busca pura e
+  testável. Reaproveita a normalização de `search_text.dart` (caixa e acento)
+  e procura só no nome e no endereço, nunca em ids técnicos. A relevância
+  segue esta ordem:
+  1. o nome começa com o termo;
+  2. uma palavra do nome começa com o termo;
+  3. o nome contém o termo;
+  4. só o endereço contém o termo.
+
+  Dentro de cada nível, a ordem é alfabética.
+- **`GlobalSearchScreen`** (`lib/features/search/global_search_screen.dart`):
+  - campo no topo com foco e teclado abertos;
+  - sugestões enquanto o visitante digita, cada uma com **só** o nome e o
+    endereço;
+  - a mesma fonte local da escolha de destino (expositores, cruzamentos e
+    POIs no SQLite), sem rede;
+  - ao escolher, só as ações do tipo:
+    - expositor: abre `ExpositorDetailsScreen` (Rotas, Favoritos e Adicionar
+      na lista, que já existiam);
+    - ponto de interesse: Rotas (só com nó roteável) e Favoritos (só com o
+      armazenamento local disponível);
+    - cruzamento: só Rotas.
+
+  "Rotas" segue o fluxo existente (`selectDestination` →
+  `continueAfterDestination`), com a mesma trava contra toque duplo e a
+  mesma mensagem para POI sem rota.
+- **Ligação.** `AppShellState.openSearch()` abre a busca como `startRoute`
+  (encerra a navegação anterior e volta à Home), registrada com o nome da
+  escolha de destino, para o "×" da rota recomendada voltar a ela. Na Home,
+  mudou só o destino do toque na barra; os três atalhos, o layout, o cartão
+  da planta e a barra inferior ficaram como estavam.
+
+### Decisões técnicas e por quê
+- **Endereço no `Place`, e não um lookup na tela.** O `PlaceCatalog` já é o
+  ponto único que monta lugares a partir do cadastro. O campo é opcional,
+  então nenhum outro uso de `Place` muda.
+- **Nada inferido da geometria.** O endereço mostrado é o oficial do
+  cadastro, mesmo quando o ponto de aproximação no grafo ainda tem problema
+  (ex.: BONATTO PA0704, pendência da F5.1C.3).
+- **Ações só onde existem.** Cruzamento não é favoritável e a lista de
+  visitas só aceita expositores (tabela `visitas` por `id_expositor`).
+  Esconder a ação evita mudar o schema do banco do usuário.
+- **Busca só por nome e endereço.** O visitante não vê ids técnicos, então
+  achar um lugar por "EXP292" seria surpresa.
+
+### Como testar
+```
+flutter analyze --no-pub
+flutter test --no-pub
+flutter test --no-pub test/domain/catalog/place_search_test.dart test/features/search/global_search_screen_test.dart
+```
+
+### Resultados dos testes
+- `flutter test`: **886/886** (861 da linha de base do worktree + 25 novos);
+  `flutter analyze` sem achados.
+- **Novos:**
+  - `place_search_test.dart` (8): relevância, acento, termo vazio, nenhum id
+    técnico, ordem estável;
+  - `global_search_screen_test.dart` (12): foco e teclado, busca única, só
+    nome e endereço, relevância, ações por tipo, favorito gravado de verdade,
+    POI sem rota, "Rotas" levando à escolha da origem, recusa amigável,
+    "Tentar novamente";
+  - `place_catalog_test.dart` (+4, base real): os 605 lugares (372 + 163 + 70)
+    com endereço igual ao campo cadastral, nenhum id técnico em nome ou
+    endereço, busca real ("rua 9", "bonatto", "banheiro");
+  - `app_shell_test.dart` (+1): a barra abre a busca na aba Início, o "×" da
+    rota volta a ela e os atalhos continuam na escolha por categoria.
+- **Ajustado de propósito:** `home_screen_test.dart`. O caso "a busca abre a
+  aba Expositores" virou "a barra abre a busca global"; os três atalhos
+  continuam testados como antes.
+
+### Problemas encontrados e como foram resolvidos
+- O `flutter pub get` no worktree regenerou 7 arquivos de registro de
+  plugins só com diferença de fim de linha (conteúdo idêntico). Foram
+  restaurados.
+
+### Pendências / próximos passos
+- Revisão e teste no aparelho da busca global.
+- Integrar a branch `feat/f52-busca-global` à `main` só depois do commit da
+  F5.1C.2. As duas mexem no fim de `docs/log_desenvolvimento.md` (conflito
+  trivial de entradas acrescentadas); fora isso, não há arquivos em comum.
+
+## [F5.2 — revisão do Codex] Contexto da busca e viagem em curso preservados — 2026-10-19
+
+### O que foi implementado
+- **Achado 1 — a busca saía da pilha ao criar rota.**
+  - **Causa:** o expositor escolhido na busca abria os detalhes que já
+    existiam, cujo "Criar rota até aqui" chamava
+    `AppShellState.startRouteTo`. Esse método chama `goHome()` e esvazia a
+    aba Início, levando a busca junto. Por isso "Voltar" na escolha da
+    origem caía na Home, e "Trocar o destino" na rota recomendada
+    (`backToSelection('/destino')`), sem achar a busca, abria a escolha
+    antiga por categorias.
+  - **Correção:** `openExpositorDetails` e `ExpositorDetailsScreen` aceitam
+    uma ação opcional `onCreateRoute`. A busca passa a dela, que fecha os
+    detalhes e segue o fluxo de destino a partir da própria busca
+    (`selectDestination` → `continueAfterDestination`). A pilha fica Home →
+    Busca → Origem. As outras entradas (aba Expositores, favoritos, visitas,
+    navegação) continuam no `startRouteTo` de antes.
+- **Achado 2 — abrir a busca encerrava a viagem.**
+  - **Causa:** `openSearch()` chamava `finishNavigation()` ao abrir.
+  - **Correção:** a chamada saiu de `openSearch()`. Pesquisar, favoritar,
+    adicionar na lista ou fechar a busca não mexem em origem, destino, rota
+    nem checkpoints. Só o pedido explícito de rota nova encerra a viagem
+    anterior ("Rotas" num resultado, ou "Criar rota até aqui" dos detalhes
+    abertos pela busca), como já acontece nos atalhos da Home.
+- **Achado 3:** o texto da revisão chegou cortado e este item não foi
+  recebido; nada foi alterado por conta dele.
+
+### Decisões técnicas e por quê
+- **Ação opcional nos detalhes, e não um `startRouteTo` com parâmetro de
+  "preservar pilha".** Quem conhece o contexto (a busca) decide o que fazer;
+  o shell e as demais entradas não mudam.
+- **`finishNavigation()` antes de escolher o destino em "Rotas".** É o mesmo
+  efeito que `startRoute`/`startRouteTo` tinham, agora no momento do pedido
+  de rota e não ao abrir a busca. A origem é perguntada de novo.
+
+### Como testar
+```
+flutter test --no-pub test/features/search/global_search_flow_test.dart
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- `flutter test`: **888/888** (+2); `flutter analyze` sem achados.
+- **Novo `global_search_flow_test.dart`** (2 casos), no app em abas completo
+  sobre a base real importada:
+  1. busca → BONATTO → detalhes → "Criar rota até aqui" → origem, com a
+     busca ainda na pilha; "Voltar" volta à busca com o termo; "Trocar o
+     destino" volta à busca, nunca à escolha por categoria; uma busca só na
+     pilha;
+  2. com viagem em curso (origem, destino e rota calculada), abrir a busca,
+     favoritar um POI e fechar a busca mantêm origem, destino e a mesma
+     rota; "Rotas" num cruzamento começa a rota nova.
+- **Os testes pegam os defeitos.** Com cada defeito reintroduzido
+  temporariamente, o teste correspondente falhou: com o `finishNavigation()`
+  de volta em `openSearch`, a origem virou `null`; com o `startRouteTo`
+  forçado nos detalhes, a busca sumiu da pilha. Depois o código foi
+  restaurado.
+
+### Problemas encontrados e como foram resolvidos
+- **O teste de fluxo travava no fechamento dos bancos.** A gravação do
+  favorito disparada no tempo simulado do teste deixava a fila de escrita
+  parada. Passou a ser feita em `runAsync`, e o app é desmontado antes do
+  tearDown.
+
+### Pendências / próximos passos
+- Receber o texto do Achado 3 da revisão.
+- Revisão do Codex destas correções; teste no aparelho.
+
+## [F5.2 — revisão do Codex, achado 3] Pedido de rota protegido e confirmação de troca de viagem — 2026-10-19
+
+### O que foi implementado
+- **Achado 3 — toques repetidos na folha de ações.**
+  - **Causa-raiz:** o callback de "Rotas" (e o "Criar rota até aqui" dos
+    detalhes abertos pela busca) chamava `Navigator.pop()` **antes** de
+    entrar em `_routeTo`, onde estava a trava `_selecting`. Dois
+    acionamentos antes do rebuild faziam dois `pop()`: o primeiro fechava a
+    folha e o segundo podia fechar a própria busca ou outra tela. A seleção
+    era feita uma vez só, mas a pilha já estava errada.
+  - **Correção:** um caminho único, `_requestRoute`, protegido por inteiro:
+    1. a trava é conferida e ligada antes de qualquer `pop()`;
+    2. a folha ou os detalhes são fechados uma única vez;
+    3. lugar sem nó roteável é recusado sem mexer na viagem;
+    4. a confirmação de troca (abaixo);
+    5. rota nova: `finishNavigation` → `selectDestination` →
+       `continueAfterDestination`;
+    6. a trava é desligada num `finally`, em sucesso, falha, cancelamento ou
+       tela descartada.
+
+    A trava vale na lógica, não só no botão desabilitado.
+- **Confirmação de troca de viagem (regra de produto aprovada).** Não
+  existia. Se o visitante está seguindo uma rota (sessão de checkpoints
+  iniciada), "Rotas" e "Criar rota até aqui" perguntam: "Você já está
+  seguindo uma rota. Deseja substituí-la pelo novo destino?", com as opções
+  "Manter rota atual" e "Iniciar nova rota".
+  - Manter, ou fechar o diálogo, preserva origem, destino, rota e
+    checkpoints.
+  - Iniciar encerra a viagem uma vez e segue o fluxo de rota nova.
+  - Sem viagem ativa, não há diálogo.
+- **API de testes da tela:** `onOpenExpositor` passa a receber a ação de
+  rota da busca, e `hasActiveTrip` pode ser injetado. O padrão de
+  `hasActiveTrip` é a sessão de checkpoints do controller.
+
+### Decisões técnicas e por quê
+- **"Viagem ativa" = navegação iniciada (sessão de checkpoints).** É o que
+  "seguindo uma rota" descreve. Com rota apenas calculada e ainda não
+  iniciada, não há confirmação, como antes; essa definição pode ser
+  revista.
+- **A roteabilidade é checada antes de encerrar qualquer coisa.** Um lugar
+  sem rota nunca derruba a viagem atual.
+
+### Como testar
+```
+flutter test --no-pub test/features/search/
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- `flutter test`: **900/900** (+12); `flutter analyze` sem achados.
+- **Novo `global_search_route_request_test.dart`** (11 casos):
+  - A: dois toques no mesmo quadro;
+  - B: callback chamado duas vezes, pela folha e pelos detalhes;
+  - C: seleção pendente com `Completer`;
+  - D: falha e destravamento;
+  - E: volta à busca, destravada;
+  - F: busca descartada com seleção pendente;
+  - lugar sem rota não encerra a viagem;
+  - sem viagem ativa, sem diálogo;
+  - "Manter rota atual";
+  - fechar o diálogo tocando fora;
+  - "Iniciar nova rota", com um segundo pedido descartado enquanto o
+    diálogo está aberto.
+
+  Os casos contam `pop()`, seleções, chamadas de `finishNavigation` e telas
+  de origem empurradas.
+- **`global_search_flow_test.dart`** (+1, base real): navegação iniciada →
+  "Rotas" → confirmação; "Manter" preserva a mesma rota e a mesma sessão;
+  "Iniciar nova rota" zera a sessão e pergunta a origem. Os dois casos dos
+  achados 1 e 2 continuam passando.
+- **Os testes pegam o defeito:** com a ordem antiga reintroduzida
+  temporariamente (fechar antes da trava), B e C falharam com 2 `pop()`. O
+  caso A passa mesmo assim, porque o próprio framework ignora toques numa
+  rota que está sendo fechada; quem cobre a lógica são B e C. O código
+  correto foi restaurado.
+
+### Problemas encontrados e como foram resolvidos
+- Com a operação pendente (diálogo aberto ou seleção esperando), a barra de
+  progresso anima e `pumpAndSettle` não assenta. Os testes passaram a
+  avançar quadros com tempo.
+
+### Pendências / próximos passos
+- Nova auditoria independente do Codex; teste no aparelho.
+- Decidir se uma rota apenas calculada, ainda não iniciada, também conta
+  como viagem ativa.
+
+## [F5.2 — segunda auditoria do Codex] Falha na consulta de roteabilidade tratada — 2026-10-19
+
+### O que foi implementado
+- **Causa-raiz.** Em `_requestRoute`, a consulta `await _isRoutable(place)`
+  (que vai ao SQLite) ficava dentro de um `try/finally` sem `catch`; só a
+  etapa seguinte, `select(place)`, tinha tratamento. Se a consulta lançasse
+  depois de a folha já ter mostrado "Rotas", a exceção escapava sem
+  mensagem. Como os botões disparam `_requestRoute` sem `await`, virava um
+  erro assíncrono não tratado.
+- **Correção** (`global_search_screen.dart`): a consulta ganhou `try/catch`
+  próprio. Na falha:
+  - aparece uma única mensagem amigável ("Não foi possível selecionar este
+    destino. Tente novamente."), mostrada no contexto da busca, que continua
+    montada mesmo com a folha já fechada;
+  - nenhuma navegação nem `pop()` adicional;
+  - a viagem fica intacta, porque nada dela foi tocado até ali;
+  - o `finally` existente libera a trava para uma nova tentativa.
+
+### Decisões técnicas e por quê
+- **Mesma mensagem das outras falhas de seleção.** O visitante não precisa
+  distinguir "não consegui verificar" de "não consegui escolher"; nos dois
+  casos a ação é tentar de novo.
+
+### Como testar
+```
+flutter test --no-pub test/features/search/
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- `flutter test`: **903/903** (+3); `flutter analyze` sem achados;
+  `git diff --check` limpo.
+- **Regressão** (`global_search_route_request_test.dart`): a 1ª consulta de
+  roteabilidade é bem-sucedida e mostra "Rotas"; a 2ª, ao pedir a rota,
+  lança. O teste verifica:
+  - nenhuma exceção não tratada e uma única mensagem;
+  - viagem preservada (`finishNavigation` não chamado, nada escolhido,
+    nenhum diálogo);
+  - nenhuma navegação e só a folha fechada;
+  - trava liberada;
+  - nova tentativa completa, com confirmação e rota nova.
+
+  Sem a correção, o teste falha: a exceção "SQLite indisponível" escapa e
+  nenhuma mensagem aparece.
+- **Complementares:**
+  - botão Voltar do Android no diálogo de troca: o mesmo que "Manter rota
+    atual";
+  - pela navegação real (busca → "Rotas" → origem escolhida na interface →
+    rota recomendada → "Trocar o destino"), a volta à busca, sem chamar
+    `backToSelection()` no teste.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum além do próprio achado.
+
+### Pendências / próximos passos
+- Nova auditoria do Codex; teste no aparelho.
+
+## [F5.2 — ajuste de UX] Busca na própria Home, sem tela separada — 2026-10-19
+
+### O que foi implementado
+- **Pedido do usuário após o teste no Android:** a busca deve acontecer na
+  própria Home. Antes, tocar em "Para onde você quer ir?" abria uma tela de
+  busca separada.
+- **`HomeScreen`** (`lib/features/home/home_screen.dart`) passou a ter
+  estado. A barra vira o próprio campo de texto, no mesmo lugar e com o mesmo
+  visual, com foco e teclado abertos.
+  - As sugestões aparecem num `OverlayPortal` ancorado logo abaixo da barra,
+    da largura dela até o fim da área da aba (acima do teclado e da barra
+    inferior). Elas sobrepõem o conteúdo só enquanto há termo; sem termo, a
+    Home aparece e responde normalmente.
+  - O "×" do campo fecha a busca e restaura a Home.
+  - Com a busca aberta, o Voltar do Android fecha a busca primeiro
+    (`PopScope`).
+  - Atalhos, cartão da planta, barra inferior e identidade visual ficaram
+    iguais.
+- **`GlobalSearchPanel`** (`lib/features/search/global_search_panel.dart`)
+  substitui a antiga `GlobalSearchScreen`. É a mesma lógica já auditada,
+  agora sem `Scaffold` próprio: busca offline, relevância, endereços,
+  ações por tipo, detalhes do expositor, confirmação de troca de viagem,
+  trava contra toques repetidos e tratamento de erros. O termo vem da barra
+  (`query`), e `onRouteRequested` avisa a Home quando um pedido de rota
+  segue para a escolha da origem.
+- **Navegação** (`app_shell.dart`). Como não há mais tela de busca na pilha,
+  o shell perdeu `openSearch()` e ganhou `noteDestinationFromHomeSearch()`.
+  Com essa marca, "Trocar o destino" (`backToSelection('/destino')`) volta à
+  Home, que mantém a busca aberta com o termo, em vez de abrir a escolha por
+  categoria. `startRoute` e `startRouteTo` desfazem a marca, e as outras
+  entradas mantêm o comportamento de antes. "Voltar" da origem cai na Home
+  com a busca aberta (a Home fica montada embaixo). Abrir a busca não encerra
+  a viagem.
+
+### Decisões técnicas e por quê
+- **`OverlayPortal` em vez de reorganizar o layout da Home.** A lista
+  (`ListView`) da Home continua idêntica; as sugestões ficam por cima só
+  enquanto há termo. O overlay herda o contexto da Home (navegador da aba,
+  mensagens, armazenamento), então as ações funcionam como antes.
+- **Painel montado durante toda a busca.** Assim os lugares carregados e a
+  trava de pedido de rota sobrevivem a apagar e redigitar o termo.
+
+### Como testar
+```
+flutter test --no-pub test/features/home/home_screen_test.dart test/features/search/ test/features/shell/app_shell_test.dart
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- `flutter test`: **907/907**; `flutter analyze` sem achados; `git diff
+  --check` limpo.
+- **Home (+4):**
+  - tocar na barra a torna editável, com foco e teclado, sem abrir tela
+    nenhuma;
+  - as sugestões ficam abaixo da barra, sem substituir a Home;
+  - "×" restaura a Home e fecha o teclado;
+  - o Voltar do Android fecha primeiro a busca.
+- **Shell:**
+  - a barra vira campo na Home e os atalhos seguem para a escolha por
+    categoria;
+  - "Trocar o destino" volta à Home com a marca e à escolha por categoria
+    sem ela; um atalho desfaz a marca.
+- **Painel:** os testes de widget e os de pedido de rota (achado 3, segunda
+  auditoria, confirmação de troca) foram mantidos, montados num hospedeiro
+  mínimo (campo + painel).
+- **Fluxo com a base real (4):**
+  - voltar da origem cai na Home com a busca;
+  - "Trocar o destino" pela tela de rota recomendada volta à Home com o
+    termo;
+  - abrir, usar e fechar a busca preservam a viagem;
+  - confirmação de troca com a navegação iniciada.
+
+### Problemas encontrados e como foram resolvidos
+- A Home foi montada a partir de dois trechos e ficou com quebras de linha
+  misturadas; foi normalizada.
+- Os arquivos novos de busca e o teste do shell passaram pelo `dart format`.
+  O teste do shell já estava formatado no commit; a diferença ficou só nos
+  trechos acrescentados.
+
+### Pendências / próximos passos
+- Nova revisão do Codex; novo APK só com autorização; validação no aparelho.
+
+## [F5.2 — revisão do Codex da busca na Home] Sugestões presas à barra e foco ao trocar de aba — 2026-10-19
+
+### O que foi implementado
+- **Achado 1 — sugestões desalinhadas.**
+  - **Causa:** `_buildSuggestions` media a barra durante o build
+    (`localToGlobal`) e fixava o resultado num `Positioned`. Um listener de
+    rolagem reconstruía a Home a cada pixel rolado, e a posição ficava sempre
+    um quadro atrasada. Com o teclado aberto fora do app em abas, o painel
+    descia até o fim da tela, atrás do teclado.
+  - **Correção** (`home_screen.dart`):
+    - `LayerLink` com `CompositedTransformTarget` na barra e
+      `CompositedTransformFollower` no painel. A posição é aplicada na
+      pintura, a cada quadro, sem reconstruir nada.
+    - A largura sai das restrições do overlay (`LayoutBuilder`), com a mesma
+      margem do cabeçalho (`_barInset`, fonte única), e é refeita no próprio
+      layout quando a tela muda de tamanho.
+    - A altura disponível (até o fim do overlay da aba ou o topo do teclado,
+      o que vier antes) é medida depois do layout, em `addPostFrameCallback`.
+      Só é medida quando muda algo (abrir a busca, tamanho do overlay,
+      `MediaQuery`, fim da rolagem) e só reconstrói se o valor mudar.
+    - Um `ClipRect` nos limites do overlay impede o painel de invadir teclado
+      ou barra inferior.
+    - O listener de rolagem foi removido.
+- **Achado 2 — foco preso na Home oculta.**
+  - **Verificação:** no Flutter instalado (3.47.5), o próprio `IndexedStack`
+    envolve as abas não selecionadas em `ExcludeFocus` (`indexed_stack.dart`,
+    linha 68). Por isso, ao trocar de aba, o campo já perdia o foco e o
+    teclado fechava, e o teste do comportamento passa com ou sem a correção.
+  - **Correção mantida:** `AppShellState.selectTab` retira o foco ao trocar
+    de aba, para garantir o comportamento sem depender desse detalhe interno
+    do framework (versões anteriores não excluíam o foco). O termo
+    permanece; voltar à Início não reabre o teclado; o visitante retoma
+    tocando na barra.
+
+### Decisões técnicas e por quê
+- **Altura medida depois do layout, e não por camada.** O
+  `CompositedTransformFollower` resolve a posição, mas não informa ao layout
+  quanto espaço sobra abaixo da barra. Durante a rolagem, a altura pode
+  ficar momentaneamente menor ou maior; o `ClipRect` cobre o intervalo, e
+  ela é refeita ao fim da rolagem.
+
+### Como testar
+```
+flutter test --no-pub test/features/home/home_screen_test.dart test/features/shell/app_shell_test.dart
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- `flutter test`: **912/912** (+5); `flutter analyze` sem achados; `git diff
+  --check` limpo.
+- **Home (+4)**, em tela de celular pequena (390 × 620), em que a Home rola:
+  - rolagem: alinhamento conferido no meio do gesto, um quadro após cada
+    passo, e no fim; o termo não muda;
+  - redimensionamento para 600 × 700: largura igual à da barra e posição
+    logo abaixo dela;
+  - teclado de 300 px (`viewInsets`): o painel termina acima dele e o
+    resultado continua tocável; ao fechar o teclado, o painel volta a
+    ocupar o espaço;
+  - os atalhos não se movem com as sugestões abertas.
+- **Os testes pegam o defeito:** com o posicionamento antigo reintroduzido
+  temporariamente:
+  - no meio da rolagem, o painel ficou em y 220 com a barra exigindo 200;
+  - com o teclado, terminou em y 608 com limite de 308.
+
+  O código corrigido foi restaurado.
+- **Shell (+1):** no app em abas real, a busca aberta com termo; troca para
+  Minha feira, Expositores e Mais (sem foco, teclado fechado, campo sem
+  conexão de entrada) e volta para a Início (termo preservado, teclado
+  fechado, retomada tocando na barra); os atalhos continuam na escolha por
+  categoria.
+
+### Problemas encontrados e como foram resolvidos
+- Os testes procuravam o campo da aba oculta e não o achavam: era preciso
+  `skipOffstage: false` também no localizador interno.
+
+### Pendências / próximos passos
+- Nova revisão independente; validação no aparelho com novo APK, quando
+  autorizado.
+
+## [F5.2 — acabamento] Barra de busca sem contorno interno — 2026-10-19
+
+### O que foi implementado
+- **Problema visto no Android:** ao tocar em "Para onde você quer ir?",
+  aparecia um contorno azul arredondado em volta do texto, parecendo um
+  segundo campo dentro da barra branca.
+- **Causa (verificada no código).** O tema do app (`expogo_theme.dart`)
+  define para todos os campos `focusedBorder` como `OutlineInputBorder` azul
+  (`primary`, 1,6 px) e `enabledBorder` cinza. O campo da barra usava
+  `InputDecoration.collapsed`, que só zera `border`. O `applyDefaults` do
+  Flutter preenche as bordas nulas a partir do tema
+  (`focusedBorder ?? theme.focusedBorder`), então o campo focado herdava o
+  contorno azul, e sem foco herdaria o cinza.
+- **Correção** (`home_screen.dart`, só o campo da barra): decoração explícita
+  com `isCollapsed`, `contentPadding` zero, `filled: false` e todas as bordas
+  (`border`, `enabled`, `focused`, `disabled`, `error` e `focusedError`) em
+  `InputBorder.none`. O tema global não mudou; os demais campos do app
+  continuam como antes.
+
+### Decisões técnicas e por quê
+- **Corrigir o campo, e não o tema.** O contorno do tema é o desejado nas
+  outras telas (escolha de destino, origem, expositores).
+
+### Como testar
+```
+flutter test --no-pub test/features/home/home_screen_test.dart
+flutter analyze --no-pub
+flutter test --no-pub
+```
+
+### Resultados dos testes
+- **Novo teste na Home**, com o tema real: a decoração efetiva do campo não
+  tem nenhuma borda nem preenchimento próprio, focado (antes e depois de
+  digitar) e sem foco; o cursor e o "×" continuam. Antes da correção, falhou
+  com `OutlineInputBorder` herdado do tema.
+- `flutter test`: **913/913**; `flutter analyze` sem achados; `git diff
+  --check` limpo. Os testes de rolagem, redimensionamento e teclado das
+  sugestões continuam passando.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum além do próprio achado.
+
+### Pendências / próximos passos
+- Revisão; conferir no aparelho com novo APK, quando autorizado.

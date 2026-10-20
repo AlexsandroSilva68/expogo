@@ -11,17 +11,31 @@ import '../common/place_visuals.dart';
 import '../common/store_feedback.dart';
 import '../shell/app_shell.dart';
 
+/// Ação "Criar rota até aqui" fornecida por quem abriu os detalhes.
+/// Recebe o contexto da própria tela de detalhes (para fechá-la).
+typedef CreateRouteAction = Future<void> Function(
+  BuildContext detailsContext,
+  Place destination,
+);
+
 /// Abre os detalhes do expositor [idExpositor] em tela cheia.
+///
+/// [onCreateRoute] substitui o "Criar rota até aqui" padrão
+/// (`AppShellState.startRouteTo`, que recomeça a aba Início) quando quem
+/// abriu os detalhes precisa continuar a rota a partir do próprio contexto —
+/// a busca global (F5.2) usa isso para não sair da pilha.
 Future<void> openExpositorDetails(
   BuildContext context,
   NavigationSessionController controller,
-  String idExpositor,
-) {
+  String idExpositor, {
+  CreateRouteAction? onCreateRoute,
+}) {
   final catalog = controller.placeCatalog;
   return Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute(
       builder: (_) => ExpositorDetailsScreen(
         load: () async => catalog?.expositorDetails(idExpositor),
+        onCreateRoute: onCreateRoute,
       ),
     ),
   );
@@ -38,7 +52,15 @@ class ExpositorDetailsScreen extends StatelessWidget {
   /// Carrega a linha cadastral (`PlaceCatalog.expositorDetails`).
   final Future<ExpositorCatalogRow?> Function() load;
 
-  const ExpositorDetailsScreen({super.key, required this.load});
+  /// "Criar rota até aqui" de quem abriu os detalhes; `null` usa o padrão
+  /// do app em abas (`AppShellState.startRouteTo`).
+  final CreateRouteAction? onCreateRoute;
+
+  const ExpositorDetailsScreen({
+    super.key,
+    required this.load,
+    this.onCreateRoute,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +81,7 @@ class ExpositorDetailsScreen extends StatelessWidget {
               ),
             );
           }
-          return _Details(row: row);
+          return _Details(row: row, onCreateRoute: onCreateRoute);
         },
       ),
     );
@@ -68,8 +90,9 @@ class ExpositorDetailsScreen extends StatelessWidget {
 
 class _Details extends StatelessWidget {
   final ExpositorCatalogRow row;
+  final CreateRouteAction? onCreateRoute;
 
-  const _Details({required this.row});
+  const _Details({required this.row, this.onCreateRoute});
 
   @override
   Widget build(BuildContext context) {
@@ -220,11 +243,13 @@ class _Details extends StatelessWidget {
                     );
                   },
                 ),
-              if (shell != null) ...[
+              if (onCreateRoute != null || shell != null) ...[
                 const SizedBox(height: ExpoGoSpacing.md),
                 ElevatedButton.icon(
                   key: const Key('detalhes-criar-rota'),
-                  onPressed: () => shell.startRouteTo(place),
+                  onPressed: () => onCreateRoute != null
+                      ? onCreateRoute!(context, place)
+                      : shell!.startRouteTo(place),
                   icon: const Icon(Icons.add_rounded),
                   label: const Text('Criar rota até aqui'),
                 ),

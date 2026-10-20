@@ -1,59 +1,173 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
+import '../../domain/catalog/place.dart';
 import '../map/explore_map_screen.dart';
 import '../map/map_assets.dart';
 import '../place_selection/destination_selection_screen.dart';
+import '../search/global_search_panel.dart';
 import '../shell/app_shell.dart';
 
 /// Início — "Eu sei onde quero ir."
 ///
 /// Só o que começa uma navegação:
 ///
-/// - **"Para onde você quer ir?"**: busca o destino; depois o ExpoGo
-///   pergunta de onde o visitante vai começar.
+/// - **"Para onde você quer ir?"**: busca global (F5.2) **na própria Home**
+///   — tocar na barra a torna editável, com o teclado aberto, e as
+///   sugestões (expositores, ruas e avenidas e pontos de interesse, numa
+///   busca só) aparecem logo abaixo dela, sobrepondo o conteúdo só enquanto
+///   há termo. Fechar a busca (ou o Voltar) restaura a Home.
 /// - **Atalhos** (Expositores, Ruas e avenidas, Pontos de interesse): a
-///   mesma busca, já na aba do atalho.
+///   escolha do destino por categoria, já na aba do atalho.
 /// - **"Explore a planta da feira"**: abre o mapa real da feira.
 ///
 /// Favoritos, visitas e gastos ficam em "Minha feira" — não aqui. Nada de
 /// distância, tempo ou "perto de você": a posição vem do checkpoint que o
 /// visitante confirma (`CLAUDE.md` §11.1, §14).
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final NavigationSessionController controller;
 
   /// Planta usada no cartão do mapa. Injetável para testes.
   final ImageProvider? mapPlan;
 
+  /// Fonte dos lugares da busca. Por padrão, o catálogo real; testes de
+  /// widget injetam uma lista pronta.
+  final Future<List<Place>> Function()? searchPlaces;
+
   const HomeScreen({
     super.key,
     required this.controller,
     this.mapPlan = const AssetImage(abcasaPlanAsset),
+    this.searchPlaces,
   });
 
-  void _startRoute(
-    BuildContext context,
-    DestinationTab tab, {
-    bool focusSearch = false,
-  }) {
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _searchText = TextEditingController();
+  final FocusNode _searchFocus = FocusNode();
+  final OverlayPortalController _suggestions = OverlayPortalController();
+  final GlobalKey _searchBar = GlobalKey();
+  final ScrollController _scroll = ScrollController();
+
+  /// Liga as sugestões à barra: a posição é aplicada na pintura, a cada
+  /// quadro, seguindo a barra na rolagem sem reconstruir nada.
+  final LayerLink _barLink = LayerLink();
+
+  /// A barra está em modo de busca (editável, sugestões abaixo dela).
+  bool _searching = false;
+
+  /// Altura disponível para as sugestões, da barra até o fim da área
+  /// visível (acima do teclado e da barra inferior). Medida DEPOIS do
+  /// layout ([_measureSuggestions]), nunca durante o build.
+  double? _suggestionsHeight;
+
+  /// Tamanho do overlay na última medição: muda com redimensionamento e
+  /// com o teclado (que encolhe a área da aba).
+  Size? _overlaySize;
+  bool _measureScheduled = false;
+
+  @override
+  void dispose() {
+    _searchText.dispose();
+    _searchFocus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _startRoute(BuildContext context, DestinationTab tab) {
     final shell = AppShellScope.maybeOf(context);
     if (shell != null) {
-      shell.startRoute(destinationTab: tab, focusSearch: focusSearch);
+      shell.startRoute(destinationTab: tab);
       return;
     }
     Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: destinationSelectionRouteName),
         builder: (_) => DestinationSelectionScreen(
-          controller: controller,
+          controller: widget.controller,
           initialTab: tab,
-          autofocusSearch: focusSearch,
         ),
       ),
     );
+  }
+
+  /// Abre a busca na própria barra. Não encerra a viagem em curso.
+  void _openSearch() {
+    if (_searching) return;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => _searching = true);
+    _suggestions.show();
+    _scheduleMeasure();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // MediaQuery (teclado, tamanho da tela) mudou: refaz a altura.
+    if (_searching) _scheduleMeasure();
+  }
+
+  /// Agenda uma medição para depois do layout deste quadro (no máximo uma
+  /// por quadro).
+  void _scheduleMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      _measureSuggestions();
+    });
+  }
+
+  /// Espaço vertical entre a barra e o fim da área visível: o fim do
+  /// overlay da aba ou o topo do teclado, o que vier antes. Só reconstrói
+  /// se o valor mudou de fato.
+  void _measureSuggestions() {
+    if (!mounted || !_searching) return;
+    final bar = _searchBar.currentContext?.findRenderObject() as RenderBox?;
+    final overlay =
+        Overlay.maybeOf(context)?.context.findRenderObject() as RenderBox?;
+    if (bar == null || overlay == null || !bar.hasSize || !overlay.hasSize) {
+      return;
+    }
+    final media = MediaQuery.of(context);
+    final barBottom = bar.localToGlobal(Offset(0, bar.size.height)).dy;
+    final limit = math.min(
+      overlay.localToGlobal(Offset(0, overlay.size.height)).dy,
+      media.size.height - media.viewInsets.bottom,
+    );
+    final height = math.max(
+      0.0,
+      limit - barBottom - ExpoGoSpacing.xs - ExpoGoSpacing.md,
+    );
+    if (_suggestionsHeight == null ||
+        (height - _suggestionsHeight!).abs() > 0.5) {
+      setState(() => _suggestionsHeight = height);
+    }
+  }
+
+  /// Fecha a busca: limpa o termo, esconde o teclado e as sugestões.
+  void _closeSearch() {
+    if (!_searching) return;
+    _searchText.clear();
+    _searchFocus.unfocus();
+    _suggestions.hide();
+    setState(() => _searching = false);
+  }
+
+  /// Um resultado seguiu para a escolha da origem: o app em abas passa a
+  /// saber que o destino veio da busca da Home ("Trocar o destino" volta a
+  /// ela, com o termo), e o teclado fecha. A busca continua aberta.
+  void _onRouteRequested() {
+    _searchFocus.unfocus();
+    AppShellScope.maybeOf(context)?.noteDestinationFromHomeSearch();
   }
 
   void _openMap(BuildContext context) {
@@ -65,98 +179,202 @@ class HomeScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ExploreMapScreen(
-          graph: controller.graph,
-          transform: controller.spatialTransform,
-          plan: mapPlan,
+          graph: widget.controller.graph,
+          transform: widget.controller.spatialTransform,
+          plan: widget.mapPlan,
         ),
+      ),
+    );
+  }
+
+  /// Sugestões presas logo abaixo da barra ([CompositedTransformFollower]
+  /// no [_barLink]) e da largura dela: a largura sai das restrições do
+  /// overlay (a barra ocupa a largura da Home menos a margem [_barInset] dos
+  /// dois lados), então redimensionar a tela a refaz no próprio layout. O
+  /// [ClipRect] nos limites do overlay impede o painel de invadir o teclado
+  /// ou a barra inferior. Só ocupam espaço quando há termo — sem termo, a
+  /// Home aparece e responde normalmente.
+  Widget _buildSuggestions(BuildContext overlayContext) {
+    return Positioned.fill(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.biggest != _overlaySize) {
+            _overlaySize = constraints.biggest;
+            _scheduleMeasure();
+          }
+          final height = _suggestionsHeight;
+          if (height == null) return const SizedBox.shrink();
+          return ClipRect(
+            child: Stack(
+              children: [
+                CompositedTransformFollower(
+                  link: _barLink,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.bottomLeft,
+                  offset: const Offset(0, ExpoGoSpacing.xs),
+                  child: SizedBox(
+                    key: const Key('home-search-sugestoes'),
+                    width: math.max(0.0, constraints.maxWidth - 2 * _barInset),
+                    height: height,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                      child: GlobalSearchPanel(
+                        controller: widget.controller,
+                        query: _searchText.text,
+                        loadPlaces: widget.searchPlaces,
+                        onRouteRequested: _onRouteRequested,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ExpoGoColors.background,
-      body: ListView(
-        padding: EdgeInsets.zero,
-        children: [
-          _Header(
-            onSearch: () => _startRoute(
-              context,
-              DestinationTab.expositores,
-              focusSearch: true,
-            ),
-          ),
-          Container(
-            // Folha clara sobre o fim do cabeçalho azul-marinho.
-            transform: Matrix4.translationValues(0, -ExpoGoSpacing.xl, 0),
-            decoration: const BoxDecoration(
-              color: ExpoGoColors.background,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(ExpoGoRadius.xl),
-              ),
-            ),
-            padding: const EdgeInsets.fromLTRB(
-              ExpoGoSpacing.screen,
-              ExpoGoSpacing.xl,
-              ExpoGoSpacing.screen,
-              ExpoGoSpacing.xl,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return PopScope(
+      // Com a busca aberta, o Voltar do Android fecha a busca primeiro (o
+      // teclado, se aberto, o sistema fecha antes).
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: OverlayPortal(
+        controller: _suggestions,
+        overlayChildBuilder: _buildSuggestions,
+        child: Scaffold(
+          backgroundColor: ExpoGoColors.background,
+          // A posição das sugestões segue a barra sozinha (camada); a altura
+          // disponível é refeita quando a rolagem termina.
+          body: NotificationListener<ScrollEndNotification>(
+            onNotification: (_) {
+              if (_searching) _scheduleMeasure();
+              return false;
+            },
+            child: ListView(
+              controller: _scroll,
+              padding: EdgeInsets.zero,
               children: [
-                IntrinsicHeight(
-                  child: Row(
+                _Header(
+                  barKey: _searchBar,
+                  barLink: _barLink,
+                  searching: _searching,
+                  searchText: _searchText,
+                  searchFocus: _searchFocus,
+                  onSearch: _openSearch,
+                  onQueryChanged: (_) => setState(() {}),
+                  onClose: _closeSearch,
+                ),
+                Container(
+                  // Folha clara sobre o fim do cabeçalho azul-marinho.
+                  transform: Matrix4.translationValues(0, -ExpoGoSpacing.xl, 0),
+                  decoration: const BoxDecoration(
+                    color: ExpoGoColors.background,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(ExpoGoRadius.xl),
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(
+                    ExpoGoSpacing.screen,
+                    ExpoGoSpacing.xl,
+                    ExpoGoSpacing.screen,
+                    ExpoGoSpacing.xl,
+                  ),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: _Shortcut(
-                          key: const Key('home-shortcut-expositores'),
-                          icon: Icons.storefront_rounded,
-                          label: 'Expositores',
-                          onTap: () =>
-                              _startRoute(context, DestinationTab.expositores),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _Shortcut(
+                                key: const Key('home-shortcut-expositores'),
+                                icon: Icons.storefront_rounded,
+                                label: 'Expositores',
+                                onTap: () => _startRoute(
+                                  context,
+                                  DestinationTab.expositores,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: ExpoGoSpacing.md),
+                            Expanded(
+                              child: _Shortcut(
+                                key: const Key('home-shortcut-ruas'),
+                                icon: Icons.add_road_rounded,
+                                label: 'Ruas e\navenidas',
+                                onTap: () =>
+                                    _startRoute(context, DestinationTab.ruas),
+                              ),
+                            ),
+                            const SizedBox(width: ExpoGoSpacing.md),
+                            Expanded(
+                              child: _Shortcut(
+                                key: const Key('home-shortcut-pois'),
+                                icon: Icons.star_rounded,
+                                label: 'Pontos de\ninteresse',
+                                onTap: () =>
+                                    _startRoute(context, DestinationTab.pois),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: ExpoGoSpacing.md),
-                      Expanded(
-                        child: _Shortcut(
-                          key: const Key('home-shortcut-ruas'),
-                          icon: Icons.add_road_rounded,
-                          label: 'Ruas e\navenidas',
-                          onTap: () =>
-                              _startRoute(context, DestinationTab.ruas),
-                        ),
-                      ),
-                      const SizedBox(width: ExpoGoSpacing.md),
-                      Expanded(
-                        child: _Shortcut(
-                          key: const Key('home-shortcut-pois'),
-                          icon: Icons.star_rounded,
-                          label: 'Pontos de\ninteresse',
-                          onTap: () =>
-                              _startRoute(context, DestinationTab.pois),
-                        ),
+                      const SizedBox(height: ExpoGoSpacing.lg),
+                      _MapCard(
+                        plan: widget.mapPlan,
+                        onTap: () => _openMap(context),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: ExpoGoSpacing.lg),
-                _MapCard(plan: mapPlan, onTap: () => _openMap(context)),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Faixa azul-marinho com a marca, a mensagem e a busca.
-class _Header extends StatelessWidget {
-  final VoidCallback onSearch;
+/// Margem horizontal do cabeçalho — e, portanto, da barra de busca. Fonte
+/// única: as sugestões usam o mesmo valor para ter a largura da barra.
+const double _barInset = ExpoGoSpacing.screen;
 
-  const _Header({required this.onSearch});
+/// Faixa azul-marinho com a marca, a mensagem e a busca. A barra é a mesma
+/// nos dois estados: um botão ("Para onde você quer ir?") ou, com a busca
+/// aberta, o próprio campo de texto, no mesmo lugar e com o mesmo visual.
+class _Header extends StatelessWidget {
+  final GlobalKey barKey;
+  final LayerLink barLink;
+  final bool searching;
+  final TextEditingController searchText;
+  final FocusNode searchFocus;
+  final VoidCallback onSearch;
+  final ValueChanged<String> onQueryChanged;
+  final VoidCallback onClose;
+
+  const _Header({
+    required this.barKey,
+    required this.barLink,
+    required this.searching,
+    required this.searchText,
+    required this.searchFocus,
+    required this.onSearch,
+    required this.onQueryChanged,
+    required this.onClose,
+  });
+
+  static const _hintStyle = TextStyle(
+    color: ExpoGoColors.textSecondary,
+    fontSize: 15,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -164,9 +382,9 @@ class _Header extends StatelessWidget {
     return Container(
       color: ExpoGoColors.navy,
       padding: EdgeInsets.fromLTRB(
-        ExpoGoSpacing.screen,
+        _barInset,
         top + ExpoGoSpacing.xl,
-        ExpoGoSpacing.screen,
+        _barInset,
         ExpoGoSpacing.xl * 2,
       ),
       child: Column(
@@ -180,40 +398,105 @@ class _Header extends StatelessWidget {
                 ?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
           ),
           const SizedBox(height: ExpoGoSpacing.xl),
-          Semantics(
-            button: true,
-            label: 'Para onde você quer ir? Buscar destino',
-            excludeSemantics: true,
+          CompositedTransformTarget(
+            link: barLink,
             child: Material(
+              key: barKey,
               color: ExpoGoColors.surface,
               borderRadius: BorderRadius.circular(ExpoGoRadius.md),
-              child: InkWell(
-                key: const Key('home-search'),
-                borderRadius: BorderRadius.circular(ExpoGoRadius.md),
-                onTap: onSearch,
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ExpoGoSpacing.lg,
-                    vertical: ExpoGoSpacing.lg,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.search, color: ExpoGoColors.textSecondary),
-                      SizedBox(width: ExpoGoSpacing.md),
-                      Expanded(
-                        child: Text(
-                          'Para onde você quer ir?',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: ExpoGoColors.textSecondary,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+              child: searching ? _field() : _button(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _button() {
+    return Semantics(
+      button: true,
+      label: 'Para onde você quer ir? Buscar destino',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const Key('home-search'),
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        onTap: onSearch,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: ExpoGoSpacing.lg,
+            vertical: ExpoGoSpacing.lg,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.search, color: ExpoGoColors.textSecondary),
+              SizedBox(width: ExpoGoSpacing.md),
+              Expanded(
+                child: Text(
+                  'Para onde você quer ir?',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _hintStyle,
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: ExpoGoSpacing.lg,
+        vertical: ExpoGoSpacing.lg,
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.search, color: ExpoGoColors.textSecondary),
+          const SizedBox(width: ExpoGoSpacing.md),
+          Expanded(
+            child: TextField(
+              key: const Key('home-search-campo'),
+              controller: searchText,
+              focusNode: searchFocus,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(
+                color: ExpoGoColors.textPrimary,
+                fontSize: 15,
+              ),
+              // Todas as bordas explícitas: `InputDecoration.collapsed` só
+              // zera `border`, e o tema do app preencheria `focusedBorder`
+              // (contorno azul) e `enabledBorder` (cinza) — um segundo campo
+              // dentro da barra. A barra branca é a única moldura.
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                hintText: 'Para onde você quer ir?',
+                hintStyle: _hintStyle,
+                filled: false,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+              ),
+              onChanged: onQueryChanged,
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: 'Fechar busca',
+            excludeSemantics: true,
+            child: InkResponse(
+              key: const Key('home-search-fechar'),
+              onTap: onClose,
+              radius: 20,
+              child: const Icon(
+                Icons.close_rounded,
+                color: ExpoGoColors.textSecondary,
               ),
             ),
           ),
