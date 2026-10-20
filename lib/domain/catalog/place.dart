@@ -63,6 +63,13 @@ class Place {
   /// há nada relevante a mostrar.
   final String? subtitle;
 
+  /// Endereço legível dentro da feira, vindo **só** de campos cadastrais
+  /// (F5.2): a referência próxima do expositor (`referencia_proxima`), a
+  /// rua e a avenida do POI, ou a rua e a avenida do cruzamento. Nunca
+  /// inferido da posição geométrica do stand nem de um id técnico. `null`
+  /// quando o cadastro não traz nada.
+  final String? locationLabel;
+
   /// Id cadastral de origem (`idExpositor`/`idPoi`/`idNo`, conforme
   /// [type]) — usado pelos resolvers de `PlaceCatalog` para chegar a
   /// nó(s) roteáveis. Nunca exibido ao usuário.
@@ -74,6 +81,7 @@ class Place {
     required this.displayName,
     required this.technicalId,
     this.subtitle,
+    this.locationLabel,
   });
 
   @override

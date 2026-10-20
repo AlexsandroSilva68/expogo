@@ -252,6 +252,7 @@ class PlaceCatalog {
     displayName: row.nome,
     subtitle: row.categoria,
     technicalId: row.idExpositor,
+    locationLabel: _blankToNull(row.referenciaProxima),
   );
 
   Place _placeOfPoi(PoiCatalogRow row) {
@@ -262,6 +263,7 @@ class PlaceCatalog {
       displayName: row.nomeCurto ?? row.nome,
       subtitle: row.zona,
       technicalId: row.idPoi,
+      locationLabel: poiLocationLabel(rua: row.rua, avenida: row.avenida),
     );
   }
 
@@ -277,6 +279,23 @@ class PlaceCatalog {
         : nomesPorExpositor[row.idExpositor],
     technicalId: row.idNo,
   );
+}
+
+/// Endereço legível de um POI a partir dos campos cadastrais `rua` e
+/// `avenida` (F5.2), exatamente como o cadastro os traz — inclusive quando
+/// um POI ocupa várias vias ("Rua 15, Rua 14 · Avenida H, Avenida I").
+/// Nada é inferido da geometria. `null` quando os dois estão vazios.
+String? poiLocationLabel({String? rua, String? avenida}) {
+  final parts = [rua, avenida]
+      .map(_blankToNull)
+      .whereType<String>()
+      .toList();
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+String? _blankToNull(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : trimmed;
 }
 
 /// Compara nomes de via em ordem natural: `Rua 2` antes de `Rua 10`.

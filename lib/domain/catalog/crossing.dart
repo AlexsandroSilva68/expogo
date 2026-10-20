@@ -41,6 +41,7 @@ class Crossing {
     type: PlaceType.crossing,
     displayName: displayName,
     technicalId: nodeId,
+    locationLabel: 'Cruzamento da $rua com a $avenida',
   );
 
   @override

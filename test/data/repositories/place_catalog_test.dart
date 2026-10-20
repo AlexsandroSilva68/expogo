@@ -17,6 +17,7 @@ import 'package:expogo/data/repositories/graph_repository.dart';
 import 'package:expogo/core/search/search_text.dart';
 import 'package:expogo/data/repositories/place_catalog.dart';
 import 'package:expogo/domain/catalog/place.dart';
+import 'package:expogo/domain/catalog/place_search.dart';
 import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/graph/navigable_graph.dart';
 
@@ -544,6 +545,75 @@ void main() {
       // cadastrado nesta fase.
       expect(encontrados, hasLength(1));
       expect(encontrados.single.technicalId, 'POI003');
+    });
+  });
+
+  group('Endereço legível e busca global (F5.2), sobre a base real', () {
+    Future<List<Place>> todos() async => [
+      ...await places.listExpositores(),
+      for (final lista in (await places.crossingsByRua()).values)
+        for (final c in lista) c.asOriginPlace,
+      ...await places.listPois(),
+    ];
+
+    test('todo lugar da busca tem endereço, e só de campo cadastral', () async {
+      final expositores = {
+        for (final r in await places.listExpositorRows()) r.idExpositor: r,
+      };
+      final pois = {for (final r in await catalogo.allPois()) r.idPoi: r};
+      final lista = await todos();
+      expect(lista, hasLength(372 + 163 + 70));
+      for (final p in lista) {
+        expect(p.locationLabel?.trim(), isNotEmpty, reason: p.id);
+        switch (p.type) {
+          case PlaceType.expositor:
+            expect(p.locationLabel,
+                expositores[p.technicalId]!.referenciaProxima!.trim());
+          case PlaceType.poi || PlaceType.wc:
+            final r = pois[p.technicalId]!;
+            expect(p.locationLabel,
+                poiLocationLabel(rua: r.rua, avenida: r.avenida));
+          case PlaceType.crossing:
+            final n = graph.nodeById(p.technicalId)!;
+            expect(p.locationLabel,
+                'Cruzamento da ${n.rua} com a ${n.avenida}');
+          case PlaceType.referencePoint:
+            fail('ponto de partida não entra na busca: ${p.id}');
+        }
+      }
+    });
+
+    test('nome e endereço nunca trazem id técnico', () async {
+      final idTecnico = RegExp(r'EXP\d{3}|POI\d{3}|WC\d{3}|PA\d{4}|[XP]\|');
+      for (final p in await todos()) {
+        expect(idTecnico.hasMatch(p.displayName), isFalse, reason: p.id);
+        expect(idTecnico.hasMatch(p.locationLabel!), isFalse, reason: p.id);
+      }
+    });
+
+    test('POI de várias vias: o endereço repete o cadastro, sem inferência',
+        () async {
+      final praca = (await places.listPois())
+          .singleWhere((p) => p.technicalId == 'POI002');
+      expect(praca.locationLabel, 'Rua 15, Rua 14 · Avenida H, Avenida I');
+      expect(poiLocationLabel(rua: ' ', avenida: null), isNull);
+      expect(poiLocationLabel(rua: 'Rua 11', avenida: 'Avenida K'),
+          'Rua 11 · Avenida K');
+    });
+
+    test('busca real: "rua 9" começa pelos cruzamentos da Rua 9; "bonatto" '
+        'acha o expositor; "banheiro" acha banheiros', () async {
+      final lista = await todos();
+      final rua9 = searchPlaces(lista, 'rua 9');
+      expect(rua9, isNotEmpty);
+      expect(rua9.first.type, PlaceType.crossing);
+      expect(rua9.first.displayName, startsWith('Rua 9 ×'));
+      expect(rua9.where((p) => p.displayName.startsWith('Rua 10')), isEmpty);
+      expect(searchPlaces(lista, 'bonatto').first.displayName,
+          'BONATTO PRESENTES');
+      final banheiros = searchPlaces(lista, 'banheiro');
+      expect(banheiros, isNotEmpty);
+      expect(banheiros.every((p) => p.type == PlaceType.wc), isTrue);
     });
   });
 }
