@@ -14,6 +14,7 @@ Cada requisito tem um código (RF/RN/RNF) e uma tag de status:
 - **`[MVP]`** — faz parte do núcleo obrigatório, implementar na ordem definida no `CLAUDE.md` (seção 23).
 - **`[P2/P3]`** — fora do MVP; não implementar antes do núcleo estar completo e validado.
 - **`[FUTURO]`** — funcionalidade explicitamente futura/desejável, condicionada a sobra de tempo após o MVP.
+- **`[EXTENSÃO]`** — fora do núcleo do MVP, mas implementada como extensão aprovada (registro em `docs/ExpoGo_ADR_F53_001.md` e no `CLAUDE.md` §4).
 
 ---
 
@@ -93,12 +94,31 @@ Cada requisito tem um código (RF/RN/RNF) e uma tag de status:
 | RF42 | Disponibilizar os parâmetros de decisão (distância de proximidade de checkpoint, tolerância angular, confiança mínima, divergência permitida) como valores configuráveis, não fixos no código. | `[MVP]` |
 | RF43 | Sincronizar grafo, expositores e categorias do backend (FastAPI) para o banco local (SQLite), em pacote único, quando houver conexão disponível. Sincronização sob demanda, não em tempo real. | `[MVP]` |
 | RF44 | Manter a navegação (origem, destino, rota, checkpoints, HUD) integralmente funcional offline após a sincronização inicial dos dados. | `[MVP]` |
+| RF45 | Identificar a base carregada pela **edição ativa** (`editionId`) e pela **revisão** (`packageVersion`, inteiro crescente), declaradas no manifesto do pacote. A edição inicial é `abcasa-2026`, e a revisão 1 é a base embutida no APK. Uma edição ativa por vez (ADR-F53-001, D1/D8). | `[MVP]` |
+| RF46 | Validar o pacote antes de ativá-lo: hash e tamanho de cada componente (CSVs e planta), compatibilidade de esquema e de app, e convenção espacial. Uma revisão só é válida com banco espacial, manifesto e planta mutuamente compatíveis. A ativação acontece só na inicialização segura, sem rota ativa e depois da validação integral, com seleção da revisão ativa recuperável mesmo após encerramento inesperado. A revisão anterior só serve de fallback se todos os componentes dela estiverem disponíveis. Sem revisão completa válida, o boot termina em erro controlado e a navegação fica bloqueada. Mesma edição e mesma `packageVersion` com conteúdo diferente é rejeitado (ADR-F53-001, D7/D8). | `[MVP]` |
+| RF47 | Guardar os dados do visitante (favoritos, visitas, gastos e orçamento) **por edição**, sem transferência automática entre edições, com a preferência de voz global. Um item que deixou de existir numa revisão aparece como indisponível e nunca é apagado; gastos de expositores removidos são preservados (ADR-F53-001, D2/D4/D5/D6). | `[EXTENSÃO]` |
+| RF48 | Importar o cadastro de expositores da planilha da ABCasa (CSV/XLSX), com uma ferramenta fora do app e sem IA, para o formato do pacote, com relatório de erros por linha e coluna. Associar expositores apenas a pontos de aproximação já existentes no grafo (ADR-F53-001, D9). | `[MVP]` |
+| RF49 | Desenhar o mapa com a planta e as dimensões declaradas no manifesto do pacote, nunca com constantes de código da feira. Uma planta presente mas incompatível com o manifesto nunca é sobreposta ao grafo (ADR-F53-001, D7/D8). | `[MVP]` |
+
+> **RF43, contrato do pacote (2026-10-20).** O formato do "pacote único" e
+> a regra de ativação estão fechados no ADR-F53-001 (RF45, RF46). A F5.3
+> trabalha só com o pacote local embutido no APK; origem autenticada, API,
+> painel administrativo e a sincronização efetiva são da F5.4.
 
 ### 1.9 Fora do MVP (referência — não implementar agora)
 
 | Código | Descrição | Status |
 |---|---|---|
 | RF22–RF39 | Categorias avançadas, subcategorias, buscas por proximidade sofisticadas, pontos de interesse próximos, favoritos, histórico de visitas, resumo de visita, mapa da jornada, avaliação por estrelas, assistente com IA, navegação por voz, mapa 2D complementar. | `[P2/P3]` |
+
+> **Nota (2026-10-20, ADR-F53-001).** Desta lista, **favoritos**, **lista
+> de visitas** (planejadas/visitadas) e **orientação por voz**, além de
+> **gastos/orçamento** (CLAUDE.md §4), foram implementados como extensão
+> aprovada na M3 (segunda rodada, 2026-10-01). O tratamento deles por
+> edição está em RF47 (`[EXTENSÃO]`). O mapa da feira deixou de ser
+> "complementar" pela decisão M3.0 (CLAUDE.md §0.2). Os demais itens
+> continuam `[P2/P3]`, e a linha acima fica como registro do escopo
+> original.
 
 ---
 
@@ -121,6 +141,8 @@ Cada requisito tem um código (RF/RN/RNF) e uma tag de status:
 | RN17 | Uma área não navegável (parede, interior de estande) nunca gera uma aresta no grafo — a ausência de conexão é modelada pela ausência da aresta, não por uma flag. Um estado `ativo`/`inativo` só se aplica a conexões fisicamente existentes, para bloqueio temporário. |
 | RN18 | Um checkpoint detectado automaticamente (confiança alta) pode avançar o estado da navegação, mas não deve ser tratado como uma correção absoluta de posição. Somente confirmação manual ou referência absoluta conhecida redefine a posição de referência. |
 | RN19 | Durante a navegação guiada, pressupõe-se que o usuário mantenha o dispositivo à frente do corpo, em direção aproximadamente compatível com o deslocamento. Esse comportamento é uma premissa de uso, não algo a ser detectado ou compensado pelo sistema no MVP. |
+| RN20 | A identidade de um lugar é `(editionId, tipo, idLocal)`. Dentro de uma edição, um id nunca designa outra entidade. Um id retirado só pode voltar, como a mesma entidade, com confirmação explícita no manifesto (ADR-F53-001, D2/D3). |
+| RN21 | A importação de cadastro nunca cria nós, arestas, corredores, acessos ou rotas: só associa expositores a pontos de aproximação existentes. Uma revisão que altere associações em `nos.csv` exige validação espacial (proveniência do APK e conferência no aparelho) antes de ser publicada (ADR-F53-001, D9). |
 
 ---
 
@@ -141,6 +163,7 @@ Cada requisito tem um código (RF/RN/RNF) e uma tag de status:
 | RNF11 | Avaliabilidade: a precisão e viabilidade da navegação devem ser mensuradas por testes físicos no ambiente de validação (UNIP), com parâmetros ajustados empiricamente. |
 | RNF12 | Disponibilidade offline: a navegação (origem, destino, rota, checkpoints, HUD) permanece funcional sem conexão com o backend após a sincronização inicial. |
 | RNF13 | Parametrização: distância de proximidade de checkpoint, tolerância angular, confiança mínima e divergência permitida são configuráveis, não fixos no código-fonte. |
+| RNF14 | Integridade do pacote: todo componente do pacote da edição (CSVs e planta) é conferido por SHA-256 e tamanho contra o manifesto. **Na certificação de pacote ou APK oficial**, a planta é obrigatória: arquivo, dimensões e hash precisam bater com o manifesto, e qualquer inconsistência reprova; a proveniência do APK é verificada contra o manifesto antes de qualquer teste espacial no aparelho. **Em desenvolvimento**, a ausência da planta permite só a visualização técnica do traçado (comportamento existente) e não certifica o pacote; uma planta presente mas incompatível nunca é sobreposta ao grafo (ADR-F53-001, D7/D8). |
 
 ---
 

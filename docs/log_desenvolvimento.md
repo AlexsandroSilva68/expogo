@@ -8656,3 +8656,146 @@ python tool/geometry_campaign/conferir_apk.py --adb --manifesto tool/geometry_ca
 - **A F5.1 como um todo não está encerrada.**
 - A `main` só recebe a integração com autorização (`--ff-only` a partir
   de `integ/f51c2-f52`); push também só com autorização.
+
+## [F5.3.1] ADR-F53-001: edição, pacote de dados e identidade de lugar — 2026-10-20
+
+### O que foi implementado
+Só documentação: nenhum código, CSV, planta ou banco foi alterado.
+
+- **`docs/ExpoGo_ADR_F53_001.md` (novo):** decisões D1–D10 sobre a edição
+  `abcasa-2026`, a identidade de lugar `(editionId, tipo, idLocal)`, ids
+  estáveis, revisões, dados do visitante por edição, ativação segura,
+  pacote com manifesto, limites do importador e divisão F5.3/F5.4. Cada
+  decisão tem critérios de aceitação verificáveis. O ADR traz também o
+  plano de migração não destrutiva de `expogo_usuario.db` (v0 → v1) e a
+  ordem de implementação.
+- **`CLAUDE.md`:**
+  - nova §0.3 (decisão posterior, ainda não implementada);
+  - nota no §4 registrando favoritos, lista de visitas, gastos/orçamento e
+    orientação por voz como extensão aprovada na M3 (a lista original foi
+    mantida);
+  - parágrafo do pacote da edição no §7.4;
+  - os dois bancos SQLite e suas regras no §18;
+  - contrato do pacote e divisão F5.3/F5.4 no §19;
+  - faixas de requisitos atualizadas no §20–21.
+- **`docs/requisitos_v2.md`:**
+  - nova etiqueta `[EXTENSÃO]`;
+  - RF45–RF49 (edição e revisão, validação e ativação do pacote, dados do
+    visitante por edição, importação da planilha, planta vinda do
+    manifesto) e nota de contrato no RF43;
+  - RN20 (ids estáveis) e RN21 (o importador não cria grafo);
+  - RNF14 (integridade do pacote);
+  - nota sobre os itens de RF22–RF39 já implementados como extensão.
+
+### Decisões técnicas e por quê
+- **`abcasa-2026` é um identificador declarado.** Os CSVs não trazem edição
+  nem ano (o único "2026" é o id da aresta `E2026`). O ano vem da planta
+  oficial, e o ADR ancora a revisão 1 nos hashes da F5.1C.2.
+- **Conflito documental resolvido com o usuário antes de editar.** O
+  `CLAUDE.md` §4 e os requisitos punham favoritos, visitas, orçamento e voz
+  fora do MVP, mas eles estão implementados desde a M3. Decisão: registrar
+  como extensão aprovada, preservando o histórico, sem mover para o núcleo
+  do MVP.
+- **Duas decisões em aberto da proposta, fechadas pelo usuário:**
+  - um id retirado pode voltar, como a mesma entidade, só com confirmação
+    explícita no manifesto;
+  - o importador da F5.3 atende só a planilha da ABCasa.
+- **Recomendações confirmadas e incorporadas:**
+  - manter os caminhos atuais dos CSVs, com o manifesto ao lado;
+  - planta fora do git, com hash registrado;
+  - validação espacial quando uma atualização alterar associações em
+    `nos.csv`;
+  - gastos de expositores removidos preservados;
+  - `packageVersion` inteiro crescente;
+  - remoção das tabelas legadas do `CorridorSeeder` adiada;
+  - sem IA.
+- **Armadilha registrada para a migração:** num banco com
+  `user_version = 0`, o sqflite chama `onCreate` (e não `onUpgrade`), mesmo
+  com as tabelas existentes. O ADR exige detectar o esquema legado e
+  confirmar esse comportamento por teste na primeira etapa.
+
+### Como testar
+Etapa só de documentação. Conferências feitas:
+```
+git status --short          # só os 3 documentos e o ADR novo
+git diff --stat
+git diff --check
+```
+
+### Resultados dos testes
+- Nenhum teste executado: nenhum código foi alterado. A referência continua
+  a da `main` `837986c` (Flutter 929/929, Python 259/259).
+- Os quatro CSVs espaciais e a planta não foram tocados.
+
+### Problemas encontrados e como foram resolvidos
+- O conflito entre o `CLAUDE.md` §4 / RF22–RF39 e os recursos já
+  implementados de "Minha feira". Parei antes de editar a parte afetada e
+  registrei a decisão do usuário (extensão aprovada).
+
+### Pendências / próximos passos
+- **F5.3.2:** migração do banco do visitante (v0 → v1). Não iniciada;
+  aguarda autorização.
+- **Inconsistências antigas observadas, fora do escopo desta etapa e não
+  alteradas:**
+  - RF08, RF10 e RN05 dos requisitos ainda falam em metros, o que contradiz
+    a decisão 1 (peso não é metro);
+  - `docs/base_espacial/README.md` ainda cita 1.099 nós e 2.127 arestas.
+- **Documentos a atualizar nas etapas de implementação:**
+  - `docs/base_espacial/README.md` (manifesto e importador);
+  - `assets/map/README.md` (hash da planta no manifesto);
+  - `tool/geometry_campaign/README.md` (`conferir_apk` pelo manifesto);
+  - comentários de `app_database.dart` e `minha_feira_store.dart`.
+
+### [F5.3.1 — correções pós-auditoria] Três inconsistências do ADR-F53-001 corrigidas — 2026-10-20
+
+Subentrada da F5.3.1. **Correções exclusivamente documentais:** nenhum
+comportamento foi implementado, e nenhum código, banco ou asset foi
+alterado.
+
+- **Auditoria independente do Codex.** Apontou três inconsistências
+  contratuais no ADR-F53-001 e bloqueou o commit. O escopo arquitetural
+  foi aprovado.
+- **1. Recuperação (D7 reescrito).**
+  - Banco espacial, manifesto e planta formam uma **unidade de
+    compatibilidade**: uma revisão só é válida com os três compatíveis.
+  - A transação SQLite protege **apenas o banco**. A seleção recuperável da
+    revisão ativa (um registro gravado na transação da importação e
+    conferido a cada boot) ficou como comportamento a implementar.
+  - Sem revisão anterior completa, ocorre **erro controlado**: sem grafo e
+    sem navegação. Os arquivos de um APK substituído não continuam
+    disponíveis, então, na F5.3, não há fallback entre APKs; isso fica
+    para a **F5.4**.
+  - Critérios de aceitação A–E: falha após atualizar o APK, primeira
+    instalação com pacote inválido, falha entre preparação e ativação,
+    revisão anterior indisponível e grafo × planta incompatíveis. Também a
+    rejeição de mesma edição e mesma `packageVersion` com conteúdo
+    diferente.
+- **2. Planta (D8, RNF14, RF49).**
+  - A certificação de pacote ou APK oficial exige a imagem **íntegra e
+    compatível**: arquivo, bytes, hash e dimensões iguais aos do
+    manifesto, com os nós dentro do quadro.
+  - A ausência da planta é tolerada **só no ambiente de desenvolvimento**,
+    com a visualização técnica do traçado que já existe (`ExpoMapView`).
+    Isso não certifica o pacote.
+  - Uma planta incompatível **nunca é sobreposta ao grafo**. Hoje o app não
+    confere a planta (a imagem é esticada com `BoxFit.fill`); a conferência
+    ficou registrada como a implementar.
+- **3. Gastos (D2 e migração, §4 do ADR).**
+  - A chave `id INTEGER PRIMARY KEY AUTOINCREMENT` é **preservada**, sem
+    reconstruir a tabela.
+  - `edition_id NOT NULL` será adicionado na futura migração, com
+    `ALTER TABLE`.
+  - Todas as operações (listar, somar, inserir, apagar) ficam isoladas por
+    edição.
+  - Favoritos e visitas usam chaves compostas com `edition_id`.
+  - Também entraram: testes de migração comparando todos os valores dos
+    registros, e uma cópia de segurança consistente e verificada
+    (`integrity_check`).
+- **Arquivos corrigidos:**
+  - `docs/ExpoGo_ADR_F53_001.md`;
+  - `docs/requisitos_v2.md` (RF46, RF49, RNF14);
+  - `CLAUDE.md`: duas frases que contradiziam as correções, no §19
+    (fallback) e no §18 (cópia de segurança).
+- **Segunda auditoria do Codex:** confirmou os três bloqueios como
+  **RESOLVIDOS**.
+- **F5.3.2** (migração do banco do visitante) **ainda não foi iniciada**.

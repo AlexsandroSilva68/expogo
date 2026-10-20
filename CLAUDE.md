@@ -30,6 +30,36 @@ Mapa e Câmera/HUD —, ambos no MVP**. Não são dois mecanismos de navegação
 os dois leem a mesma rota e a mesma sessão de checkpoints (§11.1). O mapa
 deixou de ser "complementar pós-MVP".
 
+## 0.3 Decisão posterior: edição e pacote de dados (ADR-F53-001, F5.3)
+
+Fechada em `docs/ExpoGo_ADR_F53_001.md` (2026-10-20). **Decidida, ainda
+não implementada.** A implementação segue a ordem do ADR (§5 dele), a
+partir da F5.3.2. Em resumo:
+
+- O foco é exclusivamente a ABCasa, com **uma edição ativa por vez**. A
+  edição inicial é **`abcasa-2026`**: o conteúdo hoje embutido no APK é a
+  revisão 1 dela.
+- **Identidade de lugar:** `(editionId, tipo, idLocal)`. Um id nunca é
+  reutilizado para outra entidade na mesma edição. Um id retirado só
+  volta, como a mesma entidade, com confirmação explícita no manifesto.
+- **Revisões** (`packageVersion`, inteiro crescente) mantêm a edição e os
+  dados do visitante.
+- **Dados do visitante:** favoritos, visitas, gastos e orçamento ficam
+  **por edição**; a orientação por voz é global. Não há transferência
+  automática de favoritos entre edições, e itens removidos nunca são
+  apagados.
+- **Pacote:** manifesto ao lado dos CSVs em `assets/base_espacial/`
+  (mesmos caminhos), com hashes, tamanhos, dimensões da planta, convenção
+  espacial e compatibilidade. A planta continua fora do git, e o manifesto
+  registra o hash dela.
+- **Ativação** de pacote só na inicialização segura, sem rota ativa.
+- **Importador** de planilha (só a da ABCasa): normaliza o cadastro e
+  associa a nós de aproximação já existentes. Nunca cria nós, corredores,
+  acessos ou rotas; mudança de associação em `nos.csv` exige validação
+  espacial.
+- **F5.3** usa só pacotes locais controlados. Painel web, API, PostgreSQL e
+  sincronização ficam na **F5.4**.
+
 ## 0. Nome do projeto
 
 **ExpoGo** — nome comercial do app. Nome técnico do pacote Flutter:
@@ -84,6 +114,13 @@ sincronização com backend (FastAPI + PostgreSQL).
 
 **Não implemente nada da lista acima antes que o núcleo do MVP esteja
 completo e validado, mesmo que pareça simples de adiantar.**
+
+> **Nota (2026-10-20, ADR-F53-001).** Favoritos, lista de visitas,
+> gastos/orçamento e orientação por voz foram implementados como
+> **extensão aprovada** na M3 (segunda rodada, 2026-10-01, "Minha feira"
+> e "Mais"), fora do núcleo do MVP. A lista acima continua como registro
+> do escopo original. Os demais itens dela seguem fora e não devem ser
+> implementados sem pedido explícito.
 
 ## 5. Stack decidida
 
@@ -182,6 +219,21 @@ pela campanha — são o artefato que o app consome. **Proveniência do APK:**
 nenhum teste Android de campanha espacial é válido se os assets espaciais
 do APK instalado não tiverem os hashes da versão em teste
 (`tool/geometry_campaign/conferir_apk.py --adb`).
+
+**Pacote da edição (ADR-F53-001; a implementar a partir da F5.3.2).** Os
+CSVs passam a formar a revisão de uma edição (`abcasa-2026`, revisão 1 =
+base da F5.1C.2), descrita por um `manifest.json` em `assets/base_espacial/`.
+O manifesto registra:
+
+- os 6 CSVs, com hash e tamanho;
+- a planta: hash e dimensões (2918 × 3040 na ABCasa);
+- a convenção espacial desta seção;
+- a compatibilidade.
+
+O fingerprint do dataset passará a cobrir o manifesto. A proveniência do
+APK passará a ser conferida contra o manifesto, inclusive a planta. As
+dimensões da planta e as regras locais (como os pontos de lado não
+confirmado) saem do código e passam a vir do manifesto.
 
 Os CSVs trazem **coordenadas de imagem, com +y para baixo**. O domínio do
 ExpoGo usa **+y para cima**, convenção já validada fisicamente no Módulo 4
@@ -390,15 +442,44 @@ Cópia local de grafo, expositores, categorias e pontos. A navegação já
 iniciada deve continuar funcionando integralmente offline após a
 sincronização inicial — nunca deve depender de conexão ativa.
 
+São dois arquivos SQLite, com regras opostas:
+
+- **`expogo.db`:** derivado do pacote e recriado sem cerimônia (decisão D4
+  de `AppDatabase`).
+- **`expogo_usuario.db`:** dados do visitante (favoritos, visitas, gastos,
+  orçamento, preferências). **Nunca é recriado.**
+
+Pelo ADR-F53-001, o banco do visitante ganha versão de esquema e passa a
+separar os dados por edição. A migração é não destrutiva: cópia de
+segurança consistente e verificada, uma única transação, rollback em
+qualquer falha.
+Aplicar uma revisão do pacote nunca altera o banco do visitante.
+
 ## 19. FastAPI / PostgreSQL / sincronização
 
 Backend fornece um pacote único de sincronização (grafo + expositores +
 categorias), sob demanda. Não implemente sincronização em tempo real nem
 websockets — não é necessário para este projeto.
 
+O formato desse pacote e a regra de ativação estão fechados no
+ADR-F53-001:
+
+- manifesto com hashes, tamanhos, versão inteira crescente e
+  compatibilidade;
+- uma revisão só é válida com banco espacial, manifesto e planta
+  mutuamente compatíveis; a ativação acontece só na inicialização segura,
+  sem rota ativa e depois da validação integral;
+- a revisão anterior só serve de fallback se todos os componentes dela
+  estiverem disponíveis (os arquivos de um APK substituído não estão); sem
+  revisão completa válida, o boot termina em erro controlado, sem
+  navegação.
+
+A F5.3 prepara isso só com pacotes locais. Origem autenticada, API,
+PostgreSQL, painel administrativo e sincronização efetiva são da **F5.4**.
+
 ## 20–21. Requisitos funcionais e não funcionais V2
 
-Requisitos completos (RF01–RF44, RN01–RN16, RNF01–RNF13) estão documentados
+Requisitos completos (RF01–RF49, RN01–RN21, RNF01–RNF14) estão documentados
 em `docs/requisitos_v2.md` (adicione o documento de requisitos ao repositório
 antes de iniciar a implementação). Consulte esse arquivo para o detalhamento
 completo de cada requisito ao implementar a funcionalidade correspondente.
