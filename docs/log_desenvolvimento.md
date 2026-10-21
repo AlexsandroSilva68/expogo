@@ -9116,3 +9116,112 @@ flutter test --no-pub test/data/user test/features/minha_feira
   - **nenhuma integração com o app**;
   - **nenhum SQLite, cópia de segurança ou migração**.
 - **F5.3.2B2.2 e B3 continuam bloqueadas.**
+
+## [F5.3.2B2.2a] Leitor SQLite somente leitura — 2026-10-21
+
+### O que foi implementado
+Um leitor **inerte**, em `lib/data/user/user_database_reader.dart`, sem
+nenhuma ligação com o app. Não faz cópia de segurança, migração nem
+restauração.
+
+- **`UserDatabaseReader.read(path)`:** abre o banco **exclusivamente** com
+  `readOnly: true` e `singleInstance: false`, **sem** `version` e **sem**
+  callbacks. Nunca recorre a uma abertura gravável, nem como contingência.
+- **Por que somente leitura:** no Android, a abertura somente leitura do
+  sqflite (`sqflite_android` 2.4.3, `Database.openReadOnly()`) usa um
+  tratamento de corrupção que **não apaga** o arquivo. A abertura gravável
+  usa o tratamento padrão do framework, que apaga `.db`, `-journal`, `-shm`
+  e `-wal` e recria um banco vazio (confirmado nas fontes da API 37).
+- **Reutiliza a B1:** classificação e S0. O S0 só é capturado para as
+  classes admitidas (`v0Completo` e `vazia`).
+- **Dupla captura com comparação, nesta ordem:**
+  1. primeira classificação, que precisa ser admitida;
+  2. primeira captura;
+  3. segunda classificação, que precisa dar a mesma classe;
+  4. só então a segunda captura;
+  5. comparação estrita das duas capturas.
+- **Cópia defensiva profundamente imutável:** o resultado
+  (`UserDatabaseReadCapture`) é uma cópia congelada em todos os níveis
+  (`freezeInspection`, `freezeSnapshot`), sem conexão e sem nenhuma
+  estrutura mutável compartilhada com os objetos da B1.
+- **Resultado como `StepResult` da B2.1:**
+  - `StepSucceeded`: captura **só de dados**;
+  - `StepRefused`: abertura impossível, classe recusada ou captura
+    estruturalmente impossível;
+  - `StepRetryable`: divergência entre as capturas ou falha não estrutural;
+  - **`StepUncertain` sempre que o `close()` lançar**, com precedência
+    sobre qualquer outro resultado.
+- **Fechamento em todos os caminhos** antes de devolver.
+
+### Decisões técnicas e por quê
+- **Estratégia** escolhida na investigação da B2.2 (alternativa A):
+  abertura somente leitura e, numa etapa futura, cópia lógica. Ela
+  substitui o protocolo de cópia bruta da revisão 4 do plano.
+- **Os contratos da B2.1 bastam:** o valor do `StepSucceeded` é só dado,
+  sem recurso transferido; usado com o gate, ele pode ser liberado com
+  `closeConfirmed: true`. O gate não foi alterado.
+- **Sem `transaction()` e sem `BEGIN`:** o sqflite não abre transação em
+  modo somente leitura. A dupla captura é **premissa**, e não prova de
+  isolamento.
+
+### Como testar
+```
+flutter analyze --no-pub lib/data/user test/data/user
+flutter test --no-pub test/data/user/user_database_reader_test.dart
+flutter test --no-pub test/data/user test/features/minha_feira
+```
+
+### Resultados dos testes
+- **B2.2a: 30/30.**
+  - Aceitos (v0, vazio, com `android_metadata`) e recusados (parcial,
+    desconhecido, futura, `v1SemContrato`).
+  - Falhas:
+    - arquivo inexistente, que **não** é criado;
+    - abertura;
+    - classificação;
+    - captura;
+    - `SnapshotCaptureException`;
+    - escritor concorrente simulado;
+    - classe divergente.
+  - Ordem da segunda classificação, inclusive o caso que faria a captura
+    lançar.
+  - `close` falhando em todos os caminhos, sempre com `StepUncertain`.
+  - Somente leitura: opções conferidas, só `SELECT` e `PRAGMA` de leitura,
+    e uma escrita direta falha.
+  - Imutabilidade profunda.
+  - Integração com o gate.
+- **Relacionados** (`test/data/user` mais `test/features/minha_feira`):
+  **197/197**.
+- `flutter analyze`: sem achados.
+- Só bancos fictícios em pastas temporárias (FFI).
+
+### Problemas encontrados e como foram resolvidos
+- **Auditoria independente do Codex: BLOQUEADO**, com dois achados de
+  gravidade média:
+  1. **A segunda captura rodava antes de conferir a segunda
+     classificação.** A ordem foi corrigida: com uma classificação
+     divergente, o resultado é `StepRetryable`, sem a segunda captura.
+  2. **O resultado expunha coleções mutáveis da B1.** Foi implementada a
+     cópia profunda congelada na fronteira do leitor, sem alterar a B1.
+- **Reauditoria: APROVADO COM RESSALVAS**, com uma ressalva baixa. O teste
+  de independência da cópia sobrescrevia as referências originais com a
+  **segunda** captura, mas o resultado vem da **primeira**.
+  - **Correção, só nos testes:** guardar e adulterar as referências da
+    **primeira** inspeção e da primeira captura, com `identical()` em
+    todos os níveis.
+  - O teste agora falha se o leitor devolver referências compartilhadas.
+
+### Pendências / próximos passos
+- **Limitações:**
+  - **sem isolamento transacional:** duas capturas iguais não provam a
+    ausência de uma alteração transitória desfeita entre elas;
+  - **journal "quente" e WAL que exija recuperação:** o leitor recusa,
+    porque não há contingência gravável (a política está pendente);
+  - **testes no Android (H8) pendentes**;
+  - **o fechamento nativo não é comprovável** só pelo retorno do
+    `close()` do sqflite;
+  - **no S0 da B1, um BLOB é texto hexadecimal**, imutável, sem vetor de
+    bytes;
+  - **nenhuma cópia de segurança, migração, restauração ou integração com
+    o app**.
+- **B2.2b** (cópia lógica e selo) e **B3** não iniciadas.
