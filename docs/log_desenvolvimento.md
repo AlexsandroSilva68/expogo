@@ -9008,3 +9008,111 @@ flutter test --no-pub test/data/user test/features/minha_feira
   - caminhos A e B da cópia de segurança;
   - abertura versionada;
   - pendências P2–P9 do plano.
+
+## [F5.3.2B2.1] Gate inerte de preparação do banco do visitante — 2026-10-21
+
+### O que foi implementado
+Uma máquina de estados **inerte**, em Dart puro, em
+`lib/data/user/user_database_gate.dart`. Não tem imports, IO, plataforma,
+SQLite nem integração com o app: o trabalho real é uma operação injetada
+(`PreparationStep`), simulada nos testes.
+
+- **Estados:** `livre`, `emPreparacao`, `entregue` e `incerto`.
+  - **Transições permitidas:**
+    - `livre` → `emPreparacao`;
+    - `emPreparacao` → `entregue`, `livre` ou `incerto`;
+    - `entregue` → `livre` ou `incerto` (`releaseDelivery`).
+  - `incerto` é **terminal na instância**.
+  - **Transições proibidas:** `prepare` fora de `livre` devolve uma recusa
+    sem executar a operação; `releaseDelivery` fora de `entregue` lança
+    `StateError`.
+- **Reentrância:** a verificação e a mudança para `emPreparacao` acontecem
+  antes de qualquer `await` e antes de ler o tempo. Uma segunda chamada,
+  inclusive de dentro da própria operação, é **recusada na hora**
+  (`ocupado`), sem fila.
+- **Identidade:** `ProcessIdentity` é um valor abstrato **injetado**, só
+  registrado e repassado. Não prova exclusividade.
+- **Fonte de tempo monotônica:** `MonotonicClock`, com o `stopwatchClock()`
+  (`Stopwatch`) como padrão. O gate nunca lê o relógio civil; uma fonte que
+  retroceda é tratada como falha e resulta em `incerto`.
+- **Orçamento configurável** (`PreparationBudget`, padrão 3 tentativas e
+  15 s), validado em tempo de execução (`maxAttempts >= 1`,
+  `maxDuration >= 0`, com `ArgumentError`).
+  - A primeira tentativa sempre começa, e o prazo só limita tentativas
+    **adicionais**, inclusive na fronteira exata.
+  - Com `maxDuration` zero, só a primeira acontece.
+  - **Sem cancelamento fictício:** uma tentativa iniciada é aguardada, e o
+    resultado tardio é respeitado.
+- **Exceções:** qualquer exceção inesperada depois da mudança de estado (da
+  operação, da fonte de tempo ou interna) produz uma recusa explícita
+  `incerto`. `prepare()` nunca termina em `emPreparacao`.
+- **Contrato dos `StepResult`** (o gate confia no que a operação informa e
+  não verifica recursos reais):
+  - `StepSucceeded`: `entregue`;
+  - `StepRetryable`: falha recuperável **sem recursos pendentes**;
+  - `StepRefused`: recusa definitiva **sem recursos pendentes**, volta a
+    `livre`;
+  - `StepUncertain`: dúvida sobre a liberação, vai para `incerto`.
+
+### Decisões técnicas e por quê
+- **Escopo autorizado pelo Codex na quarta auditoria do plano:** só a
+  máquina de estados. A B2 completa (cópias P/W, prova bruta, `.bak`,
+  marcadores) continua bloqueada.
+- **`Stopwatch`, e não `DateTime.now`:** o relógio civil pode ser ajustado
+  para trás ou para a frente e distorceria o orçamento.
+- **Configuração inválida é rejeitada, e não corrigida:** uma duração
+  negativa não vira zero em silêncio.
+
+### Como testar
+```
+flutter analyze --no-pub lib/data/user test/data/user
+flutter test --no-pub test/data/user/user_database_gate_test.dart
+flutter test --no-pub test/data/user test/features/minha_feira
+```
+
+### Resultados dos testes
+- **B2.1: 29/29.**
+  - Transições válidas e proibidas, reentrância (concorrente e de dentro da
+    operação) e estado incerto.
+  - Fonte de tempo:
+    - lança na primeira leitura;
+    - lança depois de uma falha recuperável;
+    - retrocede.
+  - Orçamento:
+    - valores iniciais;
+    - configurações inválidas;
+    - prazo zero;
+    - tentativas esgotadas;
+    - fronteira exata de 15 s e 14,999 s;
+    - retrocesso do relógio civil sem efeito;
+    - `Stopwatch` monotônico;
+    - resultado tardio respeitado.
+  - Identidades diferentes e iguais em instâncias independentes, e ausência
+    de efeitos colaterais.
+  - Nenhum teste usa SQLite, arquivos ou esperas reais.
+- **Relacionados** (`test/data/user` mais `test/features/minha_feira`):
+  **167/167**.
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **Primeira auditoria do Codex: BLOQUEADO**, com três achados de gravidade
+  média, todos resolvidos:
+  1. **Exceção da fonte de tempo:** podia deixar o gate preso em
+     `emPreparacao`. Agora há um `try/catch` único depois da mudança de
+     estado, e o resultado é `incerto`.
+  2. **`DateTime.now` não monotônico e orçamento validado só por `assert`:**
+     agora a fonte é monotônica, com validação em tempo de execução e a
+     semântica do prazo zero definida.
+  3. **Contrato de liberação de recursos** do `StepRefused` não declarado:
+     agora está documentado para todos os subtipos.
+- **Reauditoria do Codex: APROVADO**, com os três achados resolvidos e
+  nenhuma regressão.
+
+### Pendências / próximos passos
+- **Limitações:**
+  - o estado `incerto` existe **só em memória**, na instância;
+  - **não há persistência entre engines** nem entre isolates (isso depende
+    do marcador de processo);
+  - **nenhuma integração com o app**;
+  - **nenhum SQLite, cópia de segurança ou migração**.
+- **F5.3.2B2.2 e B3 continuam bloqueadas.**
