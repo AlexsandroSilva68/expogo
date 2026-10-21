@@ -9557,3 +9557,137 @@ executou os testes**.
 - não implementa selo, orquestração nem migração.
 
 **B2.2b-4 ainda não autorizada.**
+
+## [F5.3.2B2.2b-4] Selo de integridade do candidato SQLite — 2026-10-21
+
+### O que foi implementado
+Módulo **inerte** `lib/data/user/user_database_seal.dart` (nenhum código do
+app o importa), sem conexão SQLite e sem criar ou escrever arquivos. Ele
+reaproveita `crypto` (já dependência direta), `StepResult` (B2.1), o codec
+canônico (B2.2b-2) e o materializador (B2.2b-3), sem alterá-los:
+
+- **`UserDatabaseSeal`:**
+  - valor imutável, só com textos e inteiros, sem buffer guardado;
+  - o construtor valida todos os campos, então só existem selos válidos;
+  - igualdade por valor.
+- **`encodeSeal` / `decodeSeal`:**
+  - selo v1 em **JSON UTF-8 compacto, com ordem fixa de chaves**, sem data
+    nem `editionId`;
+  - a decodificação é estrita e falha com
+    `UserDatabaseSealFormatException`.
+- **`sealCandidate(src, candidate)`:** cria o selo de um candidato aprovado
+  pela B2.2b-3.
+- **`verifySeal(seal, path)`:** confere a integridade física do arquivo.
+- Testes: `test/data/user/user_database_seal_test.dart` (38 testes).
+
+### Decisões técnicas e por quê
+- **Conteúdo do selo v1:**
+  - **arquivo:** basename, tamanho e SHA-256 do arquivo SQLite principal;
+  - **s0App:** formato e versão do canônico, mais tamanho e SHA-256 da
+    serialização canônica de S0.app;
+  - **banco:** `classe` (`v0Completo`), `userVersion` e `encoding`
+    (`UTF-8`).
+- **Sem `editionId`.** O banco v0 não tem edição, e o identificador é
+  declarado no manifesto do ADR-F53-001, ainda não implementado. Incluí-lo
+  agora seria inventar o dado.
+- **Selo só em memória.** Gravá-lo em arquivo fica para a B2.2b-5.
+- **Determinismo:** o mesmo candidato gera sempre os mesmos bytes. A
+  decodificação exige os bytes idênticos à forma canônica, o que recusa
+  espaços, outra ordem de chaves, chave repetida e quebra de linha final.
+  Também recusa:
+  - campos faltantes ou extras em qualquer nível;
+  - tipos errados;
+  - formato ou versão desconhecidos;
+  - hashes fora de 64 hex minúsculos;
+  - tamanhos negativos;
+  - metadados fora da v1.
+- **Criação (`sealCandidate`):**
+  1. nenhum `-wal`, `-journal` ou `-shm` ao lado do destino e da cópia de
+     verificação, e os dois precisam ser arquivos regulares presentes;
+  2. tamanho físico e SHA-256, por stream, do destino e da cópia isolada já
+     verificada, com a quantidade lida igual ao tamanho físico;
+  3. destino e cópia precisam ser iguais em tamanho e hash: os bytes
+     selados são os que foram verificados;
+  4. o canônico de S0 é **recalculado** a partir da origem recebida. O
+     buffer mutável devolvido pelo materializador só é comparado, nunca
+     usado como fonte (observação 4 da auditoria da B2.2b-3);
+  5. o selo é construído e conferido por ida e volta.
+- **Verificação (`verifySeal`):**
+  1. campos do selo;
+  2. basename;
+  3. arquivo ausente ou que não seja regular;
+  4. auxiliares;
+  5. tamanho físico;
+  6. tamanho efetivamente lido e SHA-256, por stream.
+- **Resultados:**
+  - `StepSucceeded`: integridade física confirmada;
+  - `StepRefused`: ausência, divergência ou metadados incompatíveis;
+  - `StepRetryable`: erro de E/S (`IOException`), sem deixar exceção de
+    arquivo escapar;
+  - `StepUncertain` não é usado, porque não há conexão para fechar.
+
+### Como testar
+- `flutter test test/data/user/user_database_seal_test.dart`
+- `flutter test test/data/user/`
+- `flutter analyze lib/data/user test/data/user`
+
+### Resultados dos testes
+Resultados informados pelo Claude e reexecutados no encerramento:
+
+- **testes do selo: 38/38**;
+- **`test/data/user` completo: 319/319**;
+- `flutter analyze`: sem achados.
+
+Os testes cobrem:
+
+- materialização fictícia, selo e verificação com sucesso;
+- determinismo de bytes entre duas criações;
+- buffer canônico alterado antes (recusa) e depois (o selo não muda) da
+  criação;
+- destino diferente da cópia verificada, por byte e por tamanho;
+- byte alterado com o mesmo tamanho;
+- arquivo truncado ou aumentado, ausente ou com um diretório no lugar;
+- `-wal`, `-journal` e `-shm`, inclusive vazios;
+- basename diferente;
+- formato estrito: JSON, campos, versões, hashes, tamanhos, metadados e
+  forma não canônica;
+- outro S0 e outra codificação;
+- erros de E/S simulados, inclusive no meio do stream;
+- leituras curtas;
+- inércia: nenhuma alteração na árvore de arquivos e nenhuma dependência de
+  SQLite.
+
+O **Codex aprovou** por validação estática, **sem executar os testes**.
+
+### Problemas encontrados e como foram resolvidos
+- **Primeira auditoria do Codex: REPROVADO** por um único bloqueador, de
+  severidade média:
+  - o `sealCandidate` comparava tamanho lido e hash entre destino e cópia,
+    mas não exigia que a quantidade lida fosse igual ao tamanho físico;
+  - se os dois streams devolvessem os mesmos 10 bytes, sairia um selo
+    válido só para esse prefixo;
+  - **correção:** para cada arquivo, o tamanho físico é lido e uma leitura
+    curta vira `StepRefused`, mesmo com bytes e hashes iguais nos dois
+    streams. A comparação de SHA-256 entre destino e cópia foi mantida;
+  - **testes de regressão:**
+    - os dois arquivos truncados em 10 bytes;
+    - só o destino com leitura parcial;
+    - só a cópia com leitura parcial;
+    - a leitura integral, que preserva o selo v1 byte a byte.
+- **Reaprovação do Codex: APROVADO**, sem alteração adicional de código.
+
+### Pendências / próximos passos
+**Limitações:**
+
+- o selo é produzido só em memória; a gravação física fica para a
+  B2.2b-5;
+- não comprova a consistência temporal das capturas independentes;
+- `verifySeal` confere só a integridade física e não substitui a
+  verificação lógica SQLite. O hash de S0 só é vinculado ao arquivo na
+  criação do selo, e a verificação profunda na restauração é da
+  orquestração futura;
+- SHA-256 não é assinatura digital nem autenticação: quem altera o arquivo
+  pode regravar o selo;
+- o comportamento no Android continua pendente (H8).
+
+**B2.2b-5 ainda não autorizada.**
