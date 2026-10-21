@@ -9312,3 +9312,105 @@ flutter test --no-pub test/data/user
   - **testes no Android (H8) pendentes**.
 - **B2.2b-2** (reconstrução de valores tipados e resumo canônico do S0)
   **ainda não autorizada**.
+
+## [F5.3.2B2.2b-2] Codec tipado e serialização canônica do S0 — 2026-10-21
+
+### O que foi implementado
+Funções **puras** em `lib/data/user/sqlite_value_codec.dart`, sem IO, sem
+SQLite, sem relógio e sem estado global. Operam diretamente sobre os
+modelos da B1 (`SnapshotValue`, `AppSnapshot`) sem alterá-los. Nenhum
+código do app as importa.
+
+- **Reconstrução tipada dos cinco tipos SQLite:**
+  - `reconstructSqliteValue(SnapshotValue) → SqliteValue`, com um tipo
+    fechado de cinco casos: `SqliteNull`, `SqliteInteger`, `SqliteReal`,
+    `SqliteText` e `SqliteBlob`;
+  - `canonicalOfSqliteValue`, que espelha a canonicalização da B1, com a
+    invariante de ida e volta `canonicalOf(reconstruct(v)) == v.canonical`;
+  - rejeições tipadas (`SqliteValueRejection`).
+- **Serialização canônica determinística e versionada:**
+  `encodeS0AppCanonical(AppSnapshot) → Uint8List`, formato
+  `expogo-s0app-canonical`, versão `1`.
+  - Campos com o comprimento em bytes à frente (`<n>:<bytes UTF-8>`),
+    contagens explícitas e marcadores de um byte. O documento é livre de
+    prefixos.
+  - Ordem por bytes UTF-8 e `rowid` numérico; a chave do esquema é tratada
+    como opaca.
+  - Cobre `userVersion`, o esquema normalizado e todas as tabelas (inclusive
+    `sqlite_sequence`). Não cobre a plataforma nem o catálogo original.
+  - É um **resumo lógico**, e não um hash de arquivo nem selo.
+
+### Decisões técnicas e por quê
+- **INTEGER:** decimal canônico (sem `+`, sem zeros à esquerda, sem `-0`)
+  lido com `int.parse`, **sem passar por `double`**, com preservação dos 64
+  bits. Fora da faixa é rejeitado.
+- **REAL:** aceito só se `double.parse(c).toString() == c` (forma curta do
+  Dart, que garante a ida e volta).
+  - `-0.0` é aceito com o sinal; subnormais, extremos e `±Infinity` são
+    aceitos.
+  - `NaN` é rejeitado, porque o SQLite não o guarda como REAL.
+- **TEXT:** sem coerção; `''` e `'null'` são TEXT, distintos de NULL pelo
+  tipo.
+- **BLOB:** hexadecimal minúsculo de comprimento par, vazio permitido, com
+  cópia defensiva dos bytes.
+- **NULL:** só com `canonical == null`.
+- **UTF-16 estrito na serialização:** todo campo textual (chaves e SQL do
+  esquema, nomes de tabelas e colunas, valores TEXT) é validado **antes** de
+  qualquer ordenação ou codificação.
+  - Um substituto alto ou baixo não pareado é rejeitado com contexto, em vez
+    de virar U+FFFD em silêncio.
+  - Pares válidos e o U+FFFD legítimo são aceitos.
+
+### Como testar
+```
+flutter analyze --no-pub lib/data/user test/data/user
+flutter test --no-pub test/data/user/sqlite_value_codec_test.dart
+flutter test --no-pub test/data/user
+```
+
+### Resultados dos testes
+- **`sqlite_value_codec_test`: 35/35.**
+  - Os cinco tipos: limites de 64 bits e 2^53+1; REAL extremo e `-0.0`;
+    NaN; Unicode e NUL; BLOB vazio e de 65.536 bytes.
+  - Entradas malformadas e não canônicas, e cópia defensiva.
+  - Serialização:
+    - bytes exatos;
+    - determinismo e sensibilidade a 10 mudanças isoladas;
+    - 4 casos de colisão;
+    - ordem por UTF-8 diferente do `compareTo` do Dart;
+    - imutabilidade.
+  - UTF-16 malformado (9 testes de regressão).
+- **`test/data/user` completo: 240/240.**
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **O exemplo da especificação tinha o comprimento errado** de uma chave
+  (`11:table:t:t`; o correto é `9`). O teste fixou os bytes corretos.
+- **Primeira auditoria do Codex: BLOQUEADO** por um único achado:
+  - o `utf8.encode` trocava substitutos UTF-16 isolados por U+FFFD, e
+    strings distintas (um U+D800 isolado e um U+FFFD legítimo) geravam os
+    mesmos bytes;
+  - **correção:** validação estrita de UTF-16 de todos os campos antes da
+    ordenação e da codificação, com rejeição e contexto.
+- **Reaprovação do Codex: APROVADO**, sem bloqueadores.
+- **No encerramento, a gravação deste log falhou** e truncou o arquivo: um
+  `\u` do texto virou um caractere substituto real no script. O arquivo foi
+  restaurado na hora a partir de uma cópia prévia, idêntico ao commit
+  anterior, e a gravação passou a usar um arquivo temporário com troca
+  atômica.
+
+### Pendências / próximos passos
+- **Limitações:** nenhuma cópia de segurança, selo, migração, integração
+  com o app ou validação no Android (H8).
+- **Obrigação futura (B2.2b-3):** **rejeitar TEXT incompatível antes de
+  qualquer escrita no SQLite**:
+  - substituto UTF-16 isolado, que o `reconstructSqliteValue` ainda aceita
+    e o sqflite trocaria por U+FFFD;
+  - TEXT com bytes que não são UTF-8 válido no banco original, que não se
+    recupera a partir do S0.
+
+  A verificação prevista é por `hex(CAST(col AS BLOB))` e
+  `PRAGMA encoding`.
+- **Também para a B2.2b-3:** provar no FFI a equivalência com a
+  canonicalização privada da B1 e verificar a afinidade depois do `INSERT`.
+- **B2.2b-3 ainda não implementada.**
