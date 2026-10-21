@@ -9414,3 +9414,146 @@ flutter test --no-pub test/data/user
 - **Também para a B2.2b-3:** provar no FFI a equivalência com a
   canonicalização privada da B1 e verificar a afinidade depois do `INSERT`.
 - **B2.2b-3 ainda não implementada.**
+
+## [F5.3.2B2.2b-3] Materialização isolada do backup lógico v0 em SQLite — 2026-10-21
+
+### O que foi implementado
+Dois módulos **inertes** em `lib/data/user/` (nenhum código do app os
+importa), reaproveitando B1, B2.1, B2.2a, B2.2b-1 e B2.2b-2 sem
+alterá-los:
+
+- **`sqlite_text_bytes_capture.dart` — captura somente leitura dos bytes
+  originais de TEXT:**
+  - `SqliteTextBytesCapture.capture(db, tables:)` lê `PRAGMA encoding` e,
+    por tabela, `hex(CAST(coluna AS BLOB))` de cada célula cujo `typeof` é
+    `text`, identificada por tabela, rowid e coluna;
+  - o rowid é lido por um nome interno que nenhuma coluna declarada
+    esconde, com conferência de `count(*)` e de rowid repetido;
+  - `TextBytesCapture` é profundamente imutável; `sameAs` compara
+    codificação e células nos dois sentidos;
+  - qualquer falha vira `TextBytesCaptureException`, sem resultado parcial.
+- **`user_database_materializer.dart` — materialização isolada:**
+  - `UserDatabaseMaterializer(factory).materialize(src, targetPath:,
+    verificationParent:, forbiddenPaths:)` devolve um
+    `StepResult<MaterializedCandidate>`;
+  - a entrada (`MaterializationSource`) é só de dados: captura da B2.2a,
+    catálogo da B2.2b-1 e bytes de TEXT. O materializador nunca recebe o
+    caminho nem a conexão do banco original.
+- **Testes FFI:** `test/data/user/sqlite_text_bytes_capture_test.dart`
+  (6 testes) e `test/data/user/user_database_materializer_test.dart`
+  (35 testes).
+
+### Decisões técnicas e por quê
+- **Validação completa antes de qualquer escrita.** Nenhum arquivo é criado
+  se algo falhar:
+  - a classe precisa ser `v0Completo`;
+  - o catálogo precisa ser exatamente o v0: as 4 tabelas com SQL aceito,
+    `sqlite_sequence`, os 3 índices automáticos e, no máximo, a
+    `android_metadata`. Índice explícito, trigger, view ou tabela extra são
+    recusados;
+  - o catálogo precisa ser coerente com o esquema do S0 (as capturas são
+    independentes);
+  - o S0 inteiro passa pelo codec canônico, que rejeita UTF-16 malformado;
+  - `gastos.id` precisa ser igual ao rowid;
+  - a codificação precisa ser `UTF-8`;
+  - os bytes originais de **todas** as células TEXT, sem faltantes nem
+    extras, precisam ser iguais à representação reconstruída
+    (`hex(utf8(texto do S0))`).
+- **Destino exclusivo:**
+  - o nome `expogo_usuario.db` e os caminhos proibidos são recusados, assim
+    como um destino ou auxiliar (`-wal`, `-journal`, `-shm`) já existente;
+  - a reserva usa `File.create(exclusive: true)`, com nova conferência dos
+    auxiliares logo depois;
+  - nada é sobrescrito, e um destino incompleto **não é apagado**: fica
+    como "não aprovado".
+- **Escrita numa única transação:**
+  - só as 4 tabelas da aplicação são criadas, com o SQL original já
+    validado. O SQL de `sqlite_sequence`, dos índices automáticos e da
+    `android_metadata` nunca é executado: o SQLite cria os internos
+    sozinho;
+  - linhas inseridas por parâmetros, com valores reconstruídos pelo codec;
+  - rowid explícito nas tabelas sem alias, inclusive negativo e esparso;
+    em `gastos` só o `id`, nunca `rowid` e `id` juntos;
+  - `sqlite_sequence` é esvaziada e recebe as linhas originais com rowid,
+    nome e `seq`, sem deduplicar;
+  - `user_version` é gravado dentro da mesma transação.
+- **Autossuficiência provada por cópia isolada:**
+  - depois do fechamento, um `-wal` ou `-journal` não vazio ao lado do
+    destino recusa o resultado;
+  - só o arquivo principal é copiado para um diretório novo e exclusivo;
+  - a cópia é aberta somente leitura pelo leitor da B2.2a (integridade,
+    classificação e captura dupla);
+  - a cópia precisa ter: S0.app sem divergências, bytes canônicos iguais,
+    catálogo igual por identidade e SQL literal (sem `schemaRowid`, sem a
+    ordem física e sem `android_metadata`) e bytes de TEXT e codificação
+    iguais.
+- **Resultados:**
+  - `StepRefused`: entrada incompatível ou divergência definitiva;
+  - `StepRetryable`: falha recuperável, com recursos liberados;
+  - `StepUncertain`: fechamento incerto, com prioridade sobre qualquer
+    outra falha.
+- **Significado do sucesso:** só que o destino é fiel e autossuficiente em
+  relação às entradas recebidas. Não afirma consistência temporal entre
+  as capturas.
+
+### Como testar
+- `flutter test test/data/user/sqlite_text_bytes_capture_test.dart test/data/user/user_database_materializer_test.dart`
+- `flutter test test/data/user/`
+- `flutter analyze lib/data/user test/data/user`
+
+### Resultados dos testes
+Resultados informados pelo Claude e reexecutados no encerramento:
+
+- **testes novos: 41/41** (6 da captura de bytes e 35 do materializador);
+- **`test/data/user` completo: 281/281**;
+- `flutter analyze`: sem achados.
+
+Os testes cobrem:
+
+- ida e volta completa do v0;
+- SQL literal do `MinhaFeiraStore`, byte a byte;
+- `sqlite_sequence` com rowids e `seq` históricos;
+- rowids negativos, esparsos e extremos (±2^63);
+- INTEGER de 64 bits, REAL, TEXT, BLOB e NULL, com `typeof` e afinidade;
+- UTF-16 malformado e TEXT originalmente incompatível;
+- catálogo com objeto extra ou tabela ausente;
+- destino e auxiliares preexistentes;
+- autossuficiência sem WAL;
+- falhas injetadas em abertura, escrita, restrição, commit, fechamento e
+  verificação;
+- ausência de abertura da origem.
+
+O **Codex aprovou** por inspeção, sem bloqueadores obrigatórios, mas **não
+executou os testes**.
+
+### Problemas encontrados e como foram resolvidos
+- **No FFI, o próprio leitor da B2.2a já recusa TEXT com UTF-8 inválido**
+  (decodificação estrita). O teste de TEXT originalmente incompatível
+  passou a simular o que um decodificador tolerante (como o `getString` do
+  Android) entregaria: U+FFFD no S0 com os bytes originais `61 FF 62`. O
+  materializador recusa esse caso pela comparação de bytes.
+- Erro de tipo num teste da captura de bytes (literal de mapa sem tipo),
+  corrigido no próprio teste.
+
+### Pendências / próximos passos
+**Observações não bloqueantes da auditoria do Codex:**
+
+1. Nem todas as restrições são detectadas antes da criação do destino;
+   algumas, como o CHECK, só falham na transação e deixam um arquivo não
+   aprovado.
+2. A separação entre violação de restrição (`StepRefused`) e as demais
+   falhas, pela mensagem que contém "constraint", é heurística.
+3. Algumas exceções de operações de arquivo podem escapar do `StepResult`
+   local; o gate deverá tratá-las de forma conservadora.
+4. O buffer de bytes canônicos devolvido é mutável; o futuro selo deve
+   recalcular os bytes ou proteger a representação.
+
+**Limites da aprovação:**
+
+- não comprova a consistência temporal das capturas independentes;
+- não comprova o comportamento no Android (H8): a `android_metadata`
+  criada pela abertura gravável, o handler de corrupção, o `close()` que
+  engole exceções e o `getString` tolerante;
+- não implementa selo, orquestração nem migração.
+
+**B2.2b-4 ainda não autorizada.**
