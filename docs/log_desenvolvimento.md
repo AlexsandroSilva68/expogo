@@ -9691,3 +9691,147 @@ O **Codex aprovou** por validação estática, **sem executar os testes**.
 - o comportamento no Android continua pendente (H8).
 
 **B2.2b-5 ainda não autorizada.**
+
+## [F5.3.2B2.2b-5] Orquestração isolada do backup v0 do banco do visitante — 2026-10-21
+
+### O que foi implementado
+Dois módulos **inertes** em `lib/data/user/` (nenhum código do app os
+importa), que conectam os componentes já aprovados (gate B2.1, leitor
+B2.2a, catálogo B2.2b-1, codec B2.2b-2, bytes de TEXT e materializador
+B2.2b-3, selo B2.2b-4) sem alterá-los:
+
+- **`user_database_source_capture.dart`:** `captureConsistentSource(factory,
+  sourcePath)` captura da origem, de forma consistente, a classificação, o
+  S0, o catálogo e os bytes de TEXT, e devolve uma `MaterializationSource`.
+- **`user_database_backup.dart`:**
+  - `UserDatabaseBackup` com `run()` e `step`, este compatível com
+    `UserDatabaseGate.prepare`;
+  - `PublishedBackup`: só dados;
+  - `BackupHooks`: pontos de injeção usados só nos testes de falha e de
+    corrida.
+- **Testes FFI:** `test/data/user/user_database_source_capture_test.dart`
+  (11 testes) e `test/data/user/user_database_backup_test.dart` (29
+  testes, 1 deles pulado).
+
+### Decisões técnicas e por quê
+- **Captura numa única transação SQLite.**
+  - O `db.transaction()` do sqflite não abre transação SQLite numa conexão
+    somente leitura. Por isso a captura usa uma conexão somente leitura
+    com um `BEGIN` diferido explícito.
+  - Classificação, S0, catálogo e bytes de TEXT são lidos dentro dela e,
+    portanto, veem a mesma versão confirmada do banco. Isso três capturas
+    independentes não garantem.
+  - Depois vêm `ROLLBACK` e fechamento, em todos os caminhos.
+  - Se o `BEGIN` falhar, a captura é recusada e nunca continua com
+    leituras independentes.
+  - Um fechamento incerto vira `StepUncertain`, com prioridade sobre
+    qualquer outro resultado.
+- **Sequência:**
+  1. pré-verificação: a origem é um arquivo regular sem `-journal`
+     pendente, `-wal` ou `-shm`; o diretório de backup existe; o destino
+     está ausente ou é um diretório;
+  2. captura consistente;
+  3. reaproveitamento (ver abaixo);
+  4. staging exclusivo `expogo_preparacao/tentativa_<aleatório>/`, no
+     mesmo volume do destino;
+  5. materialização;
+  6. selagem;
+  7. selo gravado no staging com criação exclusiva, relido e decodificado;
+  8. nova verificação do candidato;
+  9. publicação;
+  10. conferência do par publicado.
+- **Publicação por um único `Directory.rename`** do staging para
+  `expogo_usuario.v0.backup/`, que contém exatamente
+  `expogo_usuario.v0.bak` e `expogo_usuario.v0.bak.selo.json`.
+  - O par aparece inteiro ou não aparece; arquivos nunca são publicados
+    um a um.
+  - Pelo contrato do `dart:io`, o `rename` falha se o destino for arquivo,
+    link ou diretório não vazio. Em POSIX, um diretório **vazio** que surja
+    no destino durante a corrida pode ser substituído, sem perda de dado.
+  - A alternativa "reservar o arquivo e depois renomear" foi descartada:
+    `File.rename` remove o destino existente, então quem trocasse a reserva
+    perderia o próprio arquivo.
+- **Reaproveitamento:** um par publicado só é reaproveitado, sem nenhuma
+  escrita, quando:
+  - o diretório contém exatamente os dois arquivos;
+  - o selo decodifica;
+  - o `verifySeal` passa;
+  - o hash canônico do S0 atual é igual ao registrado no selo.
+
+  Fora disso, o resultado é `StepRefused`, sem sobrescrever nem apagar
+  nada.
+- **Falhas:**
+  - antes da publicação, os `StepResult` dos componentes são preservados;
+  - a partir da chamada ao `rename`, qualquer falha ou dúvida vira
+    `StepUncertain`, sem repetição automática (o gate fica `incerto`);
+  - nada é apagado automaticamente, e um staging incompleto nunca conta
+    como backup válido.
+- **Ajuste de documentação pedido no encerramento:** o comentário sobre
+  queda de energia deixou de afirmar só dois estados possíveis. Agora diz
+  que:
+  - o `rename` publica de forma atômica no cenário operacional esperado;
+  - não há garantia de durabilidade sem sincronização do diretório;
+  - depois de uma reinicialização, o estado precisa ser inspecionado e
+    validado;
+  - nenhum par vale sem selo íntegro e `verifySeal` bem-sucedido.
+
+### Como testar
+- `flutter test test/data/user/user_database_source_capture_test.dart`
+- `flutter test test/data/user/user_database_backup_test.dart`
+- `flutter test test/data/user/`
+- `flutter analyze lib/data/user test/data/user`
+
+### Resultados dos testes
+Resultados informados pelo Claude e reexecutados no encerramento:
+
+- **`test/data/user` completo: 358 aprovados e 1 pulado**;
+- `flutter analyze`: sem achados.
+
+Medições relevantes:
+
+- **Escrita concorrente:** um escritor FFI gravável que tenta `INSERT`
+  durante a captura recebe `database is locked`. Os três artefatos
+  refletem o estado anterior, e depois do `ROLLBACK` o escritor grava
+  normalmente.
+- **Corrida na publicação, no Windows:** arquivo, diretório não vazio e
+  diretório **vazio** surgindo no destino fazem o `rename` falhar (errno
+  183). O destino fica intacto, o staging é preservado e o resultado é
+  `StepUncertain`.
+- **Três orquestrações concorrentes:** exatamente um par novo, coerente e
+  íntegro.
+- **Reaproveitamento:** recusado, com a árvore de arquivos intacta, para
+  par incompleto, arquivo extra, `.bak` adulterado, selo malformado, S0
+  diferente e diretório vazio.
+
+O **Codex aprovou** por auditoria estática, sem bloqueadores e **sem
+executar os testes**.
+
+### Problemas encontrados e como foram resolvidos
+- **O teste de corrida com link no destino passava sem testar nada.** No
+  Windows, `Link.create` exige privilégio (errno 1314). O link não chegava
+  a ser criado, e o `StepUncertain` vinha da exceção do próprio gancho.
+  - Um probe isolado, fora do repositório, confirmou isso e também o
+    comportamento do `rename` para arquivo e diretórios.
+  - **Correção:** o teste agora verifica antes se é possível criar link e,
+    sem permissão, é **pulado explicitamente**. Assim, um teste aprovado
+    nunca esconde um cenário que não foi exercitado.
+
+### Pendências / próximos passos
+- **Android (H8):**
+  - no Android, o `BEGIN` cru vira `BEGIN EXCLUSIVE` e pode falhar numa
+    conexão somente leitura; nesse caso a captura recusa e não há backup;
+  - a consistência temporal obtida no FFI **não está validada no Android**;
+  - também falta verificar o WAL de compatibilidade, o `rename(2)` em
+    POSIX (que substitui diretório vazio) e a corrida com link no destino,
+    não exercitada nesta máquina.
+- **P1:** a exclusão real do `MinhaFeiraStore` depende da integração. O
+  gate só impede duas preparações na mesma instância, e o store abre o
+  banco gravável na inicialização (`main.dart:31`).
+- **D6:** a política de hot journal continua aberta; por enquanto, um
+  journal pendente na origem é recusado.
+- **P8:** a recuperação de par incompleto, de staging abandonado e de
+  `StepUncertain` continua aberta e exige decisão.
+- **Durabilidade:** não há garantia de durabilidade após queda de energia
+  sem sincronização do diretório.
+
+**Integração e migração (B3) ainda não autorizadas.**
