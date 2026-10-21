@@ -9225,3 +9225,90 @@ flutter test --no-pub test/data/user test/features/minha_feira
   - **nenhuma cópia de segurança, migração, restauração ou integração com
     o app**.
 - **B2.2b** (cópia lógica e selo) e **B3** não iniciadas.
+
+## [F5.3.2B2.2b-1] Captura somente leitura do catálogo SQLite original — 2026-10-21
+
+### O que foi implementado
+**Objetivo:** observar fielmente o catálogo do SQLite (`sqlite_master`) do
+banco do visitante, como insumo de uma futura cópia lógica. Primeira
+subetapa da B2.2b. O componente é **inerte**: nenhum código do app o
+importa.
+
+- **`lib/data/user/sqlite_catalog_capture.dart`:**
+  - `SqliteCatalogCapture().capture(DatabaseExecutor db) → Future<SqliteCatalog>`;
+    lança `SqliteCatalogCaptureException` em qualquer falha;
+  - `SqliteCatalogCapture.query`, a **única** consulta executada:
+    `SELECT rowid AS schema_rowid, type, name, tbl_name, sql FROM sqlite_master ORDER BY rowid`;
+  - `SqliteCatalog`: `entries`, `ofType(type)`, `byName(name)` (busca exata)
+    e `orderCriterion`;
+  - `SqliteCatalogEntry`: `schemaRowid`, `type`, `name`, `tblName` e `sql`
+    (`String?`), com igualdade por valor.
+- **`test/data/user/sqlite_catalog_capture_test.dart`:** 17 testes.
+
+### Decisões técnicas e por quê
+- **Preservação literal:** o `sql` é guardado exatamente como o SQLite o
+  devolve, sem tokenizar nem normalizar. Caixa, aspas (`"…"`, `[…]`,
+  `` `…` ``), espaços, quebras de linha, comentários e `IF NOT EXISTS` ficam
+  intactos.
+  - **Motivo:** o S0 da B1 guarda o esquema normalizado, com palavras sem
+    aspas em maiúsculas, e não serve para recriar os objetos com os nomes
+    originais.
+- **SQL nulo e objetos internos:** `sql = null` é valor legítimo (por
+  exemplo, nos `sqlite_autoindex_*`). `sqlite_sequence`, os índices
+  automáticos e `android_metadata` são **observados**, nunca recriados nem
+  executados.
+- **Sem conexão própria:** o componente recebe a conexão do chamador e não
+  abre, não fecha e não escreve. O SQL capturado nunca é executado.
+- **`sqlite_master`, e não `sqlite_schema`:** o apelido `sqlite_schema` só
+  existe a partir do SQLite 3.33, e o Android 7 usa uma versão anterior.
+- **Ordem explícita e determinística:** pelo `rowid` do `sqlite_master`,
+  crescente. **Não** é a ordem histórica de criação, porque um `rowid` pode
+  ser reaproveitado depois de um `DROP`.
+- **Imutabilidade e falhas sem retorno parcial:**
+  - `entries` é uma cópia não modificável, e `ofType()` devolve uma lista
+    nova não modificável;
+  - as entradas só têm campos `final` imutáveis, e o construtor do catálogo
+    é privado;
+  - linhas inesperadas (tipos errados, `rowid` repetido, ordem decrescente)
+    e erros de consulta lançam a exceção sem devolver nenhum catálogo.
+
+### Como testar
+```
+flutter analyze --no-pub lib/data/user test/data/user
+flutter test --no-pub test/data/user/sqlite_catalog_capture_test.dart
+flutter test --no-pub test/data/user
+```
+
+### Resultados dos testes
+- **`sqlite_catalog_capture_test`: 17/17.**
+  - Catálogo do v0 e SQL literal de um v0 criado pelo `MinhaFeiraStore`
+    real.
+  - Caixa, aspas, espaços e comentários.
+  - Índices automáticos com SQL nulo, `sqlite_sequence` e
+    `android_metadata`.
+  - Índice explícito, view e trigger observados.
+  - Ordem pelo `rowid` (determinística e não histórica).
+  - Imutabilidade.
+  - Erros sem retorno parcial (6 casos).
+  - Uma única leitura, sem abrir, fechar, escrever ou executar o SQL
+    capturado (executor espião).
+- **`test/data/user` completo: 205/205.**
+- `flutter analyze`: sem achados.
+- Só bancos fictícios em pastas temporárias (FFI).
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum problema na implementação.
+- **Auditoria independente do Codex: APROVADO**, sem achados bloqueantes.
+
+### Pendências / próximos passos
+- **Limitações:**
+  - **não é snapshot transacional**: a coerência com o S0, capturado em
+    outra consulta, depende da premissa de ausência de escritores (D1,
+    pendente);
+  - o catálogo sozinho não prova integridade nem que o banco pode ser
+    restaurado;
+  - **nenhuma cópia de segurança, selo, migração, restauração ou
+    integração com o app**;
+  - **testes no Android (H8) pendentes**.
+- **B2.2b-2** (reconstrução de valores tipados e resumo canônico do S0)
+  **ainda não autorizada**.
