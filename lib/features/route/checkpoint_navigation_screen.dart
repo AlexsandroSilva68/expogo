@@ -14,7 +14,6 @@ import '../../domain/instructions/stand_side.dart';
 import '../../domain/map/map_diagnostics.dart';
 import '../../domain/map/map_frame.dart';
 import '../../domain/map/route_map_geometry.dart';
-import '../common/place_visuals.dart';
 import '../common/store_feedback.dart';
 import '../expositores/expositor_details_screen.dart';
 import '../map/expo_map_view.dart';
@@ -635,7 +634,6 @@ class _ArrivalView extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final destination = session.route.destination;
-    final code = placeCode(destination);
     final side = session.route.arrivalStandSide;
     final catalog = controller.placeCatalog;
     final canShowDetails =
@@ -692,14 +690,6 @@ class _ArrivalView extends StatelessWidget {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            if (code != null) ...[
-              const SizedBox(height: ExpoGoSpacing.xs),
-              Text(
-                code,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
-              ),
-            ],
             if (side != null) ...[
               const SizedBox(height: ExpoGoSpacing.xl),
               Text(

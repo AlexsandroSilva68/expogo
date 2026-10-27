@@ -12,6 +12,43 @@ import '../common/store_feedback.dart';
 import '../shell/app_shell.dart';
 import 'minha_feira_screen.dart';
 
+/// Faixa do orçamento já usado, por `percentual = gasto / orçamento × 100`.
+enum BudgetLevel {
+  /// Menos de 60%.
+  ok,
+
+  /// De 60% a menos de 85%.
+  attention,
+
+  /// De 85% a 100%.
+  critical,
+
+  /// Acima de 100%.
+  exceeded,
+}
+
+/// Faixa de [spentCents] sobre [budgetCents], ou `null` sem orçamento
+/// definido (ou igual a zero) — sem divisão por zero. Comparações em
+/// centavos inteiros: os limites exatos (85%, 100%) não sofrem arredondamento.
+BudgetLevel? budgetLevel(int spentCents, int? budgetCents) {
+  if (budgetCents == null || budgetCents <= 0) return null;
+  if (spentCents > budgetCents) return BudgetLevel.exceeded;
+  if (spentCents * 100 >= budgetCents * 85) return BudgetLevel.critical;
+  if (spentCents * 100 >= budgetCents * 60) return BudgetLevel.attention;
+  return BudgetLevel.ok;
+}
+
+/// Vermelho-escuro do orçamento ultrapassado (o tema não tem um tom próprio).
+const Color _budgetExceededColor = Color(0xFF7A1712);
+
+/// Cor da barra para cada faixa: verde, amarelo, vermelho e vermelho-escuro.
+Color budgetLevelColor(BudgetLevel level) => switch (level) {
+  BudgetLevel.ok => ExpoGoColors.success,
+  BudgetLevel.attention => ExpoGoColors.warning,
+  BudgetLevel.critical => ExpoGoColors.error,
+  BudgetLevel.exceeded => _budgetExceededColor,
+};
+
 /// "Meus gastos" — controle simples: um orçamento, o total gasto, o que
 /// resta e a lista de registros. Um gasto é feito num expositor **real** da
 /// base ou numa categoria livre (ex.: "Alimentação"). Guardado só no
@@ -129,10 +166,12 @@ class _GastosBody extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
             child: LinearProgressIndicator(
+              key: const Key('gastos-barra-orcamento'),
+              // Acima de 100% a barra fica cheia; a cor mostra o excesso.
               value: (spent / budget).clamp(0.0, 1.0),
               minHeight: 8,
               backgroundColor: ExpoGoColors.border,
-              color: spent > budget ? ExpoGoColors.error : ExpoGoColors.success,
+              color: budgetLevelColor(budgetLevel(spent, budget)!),
             ),
           ),
         ],
@@ -217,10 +256,16 @@ class _GastosBody extends StatelessWidget {
   }
 
   Future<void> _addExpense(BuildContext context) async {
+    // A folha confirma o excesso **antes** de devolver o gasto: "Voltar"
+    // mantém o formulário preenchido (ver `_AddExpenseSheet`).
     final result = await showModalBottomSheet<(int, String?, Place?)>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _AddExpenseSheet(controller: controller),
+      builder: (_) => _AddExpenseSheet(
+        controller: controller,
+        spentCents: store.spentCents,
+        budgetCents: store.budgetCents,
+      ),
     );
     if (result == null || !context.mounted) return;
     final (cents, description, expositor) = result;
@@ -315,13 +360,15 @@ class _ExpenseTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Só o nome do expositor (ou a descrição do gasto). O
+                  // código interno (`ex.id`, ex.: EXP094) continua sendo o
+                  // vínculo do gasto, mas não aparece na tela.
                   Text(
                     ex?.name ?? expense.description,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  if (ex != null) Text(ex.id, style: theme.textTheme.bodySmall),
                 ],
               ),
             ),
@@ -360,7 +407,16 @@ class _ExpenseTile extends StatelessWidget {
 class _AddExpenseSheet extends StatefulWidget {
   final NavigationSessionController controller;
 
-  const _AddExpenseSheet({required this.controller});
+  /// Total já gasto e orçamento no momento de abrir a folha — para
+  /// confirmar, antes de salvar, um gasto que ultrapasse o orçamento.
+  final int spentCents;
+  final int? budgetCents;
+
+  const _AddExpenseSheet({
+    required this.controller,
+    required this.spentCents,
+    required this.budgetCents,
+  });
 
   @override
   State<_AddExpenseSheet> createState() => _AddExpenseSheetState();
@@ -371,6 +427,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   final _description = TextEditingController(text: 'Alimentação');
   bool _atExpositor = true;
   Place? _expositor;
+
+  /// Trava de uma tentativa de salvar por vez (ver [_save]).
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -385,6 +444,69 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
     return _atExpositor
         ? _expositor != null
         : _description.text.trim().isNotEmpty;
+  }
+
+  /// Devolve o gasto. Se ele levar o total acima do orçamento, pergunta
+  /// antes — o orçamento é referência, não bloqueio. "Voltar" não salva e
+  /// deixa o formulário como está, para o visitante ajustar o valor.
+  ///
+  /// Uma tentativa por vez: a trava [_saving] é conferida e ligada antes de
+  /// qualquer espera, então uma segunda chamada (antes de a tela reconstruir)
+  /// não abre outro diálogo nem dá outro `pop`. Ela só é liberada quando a
+  /// tentativa termina **sem** fechar a folha ("Voltar"), permitindo tentar
+  /// de novo; depois do `pop`, fica ligada — a folha está saindo.
+  Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    var closing = false;
+    try {
+      final cents = parseBrl(_value.text)!;
+      final after = budgetLevel(widget.spentCents + cents, widget.budgetCents);
+      if (after == BudgetLevel.exceeded) {
+        // A resposta do diálogo é consumida uma única vez: um segundo
+        // acionamento de "Voltar"/"Confirmar despesa" daria outro `pop`,
+        // fechando a folha (ou a tela) que está por baixo.
+        var answered = false;
+        void answer(BuildContext dialogContext, bool value) {
+          if (answered) return;
+          answered = true;
+          Navigator.of(dialogContext).pop(value);
+        }
+
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            key: const Key('gastos-confirmar-excedente'),
+            title: const Text('Ultrapassar orçamento?'),
+            content: const Text(
+              'Essa despesa fará você ultrapassar o orçamento definido para a '
+              'feira. Deseja continuar?',
+            ),
+            actions: [
+              TextButton(
+                key: const Key('gastos-excedente-voltar'),
+                onPressed: () => answer(dialogContext, false),
+                child: const Text('Voltar'),
+              ),
+              ElevatedButton(
+                key: const Key('gastos-excedente-confirmar'),
+                onPressed: () => answer(dialogContext, true),
+                child: const Text('Confirmar despesa'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+      }
+      closing = true;
+      Navigator.of(context).pop((
+        cents,
+        _atExpositor ? null : _description.text.trim(),
+        _atExpositor ? _expositor : null,
+      ));
+    } finally {
+      if (!closing) _saving = false;
+    }
   }
 
   @override
@@ -423,7 +545,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
                 label: Text(
                   _expositor == null
                       ? 'Escolher expositor'
-                      : '${_expositor!.displayName} (${_expositor!.technicalId})',
+                      : _expositor!.displayName,
                 ),
               )
             else
@@ -449,13 +571,8 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
             ),
             const SizedBox(height: ExpoGoSpacing.lg),
             ElevatedButton(
-              onPressed: _valid
-                  ? () => Navigator.of(context).pop((
-                      parseBrl(_value.text)!,
-                      _atExpositor ? null : _description.text.trim(),
-                      _atExpositor ? _expositor : null,
-                    ))
-                  : null,
+              key: const Key('gasto-salvar'),
+              onPressed: _valid ? _save : null,
               child: const Text('Salvar gasto'),
             ),
           ],

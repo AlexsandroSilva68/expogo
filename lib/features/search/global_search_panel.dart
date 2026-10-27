@@ -8,6 +8,7 @@ import '../../domain/catalog/place.dart';
 import '../../domain/catalog/place_search.dart';
 import '../common/store_feedback.dart';
 import '../expositores/expositor_details_screen.dart';
+import '../map/route_planning_map_screen.dart';
 import '../place_selection/route_flow.dart';
 import '../place_selection/searchable_picker.dart';
 import '../shell/app_shell.dart';
@@ -148,15 +149,17 @@ class _GlobalSearchPanelState extends State<GlobalSearchPanel> {
 
   void _open(Place place) {
     if (place.type == PlaceType.expositor) {
-      // "Criar rota até aqui" continua DAQUI: fecha os detalhes e segue pela
-      // busca da Home (origem e "Trocar o destino" voltam a ela). O padrão
-      // do app recomeçaria a aba Início e apagaria o contexto da busca.
+      // "Criar rota até aqui" continua DAQUI: fecha os detalhes e abre o
+      // mapa em modo de planejamento, com o destino preenchido; a busca
+      // fica por baixo (voltar do mapa volta a ela). O padrão do app
+      // recomeçaria a aba Início e apagaria o contexto da busca.
       Future<void> createRoute(
         BuildContext detailsContext,
         Place destination,
       ) => _requestRoute(
         destination,
         closeOverlay: () => Navigator.of(detailsContext).pop(),
+        planOnMap: true,
       );
       final open =
           widget.onOpenExpositor ??
@@ -203,7 +206,14 @@ class _GlobalSearchPanelState extends State<GlobalSearchPanel> {
   ///    fluxo existente (a origem é perguntada de novo);
   /// 6. a trava é desligada no `finally` — sucesso, falha, cancelamento ou
   ///    tela descartada —, então a busca nunca fica bloqueada.
-  Future<void> _requestRoute(Place place, {VoidCallback? closeOverlay}) async {
+  ///
+  /// Com [planOnMap] ("Criar rota até aqui"), o passo seguinte ao destino é
+  /// o mapa em modo de planejamento, e não "De onde você vai começar?".
+  Future<void> _requestRoute(
+    Place place, {
+    VoidCallback? closeOverlay,
+    bool planOnMap = false,
+  }) async {
     if (_selecting) return;
     _selecting = true;
     setState(() {});
@@ -246,7 +256,11 @@ class _GlobalSearchPanelState extends State<GlobalSearchPanel> {
       }
       if (!mounted) return;
       widget.onRouteRequested?.call();
-      await continueAfterDestination(context, widget.controller);
+      if (planOnMap) {
+        await openRoutePlanningMap(context, widget.controller);
+      } else {
+        await continueAfterDestination(context, widget.controller);
+      }
     } finally {
       _selecting = false;
       if (mounted) setState(() {});

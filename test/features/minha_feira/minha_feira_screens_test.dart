@@ -89,7 +89,9 @@ void main() {
     await tester.pumpWidget(app(FavoritosScreen(controller: controller), s));
     await tester.pumpAndSettle();
     expect(find.text('5L TREVISAN'), findsOneWidget);
-    expect(find.text('EXP094 • Decoração'), findsOneWidget);
+    // Categoria, sem o código interno do expositor (F5.2).
+    expect(find.text('Decoração'), findsOneWidget);
+    expect(find.textContaining('EXP094'), findsNothing);
     expect(find.text('Praça de Alimentação'), findsOneWidget);
 
     await tester.tap(find.text('Pontos de interesse'));
@@ -131,5 +133,33 @@ void main() {
     expect(find.text('Alimentação'), findsOneWidget);
     expect(find.text(r'R$ 35,00'), findsOneWidget);
     expect(find.text('Adicionar gasto'), findsOneWidget);
+  });
+
+  testWidgets('Meus gastos: o gasto de expositor já cadastrado mostra só o '
+      'nome; o código continua sendo o vínculo (F5.2)', (tester) async {
+    final s = await store(tester);
+    await tester.pumpWidget(app(GastosScreen(controller: controller), s));
+    await tester.pumpAndSettle();
+
+    // O item da lista (`_ExpenseTile`) exibia `EXP094` abaixo do nome.
+    expect(find.text('5L TREVISAN'), findsOneWidget);
+    expect(find.textContaining('EXP094'), findsNothing);
+    expect(find.textContaining(RegExp(r'EXP\d')), findsNothing);
+
+    // O vínculo do registro com o expositor não mudou.
+    final doExpositor = s.expenses.singleWhere((e) => e.expositor != null);
+    expect(doExpositor.expositor!.id, 'EXP094');
+    expect(doExpositor.expositor!.name, '5L TREVISAN');
+    expect(doExpositor.valueCents, 8000);
+  });
+
+  testWidgets('Minhas visitas: nenhum código de expositor na lista', (
+    tester,
+  ) async {
+    final s = await store(tester);
+    await tester.pumpWidget(app(VisitasScreen(controller: controller), s));
+    await tester.pumpAndSettle();
+    expect(find.text('5L TREVISAN'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'EXP\d')), findsNothing);
   });
 }

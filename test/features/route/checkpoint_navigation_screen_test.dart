@@ -200,8 +200,8 @@ void main() {
 
       expect(find.text('Você chegou a'), findsOneWidget);
       expect(find.text('3UD PLASTIC'), findsOneWidget);
-      // O código do stand, como na referência visual.
-      expect(find.text('EXP001'), findsOneWidget);
+      // Só o nome: o código interno do stand não aparece (F5.2).
+      expect(find.textContaining('EXP001'), findsNothing);
       expect(find.text('Cheguei aqui'), findsNothing);
       expect(find.text('2 de 2'), findsNothing);
       expect(controller.checkpointSession!.hasArrived, isTrue);

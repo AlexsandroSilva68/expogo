@@ -39,7 +39,15 @@ class VisitItem {
   final SavedPlace place;
   final bool visited;
 
-  const VisitItem({required this.place, required this.visited});
+  /// Posição gravada (coluna `ordem`). Serve para desfazer uma mudança de
+  /// status devolvendo o item **exatamente** ao lugar de antes.
+  final int order;
+
+  const VisitItem({
+    required this.place,
+    required this.visited,
+    this.order = 0,
+  });
 }
 
 /// Registro de gasto. [expositor] é o expositor real quando o gasto foi
@@ -314,6 +322,7 @@ class MinhaFeiraStore extends ChangeNotifier {
             category: r['categoria'] as String?,
           ),
           visited: (r['visitado'] as int) == 1,
+          order: r['ordem'] as int,
         ),
     ];
     final expenses = [
@@ -500,6 +509,34 @@ class MinhaFeiraStore extends ChangeNotifier {
           whereArgs: [expositorId],
         );
       });
+
+  /// Devolve um visitado aos planejados, no **fim** da lista: a posição
+  /// passa a ser depois da maior existente (mesma regra de [addVisit]).
+  Future<void> returnToPlanned(String expositorId) => _write((db) async {
+    final max = await db.rawQuery('SELECT MAX(ordem) AS m FROM visitas');
+    final next = ((max.first['m'] as int?) ?? -1) + 1;
+    await db.update(
+      'visitas',
+      {'visitado': 0, 'ordem': next},
+      where: 'id_expositor = ?',
+      whereArgs: [expositorId],
+    );
+  });
+
+  /// Restaura status **e** posição de um item ("Desfazer"), com os valores
+  /// lidos antes da mudança ([VisitItem.visited] e [VisitItem.order]).
+  Future<void> restoreVisit(
+    String expositorId, {
+    required bool visited,
+    required int order,
+  }) => _write((db) async {
+    await db.update(
+      'visitas',
+      {'visitado': visited ? 1 : 0, 'ordem': order},
+      where: 'id_expositor = ?',
+      whereArgs: [expositorId],
+    );
+  });
 
   /// Reordena os **planejados** (arrastar na lista): o item em [oldIndex]
   /// passa a ficar em [newIndex] (posição final). Os visitados mantêm a

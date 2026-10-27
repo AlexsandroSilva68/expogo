@@ -255,9 +255,8 @@ Future<Place?> pickExpositor(
             searchHint: 'Buscar expositor...',
             emptyText: 'Nenhum expositor encontrado.',
             titleOf: (p) => p.displayName,
-            subtitleOf: (p) => p.subtitle == null
-                ? p.technicalId
-                : '${p.technicalId} • ${p.subtitle}',
+            // Categoria; o código interno só serve à busca, não aparece.
+            subtitleOf: (p) => p.subtitle,
             extraSearchFieldsOf: (p) => [p.technicalId],
             iconOf: (_) => Icons.storefront_outlined,
             onSelect: (p) async => Navigator.of(context).pop(p),

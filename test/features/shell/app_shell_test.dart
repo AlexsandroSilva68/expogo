@@ -259,9 +259,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('5L TREVISAN'), findsOneWidget);
-    expect(find.text('EXP094'), findsOneWidget);
+    // Nem código interno nem região: a referência real já localiza o stand.
+    expect(find.textContaining('EXP094'), findsNothing);
     expect(find.text('Decoração'), findsOneWidget);
-    expect(find.text('Sul / Centro-Leste'), findsOneWidget);
+    expect(find.text('Sul / Centro-Leste'), findsNothing);
     expect(find.text('Cruzamento Rua 7 × Avenida L'), findsOneWidget);
     expect(find.byType(Image), findsNothing, reason: 'a base não tem foto');
 

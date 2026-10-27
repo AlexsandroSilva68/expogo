@@ -5,6 +5,7 @@ import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/domain/catalog/crossing.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/features/expositores/expositor_details_screen.dart';
+import 'package:expogo/features/map/route_planning_map_screen.dart';
 import 'package:expogo/features/place_selection/origin_selection_screen.dart';
 import 'package:expogo/features/search/global_search_panel.dart';
 import 'package:expogo/features/shell/app_shell.dart';
@@ -132,8 +133,14 @@ void main() {
 
   final rotas = find.byKey(const Key('busca-acao-rotas'));
   final buscaNaPilha = find.byType(GlobalSearchPanel, skipOffstage: false);
+  /// Continuações do pedido de rota: "De onde você vai começar?" (folha
+  /// "Rotas") ou o mapa em modo de planejamento ("Criar rota até aqui").
   int origens() => obs.pushed
-      .where((r) => r.settings.name == originSelectionRouteName)
+      .where(
+        (r) =>
+            r.settings.name == originSelectionRouteName ||
+            r.settings.name == routePlanningRouteName,
+      )
       .length;
 
   bool resultadosHabilitados(WidgetTester tester) => tester

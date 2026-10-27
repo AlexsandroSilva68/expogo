@@ -110,9 +110,15 @@ class _Details extends StatelessWidget {
       name: row.nome,
       category: row.categoria,
     );
+    // A referência próxima (rua, avenida) é o que localiza o stand para o
+    // visitante; a região só aparece quando não há referência — aí é a
+    // única pista espacial cadastrada.
+    final hasReference =
+        row.referenciaProxima != null &&
+        row.referenciaProxima!.trim().isNotEmpty;
     final fields = [
       (Icons.category_outlined, 'Categoria', row.categoria),
-      (Icons.map_outlined, 'Região', row.regiao),
+      if (!hasReference) (Icons.map_outlined, 'Região', row.regiao),
       (Icons.place_outlined, 'Referência', row.referenciaProxima),
     ];
     final shell = AppShellScope.maybeOf(context);
@@ -163,17 +169,12 @@ class _Details extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      row.nome,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(row.idExpositor, style: theme.textTheme.titleSmall),
-                  ],
+                // Só o nome: o código interno (`EXP001`) não é mostrado.
+                child: Text(
+                  row.nome,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               FavoriteButton(place: saved),

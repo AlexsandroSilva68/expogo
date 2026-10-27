@@ -125,14 +125,16 @@ void main() {
 
     expect(find.text('Rota recomendada'), findsWidgets);
 
-    // As duas pontas da viagem, rotuladas e com o código do lugar, como
-    // na referência visual (PA0001 / EXP094).
+    // As duas pontas da viagem, rotuladas, com o lado da origem e a
+    // categoria do destino — nunca o código interno (PA0883 / EXP001).
     expect(find.text('Origem'), findsOneWidget);
     expect(find.text('ZEEK'), findsOneWidget);
-    expect(find.text('PA0883'), findsOneWidget);
+    expect(find.text('Avenida Q'), findsOneWidget);
     expect(find.text('Destino'), findsOneWidget);
     expect(find.text('3UD PLASTIC'), findsOneWidget);
-    expect(find.text('EXP001'), findsOneWidget);
+    expect(find.text('Utilidades'), findsOneWidget);
+    expect(find.textContaining('PA0883'), findsNothing);
+    expect(find.textContaining('EXP001'), findsNothing);
     // Resumo só com o que a rota diz: instruções e checkpoints.
     expect(find.text('2 instruções'), findsOneWidget);
     expect(find.text('2 checkpoints'), findsOneWidget);

@@ -100,8 +100,9 @@ class _VisitasScreenState extends State<VisitasScreen> {
                           _Empty(
                             text:
                                 'Nenhuma visita marcada ainda. Na lista de '
-                                'planejados, use o menu de um expositor para '
-                                'marcá-lo como visitado.',
+                                'planejados, deslize um expositor para a '
+                                'direita (ou use o menu dele) para marcá-lo '
+                                'como visitado.',
                           )
                         else
                           for (final v in visited)
@@ -129,7 +130,8 @@ class _VisitasScreenState extends State<VisitasScreen> {
                             horizontal: ExpoGoSpacing.screen,
                           ),
                           child: Text(
-                            'Ajuste a ordem arrastando os itens.',
+                            'Arraste pela alça para mudar a ordem; deslize '
+                            'para a direita para marcar como visitado.',
                             style: theme.textTheme.bodySmall,
                           ),
                         ),
@@ -182,6 +184,20 @@ class _Empty extends StatelessWidget {
   );
 }
 
+/// Azul dos cartões já visitados (fundo, borda e ícone de check).
+const Color _visitedBackground = Color(0xFFE6F3FF);
+const Color _visitedBorder = Color(0xFFB8DCFA);
+const Color _visitedCheck = Color(0xFF247DCA);
+
+/// Fração da largura que o deslize precisa percorrer para valer: um toque
+/// ou um arraste curto não muda o status.
+const double _swipeThreshold = 0.4;
+
+/// Um expositor da lista. Deslizar pelo **corpo** do cartão muda o status
+/// (planejados → visitados para a direita; visitados → planejados para a
+/// esquerda). A alça de seis pontos continua sendo só da reordenação: o
+/// arraste dela começa no toque e vence o deslize. O menu de três pontos é
+/// a alternativa acessível aos gestos.
 class _VisitTile extends StatelessWidget {
   final VisitItem item;
   final int? number;
@@ -198,8 +214,85 @@ class _VisitTile extends StatelessWidget {
     this.dragIndex,
   });
 
+  /// Marca como visitado. "Desfazer" devolve aos planejados na mesma
+  /// posição (a ordem gravada não muda ao marcar).
+  Future<bool> _markVisited(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final ok = await saveWithFeedback(
+      context,
+      () => store.setVisited(item.place.id, true),
+    );
+    if (ok) {
+      _showUndo(
+        messenger,
+        '${item.place.name} marcado como visitado.',
+        () => store.restoreVisit(
+          item.place.id,
+          visited: false,
+          order: item.order,
+        ),
+      );
+    }
+    return ok;
+  }
+
+  /// Volta para o fim dos planejados. "Desfazer" restaura o status e a
+  /// posição de antes.
+  Future<bool> _returnToPlanned(BuildContext context) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final ok = await saveWithFeedback(
+      context,
+      () => store.returnToPlanned(item.place.id),
+    );
+    if (ok) {
+      _showUndo(
+        messenger,
+        '${item.place.name} voltou para planejados.',
+        () => store.restoreVisit(
+          item.place.id,
+          visited: true,
+          order: item.order,
+        ),
+      );
+    }
+    return ok;
+  }
+
+  /// Mensagem discreta com "Desfazer". Uma falha ao desfazer não perde
+  /// nada: o item fica onde a operação anterior o deixou, e o visitante é
+  /// avisado.
+  static void _showUndo(
+    ScaffoldMessengerState? messenger,
+    String text,
+    Future<void> Function() undo,
+  ) {
+    if (messenger == null || !messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          action: SnackBarAction(
+            label: 'Desfazer',
+            onPressed: () async {
+              try {
+                await undo();
+              } on MinhaFeiraStoreException catch (e) {
+                if (messenger.mounted) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(storeFailureMessage(e))),
+                  );
+                }
+              }
+            },
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final visited = item.visited;
     final leading = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -225,8 +318,55 @@ class _VisitTile extends StatelessWidget {
               style: Theme.of(context).textTheme.titleSmall,
             ),
           ),
+        // Status por ícone (com rótulo acessível), não só pela cor.
+        if (visited)
+          const Padding(
+            padding: EdgeInsets.only(right: ExpoGoSpacing.sm),
+            child: Tooltip(
+              message: 'Visitado',
+              child: Icon(
+                Icons.check_circle_rounded,
+                key: Key('visitas-check'),
+                color: _visitedCheck,
+                semanticLabel: 'Visitado',
+              ),
+            ),
+          ),
       ],
     );
+    final card = SavedPlaceCard(
+      place: item.place,
+      leading: leading,
+      color: visited ? _visitedBackground : null,
+      borderColor: visited ? _visitedBorder : null,
+      onTap: () => openExpositorDetails(context, controller, item.place.id),
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Opções de ${item.place.name}',
+        onSelected: (action) => switch (action) {
+          'visitado' => _markVisited(context),
+          'planejado' => _returnToPlanned(context),
+          'remover' => saveWithFeedback(
+            context,
+            () => store.removeVisit(item.place.id),
+          ),
+          _ => throw ArgumentError.value(action, 'action'),
+        },
+        itemBuilder: (_) => [
+          if (visited)
+            const PopupMenuItem(
+              value: 'planejado',
+              child: Text('Voltar para planejados'),
+            )
+          else
+            const PopupMenuItem(
+              value: 'visitado',
+              child: Text('Marcar como visitado'),
+            ),
+          const PopupMenuItem(value: 'remover', child: Text('Remover')),
+        ],
+      ),
+    );
+    final status = visited ? 'v' : 'p';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         ExpoGoSpacing.screen,
@@ -234,35 +374,80 @@ class _VisitTile extends StatelessWidget {
         ExpoGoSpacing.screen,
         ExpoGoSpacing.sm,
       ),
-      child: SavedPlaceCard(
-        place: item.place,
-        leading: leading,
-        onTap: () => openExpositorDetails(context, controller, item.place.id),
-        trailing: PopupMenuButton<String>(
-          tooltip: 'Opções de ${item.place.name}',
-          onSelected: (action) => saveWithFeedback(
-            context,
-            () => switch (action) {
-              'visitado' => store.setVisited(item.place.id, true),
-              'planejado' => store.setVisited(item.place.id, false),
-              'remover' => store.removeVisit(item.place.id),
-              _ => throw ArgumentError.value(action, 'action'),
-            },
-          ),
-          itemBuilder: (_) => [
-            if (item.visited)
-              const PopupMenuItem(
-                value: 'planejado',
-                child: Text('Voltar para planejados'),
+      child: Dismissible(
+        key: ValueKey('visita-${item.place.id}-$status'),
+        direction: visited
+            ? DismissDirection.endToStart
+            : DismissDirection.startToEnd,
+        dismissThresholds: const {
+          DismissDirection.startToEnd: _swipeThreshold,
+          DismissDirection.endToStart: _swipeThreshold,
+        },
+        background: visited
+            ? const _SwipeBackground(
+                key: Key('visitas-swipe-planejados'),
+                color: ExpoGoColors.navy,
+                icon: Icons.undo_rounded,
+                label: 'Voltar para planejados',
+                alignment: Alignment.centerRight,
               )
-            else
-              const PopupMenuItem(
-                value: 'visitado',
-                child: Text('Marcar como visitado'),
+            : const _SwipeBackground(
+                key: Key('visitas-swipe-visitado'),
+                color: _visitedCheck,
+                icon: Icons.check_rounded,
+                label: 'Visitado',
+                alignment: Alignment.centerLeft,
               ),
-            const PopupMenuItem(value: 'remover', child: Text('Remover')),
-          ],
+        // Só sai da lista se o banco gravou de fato; numa falha o cartão
+        // volta ao lugar e o visitante é avisado.
+        confirmDismiss: (_) =>
+            visited ? _returnToPlanned(context) : _markVisited(context),
+        child: card,
+      ),
+    );
+  }
+}
+
+/// Fundo revelado durante o deslize: cor, ícone e texto da ação.
+class _SwipeBackground extends StatelessWidget {
+  final Color color;
+  final IconData icon;
+  final String label;
+  final Alignment alignment;
+
+  const _SwipeBackground({
+    super.key,
+    required this.color,
+    required this.icon,
+    required this.label,
+    required this.alignment,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = [
+      Icon(icon, color: Colors.white),
+      const SizedBox(width: ExpoGoSpacing.sm),
+      Text(
+        label,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+          color: Colors.white,
+          fontWeight: FontWeight.w700,
         ),
+      ),
+    ];
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.lg),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: alignment == Alignment.centerRight
+            ? content.reversed.toList()
+            : content,
       ),
     );
   }

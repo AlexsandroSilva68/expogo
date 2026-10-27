@@ -46,6 +46,7 @@ class _AppBootScreenState extends State<AppBootScreen> {
   void initState() {
     super.initState();
     _controller = widget.controller ?? NavigationSessionController();
+    _controller.addListener(_logBootError);
     if (widget.autoInitialize) {
       // Disparado sem `await`: a primeira renderização (estado `loading`)
       // já acontece antes de qualquer I/O de banco/importação terminar.
@@ -53,8 +54,22 @@ class _AppBootScreenState extends State<AppBootScreen> {
     }
   }
 
+  /// Último erro já registrado — cada falha vai ao log uma vez só.
+  Object? _loggedError;
+
+  /// O detalhe técnico da falha vai para o log de diagnóstico (logcat),
+  /// nunca para a tela: o visitante vê só a mensagem amigável.
+  void _logBootError() {
+    if (_controller.status != NavigationSessionStatus.error) return;
+    final error = _controller.error;
+    if (error == null || identical(error, _loggedError)) return;
+    _loggedError = error;
+    debugPrint('ExpoGo boot: falha ao carregar a base da feira: $error');
+  }
+
   @override
   void dispose() {
+    _controller.removeListener(_logBootError);
     _controller.dispose();
     super.dispose();
   }
@@ -74,7 +89,6 @@ class _AppBootScreenState extends State<AppBootScreen> {
             controller: _controller,
           ),
           NavigationSessionStatus.error => _BootErrorView(
-            message: _controller.errorMessage ?? 'Erro desconhecido.',
             onRetry: _controller.retry,
           ),
         };
@@ -130,11 +144,12 @@ class _BootLoadingView extends StatelessWidget {
   }
 }
 
+/// Falha no boot: mensagem amigável e nova tentativa. O texto técnico do
+/// erro não aparece aqui — fica no log (ver `_logBootError`).
 class _BootErrorView extends StatelessWidget {
-  final String message;
   final VoidCallback onRetry;
 
-  const _BootErrorView({required this.message, required this.onRetry});
+  const _BootErrorView({required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -155,15 +170,16 @@ class _BootErrorView extends StatelessWidget {
                 ),
                 const SizedBox(height: ExpoGoSpacing.lg),
                 Text(
-                  'Não foi possível carregar a base espacial',
+                  'Não foi possível carregar os dados da feira',
                   style: theme.textTheme.titleMedium,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: ExpoGoSpacing.sm),
                 Text(
-                  message,
+                  'Toque em "Tentar novamente". Se o problema continuar, '
+                  'feche e abra o ExpoGo.',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodyMedium,
                 ),
                 const SizedBox(height: ExpoGoSpacing.lg),
                 ElevatedButton(

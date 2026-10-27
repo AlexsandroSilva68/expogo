@@ -7,10 +7,10 @@ import '../../domain/catalog/place.dart';
 import '../expositores/expositores_screen.dart';
 import '../home/home_screen.dart';
 import '../map/explore_map_screen.dart';
+import '../map/route_planning_map_screen.dart';
 import '../minha_feira/minha_feira_screen.dart';
 import '../more/more_screen.dart';
 import '../place_selection/destination_selection_screen.dart';
-import '../place_selection/origin_selection_screen.dart';
 
 /// Nomes das rotas do fluxo de rota dentro da aba Início — é para elas que
 /// os "×" da tela de rota voltam.
@@ -165,19 +165,19 @@ class AppShellState extends State<AppShell> {
   void noteDestinationFromHomeSearch() => _destinationFromHomeSearch = true;
 
   /// "Criar rota até aqui" (detalhes do expositor): o destino já está
-  /// escolhido; pergunta a origem.
+  /// escolhido; fecha os detalhes e abre o **mapa em modo de
+  /// planejamento**, com o destino preenchido e a origem ("Seu local") a
+  /// informar. A aba de onde os detalhes vieram fica intacta por baixo.
   Future<void> startRouteTo(Place destination) async {
     _destinationFromHomeSearch = false;
     widget.controller.finishNavigation();
     await widget.controller.selectDestination(destination);
     if (!mounted) return;
-    goHome();
-    _homeNavigator.currentState?.push(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: originSelectionRouteName),
-        builder: (_) => OriginSelectionScreen(controller: widget.controller),
-      ),
-    );
+    final root = _rootNavigator;
+    if (root == null) return;
+    root.popUntil((r) => r.isFirst);
+    // Sem esperar a tela fechar: o pedido termina quando o mapa abre.
+    root.push(routePlanningRoute(widget.controller));
   }
 
   /// Volta da rota recomendada à escolha nomeada ([originSelectionRouteName]

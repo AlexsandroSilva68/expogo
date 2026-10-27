@@ -76,8 +76,8 @@ void main() {
     technicalId: 'POI002',
   );
 
-  testWidgets('aba Expositores: nome e código do stand, como na referência; '
-      'o ponto de partida técnico (P|PA) nunca aparece', (tester) async {
+  testWidgets('aba Expositores: nome e categoria; nenhum código interno '
+      '(EXP, P|PA) aparece', (tester) async {
     final controller = NavigationSessionController();
     await tester.pumpWidget(
       MaterialApp(
@@ -91,7 +91,8 @@ void main() {
 
     expect(find.text('Para onde você\nquer ir?'), findsOneWidget);
     expect(find.text(expositorA.displayName), findsOneWidget);
-    expect(find.text('EXP001'), findsOneWidget);
+    expect(find.text('Utilidades'), findsOneWidget);
+    expect(find.textContaining('EXP001'), findsNothing);
     // Banheiro fica na aba POIs, não na de expositores.
     expect(find.text(wcRoteavel.displayName), findsNothing);
     expect(find.textContaining('P|PA'), findsNothing);

@@ -10,6 +10,7 @@ import 'package:expogo/data/db/app_database.dart';
 import 'package:expogo/data/user/minha_feira_store.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/features/expositores/expositor_details_screen.dart';
+import 'package:expogo/features/map/route_planning_map_screen.dart';
 import 'package:expogo/features/place_selection/destination_selection_screen.dart';
 import 'package:expogo/features/place_selection/origin_selection_screen.dart';
 import 'package:expogo/features/route/recommended_route_screen.dart';
@@ -106,13 +107,14 @@ void main() {
 
   final todas = find.byType(GlobalSearchPanel, skipOffstage: false);
 
-  testWidgets('expositor pela busca → detalhes → "Criar rota até aqui": a '
-      'busca fica na pilha; voltar da origem e "Trocar o destino" voltam a '
-      'ela, sem duplicar nem cair na escolha por categoria', (tester) async {
+  testWidgets('expositor pela busca → detalhes → "Criar rota até aqui": abre '
+      'o mapa em modo de planejamento com o destino preenchido; voltar do '
+      'mapa volta à busca, sem duplicar nem passar pela escolha da origem', (
+    tester,
+  ) async {
     final (controller, store) = await boot(tester);
     await tester.pumpWidget(app(controller, store));
     await settle(tester);
-    final shell = tester.state<AppShellState>(find.byType(AppShell));
 
     await busca(tester, 'bonatto');
     await tester.tap(find.text('BONATTO PRESENTES'));
@@ -122,30 +124,29 @@ void main() {
     await tester.tap(find.byKey(const Key('detalhes-criar-rota')));
     await settle(tester);
     expect(find.byType(ExpositorDetailsScreen), findsNothing);
-    expect(find.byType(OriginSelectionScreen), findsOneWidget);
+    expect(find.byType(RoutePlanningMapScreen), findsOneWidget);
+    expect(find.byType(OriginSelectionScreen), findsNothing);
     expect(controller.destination?.id, 'expositor:EXP292');
+    expect(controller.origin, isNull);
+    expect(find.text('Seu local'), findsOneWidget);
+    expect(find.text('BONATTO PRESENTES'), findsOneWidget);
     expect(todas, findsOneWidget, reason: 'a busca continua por baixo');
 
-    // Voltar da origem: a busca, com o termo e o resultado.
+    // Voltar do mapa: a busca, com o termo e o resultado; a seleção
+    // abandonada não fica pendurada no controller.
     await tester.pageBack();
     await settle(tester);
+    expect(find.byType(RoutePlanningMapScreen), findsNothing);
     expect(find.byType(GlobalSearchPanel), findsOneWidget);
     expect(find.text('BONATTO PRESENTES'), findsOneWidget);
+    expect(controller.destination, isNull);
 
-    // De novo até a origem e "Trocar o destino" (o que a rota recomendada
-    // chama): volta à busca, não à escolha por categoria.
+    // De novo: um mapa só, nenhuma busca duplicada.
     await tester.tap(find.text('BONATTO PRESENTES'));
     await settle(tester);
     await tester.tap(find.byKey(const Key('detalhes-criar-rota')));
     await settle(tester);
-    expect(find.byType(OriginSelectionScreen), findsOneWidget);
-    shell.backToSelection(destinationSelectionRouteName);
-    await settle(tester);
-    expect(find.byType(GlobalSearchPanel), findsOneWidget);
-    expect(
-      find.byType(DestinationSelectionScreen, skipOffstage: false),
-      findsNothing,
-    );
+    expect(find.byType(RoutePlanningMapScreen), findsOneWidget);
     expect(todas, findsOneWidget, reason: 'nenhuma busca duplicada');
     await desmonta(tester);
   });

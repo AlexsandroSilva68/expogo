@@ -12,7 +12,6 @@ import '../../domain/map/map_diagnostics.dart';
 import '../../domain/map/map_frame.dart';
 import '../../domain/map/route_map_geometry.dart';
 import '../../domain/spatial/spatial_coordinate_transform.dart';
-import '../common/place_visuals.dart';
 import '../map/expo_map_view.dart';
 import '../map/map_assets.dart';
 import '../shell/app_shell.dart';
@@ -500,7 +499,8 @@ class _EndpointCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final detail = placeCode(place) ?? place.subtitle;
+    // Categoria, lado ou localização cadastrada — nunca o código interno.
+    final detail = place.subtitle;
     return ExpoGoCard(
       padding: const EdgeInsets.fromLTRB(
         ExpoGoSpacing.md,

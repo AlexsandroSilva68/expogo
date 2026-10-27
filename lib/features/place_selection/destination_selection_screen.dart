@@ -405,11 +405,9 @@ class _DestinationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Expositor: o código do stand (EXP094), como na referência. Ponto de
-    // interesse: a localização cadastrada, que distingue homônimos.
-    final detail = place.type == PlaceType.expositor
-        ? placeCode(place)
-        : place.subtitle ?? placeCode(place);
+    // Expositor: a categoria. Ponto de interesse: a localização cadastrada,
+    // que distingue homônimos. Nunca o código interno (EXP094, POI002).
+    final detail = place.subtitle;
     return Material(
       color: ExpoGoColors.surface,
       borderRadius: BorderRadius.circular(ExpoGoRadius.md),

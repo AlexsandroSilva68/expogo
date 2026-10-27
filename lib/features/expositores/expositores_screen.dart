@@ -12,7 +12,9 @@ import '../common/navy_header.dart';
 import '../common/place_visuals.dart';
 import 'expositor_details_screen.dart';
 
-enum ExpositorOrder { nomeAZ, nomeZA, codigo }
+/// Ordenações oferecidas ao visitante. Não há ordenação por código: o
+/// código interno do expositor não aparece na tela (F5.2).
+enum ExpositorOrder { nomeAZ, nomeZA }
 
 /// Expositores — "Não sei exatamente onde quero ir" / "quero descobrir".
 ///
@@ -149,7 +151,6 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
     matches.sort(switch (_order) {
       ExpositorOrder.nomeAZ => (a, b) => a.nome.compareTo(b.nome),
       ExpositorOrder.nomeZA => (a, b) => b.nome.compareTo(a.nome),
-      ExpositorOrder.codigo => (a, b) => a.idExpositor.compareTo(b.idExpositor),
     });
     final shown = _limit == null ? matches : matches.take(_limit!).toList();
 
@@ -201,13 +202,11 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
                 label: switch (_order) {
                   ExpositorOrder.nomeAZ => 'Ordenar',
                   ExpositorOrder.nomeZA => 'Nome (Z–A)',
-                  ExpositorOrder.codigo => 'Código',
                 },
                 active: _order != ExpositorOrder.nomeAZ,
                 options: const [
                   (ExpositorOrder.nomeAZ, 'Nome (A–Z)'),
                   (ExpositorOrder.nomeZA, 'Nome (Z–A)'),
-                  (ExpositorOrder.codigo, 'Código'),
                 ],
                 onSelected: (v) => setState(() => _order = v),
               ),
@@ -444,11 +443,13 @@ class _ExpositorCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(ExpoGoRadius.md),
         onTap: onTap,
         child: Padding(
+          // Duas linhas de texto (nome e categoria): margem vertical menor,
+          // cartão proporcional ao conteúdo.
           padding: const EdgeInsets.fromLTRB(
             ExpoGoSpacing.md,
-            ExpoGoSpacing.md,
+            ExpoGoSpacing.sm,
             ExpoGoSpacing.xs,
-            ExpoGoSpacing.md,
+            ExpoGoSpacing.sm,
           ),
           child: Row(
             children: [
@@ -464,17 +465,12 @@ class _ExpositorCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Text(
-                      [row.idExpositor, ?row.categoria].join(' • '),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    if (row.regiao != null)
-                      Text(
-                        row.regiao!,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: ExpoGoColors.textSecondary,
-                        ),
-                      ),
+                    // Só o que ajuda o visitante: o código interno
+                    // (`EXP001`) e a região ficam fora do cartão — a região
+                    // continua no filtro da lista.
+                    if (row.categoria != null &&
+                        row.categoria!.trim().isNotEmpty)
+                      Text(row.categoria!, style: theme.textTheme.bodySmall),
                   ],
                 ),
               ),

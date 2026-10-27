@@ -4,10 +4,12 @@ import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../domain/catalog/place.dart';
 
-/// Código cadastral curto de um lugar, como aparece nas telas da
-/// referência visual: `EXP094` (expositor), `PA0001` (ponto de partida de
-/// um stand), `POI002`/`WC001` (pontos de interesse). Cruzamento não tem
-/// código próprio — `null`.
+/// Código cadastral curto de um lugar: `EXP094` (expositor), `PA0001`
+/// (ponto de partida de um stand), `POI002`/`WC001` (pontos de interesse).
+/// Cruzamento não tem código próprio — `null`.
+///
+/// **Só para busca**, nunca para exibição: é identificador interno, e as
+/// telas mostram nome, categoria e referências reais da feira (F5.2).
 String? placeCode(Place place) => switch (place.type) {
   PlaceType.expositor || PlaceType.poi || PlaceType.wc => place.technicalId,
   PlaceType.referencePoint =>

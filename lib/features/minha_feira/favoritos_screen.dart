@@ -113,12 +113,19 @@ class SavedPlaceCard extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
 
+  /// Fundo e borda opcionais (ex.: cartão de expositor já visitado). Sem
+  /// eles, o cartão de sempre: branco e sem borda.
+  final Color? color;
+  final Color? borderColor;
+
   const SavedPlaceCard({
     super.key,
     required this.place,
     this.onTap,
     this.leading,
     this.trailing,
+    this.color,
+    this.borderColor,
   });
 
   @override
@@ -132,12 +139,18 @@ class SavedPlaceCard extends StatelessWidget {
       displayName: place.name,
       technicalId: place.id,
     );
+    // Categoria, nunca o código interno do expositor.
     final detail = place.kind == SavedPlaceKind.expositor
-        ? [place.id, ?place.category].join(' • ')
+        ? place.category
         : (place.category ?? 'Ponto de interesse');
     return Material(
-      color: ExpoGoColors.surface,
-      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      color: color ?? ExpoGoColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        side: borderColor == null
+            ? BorderSide.none
+            : BorderSide(color: borderColor!),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(ExpoGoRadius.md),
         onTap: onTap,
@@ -163,7 +176,8 @@ class SavedPlaceCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Text(detail, style: theme.textTheme.bodySmall),
+                    if (detail != null && detail.trim().isNotEmpty)
+                      Text(detail, style: theme.textTheme.bodySmall),
                   ],
                 ),
               ),

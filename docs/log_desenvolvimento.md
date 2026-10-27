@@ -9835,3 +9835,657 @@ executar os testes**.
   sem sincronização do diretório.
 
 **Integração e migração (B3) ainda não autorizadas.**
+
+## [F5.2] "Criar rota até aqui" abre o mapa em modo de planejamento — 2026-10-22
+
+### O que foi implementado
+O botão "Criar rota até aqui", nos detalhes do expositor, deixou de levar à
+tela "De onde você vai começar?". Agora ele abre direto o **mapa em modo
+de planejamento**, no estilo dos apps de navegação:
+
+- uma caixa no topo com **origem** ("Seu local") e **destino**, este já
+  preenchido com o expositor escolhido;
+- a planta logo abaixo;
+- um painel inferior com a rota.
+
+Arquivos:
+
+- **Novo:** `lib/features/map/route_planning_map_screen.dart`, com
+  `RoutePlanningMapScreen`, `openRoutePlanningMap`, `routePlanningRoute` e
+  a rota nomeada `/planejar-rota`.
+- **Alterado:** `lib/features/shell/app_shell.dart`. O `startRouteTo`,
+  usado pelos detalhes abertos fora da busca (por exemplo, a aba
+  Expositores), fecha os detalhes e abre o planejamento sem trocar de aba.
+- **Alterado:** `lib/features/search/global_search_panel.dart`. O
+  `_requestRoute` ganhou `planOnMap`: o "Criar rota até aqui" dos detalhes
+  abertos pela busca da Home segue para o mapa. A folha "Rotas" de POIs e
+  cruzamentos continua no fluxo antigo.
+- **Testes:**
+  - novo `test/features/map/route_planning_map_screen_test.dart` (7
+    testes);
+  - `global_search_flow_test.dart` e `global_search_route_request_test.dart`
+    ajustados ao novo comportamento.
+
+Comportamento da tela:
+
+- **Campos editáveis:** um toque abre a busca na própria caixa, com o mesmo
+  mecanismo da busca da Home (`searchPlaces`) sobre expositores,
+  cruzamentos e POIs do catálogo. Mostra só nome e referência de
+  localização, nunca id interno.
+- **Expositor como origem:** ele não é um ponto, então a tela pergunta "Por
+  qual lado você está?" com os lados próprios dele
+  (`approachPointsOfExpositor`), como no fluxo existente (CLAUDE.md §9).
+- **Rota:** com origem e destino, chama o `calculateRoute()` de sempre (o
+  mesmo roteador). Desenha a rota na planta, lista as etapas já redigidas e
+  oferece o "Iniciar navegação" existente. Trocar origem ou destino
+  recalcula.
+- **Inverter** origem e destino: se o destino que vira origem for
+  expositor, o lado é perguntado antes.
+- **Mensagens:** origem igual ao destino, ausência de caminho, local sem
+  nó roteável e custo zero ("Você já está no destino").
+- **Voltar e cancelar:**
+  - o voltar com a busca aberta só fecha a busca;
+  - o voltar fora da busca sai do mapa e limpa a seleção não usada;
+  - "Cancelar" (×) tira a caixa e deixa o mapa normal.
+
+### Decisões técnicas e por quê
+- **Uma tela nova, pequena, e não uma mudança no `ExploreMapScreen`
+  nem no `RecommendedRouteScreen`.** O planejamento reutiliza o
+  `ExpoMapView`, a geometria (`RouteMapGeometry`,
+  `routeCheckpointPoints`), a busca (`searchPlaces`) e o controller, sem
+  mexer nos fluxos que já funcionam.
+- **Mapa abaixo da caixa, não por baixo dela.** Assim os controles de
+  zoom e enquadramento continuam visíveis e o mapa não fica coberto. Com o
+  teclado aberto, só a lista de resultados recua; o mapa não é espremido.
+- **"Seu local" é informado pelo visitante.** Não há GPS, câmera, sensor
+  nem posicionamento automático (CLAUDE.md §11.1). Sem origem, a tela pede
+  que o visitante a informe.
+- **Progresso por etapas, sem distância nem tempo** (CLAUDE.md §7.1 e §14).
+- **A tela "De onde você vai começar?" e os três atalhos foram mantidos**,
+  assim como a escolha por categoria da Home.
+
+### Como testar
+- `flutter test test/features/map/route_planning_map_screen_test.dart`
+- `flutter test test/features/search`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- Testes do planejamento: **7/7**. Cobrem:
+  - abertura com o destino preenchido;
+  - origem por cruzamento, com rota desenhada, etapas e início da
+    navegação sem recálculo;
+  - expositor como origem com escolha do lado;
+  - troca de destino e inversão nos dois sentidos;
+  - origem igual ao destino;
+  - voltar com a busca aberta e cancelamento;
+  - fluxo pelo app em abas, com os atalhos da Home preservados.
+- Testes da busca: **29/29**.
+- Suíte completa: **1270 aprovados, 1 pulado** (o teste de link no
+  Windows, da B2.2b-5).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste travado.** O `startRouteTo` esperava o `push` do mapa, que só
+  termina quando a tela fecha. Agora o shell abre o planejamento sem
+  esperar.
+- **Resultado fora da área visível.** A busca de teste "rua 10 avenida g"
+  não casava com o nome do cruzamento. Passou a usar a referência de
+  localização ("rua 10 com a avenida g"), que é o que a busca indexa.
+
+### Pendências / próximos passos
+- **Validação manual no celular:** comportamento do teclado e espaço da
+  caixa em telas pequenas.
+- **Inverter com a origem num lado de expositor:** esse lado vira destino
+  como ponto exato, o que é o comportamento correto do roteador para
+  pontos de referência.
+- **Sem commit.**
+
+## [F5.2] Refinamento visual do planejamento de rotas — 2026-10-22
+
+### O que foi implementado
+Depois do teste no celular, a tela de planejamento
+(`lib/features/map/route_planning_map_screen.dart`) ficou mais próxima do
+Google Maps, **sem mudar o funcionamento das rotas**. Quatro mudanças:
+
+1. **Campos no estilo da busca da Home:**
+   - fundo cinza-claro, cantos arredondados (`ExpoGoRadius.md`) e sem
+     contorno;
+   - todas as bordas do `TextField` declaradas como nenhuma. Antes, o
+     `InputDecoration.collapsed` deixava o tema aplicar o contorno azul de
+     foco;
+   - o foco aparece como fundo branco, sombra leve e cursor, com rótulo de
+     acessibilidade ("Editando Origem/Destino");
+   - campos mais baixos (42 px) e caixa mais compacta.
+2. **Mapa visível durante a busca:**
+   - a camada branca opaca deu lugar a um **cartão de resultados** sobre o
+     mapa, logo abaixo da caixa, que só aparece com texto digitado;
+   - a altura do cartão acompanha os resultados e nunca passa do espaço
+     acima do teclado;
+   - um toque no mapa fecha a busca; arrastar e a pinça não fecham.
+3. **Controles do mapa:**
+   - os botões de zoom e enquadramento ficavam no canto inferior, sob o
+     painel de etapas;
+   - passaram a ser botões redondos no **canto superior direito** da área
+     do mapa: camadas, centralizar no destino (só com rota) e enquadrar a
+     rota ou a planta;
+   - é o mesmo padrão da rota recomendada e da navegação; arraste e pinça
+     continuam valendo.
+4. **Fluxo preservado:** destino preenchido, busca da origem, escolha do
+   lado, inversão, cálculo e desenho da rota, painel de etapas, "Iniciar
+   navegação", cancelar e voltar.
+
+### Decisões técnicas e por quê
+- **Só a tela de planejamento mudou.** `ExpoMapView`, roteamento, grafo,
+  dados espaciais e as outras telas ficaram iguais.
+- **Toque no mapa fecha a busca por um `GestureDetector`** que envolve o
+  mapa só durante a edição. Na disputa de gestos, arraste e pinça vencem e
+  cancelam o toque, então mover o mapa não fecha a busca.
+- **Rotação do mapa adiada para a fase 5.7.** Exigiria mudar o
+  `ExpoMapView`, que é compartilhado com a navegação, e a matemática de
+  enquadrar e ampliar, além da orientação dos pinos.
+
+### Como testar
+- `flutter test test/features/map/route_planning_map_screen_test.dart`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- Testes do planejamento: **10/10**. Os 3 novos cobrem:
+  - campo sem contorno azul;
+  - mapa visível com o cartão;
+  - toque fora fecha e arraste não fecha;
+  - cartão acima de um teclado simulado de 300 px, com o resultado ainda
+    selecionável;
+  - controles visíveis fora da caixa e do painel, antes e depois da rota;
+  - rota ainda desenhada depois de arraste e pinça.
+- Suíte completa: **1273 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **Toque "fora" caía num resultado.** No teste, uma busca ampla ("rua 10")
+  gera um cartão alto, e o toque no mapa acertava um resultado. O teste
+  passou a usar uma busca com um único resultado para o toque fora do
+  cartão.
+- **Botões de zoom substituídos.** Com botões redondos, os de zoom do
+  `ExpoMapView` dão lugar a eles (comportamento do componente); a pinça
+  continua.
+
+### Pendências / próximos passos
+- **Conferir no celular** o aspecto final e o teclado.
+- **Rotação do mapa** fica para a fase 5.7.
+- **Sem commit.**
+
+## [F5.2] Limpeza de identificadores técnicos e simplificação dos cartões — 2026-10-22
+
+### O que foi implementado
+Uma inspeção global da interface procurou identificadores internos e
+regiões exibidos sem necessidade. A correção é **só de apresentação**: os
+dados, as chaves e a lógica ficaram iguais.
+
+| Tela/componente | Problema | Correção |
+|---|---|---|
+| Aba Expositores (cartão) | `EXP001 • Categoria` e a região (`Norte / Leste`) | Só iniciais, nome, categoria e favorito; margem vertical menor. A região continua no filtro |
+| Detalhes do expositor | Linha com `EXP094`; região repetindo a localização | Código removido; a região só aparece quando não há referência próxima cadastrada |
+| Minha feira: favoritos e visitas (`SavedPlaceCard`) | `EXP094 • Decoração` | Só a categoria |
+| Gastos: escolha do expositor (lista) | `EXP094 • Decoração` | Só a categoria; a busca pelo código continua |
+| Gastos: botão do expositor escolhido | `5L TREVISAN (EXP094)` | Só o nome |
+| "Para onde você quer ir?" (cartões de destino) | `EXP094`; `POI002` como reserva | A categoria, ou a localização cadastrada do POI |
+| Rota recomendada (origem e destino) | `PA0883` / `EXP001` | O lado da origem ("Avenida Q") e a categoria do destino |
+| Chegada da navegação | `EXP001` abaixo do nome | Removido |
+
+- `placeCode` continua existindo, documentado como **só para busca**, e é
+  usado assim na escolha de destino.
+- **Sem problema:**
+  - busca global e planejamento de rotas, que já mostram nome e
+    referência;
+  - seleção de origem por cruzamento, POI e lado;
+  - instruções e rótulos de checkpoint, montados a partir de rua e
+    avenida.
+
+### Decisões técnicas e por quê
+- **Correção nos pontos de exibição.** O mesmo dado (`technicalId`,
+  `idExpositor`) continua sendo a identidade de favoritos, visitas, gastos
+  e rotas. O teste confirma que favoritar pelo cartão grava `EXP094`, sem
+  mostrá-lo.
+- **Região nos detalhes:** removida só quando a referência próxima
+  existe. Sem referência, a região é a única pista espacial e fica.
+- **Preservados para decisão:**
+  - ordenação "Código" na aba Expositores: ordena por um código que não
+    aparece mais;
+  - mensagem de erro do boot: mostra o texto da exceção, útil para
+    diagnóstico;
+  - telas de validação antigas (`RoutePlannerScreen`, `CalibrationScreen`
+    e `NavigationScreen`): mostram nós, mas não há caminho até elas no app.
+
+### Como testar
+- `flutter test test/features/expositores`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- Novo `test/features/expositores/expositores_presentation_test.dart`, com
+  4 testes:
+  - cartões sem código nem região, com o filtro de região mantido;
+  - favorito gravado no expositor certo;
+  - toque no cartão abre os detalhes;
+  - detalhes sem código, com a região só quando falta a referência.
+- 5 testes ajustados à nova regra: favoritos, escolha de destino, rota
+  recomendada, chegada e detalhes no app em abas. Antes eles exigiam o
+  código na tela.
+- Suíte completa: **1277 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- Os testes antigos fixavam a exibição do código ("como na referência
+  visual"). Eles foram atualizados para exigir a **ausência** do código e a
+  presença da informação útil (categoria, lado, referência).
+
+### Pendências / próximos passos
+- Decidir sobre a ordenação "Código" e sobre a mensagem de erro do boot.
+- **Validação visual no celular.**
+- **Sem commit.**
+
+## [F5.2] Ordenação sem "Código" e erro de inicialização amigável — 2026-10-22
+
+### O que foi implementado
+Duas pendências da limpeza de identificadores:
+
+1. **Aba Expositores**
+   (`lib/features/expositores/expositores_screen.dart`): a ordenação
+   "Código" saiu do menu e do enum `ExpositorOrder`. Restam "Nome (A–Z)" e
+   "Nome (Z–A)". O código interno continua no catálogo, nas consultas e na
+   busca, e os filtros de categoria, região e quantidade não mudaram.
+2. **Tela de inicialização** (`lib/features/boot/app_boot_screen.dart`):
+   - **antes**, a tela de erro mostrava o texto da exceção (tipo de erro,
+     caminhos de arquivo);
+   - **agora** mostra "Não foi possível carregar os dados da feira", uma
+     orientação curta e "Tentar novamente";
+   - o detalhe técnico vai para o log de diagnóstico (`debugPrint`,
+     visível no logcat) uma vez por falha, por um listener do controller.
+
+### Decisões técnicas e por quê
+- **Log via `debugPrint` a partir do listener do controller, e não do
+  `build`.** Assim cada falha é registrada uma única vez, mesmo com várias
+  reconstruções da tela. O texto fica fora da interface, onde o visitante
+  não o vê.
+- **O controller não foi alterado.** O `errorMessage` continua disponível;
+  só a tela deixou de exibi-lo.
+- **As telas antigas de validação** (fora do fluxo normal) ficaram
+  intocadas, como pedido.
+
+### Como testar
+- `flutter test test/features/boot test/features/expositores`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- **Novo `test/features/boot/app_boot_screen_error_test.dart`:**
+  - mensagem amigável na tela;
+  - nenhum trecho técnico (tipo de exceção, caminho, nome do banco);
+  - o detalhe técnico registrado no log exatamente uma vez.
+- **Novo teste de ordenação** em `expositores_presentation_test.dart`:
+  - só "Nome (A–Z)" e "Nome (Z–A)" no menu;
+  - nenhum "Código";
+  - Z–A ordena de fato.
+- Suíte completa: **1279 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste reprovado pelo framework.** O primeiro teste do boot restaurava
+  o `debugPrint` no `tearDown`, e o framework confere as variáveis de
+  depuração antes disso. A restauração passou para um `finally` dentro do
+  próprio teste.
+
+### Pendências / próximos passos
+- **Validação visual no celular.**
+- **Sem commit.**
+
+## [F5.2] Código de expositor ainda visível em "Meus gastos" — 2026-10-22
+
+### O que foi implementado
+- **Achado no celular:** o código do expositor (ex.: `EXP094`) ainda
+  aparecia em "Meus gastos".
+- **Causa:** no item da lista de gastos (`_ExpenseTile`, em
+  `lib/features/minha_feira/gastos_screen.dart`), a linha abaixo do nome
+  exibia `Text(ex.id)`. `ex` é o `SavedPlace` do expositor vinculado ao
+  gasto, e o `id` dele é o código interno.
+- **Correção:** a linha foi removida. O item mostra só o nome do expositor
+  (ou a descrição do gasto), o valor e a data. O vínculo do gasto com o
+  expositor (`id_expositor`) não mudou, nem os registros, o banco e o
+  cálculo.
+
+### Decisões técnicas e por quê
+- **Nada no lugar do código.** O gasto não guarda a categoria do
+  expositor, então não há informação útil para pôr ali sem inventar.
+- **Por que escapou da limpeza anterior.** A varredura procurava
+  `technicalId`, `idExpositor` e `placeCode`, mas este componente usa
+  `SavedPlace.id`. Uma nova varredura por qualquer `Text(...)` que exiba um
+  campo de identificador (`id`, `technicalId`, `idExpositor`, `nodeId`)
+  não encontrou outra ocorrência na interface.
+
+### Como testar
+- `flutter test test/features/minha_feira`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- **Novo teste em `minha_feira_screens_test.dart`:**
+  - reproduz o componente com um gasto de expositor já cadastrado;
+  - nenhum texto `EXP` + dígito aparece;
+  - o registro continua vinculado a `EXP094`, com nome e valor corretos.
+- **Novo teste das visitas,** também sem código.
+- Minha Feira: **11/11**.
+- Suíte completa: **1281 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **Os testes anteriores de "Meus gastos" não cobriam isso.** Eles
+  conferiam nome, valores e totais, mas não verificavam a ausência do
+  código no item da lista. O teste novo cobre exatamente esse componente.
+
+### Pendências / próximos passos
+- **Validação visual no celular,** depois de uma nova instalação
+  autorizada.
+- **Sem commit.**
+
+## [F5.2] "Meus gastos": barra do orçamento por faixa e alertas — 2026-10-22
+
+### O que foi implementado
+Melhorias pontuais em `lib/features/minha_feira/gastos_screen.dart`, sem
+mudar o layout, os cards, as cores da marca nem os botões:
+
+- **Regra única de faixas,** usada pela barra e pelos alertas:
+  - `budgetLevel(gasto, orçamento)` devolve a faixa do percentual
+    `gasto / orçamento × 100`:
+    - `ok`: menos de 60%;
+    - `attention`: de 60% a menos de 85%;
+    - `critical`: de 85% a 100%;
+    - `exceeded`: acima de 100%;
+  - sem orçamento, ou com orçamento zero, devolve `null`, sem divisão por
+    zero;
+  - as comparações são feitas em centavos inteiros, então os limites
+    exatos não sofrem arredondamento.
+- **Barra dinâmica:**
+  - **cores:** verde (`success`), amarelo (`warning`), vermelho (`error`) e
+    vermelho-escuro, o único tom novo, local à tela, porque o tema não tem
+    um;
+  - **acima de 100%** a barra fica cheia;
+  - **atualização:** acontece a cada mudança do armazenamento (cadastro,
+    exclusão, orçamento);
+  - **tamanho e posição** não mudaram.
+- **"Atenção ao orçamento!":**
+  - aparece ao **entrar** na faixa de 85% ou mais (`crossesBudgetAlert`),
+    depois de salvar um gasto ou de mudar o orçamento;
+  - não se repete enquanto o gasto continua na faixa e volta a aparecer se
+    o gasto cair abaixo e entrar de novo;
+  - nunca junto com a confirmação de excedente.
+- **"Ultrapassar orçamento?":**
+  - perguntado na própria folha "Adicionar gasto", **antes** de persistir,
+    quando o novo total passa do orçamento;
+  - **"Voltar"** não salva e mantém o formulário preenchido;
+  - **"Confirmar despesa"** salva normalmente, e o orçamento pode ficar
+    ultrapassado;
+  - não aparece ao excluir nem sem orçamento.
+
+### Decisões técnicas e por quê
+- **A confirmação fica dentro da folha.** Antes, a folha fechava e
+  devolvia o gasto. Para "Voltar" manter os dados digitados, a pergunta
+  precisa acontecer antes de a folha fechar.
+- **Não existe edição de gastos no app** (só cadastro e exclusão). As
+  regras de edição pedidas ficaram sem objeto, e a edição não foi criada,
+  porque seria uma funcionalidade nova.
+- **Não existe indicador de percentual na tela.** Nenhum foi acrescentado,
+  para não mudar o layout.
+- **O aviso de 85% depende da mudança, não de um estado salvo.** Não se
+  repete enquanto o gasto continua na faixa e não exige guardar nada no
+  banco.
+- **Orçamento zero não chega à tela:** o armazenamento já recusa valor
+  ≤ 0. A regra trata o zero mesmo assim.
+- **Banco, store, cálculos e outras telas** não mudaram.
+
+### Como testar
+- `flutter test test/features/minha_feira/gastos_budget_test.dart`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- **Novo `test/features/minha_feira/gastos_budget_test.dart`: 11 testes.**
+  - **Regras puras:**
+    - sem orçamento e orçamento zero;
+    - limites exatos de 60%, 85% e 100%;
+    - orçamento que não divide redondo;
+    - as quatro cores;
+    - transições do aviso.
+  - **Tela:**
+    - cor e preenchimento da barra a 50%, 60%, 85%, 100% e 120%;
+    - sem orçamento, sem barra e sem pop-ups;
+    - aviso ao entrar nos 85%, sem repetir dentro da faixa, voltando após
+      excluir e reentrar;
+    - exatamente 100%: só o aviso, barra vermelha;
+    - de 50% direto para 150%: só a confirmação; "Voltar" preserva o
+      formulário; "Confirmar despesa" salva e deixa a barra
+      vermelho-escura e cheia;
+    - já ultrapassado: novo gasto pede confirmação, e excluir não;
+    - reduzir o orçamento até a faixa dos 85% também avisa.
+- Suíte completa: **1292 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **Gastos acumulados entre cenários.** O banco em memória era
+  compartilhado entre os stores do teste. Passou a ser uma instância
+  própria por store (`singleInstance: false`).
+- **Testes travados no fechamento do store.** Gravações disparadas pela
+  tela encadeiam a fila do armazenamento na zona de tempo simulado, e o
+  `close()` do `tearDown` nunca terminava. O fechamento agora é conduzido
+  com quadros bombeados até concluir. Isso foi localizado com marcadores
+  temporários, já removidos.
+
+### Pendências / próximos passos
+- **Validação visual no celular.**
+- **Sem commit.**
+
+## [F5.2] "Meus gastos": proteção contra acionamentos repetidos — 2026-10-22
+
+### O que foi implementado
+Correção do problema de reentrância apontado pela auditoria somente leitura
+do Codex em `lib/features/minha_feira/gastos_screen.dart`, na folha
+"Adicionar gasto" (`_AddExpenseSheetState._save`):
+
+- **Trava `_saving`:**
+  - conferida e ligada antes de qualquer espera, então uma segunda chamada
+    de `_save()` não abre outro diálogo nem dá outro `pop`;
+  - liberada quando a tentativa termina sem fechar a folha ("Voltar"),
+    permitindo nova tentativa;
+  - depois do `pop` ela fica ligada, porque a folha está saindo.
+- **Resposta única do diálogo:** "Voltar" e "Confirmar despesa" passam por
+  `answer()`, que só dá `pop` uma vez. Um segundo acionamento não fecha a
+  folha nem a tela por baixo.
+- Layout, cores, limites e textos dos pop-ups não mudaram.
+
+### Decisões técnicas e por quê
+- **O defeito não se reproduz com toques reais.** Ao abrir o diálogo ou
+  fechar a folha, o `Navigator` cancela os ponteiros ativos e absorve o
+  segundo toque do mesmo quadro: os testes com dois toques seguidos
+  passavam já no código antigo.
+- **Ele se reproduz quando o callback do botão é chamado duas vezes antes
+  de a tela reconstruir** (acessibilidade, teclado, ação de semântica).
+  Com o código antigo, quatro testes falharam:
+  - a tela de gastos era fechada por um `pop` a mais;
+  - abriam dois diálogos;
+  - "Confirmar despesa" processava a resposta duas vezes;
+  - "Voltar" fechava a folha.
+- **A correção usa o mesmo padrão de trava** já adotado na busca global
+  (`_selecting`), sem nova infraestrutura.
+
+### Como testar
+- `flutter test test/features/minha_feira/gastos_budget_test.dart`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- **9 testes novos em `gastos_budget_test.dart`.** Cinco usam dois toques
+  reais no mesmo quadro e quatro chamam o callback duas vezes. Cobrem:
+  - "Salvar gasto" com e sem excedente;
+  - "Confirmar despesa" repetido;
+  - "Voltar" repetido;
+  - cancelamento seguido de nova tentativa válida;
+  - uma única despesa registrada;
+  - nenhum diálogo duplicado nem tela fechada indevidamente.
+- Antes da correção, os 4 testes por callback falharam; depois, todos
+  passam.
+- Minha Feira: **31/31**.
+- Suíte completa: **1301 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **O primeiro teste não reproduzia o defeito,** pelo cancelamento de
+  ponteiros do `Navigator`. A reprodução passou a chamar o callback
+  diretamente, como já fazem os testes de reentrância da busca global.
+
+### Pendências / próximos passos
+- **Sem commit.**
+
+## [F5.2] "Meus gastos": remoção do pop-up dos 85% — 2026-10-27
+
+### O que foi implementado
+- **Removido, a pedido do autor,** o pop-up "Atenção ao orçamento!", que
+  aparecia ao entrar na faixa de 85% do orçamento, em
+  `lib/features/minha_feira/gastos_screen.dart`.
+- **Saiu também o que só servia a ele:**
+  - a regra de transição `crossesBudgetAlert`;
+  - o método do diálogo `_alertIfCrossed`;
+  - o cálculo das faixas antes e depois do cadastro e da mudança de
+    orçamento.
+
+  `_addExpense` e `_editBudget` voltaram a só salvar.
+- **Permanecem como estavam:**
+  - a barra por faixa: verde abaixo de 60%, amarelo até menos de 85%,
+    vermelho de 85% a 100% e vermelho-escuro acima;
+  - "Ultrapassar orçamento?", com "Voltar" preservando o formulário;
+  - a proteção contra acionamentos repetidos;
+  - o layout.
+
+### Decisões técnicas e por quê
+- **Remoção pontual.** A função `budgetLevel` e as cores continuam,
+  porque a barra e a confirmação dos 100% as usam.
+- **Os testes procuram o alerta pela chave antiga e pelo título.** Assim,
+  se ele voltar por qualquer caminho, o teste acusa.
+
+### Como testar
+- `flutter test test/features/minha_feira`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- **`gastos_budget_test.dart` atualizado:**
+  - saiu o teste da regra de transição removida;
+  - os cenários que esperavam o alerta agora verificam que **nenhuma
+    ação** o exibe: entrar, permanecer, sair e voltar à faixa dos 85%;
+    chegar a 100% exatos; reduzir o orçamento; abrir a tela; cadastrar sem
+    orçamento;
+  - os testes da barra, da confirmação de excedente e dos acionamentos
+    repetidos foram mantidos.
+- Minha Feira: **30/30**.
+- Suíte completa: **1300 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- **Validação no celular.**
+- **Sem commit:** aguarda o commit único da F5.2.
+
+## [F5.2] "Minhas visitas": deslizar para mudar o status e cartão de visitado — 2026-10-27
+
+### O que foi implementado
+- **Planejados → Visitados:**
+  - deslizar o cartão para a **direita** pelo corpo marca o expositor como
+    visitado;
+  - durante o gesto aparece o fundo azul (`#247DCA`) com ✓ e "Visitado";
+  - o deslize só vale passando de 40% da largura;
+  - os contadores das abas se atualizam, e uma mensagem discreta oferece
+    "Desfazer", que devolve o item **à mesma posição**.
+- **Visitados → Planejados:** deslizar para a **esquerda** mostra o fundo
+  azul-marinho com ↶ e "Voltar para planejados". O expositor vai para o
+  **fim** dos planejados, e "Desfazer" restaura o status e a posição de
+  antes.
+- **Cartão de visitado:**
+  - fundo `#E6F3FF`, borda `#B8DCFA` e ícone de check `#247DCA`, com
+    rótulo acessível "Visitado": o status não depende só da cor;
+  - cantos, espaçamentos e dimensões iguais aos do cartão de sempre.
+- **Textos de ajuda** atualizados para mencionar o deslize: a dica acima
+  dos planejados e a mensagem de lista vazia dos visitados.
+
+Arquivos:
+- `lib/features/minha_feira/visitas_screen.dart`: o gesto, o fundo
+  revelado, o "Desfazer" e o visual do visitado;
+- `lib/features/minha_feira/favoritos_screen.dart`: `SavedPlaceCard`
+  ganhou `color` e `borderColor` opcionais, e os favoritos não mudam;
+- `lib/data/user/minha_feira_store.dart`:
+  - `VisitItem.order`, lido da coluna `ordem` existente;
+  - `returnToPlanned`, que leva o item ao fim dos planejados;
+  - `restoreVisit`, que restaura status e posição para o "Desfazer".
+
+### Decisões técnicas e por quê
+- **`Dismissible` do Flutter, sem dependência nova,** no mesmo padrão já
+  usado na exclusão de gastos. O status só muda depois que o banco grava
+  (`confirmDismiss`); numa falha, o cartão volta ao lugar e o visitante é
+  avisado.
+- **Convivência de gestos:**
+  - a alça de seis pontos (`ReorderableDragStartListener`) captura o
+    arraste no toque inicial, então continua só reordenando, e arrastá-la
+    na horizontal não muda o status;
+  - rolagem vertical, toque e menu de três pontos mantêm o comportamento
+    de antes.
+- **Ordem:**
+  - marcar como visitado não mexe na coluna `ordem`, então "Desfazer"
+    devolve à posição exata;
+  - voltar aos planejados grava `ordem` = maior + 1, a mesma regra de
+    `addVisit`, e "Desfazer" grava de volta o valor de antes.
+
+  Nenhuma tabela ou coluna nova.
+- **O menu "Voltar para planejados" também passou a mandar o item para o
+  fim** e a oferecer "Desfazer", para que gesto e menu façam a mesma coisa.
+  Antes ele voltava à posição antiga.
+
+### Como testar
+- `flutter test test/features/minha_feira/visitas_swipe_test.dart`
+- `flutter test`
+- `flutter analyze`
+
+### Resultados dos testes
+- **Novo `visitas_swipe_test.dart`, com 7 testes:**
+  - deslize à direita, com fundo azul e check durante o gesto, contadores
+    atualizados e "Desfazer" na mesma posição;
+  - gesto curto, rolagem vertical e toque não mudam o status, e o toque
+    abre os detalhes;
+  - cartão de visitado com as cores e o check com rótulo acessível;
+  - deslize à esquerda para o fim dos planejados, com "Desfazer"
+    restaurando;
+  - cartão planejado inalterado;
+  - a alça continua reordenando e não muda o status;
+  - o menu segue como alternativa acessível;
+  - o status persiste ao fechar e reabrir o banco, sem expositor em duas
+    abas.
+- Suíte completa: **1307 aprovados, 1 pulado** (o teste de link no
+  Windows).
+- `flutter analyze`: sem achados.
+
+### Problemas encontrados e como foram resolvidos
+- **Fundo do gesto não aparecia no teste.** O `Dismissible` só desenha o
+  fundo depois de reconhecer o arraste, e o teste usava um único
+  movimento. O teste passou a usar dois movimentos.
+
+### Pendências / próximos passos
+- **No celular:** sensação do gesto (limite de 40%), animações e "Desfazer"
+  na prática.
+- **Sem commit:** entra no commit único da F5.2.
