@@ -10868,3 +10868,116 @@ Dentro de `backend/`:
 - **Posição dos estandes na planta** e alinhamento planta ↔ grafo.
 - **Validação e publicação.**
 - **Sem commit desta etapa:** aguarda autorização.
+
+## [F5.4] Painel: importação de expositores por CSV/XLSX — 2026-10-27
+
+### O que foi implementado
+Quarta etapa do painel (`backend/`), sobre o commit dos expositores
+(`c5f177e`):
+
+- **Importação por planilha** (`app/exhibitor_import.py`,
+  `app/web_import.py`, telas `import_upload.html` e `import_review.html`):
+  1. **Envio:**
+     - CSV com `;`, `,` ou tabulação, em UTF-8 ou Windows-1252, ou XLSX
+       (primeira aba), até 5 MB e 5.000 linhas;
+     - as linhas ficam numa importação **pendente** (`exhibitor_imports`),
+       sem tocar nos expositores.
+  2. **Mapeamento de colunas:** nome (obrigatório), categoria, código
+     oficial e estandes, com sugestão automática pelos cabeçalhos.
+  3. **Pré-visualização:** cada linha vira novo, atualizar (código oficial
+     já existente na revisão), sem alteração ou erro. A prévia mostra
+     totais, expositores fora da planilha (mantidos) e o **relatório de
+     erros em CSV**.
+  4. **Confirmação:** o plano é recalculado e só é gravado sem nenhum erro,
+     numa única transação. A importação fica registrada como aplicada, com
+     o resumo.
+- **Validações:**
+  - nome ausente;
+  - código inválido;
+  - **código repetido no arquivo** (todas as linhas envolvidas);
+  - **estande inexistente na revisão**;
+  - limites dos campos.
+
+  É a mesma validação do formulário (`ExhibitorInput` → `_validate`).
+- **Expositores sem estande viram pendência de publicação**
+  (`publication_blockers`), mostrada nos detalhes da edição, como pedido
+  pelo autor.
+- **Migração `0005_importacoes`**, aplicada no PostgreSQL de
+  desenvolvimento.
+- **Dependência nova:** `openpyxl` 3.1.5, para ler XLSX, instalada no venv
+  do painel e registrada no `requirements.txt`.
+
+### Decisões técnicas e por quê
+- **Tudo ou nada.**
+  - Com qualquer linha com erro, a confirmação é recusada e nada é gravado.
+  - Se uma gravação falhar no meio (por exemplo, o estado mudou entre a
+    prévia e a confirmação), a transação inteira é desfeita com `rollback`
+    e a importação continua pendente.
+  - Optou-se pelo `rollback` da transação da requisição em vez de um
+    savepoint, que tem limitações no driver SQLite do Python.
+- **Sem exclusão automática:** expositores que não estão na planilha são
+  mantidos, e a prévia diz quantos.
+- **Atualização pelo código oficial** (`external_code`, único na revisão).
+  - Linhas sem código viram cadastros novos.
+  - Numa atualização, uma coluna **não mapeada** mantém o valor atual, e
+    uma coluna mapeada substitui (inclusive os estandes).
+- **As linhas lidas ficam no banco, e não na sessão:** o cookie de sessão
+  não comporta milhares de linhas, e o registro serve de histórico.
+- **Plano recalculado na confirmação:** o que vale é o estado do banco no
+  momento de gravar, não o da prévia.
+- **Mesmas regras das etapas anteriores:**
+  - só revisões editáveis, tanto no envio quanto na confirmação;
+  - isolamento por edição e revisão (a importação de uma edição dá 404 pelo
+    endereço de outra);
+  - CSRF;
+  - HTML escapado.
+- **O relatório de erros neutraliza fórmulas** (`=`, `+`, `-`, `@`) para o
+  Excel não executar conteúdo vindo da planilha.
+- **Ajuste nas rotas de expositor:** o identificador foi restrito a números
+  (`{exhibitor_id:int}`) para não capturar `/expositores/importar`.
+- **App Flutter e grafos** não foram tocados.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pip install -r requirements-dev.txt` (inclui o
+  openpyxl);
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+  (PostgreSQL).
+
+### Resultados dos testes
+- **`pytest`: 118/118 no SQLite e 118/118 no PostgreSQL 17.11.**
+- **21 testes novos em `test_import.py`:**
+  - leitura de CSV com `;` e acentos em UTF-8, com `,` em Windows-1252, e
+    de XLSX com números e linhas vazias;
+  - arquivos recusados (5 casos);
+  - sugestão de colunas;
+  - prévia que classifica e não grava, e confirmação que grava com
+    `source=planilha` e mantém quem está fora da planilha;
+  - XLSX ponta a ponta;
+  - linha igual fica sem alteração;
+  - colunas não mapeadas mantêm valores;
+  - **erros bloqueiam tudo e geram relatório** (código duplicado, estande
+    inexistente, nome ausente, fórmula neutralizada);
+  - **falha simulada no meio da gravação sem alteração parcial**;
+  - mapeamento inválido;
+  - só revisões editáveis;
+  - importação aplicada não é reaplicada;
+  - **isolamento entre edições**;
+  - CSRF;
+  - expositor sem estande como pendência de publicação.
+- **Banco de desenvolvimento:** `alembic_version` = `0005_importacoes`.
+- **`flutter analyze`:** sem achados, e nenhum arquivo do app alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **A rota `/expositores/{id}` capturaria `/expositores/importar`** e
+  responderia 422. O parâmetro passou a aceitar só números.
+- **Um teste de sugestão de colunas estava permissivo demais:** foi
+  reescrito com a comparação exata.
+
+### Pendências / próximos passos
+- **Importação de estandes por planilha** (a de expositores exige que os
+  estandes já existam).
+- **Posição dos estandes na planta** e alinhamento planta ↔ grafo.
+- **Validação completa e publicação.**
+- **Sem commit desta etapa:** aguarda autorização.

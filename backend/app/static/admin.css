@@ -99,3 +99,6 @@ input[type=file] { display: block; margin-top: 6px; }
 .spaced { margin-top: 16px; }
 .warn { color: var(--warning); font-weight: 600; }
 .search { margin-bottom: 8px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
+.badge.erro { background: #fdecea; color: var(--error); }
+.row-error td { background: #fff6f5; }

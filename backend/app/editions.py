@@ -135,15 +135,23 @@ def duplicate_edition(
 def publication_blockers(edition: Edition) -> list[str]:
     """Por que a edição ainda não pode ser publicada (vazio = pode).
 
-    Nesta etapa a revisão ainda não tem planta, estandes, expositores nem
-    grafo; por isso a publicação fica sempre bloqueada, com o motivo
-    explicado. Quando os dados existirem, as validações entram aqui.
+    Pendências da revisão mais recente — por ora, expositores sem estande —
+    e, enquanto o grafo não puder ser validado no painel, o bloqueio geral.
     """
-    return [
+    blockers: list[str] = []
+    revision = latest_revision(edition)
+    if revision is not None:
+        sem_estande = [e for e in revision.exhibitors if not e.stands]
+        if sem_estande:
+            blockers.append(
+                f"{len(sem_estande)} expositor(es) sem estande vinculado."
+            )
+    blockers.append(
         "A edição ainda não tem planta, estandes, expositores e grafo "
         "validados. A publicação será liberada quando esses dados puderem "
         "ser importados e testados no painel."
-    ]
+    )
+    return blockers
 
 
 def change_status(

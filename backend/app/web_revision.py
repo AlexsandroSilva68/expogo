@@ -418,7 +418,7 @@ def create_exhibitor(
     )
 
 
-@router.get("/expositores/{exhibitor_id}", response_class=HTMLResponse)
+@router.get("/expositores/{exhibitor_id:int}", response_class=HTMLResponse)
 def exhibitor_page(
     request: Request,
     edition_id: int,
@@ -443,7 +443,7 @@ def exhibitor_page(
     )
 
 
-@router.post("/expositores/{exhibitor_id}", response_class=HTMLResponse)
+@router.post("/expositores/{exhibitor_id:int}", response_class=HTMLResponse)
 def update_exhibitor_route(
     request: Request,
     edition_id: int,
@@ -476,7 +476,7 @@ def update_exhibitor_route(
     )
 
 
-@router.post("/expositores/{exhibitor_id}/remover", response_class=HTMLResponse)
+@router.post("/expositores/{exhibitor_id:int}/remover", response_class=HTMLResponse)
 def remove_exhibitor_route(
     request: Request,
     edition_id: int,

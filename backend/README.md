@@ -65,15 +65,36 @@ Edição (editions)             slug imutável = editionId do app (ex.: abcasa-2
 - **Publicar** será: validar a revisão, marcá-la como publicada e marcar a
   anterior como substituída.
 
-## Importação de expositores por planilha (preparada, não implementada)
+## Importação de expositores por planilha (CSV ou XLSX)
 
-- **Uma entrada validada:** todo cadastro passa por `ExhibitorInput` e pela
-  mesma validação (`app/exhibitors.py`). A importação vai reusar esse
-  caminho.
-- **Chave de cada linha:** `external_code`, único na revisão. Uma linha com
-  código já cadastrado vai **atualizar** o expositor em vez de duplicá-lo.
-- **Origem do cadastro:** o campo `source` diz se ele veio do painel
-  (`manual`) ou da planilha (`planilha`).
+Em **Expositores → Importar planilha**, só em revisões editáveis:
+
+1. **Envio:**
+   - CSV (`;`, `,` ou tabulação, em UTF-8 ou Windows-1252) ou XLSX (a
+     primeira aba), até 5 MB e 5.000 linhas;
+   - a primeira linha é o cabeçalho;
+   - nada é gravado nos expositores: as linhas ficam numa importação
+     pendente (`exhibitor_imports`).
+2. **Colunas:** o administrador escolhe a coluna do nome (obrigatória), da
+   categoria, do **código oficial** e dos estandes. A sugestão automática
+   vem pelos cabeçalhos.
+3. **Prévia:** cada linha vira **novo**, **atualizar** (o código oficial já
+   existe na revisão), **sem alteração** ou **erro**. Os erros incluem:
+   - nome ausente;
+   - código inválido ou repetido no arquivo;
+   - estande inexistente na revisão.
+
+   O relatório de erros sai em CSV, com fórmulas neutralizadas.
+4. **Confirmação:** o plano é recalculado e só é gravado se **não houver
+   nenhum erro**, numa única transação. Uma falha no meio desfaz tudo.
+
+**Regras:**
+- **Sem exclusão automática:** expositores fora da planilha são mantidos.
+- **Coluna não mapeada numa atualização:** o valor atual é mantido.
+- **Mesma validação do formulário:** toda linha passa por `ExhibitorInput`
+  (`app/exhibitors.py`), e o expositor gravado fica com `source=planilha`.
+- **Pendência de publicação:** expositores sem estande aparecem como
+  pendência na edição.
 
 ## Rodar localmente
 

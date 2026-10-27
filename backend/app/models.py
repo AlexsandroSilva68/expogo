@@ -25,6 +25,7 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
+    JSON,
     String,
     Table,
     Text,
@@ -244,6 +245,45 @@ exhibitor_stands = Table(
     ),
     Column("stand_id", ForeignKey("stands.id"), primary_key=True),
 )
+
+
+class ImportStatus(enum.StrEnum):
+    PENDENTE = "pendente"
+    APLICADA = "aplicada"
+
+
+class ExhibitorImport(Base):
+    """Planilha de expositores enviada para uma revisão.
+
+    Guarda as linhas lidas (já como texto) até a confirmação; aplicada, fica
+    como registro do que foi importado, com o resumo.
+    """
+
+    __tablename__ = "exhibitor_imports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    filename: Mapped[str] = mapped_column(String(255))
+    file_format: Mapped[str] = mapped_column(String(8))
+    headers: Mapped[list] = mapped_column(JSON)
+    rows: Mapped[list] = mapped_column(JSON)
+    status: Mapped[ImportStatus] = mapped_column(
+        Enum(ImportStatus, native_enum=False, length=20,
+             values_callable=lambda e: [m.value for m in e]),
+        default=ImportStatus.PENDENTE,
+    )
+    summary: Mapped[dict | None] = mapped_column(JSON, default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    applied_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
 
 
 class ExhibitorSource(enum.StrEnum):
