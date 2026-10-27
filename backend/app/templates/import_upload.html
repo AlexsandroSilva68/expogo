@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}Importar expositores · {{ edition.name }}{% endblock %}
+{% block title %}Importar {{ kind.title }} · {{ edition.name }}{% endblock %}
 {% block content %}
-<p><a href="{{ base }}/expositores">← Expositores</a></p>
+<p><a href="{{ base }}/{{ kind.segment }}">← {{ kind.title|capitalize }}</a></p>
 <section class="card narrow">
-  <h1>Importar expositores</h1>
+  <h1>Importar {{ kind.title }}</h1>
   <p class="hint">{{ edition.name }} · revisão {{ revision.package_version }}</p>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   {% if editable %}
-  <form method="post" action="{{ base }}/expositores/importar" enctype="multipart/form-data">
+  <form method="post" action="{{ base }}/{{ kind.segment }}/importar" enctype="multipart/form-data">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <label>Planilha (CSV ou XLSX, até {{ max_mb }} MB)
       <input type="file" name="arquivo" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
@@ -17,8 +17,14 @@
   <ul class="hint">
     <li>A primeira linha deve ter os nomes das colunas. No XLSX, só a primeira aba é lida.</li>
     <li>Nada é gravado agora: depois de ler, você confere as colunas e vê a prévia antes de confirmar.</li>
+    {% if kind.segment == 'estandes' %}
+    <li>Linhas com uma identificação oficial já cadastrada <strong>atualizam</strong> o estande (descrição e planta), mantendo os expositores vinculados; as demais criam estandes novos.</li>
+    <li>A planta é indicada pelo nome, entre as plantas já cadastradas nesta revisão. Célula vazia mantém a planta atual; para tirar o estande da planta, escreva <code>SEM PLANTA</code>.</li>
+    <li>Estandes que não estiverem na planilha <strong>não são removidos</strong>.</li>
+    {% else %}
     <li>Linhas com um código oficial já cadastrado <strong>atualizam</strong> o expositor; as demais são cadastros novos.</li>
     <li>Expositores que não estiverem na planilha <strong>não são removidos</strong>.</li>
+    {% endif %}
   </ul>
   {% else %}
   <p class="hint">Somente leitura: esta revisão não está em edição.</p>

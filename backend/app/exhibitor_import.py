@@ -3,7 +3,7 @@
 Fluxo, sempre numa revisão **editável**:
 
 1. **Envio:** o arquivo é lido e as linhas ficam guardadas numa importação
-   pendente (`exhibitor_imports`), da revisão. Nada é gravado nos
+   pendente (`spreadsheet_imports`), da revisão. Nada é gravado nos
    expositores.
 2. **Mapeamento:** o administrador diz qual coluna é o nome, a categoria, o
    código oficial e os estandes (com sugestão automática pelos cabeçalhos).
@@ -22,10 +22,6 @@ continuam como estão. Toda linha passa pela mesma validação do formulário
 
 from __future__ import annotations
 
-import csv
-import io
-import re
-import unicodedata
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
@@ -40,9 +36,17 @@ from .exhibitors import (
 )
 from .models import EditionRevision, Exhibitor, ExhibitorSource
 from .revision_data import RevisionDataError
-
-MAX_IMPORT_BYTES = 5 * 1024 * 1024
-MAX_IMPORT_ROWS = 5000
+from .spreadsheet import (  # noqa: F401 - reexportados para quem já os usa
+    MAX_IMPORT_BYTES,
+    MAX_IMPORT_ROWS,
+    ImportApplyError,
+    ImportFileError,
+    column_problems,
+    columns_from_params,
+    csv_report,
+    read_table,
+    suggest_columns,
+)
 
 #: Campos que uma coluna da planilha pode preencher.
 FIELDS = ("name", "category", "external_code", "stand_codes")
@@ -52,6 +56,7 @@ FIELD_LABELS = {
     "external_code": "Código oficial",
     "stand_codes": "Estandes",
 }
+REQUIRED_FIELD = "name"
 #: Cabeçalhos reconhecidos na sugestão automática (sem acento, minúsculos).
 _HINTS = {
     "name": ("nome", "expositor", "razao social", "empresa", "marca"),
@@ -59,91 +64,6 @@ _HINTS = {
     "external_code": ("codigo", "cod", "id expositor", "id_expositor", "id"),
     "stand_codes": ("estande", "estandes", "stand", "stands"),
 }
-
-
-class ImportFileError(ValueError):
-    """Arquivo recusado; a mensagem é mostrada ao administrador."""
-
-
-# ---------------------------------------------------------------- leitura
-
-
-def _fold(text: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", text or "")
-    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
-    return " ".join(plain.lower().replace("_", " ").split())
-
-
-def _cell(value: object) -> str:
-    """Valor de célula como texto: 12.0 → "12", None → ""."""
-    if value is None:
-        return ""
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value).strip()
-
-
-def _read_csv(data: bytes) -> list[list[str]]:
-    for encoding in ("utf-8-sig", "cp1252"):
-        try:
-            text = data.decode(encoding)
-            break
-        except UnicodeDecodeError:
-            continue
-    else:  # pragma: no cover - cp1252 decodifica quase tudo
-        raise ImportFileError("Não foi possível ler o CSV (codificação).")
-    try:
-        dialect = csv.Sniffer().sniff(text[:4096], delimiters=";,\t")
-    except csv.Error:
-        dialect = csv.excel
-    return [[_cell(c) for c in row] for row in csv.reader(io.StringIO(text), dialect)]
-
-
-def _read_xlsx(data: bytes) -> list[list[str]]:
-    from openpyxl import load_workbook  # só quando há XLSX
-
-    try:
-        workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    except Exception as e:  # arquivo corrompido ou não-XLSX
-        raise ImportFileError("Não foi possível ler a planilha XLSX.") from e
-    try:
-        sheet = workbook.worksheets[0]
-        return [[_cell(c) for c in row] for row in sheet.iter_rows(values_only=True)]
-    finally:
-        workbook.close()
-
-
-def read_table(filename: str, data: bytes) -> tuple[str, list[str], list[list[str]]]:
-    """(formato, cabeçalhos, linhas) de um CSV ou XLSX.
-
-    O cabeçalho é a primeira linha não vazia; linhas totalmente vazias são
-    ignoradas. Cada linha é ajustada ao número de colunas do cabeçalho.
-    """
-    if not data:
-        raise ImportFileError("Envie a planilha.")
-    if len(data) > MAX_IMPORT_BYTES:
-        raise ImportFileError("A planilha pode ter no máximo 5 MB.")
-    name = (filename or "").lower()
-    if name.endswith(".xlsx") or data.startswith(b"PK\x03\x04"):
-        fmt, table = "xlsx", _read_xlsx(data)
-    elif name.endswith(".csv") or name.endswith(".txt"):
-        fmt, table = "csv", _read_csv(data)
-    else:
-        raise ImportFileError("Formato não suportado: envie CSV ou XLSX.")
-
-    table = [row for row in table if any(c for c in row)]
-    if not table:
-        raise ImportFileError("A planilha está vazia.")
-    headers = [h or f"Coluna {i + 1}" for i, h in enumerate(table[0])]
-    width = len(headers)
-    rows = [(row + [""] * width)[:width] for row in table[1:]]
-    if not rows:
-        raise ImportFileError("A planilha não tem linhas de dados.")
-    if len(rows) > MAX_IMPORT_ROWS:
-        raise ImportFileError(
-            f"A planilha pode ter no máximo {MAX_IMPORT_ROWS} linhas de dados."
-        )
-    return fmt, headers, rows
 
 
 # ---------------------------------------------------------------- mapeamento
@@ -162,28 +82,12 @@ class Mapping:
         out = []
         if self.name is None:
             out.append("Escolha a coluna com o nome do expositor.")
-        used = [v for v in (getattr(self, f) for f in FIELDS) if v is not None]
-        if any(not 0 <= v < width for v in used):
-            out.append("Coluna inexistente no mapeamento.")
-        if len(used) != len(set(used)):
-            out.append("Uma mesma coluna foi escolhida para dois campos.")
-        return out
+        return out + column_problems({f: getattr(self, f) for f in FIELDS}, width)
 
 
 def suggest_mapping(headers: list[str]) -> Mapping:
     """Primeira coluna cujo cabeçalho combina com cada campo."""
-    folded = [_fold(h) for h in headers]
-    chosen: dict[str, int] = {}
-    for field_name in FIELDS:
-        for hint in _HINTS[field_name]:
-            for i, h in enumerate(folded):
-                if i in chosen.values():
-                    continue
-                if h == hint or h.startswith(hint + " "):
-                    chosen.setdefault(field_name, i)
-            if field_name in chosen:
-                break
-    return Mapping(**chosen)
+    return Mapping(**suggest_columns(headers, FIELDS, _HINTS))
 
 
 # ---------------------------------------------------------------- plano
@@ -303,10 +207,6 @@ def build_plan(
     return ImportPlan(rows=plans, untouched=untouched)
 
 
-class ImportApplyError(RuntimeError):
-    """A aplicação falhou; quem chama desfaz a transação inteira."""
-
-
 def apply_plan(
     session: Session, revision: EditionRevision, plan: ImportPlan
 ) -> dict[str, int]:
@@ -342,35 +242,19 @@ def apply_plan(
 # ---------------------------------------------------------------- relatório
 
 
-def _safe_csv_cell(value: str) -> str:
-    """Evita que o Excel interprete o texto como fórmula."""
-    return "'" + value if value[:1] in ("=", "+", "-", "@") else value
-
-
 def error_report_csv(plan: ImportPlan) -> str:
-    out = io.StringIO()
-    writer = csv.writer(out, delimiter=";")
-    writer.writerow(["linha", "codigo", "nome", "erro"])
-    for row in plan.errors:
-        for error in row.errors:
-            writer.writerow(
-                [
-                    row.line,
-                    _safe_csv_cell(row.code or ""),
-                    _safe_csv_cell(row.name),
-                    _safe_csv_cell(error),
-                ]
-            )
-    return out.getvalue()
+    return csv_report(
+        ["linha", "codigo", "nome", "erro"],
+        [
+            [row.line, row.code or "", row.name, error]
+            for row in plan.errors
+            for error in row.errors
+        ],
+    )
 
 
 def mapping_from_params(params: dict[str, str]) -> Mapping | None:
     """Mapeamento vindo do formulário (`col_<campo>` = índice ou vazio);
     `None` se nenhum campo foi enviado."""
-    if not any(f"col_{f}" in params for f in FIELDS):
-        return None
-    values: dict[str, int | None] = {}
-    for f in FIELDS:
-        raw = (params.get(f"col_{f}") or "").strip()
-        values[f] = int(raw) if re.fullmatch(r"\d{1,4}", raw) else None
-    return Mapping(**values)
+    values = columns_from_params(params, FIELDS)
+    return None if values is None else Mapping(**values)

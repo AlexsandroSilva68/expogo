@@ -247,7 +247,7 @@ def create_stand(
     return _redirect(f"{_base(revision)}/estandes", "Estande cadastrado.", request)
 
 
-@router.get("/estandes/{stand_id}", response_class=HTMLResponse)
+@router.get("/estandes/{stand_id:int}", response_class=HTMLResponse)
 def stand_page(
     request: Request,
     edition_id: int,
@@ -272,7 +272,7 @@ def stand_page(
     )
 
 
-@router.post("/estandes/{stand_id}", response_class=HTMLResponse)
+@router.post("/estandes/{stand_id:int}", response_class=HTMLResponse)
 def update_stand(
     request: Request,
     edition_id: int,
@@ -298,7 +298,7 @@ def update_stand(
     return _redirect(f"{_base(revision)}/estandes", "Estande atualizado.", request)
 
 
-@router.post("/estandes/{stand_id}/remover", response_class=HTMLResponse)
+@router.post("/estandes/{stand_id:int}/remover", response_class=HTMLResponse)
 def remove_stand(
     request: Request,
     edition_id: int,

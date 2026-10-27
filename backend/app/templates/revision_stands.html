@@ -5,6 +5,7 @@
 <div class="heading">
   <h1>Estandes <span class="sub">revisão {{ revision.package_version }}</span></h1>
   <span>
+    {% if editable %}<a class="button primary" href="{{ base }}/estandes/importar">Importar planilha</a>{% endif %}
     <a class="button" href="{{ base }}/expositores">Expositores</a>
     <a class="button" href="{{ base }}/plantas">Plantas</a>
   </span>

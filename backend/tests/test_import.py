@@ -14,7 +14,7 @@ from app.exhibitor_import import ImportFileError, Mapping, read_table
 from app.models import (
     Edition,
     Exhibitor,
-    ExhibitorImport,
+    SpreadsheetImport,
     ExhibitorSource,
     ImportStatus,
 )
@@ -87,9 +87,9 @@ MAPA = {"col_external_code": "0", "col_name": "1", "col_category": "2",
         "col_stand_codes": "3"}
 
 
-def importacao(db) -> ExhibitorImport:
+def importacao(db) -> SpreadsheetImport:
     db.expire_all()
-    return db.scalars(select(ExhibitorImport).order_by(ExhibitorImport.id.desc())).first()
+    return db.scalars(select(SpreadsheetImport).order_by(SpreadsheetImport.id.desc())).first()
 
 
 def previa(client, e, item, mapa=MAPA):

@@ -6,6 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.admins import create_admin
@@ -30,6 +31,9 @@ def csrf_from(html: str) -> str:
 TEST_DATABASE_URL = os.environ.get(
     "EXPOGO_ADMIN_TEST_DATABASE_URL", "sqlite:///:memory:"
 )
+#: Tabelas com nomes antigos, que um banco de testes reaproveitado ainda pode
+#: ter e que impediriam o `drop_all` (dependem de tabelas atuais).
+_OLD_TABLES = ("exhibitor_imports",)
 
 
 @pytest.fixture
@@ -41,6 +45,9 @@ def app(tmp_path):
         cookie_secure=False,
     )
     application = create_app(settings)
+    with application.state.engine.begin() as conn:
+        for name in _OLD_TABLES:
+            conn.execute(text(f"DROP TABLE IF EXISTS {name}"))
     Base.metadata.drop_all(application.state.engine)
     Base.metadata.create_all(application.state.engine)
     yield application

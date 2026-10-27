@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Importação · {{ edition.name }}{% endblock %}
 {% block content %}
-<p><a href="{{ base }}/expositores">← Expositores</a></p>
+{% set stands = kind.segment == 'estandes' %}
+<p><a href="{{ base }}/{{ kind.segment }}">← {{ kind.title|capitalize }}</a></p>
 <div class="heading">
-  <h1>Importação de expositores</h1>
+  <h1>Importação de {{ kind.title }}</h1>
   <span class="sub">{{ item.filename }} · {{ item.rows|length }} linha(s)</span>
 </div>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
@@ -12,16 +13,16 @@
 <section class="card">
   <h2>Importação aplicada</h2>
   {% set s = item.summary or {} %}
-  <p>{{ s.novos }} novo(s), {{ s.atualizados }} atualizado(s), {{ s.sem_alteracao }} sem alteração; {{ s.mantidos }} expositor(es) fora da planilha mantidos.</p>
+  <p>{{ s.novos }} novo(s), {{ s.atualizados }} atualizado(s), {{ s.sem_alteracao }} sem alteração; {{ s.mantidos }} {{ kind.noun }} fora da planilha mantidos.</p>
 </section>
 {% else %}
 
 <section class="card">
   <h2>1. Colunas</h2>
-  <form method="get" action="{{ base }}/expositores/importacoes/{{ item.id }}">
+  <form method="get" action="{{ base }}/{{ kind.segment }}/importacoes/{{ item.id }}">
     <div class="grid2">
     {% for f in fields %}
-      <label>{{ labels[f] }}{% if f == 'name' %} (obrigatório){% endif %}
+      <label>{{ labels[f] }}{% if f == required %} (obrigatório){% endif %}
         <select name="col_{{ f }}">
           <option value="">— não importar —</option>
           {% for h in item.headers %}
@@ -31,7 +32,11 @@
       </label>
     {% endfor %}
     </div>
+    {% if stands %}
+    <p class="hint">A identificação oficial é a chave: se já existe nesta revisão, o estande é atualizado. Campos não importados mantêm o valor atual nas atualizações. Na coluna de planta, célula vazia mantém a planta atual; para tirar o estande da planta, escreva <code>SEM PLANTA</code>.</p>
+    {% else %}
     <p class="hint">Sem a coluna de código oficial, todas as linhas viram cadastros novos. Campos não importados mantêm o valor atual nas atualizações.</p>
+    {% endif %}
     <button type="submit">Ver prévia</button>
   </form>
   {% for p in problems %}<p class="error" role="alert">{{ p }}</p>{% endfor %}
@@ -46,21 +51,33 @@
     <span class="badge rascunho">{{ plan.count('sem_alteracao') }} sem alteração</span>
     <span class="badge erro">{{ plan.errors|length }} com erro</span>
   </p>
-  <p class="hint">{{ plan.untouched }} expositor(es) desta revisão não estão na planilha e serão mantidos.</p>
+  <p class="hint">{{ plan.untouched }} {{ kind.noun }} desta revisão não estão na planilha e serão mantidos.</p>
   {% if plan.errors %}
   <p class="error" role="alert">Corrija as linhas com erro na planilha e envie de novo. Enquanto houver erros, nada é gravado.
-    <a href="{{ base }}/expositores/importacoes/{{ item.id }}/erros.csv?{{ query }}">Baixar relatório de erros (CSV)</a></p>
+    <a href="{{ base }}/{{ kind.segment }}/importacoes/{{ item.id }}/erros.csv?{{ query }}">Baixar relatório de erros (CSV)</a></p>
   {% endif %}
+  {% set actions = {'novo': 'Novo', 'atualizar': 'Atualizar', 'sem_alteracao': 'Sem alteração', 'erro': 'Erro'} %}
   <table class="list">
+    {% if stands %}
+    <thead><tr><th>Linha</th><th>Situação</th><th>Estande</th><th>Descrição</th><th>Planta</th><th>Expositores vinculados</th><th>Erros</th></tr></thead>
+    {% else %}
     <thead><tr><th>Linha</th><th>Situação</th><th>Código</th><th>Nome</th><th>Estandes</th><th>Erros</th></tr></thead>
+    {% endif %}
     <tbody>
     {% for r in plan.rows[:preview_limit] %}
       <tr class="{{ 'row-error' if r.action == 'erro' else '' }}">
         <td>{{ r.line }}</td>
-        <td>{{ {'novo': 'Novo', 'atualizar': 'Atualizar', 'sem_alteracao': 'Sem alteração', 'erro': 'Erro'}[r.action] }}</td>
+        <td>{{ actions[r.action] }}</td>
+        {% if stands %}
+        <td>{{ r.code or '—' }}</td>
+        <td>{{ r.label or '—' }}</td>
+        <td>{% if r.removes_plan %}<span class="warn">Remover da planta</span>{% else %}{{ r.plan_name or '—' }}{% endif %}</td>
+        <td>{{ r.exhibitors if r.existing_id else '—' }}</td>
+        {% else %}
         <td>{{ r.code or '—' }}</td>
         <td>{{ r.name or '—' }}</td>
         <td>{{ r.stands|join(', ') or '—' }}</td>
+        {% endif %}
         <td>{{ r.errors|join(' ') }}</td>
       </tr>
     {% endfor %}
@@ -72,7 +89,7 @@
 {% if editable %}
 <section class="card">
   <h2>3. Confirmar</h2>
-  <form method="post" action="{{ base }}/expositores/importacoes/{{ item.id }}/confirmar">
+  <form method="post" action="{{ base }}/{{ kind.segment }}/importacoes/{{ item.id }}/confirmar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% for f in fields %}<input type="hidden" name="col_{{ f }}" value="{{ '' if chosen[f] is none else chosen[f] }}">{% endfor %}
     <button type="submit" class="primary"{% if not plan.can_apply %} disabled{% endif %}>Gravar importação</button>

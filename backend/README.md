@@ -74,7 +74,7 @@ Em **Expositores → Importar planilha**, só em revisões editáveis:
      primeira aba), até 5 MB e 5.000 linhas;
    - a primeira linha é o cabeçalho;
    - nada é gravado nos expositores: as linhas ficam numa importação
-     pendente (`exhibitor_imports`).
+     pendente (`spreadsheet_imports`).
 2. **Colunas:** o administrador escolhe a coluna do nome (obrigatória), da
    categoria, do **código oficial** e dos estandes. A sugestão automática
    vem pelos cabeçalhos.
@@ -95,6 +95,34 @@ Em **Expositores → Importar planilha**, só em revisões editáveis:
   (`app/exhibitors.py`), e o expositor gravado fica com `source=planilha`.
 - **Pendência de publicação:** expositores sem estande aparecem como
   pendência na edição.
+
+## Importação de estandes por planilha (CSV ou XLSX)
+
+Em **Estandes → Importar planilha**, com o mesmo fluxo, os mesmos limites e
+as mesmas garantias da importação de expositores (envio, colunas, prévia,
+confirmação tudo ou nada, relatório de erros em CSV):
+
+- **Colunas:** identificação oficial (obrigatória), descrição e planta.
+- **Chave:** a identificação oficial, normalizada (`a-12` = `A-12`). Já
+  existente na revisão, o estande é **atualizado** (descrição e planta);
+  senão, é criado.
+- **Vínculos com expositores:** o estande atualizado é o mesmo registro, e
+  os expositores vinculados continuam vinculados. A prévia mostra quantos
+  são.
+- **Planta pelo nome**, entre as plantas desta revisão, sem diferenciar
+  acentos nem maiúsculas. Um nome inexistente é erro: a importação não cria
+  plantas, e uma planta de outra edição nunca é aceita.
+- **Remoção da planta só explícita:** uma célula vazia na coluna de planta
+  **mantém** a planta atual. Para tirar o estande da planta, a célula deve
+  conter `SEM PLANTA`; a prévia mostra "Remover da planta".
+- **Erros:** identificação ausente, inválida ou repetida no arquivo, planta
+  inexistente (ou nome ambíguo) e descrição longa demais.
+- **Sem exclusão automática:** estandes fora da planilha são mantidos.
+- **Fora do escopo:** posição do estande na planta e qualquer alteração dos
+  grafos.
+
+O código comum às duas importações (leitura do CSV/XLSX, sugestão de
+colunas, relatório) fica em `app/spreadsheet.py`.
 
 ## Rodar localmente
 

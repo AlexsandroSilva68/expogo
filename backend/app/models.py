@@ -252,16 +252,28 @@ class ImportStatus(enum.StrEnum):
     APLICADA = "aplicada"
 
 
-class ExhibitorImport(Base):
-    """Planilha de expositores enviada para uma revisão.
+class ImportKind(enum.StrEnum):
+    """O que a planilha cadastra (também é o trecho do endereço)."""
+
+    EXPOSITORES = "expositores"
+    ESTANDES = "estandes"
+
+
+class SpreadsheetImport(Base):
+    """Planilha de expositores ou de estandes enviada para uma revisão.
 
     Guarda as linhas lidas (já como texto) até a confirmação; aplicada, fica
     como registro do que foi importado, com o resumo.
     """
 
-    __tablename__ = "exhibitor_imports"
+    __tablename__ = "spreadsheet_imports"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[ImportKind] = mapped_column(
+        Enum(ImportKind, native_enum=False, length=20,
+             values_callable=lambda e: [m.value for m in e]),
+        default=ImportKind.EXPOSITORES,
+    )
     revision_id: Mapped[int] = mapped_column(
         ForeignKey("edition_revisions.id"), index=True
     )

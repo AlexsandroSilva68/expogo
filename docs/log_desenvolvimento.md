@@ -10981,3 +10981,168 @@ Dentro de `backend/`:
 - **Posição dos estandes na planta** e alinhamento planta ↔ grafo.
 - **Validação completa e publicação.**
 - **Sem commit desta etapa:** aguarda autorização.
+
+## [F5.4] Painel: importação de estandes por CSV/XLSX — 2026-10-27
+
+### O que foi implementado
+Quinta etapa do painel (`backend/`), sobre o commit da importação de
+expositores (`8c3536b`):
+
+- **Importação de estandes por planilha** (`app/stand_import.py`), em
+  **Estandes → Importar planilha**, só em revisões editáveis, com o mesmo
+  fluxo da de expositores:
+  1. **Envio:** CSV ou XLSX, mesmos limites (5 MB, 5.000 linhas).
+  2. **Mapeamento:** identificação oficial (obrigatória), descrição e
+     planta, com sugestão pelos cabeçalhos.
+  3. **Pré-visualização:**
+     - cada linha vira novo, atualizar, sem alteração ou erro;
+     - mostra quantos expositores estão vinculados a cada estande
+       atualizado e quantos estandes fora da planilha serão mantidos;
+     - relatório de erros em CSV.
+  4. **Confirmação:** o plano é recalculado e gravado tudo ou nada.
+- **Validações:**
+  - identificação ausente, inválida ou repetida no arquivo (`a-12` e `A-12`
+    contam como a mesma);
+  - planta inexistente na revisão ou nome ambíguo;
+  - descrição longa demais.
+- **Reaproveitamento:**
+  - a leitura de CSV/XLSX, a sugestão de colunas, o mapeamento vindo do
+    formulário e o relatório saíram de `exhibitor_import.py` para o módulo
+    comum `app/spreadsheet.py`;
+  - as rotas (`app/web_import.py`) e as telas (`import_upload.html`,
+    `import_review.html`) passaram a servir os dois tipos, cada um sob o seu
+    trecho do endereço (`/expositores/...` ou `/estandes/...`).
+- **Migração `0006_importacao_estandes`:**
+  - a tabela `exhibitor_imports` passa a se chamar `spreadsheet_imports` e
+    ganha a coluna `kind` (expositores ou estandes);
+  - as importações existentes ficam como de expositores;
+  - a migração é reversível;
+  - foi aplicada no PostgreSQL de desenvolvimento.
+- As rotas de estande passaram a aceitar só identificadores numéricos
+  (`{stand_id:int}`), para não capturarem `/estandes/importar`.
+
+### Decisões técnicas e por quê
+- **A identificação oficial é a chave dentro da revisão.**
+  - Uma linha com identificação já cadastrada atualiza a descrição e a
+    planta; as demais criam estandes.
+  - A identificação nunca é alterada pela importação.
+- **Vínculos com expositores preservados:** a atualização altera o **mesmo
+  registro** (mesmo id), em vez de apagar e recriar. Os vínculos
+  expositor ↔ estande continuam valendo, e a prévia mostra quantos são.
+- **Sem exclusão automática:** estandes fora da planilha ficam como estão.
+  Isso também protege os vínculos com expositores.
+- **Planta indicada pelo nome:**
+  - a comparação, entre as plantas **da revisão**, ignora acentos e
+    maiúsculas;
+  - a importação não cria plantas: um nome inexistente é erro, e uma planta
+    de outra edição nunca é aceita, mesmo com o mesmo nome.
+- **Coluna mapeada substitui, coluna não mapeada mantém** (mesma regra dos
+  expositores). Com a coluna de planta mapeada, uma célula vazia deixa o
+  estande sem planta.
+- **Tudo ou nada:** com qualquer erro, nada é gravado. Uma falha no meio
+  desfaz a transação inteira (`rollback`), e a importação continua
+  pendente.
+- **Uma tabela para as duas importações, com `kind`,** em vez de uma tabela
+  por tipo:
+  - o registro é o mesmo (arquivo, cabeçalhos, linhas, situação, resumo);
+  - uma importação só é encontrada pelo endereço do seu tipo, da sua
+    revisão e da sua edição (404 em qualquer outro).
+- **Fora do escopo, como pedido:** a posição do estande na planta e
+  qualquer alteração dos grafos.
+- **App Flutter:** não foi tocado.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+  (PostgreSQL).
+
+### Resultados dos testes
+- **`pytest`: 136/136 no SQLite e 136/136 no PostgreSQL 17.11.** Os 118
+  testes anteriores continuam passando, sem mudança de comportamento na
+  importação de expositores.
+- **17 testes novos em `test_stand_import.py`:**
+  - sugestão de colunas e mapeamento inválido;
+  - prévia que classifica e não grava, e confirmação que grava (planta
+    reconhecida sem acento e em minúsculas);
+  - **atualização preserva o registro e os expositores vinculados**;
+  - estandes fora da planilha mantidos;
+  - coluna não mapeada mantém a planta;
+  - XLSX ponta a ponta;
+  - nada a importar;
+  - **erros bloqueiam tudo** (identificação duplicada, ausente e inválida,
+    planta inexistente, descrição longa) e geram o relatório;
+  - fórmulas neutralizadas no relatório;
+  - planta de outra edição recusada;
+  - **falha simulada no meio da gravação sem alteração parcial**;
+  - só revisões editáveis;
+  - importação aplicada não é reaplicada;
+  - **isolamento entre edições e entre tipos de importação**;
+  - CSRF;
+  - rotas de estande intactas.
+- **1 teste novo de migração:** uma importação criada na 0005 passa, na
+  0006, a ser de expositores, e volta intacta no downgrade.
+- **Banco de desenvolvimento:** `alembic_version` = `0006_importacao_estandes`.
+- **App Flutter:** nenhum arquivo do app alterado (`git diff` vazio em
+  `lib/`, `assets/`, `android/` e `test/`).
+
+### Problemas encontrados e como foram resolvidos
+- **No PostgreSQL, o banco de testes ainda tinha a tabela antiga
+  `exhibitor_imports`**, de execuções anteriores. O `drop_all` dos testes
+  não a conhece e falhava, porque ela depende de `edition_revisions`.
+  Solução: os testes descartam antes as tabelas com nomes antigos
+  (`_OLD_TABLES` no `conftest.py`). O teste de migração faz o mesmo.
+
+### Pendências / próximos passos
+- **Posição dos estandes na planta** e alinhamento planta ↔ grafo.
+- **Validação completa e publicação** da revisão.
+- **Sem commit desta etapa:** aguarda autorização.
+
+## [F5.4] Ajuste: célula vazia de planta não remove o vínculo — 2026-10-27
+
+### O que foi implementado
+Ajuste na importação de estandes, antes do commit dela, a pedido do autor:
+
+- **Célula vazia (ou só com espaços) na coluna de planta mantém a planta
+  atual** do estande. Isso substitui a regra da entrada anterior, em que a
+  célula vazia tirava o estande da planta.
+- **A remoção passou a ser explícita:**
+  - a célula deve conter `SEM PLANTA`, sem diferenciar maiúsculas
+    (`REMOVE_PLAN` em `app/stand_import.py`);
+  - a prévia mostra "Remover da planta" na linha;
+  - as telas de envio e de colunas explicam a regra.
+- Em estande **novo**, a célula vazia deixa o estande sem planta, porque não
+  há vínculo a preservar.
+
+### Decisões técnicas e por quê
+- **Omissão nunca apaga dados.** Uma planilha incompleta não deve desfazer
+  silenciosamente associações feitas no painel. É o mesmo princípio de não
+  excluir estandes ausentes.
+- **Um marcador textual para a remoção**, em vez de uma opção na tela: a
+  decisão fica registrada linha a linha na própria planilha.
+- **Uma planta chamada "Sem planta" torna o marcador ambíguo:** a linha vira
+  erro e pede para renomear a planta, em vez de adivinhar a intenção.
+- **Vínculos com expositores:** não são afetados pela remoção da planta.
+
+### Como testar
+Dentro de `backend/`, `.venv\Scripts\python -m pytest` (SQLite), e com
+`EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+(PostgreSQL).
+
+### Resultados dos testes
+- **`pytest`: 140/140 no SQLite e 140/140 no PostgreSQL 17.11.**
+- **4 testes novos:**
+  - célula vazia mantém a planta (a linha fica "sem alteração");
+  - célula vazia em estande novo deixa o estande sem planta;
+  - remoção explícita com `sem planta`: remove, mantém os expositores
+    vinculados e não conta como mudança em estande que já estava sem
+    planta;
+  - marcador ambíguo com uma planta de mesmo nome dá erro.
+- **1 teste ajustado:** o de vínculos com expositores agora confere que a
+  planta foi mantida.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum.
+
+### Pendências / próximos passos
+- **Posicionamento visual dos estandes na planta** (próxima etapa).
