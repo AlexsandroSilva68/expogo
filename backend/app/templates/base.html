@@ -17,9 +17,10 @@
     </form>
     {% endif %}
   </header>
-  <main class="container">
+  <main class="container{% block container_class %}{% endblock %}">
     {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

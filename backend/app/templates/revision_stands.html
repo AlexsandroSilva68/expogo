@@ -41,13 +41,14 @@
 <p class="hint">{{ revision.stands|length }} estande(s) nesta revisão.</p>
 {% if revision.stands %}
 <table class="list">
-  <thead><tr><th>Identificação</th><th>Descrição</th><th>Planta</th><th>Expositores</th></tr></thead>
+  <thead><tr><th>Identificação</th><th>Descrição</th><th>Planta</th><th>Posição</th><th>Expositores</th></tr></thead>
   <tbody>
   {% for s in revision.stands %}
     <tr>
       <td><a href="{{ base }}/estandes/{{ s.id }}">{{ s.code }}</a></td>
       <td>{{ s.label or '—' }}</td>
       <td>{{ s.floor_plan.name if s.floor_plan else '—' }}</td>
+      <td>{% if s.pos_x is not none %}Posicionado{% elif s.floor_plan %}<a class="warn" href="{{ base }}/plantas/{{ s.floor_plan_id }}/posicionar">Sem posição</a>{% else %}—{% endif %}</td>
       <td>{{ s.exhibitors|map(attribute='name')|join(', ') or '—' }}</td>
     </tr>
   {% endfor %}

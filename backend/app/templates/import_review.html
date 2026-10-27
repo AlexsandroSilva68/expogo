@@ -71,7 +71,7 @@
         {% if stands %}
         <td>{{ r.code or '—' }}</td>
         <td>{{ r.label or '—' }}</td>
-        <td>{% if r.removes_plan %}<span class="warn">Remover da planta</span>{% else %}{{ r.plan_name or '—' }}{% endif %}</td>
+        <td>{% if r.removes_plan %}<span class="warn">Remover da planta</span>{% else %}{{ r.plan_name or '—' }}{% endif %}{% if r.drops_position %}<br><small class="warn">A posição atual na planta será descartada.</small>{% endif %}</td>
         <td>{{ r.exhibitors if r.existing_id else '—' }}</td>
         {% else %}
         <td>{{ r.code or '—' }}</td>

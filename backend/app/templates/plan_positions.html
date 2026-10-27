@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Posicionar estandes · {{ plan.name }}{% endblock %}
+{% block container_class %} wide{% endblock %}
+{% block content %}
+<p><a href="{{ base }}/plantas">← Plantas</a></p>
+<div class="heading">
+  <h1>{{ plan.name }} <span class="sub">revisão {{ revision.package_version }} · {{ plan.width }} × {{ plan.height }} px</span></h1>
+  <span>
+    <a class="button" href="{{ base }}/estandes">Estandes</a>
+  </span>
+</div>
+{% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
+
+<div class="positions" id="positions" data-csrf="{{ csrf }}">
+  <section class="plan-panel" aria-label="Planta">
+    <div class="plan-toolbar">
+      <button type="button" data-zoom="out" aria-label="Diminuir zoom">−</button>
+      <span class="zoom-level" id="zoom-level" aria-live="polite">100%</span>
+      <button type="button" data-zoom="in" aria-label="Aumentar zoom">+</button>
+      <button type="button" data-zoom="fit">Ajustar à tela</button>
+      <label class="toggle"><input type="checkbox" id="show-labels" checked> Mostrar identificações</label>
+    </div>
+    <div class="plan-viewport" id="viewport" tabindex="0"
+         aria-label="Planta {{ plan.name }}. Arraste para mover, use a roda do mouse ou os botões para o zoom.">
+      <div class="plan-stage" id="stage" style="width: {{ plan.width }}px; height: {{ plan.height }}px">
+        <img src="{{ base }}/plantas/{{ plan.id }}/imagem" alt="Planta {{ plan.name }}" draggable="false"
+             width="{{ plan.width }}" height="{{ plan.height }}">
+        <div class="markers" id="markers"></div>
+      </div>
+    </div>
+    <p class="hint" id="viewport-hint">
+      {% if editable %}Selecione um estande na lista e clique na planta para posicioná-lo. Arraste para mover a imagem.
+      {% else %}Arraste para mover a imagem; use a roda do mouse ou os botões para o zoom.{% endif %}
+    </p>
+  </section>
+
+  <aside class="stand-panel" aria-label="Estandes">
+    <p class="progress" id="progress"></p>
+    <div class="selected card" id="selected" hidden>
+      <h2 id="selected-title"></h2>
+      <p class="hint" id="selected-label"></p>
+      <p id="selected-status"></p>
+      {% if editable %}
+      <p class="hint" id="selected-help"></p>
+      <button type="button" id="clear-position" hidden>Remover posição</button>
+      {% endif %}
+      <button type="button" id="deselect" class="link-dark">Fechar</button>
+    </div>
+    <p class="error" role="alert" id="message" hidden></p>
+    <input type="text" id="filter" placeholder="Filtrar por identificação ou descrição" aria-label="Filtrar estandes">
+    <div class="filters" role="radiogroup" aria-label="Mostrar">
+      <label><input type="radio" name="show" value="todos" checked> Todos</label>
+      <label><input type="radio" name="show" value="sem"> Sem posição</label>
+      <label><input type="radio" name="show" value="com"> Posicionados</label>
+    </div>
+    <ul class="stand-list" id="stand-list"></ul>
+    {% if elsewhere %}
+    <p class="hint">{{ elsewhere }} estande(s) estão em outras plantas e não aparecem aqui. Para trazer um estande para esta planta, troque a planta no cadastro dele.</p>
+    {% endif %}
+  </aside>
+</div>
+
+<script type="application/json" id="editor-data">{{ editor|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="/admin/static/plan_positions.js" defer></script>{% endblock %}

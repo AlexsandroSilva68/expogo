@@ -11146,3 +11146,150 @@ Nenhum.
 
 ### Pendências / próximos passos
 - **Posicionamento visual dos estandes na planta** (próxima etapa).
+
+## [F5.4] Painel: posicionamento visual dos estandes na planta (v1) — 2026-10-27
+
+### O que foi implementado
+Sexta etapa do painel (`backend/`), sobre o commit da importação de estandes
+(`806155a`):
+
+- **Editor de posições** (`app/web_positions.py`,
+  `templates/plan_positions.html`, `static/plan_positions.js`), aberto pela
+  lista de plantas ("Posicionar estandes"):
+  - a planta abre ajustada à tela;
+  - **zoom** pela roda do mouse (em torno do cursor), pinça com dois dedos,
+    botões e teclas `+`/`-`/`0`;
+  - **movimentação** arrastando a imagem ou pelas setas;
+  - lista dos estandes **desta planta e dos sem planta**, com filtro por
+    texto e por situação, selo "Posicionado"/"Sem posição" e contagem
+    ("2 de 3 posicionado(s) · 1 sem posição");
+  - **marcadores** com a identificação de cada estande posicionado, sempre
+    do mesmo tamanho na tela, independentemente do zoom, e com opção de
+    ocultar os rótulos;
+  - selecionar um estande e clicar na planta grava a posição; um novo
+    clique move o estande, e "Remover posição" tira a posição.
+- **Dados:** `stands.pos_x` e `pos_y` (migração `0007_posicao_estandes`,
+  `DOUBLE PRECISION` no PostgreSQL), aplicada no banco de desenvolvimento.
+- **Serviço** (`app/revision_data.py`): `set_stand_position`,
+  `clear_stand_position` e `parse_position`.
+  - `update_stand` descarta a posição quando a planta muda.
+  - `copy_revision_data` copia as posições na duplicação.
+- **Rotas JSON**, com CSRF:
+  - `POST .../plantas/{id}/posicoes` (estande, x, y);
+  - `POST .../plantas/{id}/posicoes/{estande}/remover`.
+- **Indicação nas telas:**
+  - lista de plantas: "N de M posicionado(s)";
+  - lista de estandes: coluna Posição, com link "Sem posição" para o editor;
+  - cadastro do estande: link para posicionar e aviso de que trocar a
+    planta descarta a posição;
+  - prévia da importação de estandes: avisa quando a posição será
+    descartada.
+
+### Decisões técnicas e por quê
+- **Coordenadas relativas à imagem (0 a 1), e não pixels da tela:**
+  - a posição não depende do tamanho da janela, do zoom nem do dispositivo;
+  - o pixel da imagem é obtido por `pos_x × largura` (as dimensões ficam
+    na planta);
+  - ficam 6 casas decimais (`POSITION_DECIMALS`): na planta da ABCasa
+    (2918 × 3040), o arredondamento é menor que 0,01 px.
+- **Sistema da imagem (origem no canto superior esquerdo, y para baixo).**
+  - É o mesmo sistema dos CSVs da base espacial antes da conversão.
+  - A conversão para o domínio do app (+y para cima, §7.4) não é feita
+    aqui. Ela pertence à futura etapa de alinhamento planta ↔ grafo, para
+    não haver duas conversões.
+- **Um estande de outra planta não é movido pelo mapa.** Trocar de planta
+  é uma decisão do cadastro, explícita; um clique no mapa não deve fazer
+  isso por acidente. Um estande **sem** planta passa a ser da planta ao
+  ser posicionado: é o caso comum depois da importação.
+- **Trocar a planta descarta a posição,** porque ela era relativa à planta
+  anterior. A importação avisa isso na prévia, e salvar o cadastro sem
+  trocar a planta mantém a posição.
+- **JavaScript próprio, sem biblioteca:**
+  - a imagem fica num "palco" do tamanho natural da planta, deslocado e
+    escalado por CSS (`transform`);
+  - o marcador tem tamanho zero no ponto exato e compensa a escala
+    (`--inv`);
+  - o DOM é montado com `textContent`, sem HTML vindo de dados;
+  - o painel não depende de CDN.
+- **Gravação imediata, por clique,** em vez de um "salvar tudo": cada
+  posição é uma alteração pequena e validada no servidor, e nada fica
+  perdido se a página fechar.
+- **Versionamento e isolamento como nas etapas anteriores:**
+  - só revisões editáveis gravam;
+  - revisões somente leitura abrem o editor em modo de consulta;
+  - planta e estande de outra revisão dão 404.
+- **Grafos, checkpoints, coordenadas da base espacial e o app Flutter**
+  não foram tocados.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+  (PostgreSQL).
+
+Teste de interface (fora do repositório): o painel foi servido com um
+SQLite temporário e dirigido no Chrome real por um roteiro Playwright, num
+ambiente Python separado, sem alterar as dependências do painel.
+
+### Resultados dos testes
+- **`pytest`: 162/162 no SQLite e 162/162 no PostgreSQL 17.11.**
+- **22 testes novos em `test_positions.py`:**
+  - o editor mostra os estandes da planta e os sem planta (e não os de
+    outra planta);
+  - as listagens indicam os pendentes;
+  - a posição é gravada em fração da imagem, e o pixel é derivado das
+    dimensões da planta;
+  - **precisão sub-pixel** (erro < 0,01 px em 2918 × 3040);
+  - bordas 0 e 1 aceitas;
+  - valores inválidos recusados (fora de 0–1, texto, NaN, infinito,
+    vazio);
+  - estande sem planta passa a ser da planta;
+  - estande de outra planta recusado;
+  - mover e remover a posição;
+  - trocar a planta no cadastro descarta a posição;
+  - a importação avisa e descarta a posição só quando a planta muda;
+  - a duplicação copia as posições sem ligar as edições;
+  - somente revisões editáveis, na rota e no serviço;
+  - isolamento entre edições;
+  - CSRF;
+  - login exigido.
+- **Teste de interface no Chrome: 22/22 verificações**, entre elas:
+  - ajuste à tela;
+  - clique gravando exatamente (0,25; 0,5) no pixel (300, 450);
+  - zoom de 400% com o marcador fixo sobre o mesmo pixel e do mesmo
+    tamanho na tela;
+  - arrasto que move a imagem sem gravar posição;
+  - gravação sob zoom igual ao pixel sob o cursor;
+  - filtros e contagem;
+  - estande sem planta;
+  - clique fora da planta recusado;
+  - remoção;
+  - ocultar rótulos;
+  - largura de celular (390 px) sem rolagem horizontal;
+  - nenhum erro no console.
+- **Banco de desenvolvimento:** `alembic_version` = `0007_posicao_estandes`.
+- **App Flutter:** nenhum arquivo alterado (`git diff` vazio em `lib/`,
+  `assets/`, `android/` e `test/`).
+
+### Problemas encontrados e como foram resolvidos
+- **Cada clique gravava a posição deslocada de 1 pixel de tela** (0,0012 da
+  largura). Só o teste no navegador real revelou isso.
+  - Causa: o editor media a partir da caixa externa do viewport, que
+    inclui a borda de 1 px, enquanto a imagem é posicionada dentro dela.
+  - Correção: todos os cálculos usam a área interna (`clientLeft`,
+    `clientWidth`), e o teste passou a exigir a posição exata.
+- **`button { display: inline-block }` anulava o atributo `hidden`**, e o
+  botão "Remover posição" aparecia sem posição. Foi acrescentada a regra
+  global `[hidden] { display: none !important; }`.
+- **Os rótulos dos filtros quebravam linha** no desktop ("Sem / posição"),
+  porque todo `label` é bloco no painel. O CSS foi ajustado.
+- O único recurso com 404 no navegador é o `favicon.ico`, que o painel
+  nunca teve. Não tem relação com o editor.
+
+### Pendências / próximos passos
+- **Alinhamento planta ↔ grafo:** relacionar a imagem do painel ao sistema
+  da base espacial (conversão para +y para cima), sem alterar os grafos.
+- **Posições como pendência de publicação** (estandes sem posição), se o
+  autor quiser.
+- **Validação completa e publicação** da revisão.
+- **Sem commit desta etapa:** aguarda autorização.

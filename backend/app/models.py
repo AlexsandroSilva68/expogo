@@ -23,6 +23,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     Enum,
+    Float,
     ForeignKey,
     Integer,
     JSON,
@@ -219,6 +220,12 @@ class Stand(Base):
     code: Mapped[str] = mapped_column(String(32))
     #: Descrição livre opcional (ex.: "Esquina com a Rua 7").
     label: Mapped[str | None] = mapped_column(String(120), default=None)
+    #: Posição na planta (`floor_plan`), em fração da largura e da altura da
+    #: imagem: 0 a 1, origem no canto superior esquerdo, y para baixo. Não
+    #: depende do tamanho da tela nem do zoom; o pixel é `pos_x * width`.
+    #: Ambos nulos = estande ainda não posicionado.
+    pos_x: Mapped[float | None] = mapped_column(Float, default=None)
+    pos_y: Mapped[float | None] = mapped_column(Float, default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )

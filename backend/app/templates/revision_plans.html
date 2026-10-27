@@ -13,7 +13,7 @@
 
 {% if revision.floor_plans %}
 <table class="list">
-  <thead><tr><th>Planta</th><th>Dimensões</th><th>Tamanho</th><th>Arquivo</th>{% if editable %}<th></th>{% endif %}</tr></thead>
+  <thead><tr><th>Planta</th><th>Dimensões</th><th>Tamanho</th><th>Estandes</th><th>Arquivo</th>{% if editable %}<th></th>{% endif %}</tr></thead>
   <tbody>
   {% for p in revision.floor_plans %}
     <tr>
@@ -28,6 +28,12 @@
       </td>
       <td>{{ p.width }} × {{ p.height }} px</td>
       <td>{{ (p.byte_size / 1024 / 1024) | round(1) }} MB</td>
+      {% set on_plan = revision.stands|selectattr('floor_plan_id', 'equalto', p.id)|list %}
+      {% set placed = on_plan|selectattr('pos_x', 'ne', none)|list %}
+      <td>
+        {{ placed|length }} de {{ on_plan|length }} posicionado(s)<br>
+        <a href="{{ base }}/plantas/{{ p.id }}/posicionar">{{ 'Posicionar estandes' if editable else 'Ver posições' }}</a>
+      </td>
       <td><a href="{{ base }}/plantas/{{ p.id }}/imagem" target="_blank" rel="noopener">Ver imagem</a></td>
       {% if editable %}
       <td>
@@ -59,7 +65,7 @@
     </label>
     <button type="submit" class="primary">Enviar planta</button>
   </form>
-  <p class="hint">A imagem só é registrada nesta revisão; outras edições não são afetadas. Alinhar a planta ao grafo de navegação ainda não é feito pelo painel.</p>
+  <p class="hint">A imagem só é registrada nesta revisão; outras edições não são afetadas. A posição dos estandes é gravada em relação à imagem desta planta. Alinhar a planta ao grafo de navegação ainda não é feito pelo painel.</p>
 </section>
 {% endif %}
 {% endblock %}

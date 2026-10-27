@@ -105,6 +105,9 @@ class RowPlan:
     exhibitors: int = 0
     #: A linha pede, explicitamente, para tirar o estande da planta atual.
     removes_plan: bool = False
+    #: A planta muda e a posição atual do estande, relativa a ela, é
+    #: descartada.
+    drops_position: bool = False
 
 
 @dataclass
@@ -229,6 +232,10 @@ def build_plan(
             else:
                 plan.existing_id = current.id
                 plan.exhibitors = len(current.exhibitors)
+                plan.drops_position = (
+                    current.pos_x is not None
+                    and current.floor_plan_id != plan.plan_id
+                )
                 matched.add(current.id)
                 same = (
                     current.label == plan.label

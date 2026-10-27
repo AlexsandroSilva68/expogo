@@ -11,6 +11,7 @@ edições arquivadas ficam somente leitura.
 
 from __future__ import annotations
 
+import math
 import re
 
 from sqlalchemy import select
@@ -225,9 +226,13 @@ def update_stand(
     code = _clean_stand_code(code)
     _check_code_free(session, revision, code, stand.id)
     plan = _plan_of_revision(session, revision, plan_id)
+    new_plan_id = plan.id if plan else None
+    if new_plan_id != stand.floor_plan_id:
+        # A posição é relativa à planta: em outra planta, não vale mais.
+        stand.pos_x = stand.pos_y = None
     stand.code = code
     stand.label = _clean_label(label)
-    stand.floor_plan_id = plan.id if plan else None
+    stand.floor_plan_id = new_plan_id
     session.flush()
 
 
@@ -246,13 +251,77 @@ def remove_stand(
     session.flush()
 
 
+# ---------------------------------------------------------------- posição
+
+
+#: Casas decimais guardadas: 1e-6 da largura de uma planta de 3.000 px é
+#: 0,003 px, abaixo de qualquer clique.
+POSITION_DECIMALS = 6
+
+
+def parse_position(value: str | float | None) -> float:
+    """Coordenada relativa (0 a 1) vinda do editor; recusa texto, NaN,
+    infinito e valores fora da planta."""
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise RevisionDataError("Posição inválida.") from None
+    if not math.isfinite(number) or not 0.0 <= number <= 1.0:
+        raise RevisionDataError("A posição precisa estar dentro da planta.")
+    return round(number, POSITION_DECIMALS)
+
+
+def set_stand_position(
+    session: Session,
+    revision: EditionRevision,
+    plan: FloorPlan,
+    stand: Stand,
+    *,
+    x: str | float,
+    y: str | float,
+) -> None:
+    """Posiciona o estande na planta, em coordenadas relativas à imagem.
+
+    Um estande sem planta passa a ser desta planta. Um estande de **outra**
+    planta é recusado: a troca de planta é feita no cadastro do estande, de
+    propósito, e não por um clique no mapa.
+    """
+    _require_editable(revision)
+    _require_same_revision(revision, plan)
+    _require_same_revision(revision, stand)
+    if stand.floor_plan_id not in (None, plan.id):
+        raise RevisionDataError(
+            f"O estande {stand.code} está em outra planta "
+            f"({stand.floor_plan.name}). Troque a planta no cadastro do "
+            "estande antes de posicioná-lo aqui."
+        )
+    pos_x, pos_y = parse_position(x), parse_position(y)
+    stand.floor_plan_id = plan.id
+    stand.pos_x, stand.pos_y = pos_x, pos_y
+    session.flush()
+
+
+def clear_stand_position(
+    session: Session, revision: EditionRevision, stand: Stand
+) -> None:
+    """Tira a posição; o estande continua na mesma planta."""
+    _require_editable(revision)
+    _require_same_revision(revision, stand)
+    stand.pos_x = stand.pos_y = None
+    session.flush()
+
+
+def is_positioned(stand: Stand) -> bool:
+    return stand.pos_x is not None and stand.pos_y is not None
+
+
 # ---------------------------------------------------------------- cópia
 
 
 def copy_revision_data(
     session: Session, source: EditionRevision, target: EditionRevision
 ) -> None:
-    """Copia plantas, estandes e expositores de [source] para [target] como
+    """Copia plantas, estandes (com a posição na planta) e expositores de [source] para [target] como
     **linhas novas**. A origem não é alterada; as imagens são compartilhadas
     pelo hash (imutáveis), sem copiar bytes; os vínculos expositor ↔
     estande apontam para os estandes copiados."""
@@ -282,6 +351,8 @@ def copy_revision_data(
             floor_plan_id=plan_ids.get(stand.floor_plan_id)
             if stand.floor_plan_id is not None
             else None,
+            pos_x=stand.pos_x,
+            pos_y=stand.pos_y,
         )
         session.add(copy)
         session.flush()

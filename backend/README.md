@@ -124,6 +124,41 @@ confirmação tudo ou nada, relatório de erros em CSV):
 O código comum às duas importações (leitura do CSV/XLSX, sugestão de
 colunas, relatório) fica em `app/spreadsheet.py`.
 
+## Posicionamento dos estandes na planta
+
+Em **Plantas → Posicionar estandes** (ou "Ver posições", em revisões
+somente leitura):
+
+- **Editor:**
+  - a planta abre ajustada à tela, com zoom (roda do mouse, pinça, botões
+    ou teclas `+`/`-`/`0`) e movimentação (arrastar ou setas);
+  - a lista ao lado mostra os estandes desta planta e os sem planta, com
+    filtro por texto e por situação ("Sem posição" ou "Posicionados") e a
+    contagem de pendentes;
+  - selecione um estande e clique na planta: o marcador aparece com a
+    identificação, e um novo clique move o estande;
+  - "Remover posição" tira a posição.
+- **Coordenadas relativas:** `stands.pos_x` e `pos_y` guardam a fração da
+  largura e da altura da imagem (0 a 1), com origem no canto superior
+  esquerdo e y para baixo, em 6 casas decimais (menos de 0,01 px numa
+  planta de 3.000 px). O pixel da imagem é `pos_x × largura`. Não
+  dependem do tamanho da tela nem do zoom. É o sistema da imagem; a
+  conversão para o domínio do app (+y para cima) fica para o alinhamento
+  planta ↔ grafo.
+- **Regras:**
+  - só revisões editáveis gravam; as demais só consultam;
+  - planta e estande precisam ser da revisão (404 em qualquer outro caso);
+  - um estande sem planta passa a ser da planta ao ser posicionado;
+  - um estande de **outra** planta não é movido pelo mapa: a troca de
+    planta é feita no cadastro;
+  - trocar a planta (no cadastro ou pela importação) **descarta** a
+    posição, que era relativa à planta anterior, e a prévia da importação
+    avisa;
+  - a duplicação da edição copia as posições;
+  - as gravações exigem o token CSRF.
+- **Fora do escopo:** grafos, checkpoints, coordenadas da base espacial e
+  navegação do app não são tocados.
+
 ## Rodar localmente
 
 Dentro de `backend/`:

@@ -13,6 +13,7 @@
   --error: #b3261e;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -102,3 +103,67 @@ input[type=file] { display: block; margin-top: 6px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
 .badge.erro { background: #fdecea; color: var(--error); }
 .row-error td { background: #fff6f5; }
+
+/* Posicionamento dos estandes na planta. */
+.container.wide { max-width: 1400px; }
+.positions { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+@media (max-width: 860px) { .positions { grid-template-columns: 1fr; } }
+.plan-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.zoom-level { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
+.plan-viewport {
+  position: relative;
+  height: 70vh;
+  min-height: 360px;
+  overflow: hidden;
+  background: #e9edf3;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.plan-viewport:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.plan-viewport.placing { cursor: crosshair; }
+.plan-viewport.dragging { cursor: grabbing; }
+.plan-viewport.busy { cursor: progress; }
+.plan-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; --inv: 1; }
+.plan-stage img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.markers { position: absolute; inset: 0; }
+/* O marcador tem tamanho zero no ponto exato; o conteúdo é desenhado em
+   volta e compensa o zoom (--inv), para ficar sempre do mesmo tamanho. */
+.marker { position: absolute; width: 0; height: 0; transform: scale(var(--inv)); transform-origin: 0 0; cursor: pointer; }
+.marker .dot {
+  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--primary); border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(11, 37, 69, .45);
+}
+.marker .tag {
+  position: absolute; left: 10px; top: -11px; white-space: nowrap;
+  background: rgba(255, 255, 255, .92); border: 1px solid var(--border);
+  border-radius: 6px; padding: 1px 6px; font-size: 12px; font-weight: 700; color: var(--navy);
+}
+.marker.selected { z-index: 1; }
+.marker.selected .dot { left: -10px; top: -10px; width: 20px; height: 20px; background: var(--warning); }
+.marker.selected .tag { background: var(--navy); color: #fff; border-color: var(--navy); }
+.hide-labels .marker:not(.selected) .tag { display: none; }
+.stand-panel { position: sticky; top: 16px; }
+.stand-panel .progress { font-weight: 600; margin-top: 0; }
+.stand-panel .selected { padding: 14px 16px; }
+.stand-panel .selected h2 { margin-bottom: 4px; }
+.filters { display: flex; gap: 12px; margin: 8px 0; }
+.filters label, .plan-toolbar .toggle { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 400; margin: 0; }
+.plan-toolbar .toggle { margin-left: auto; }
+.stand-list {
+  list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+}
+.stand-list li.empty { padding: 10px 12px; }
+.stand-list button {
+  display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px;
+  border: none; border-bottom: 1px solid var(--border); border-radius: 0; text-align: left;
+}
+.stand-list button small { display: block; color: var(--text-secondary); font-size: 13px; }
+.stand-list button[aria-pressed="true"] { background: var(--primary-soft); }
+.badge.sem { background: #fff4e0; color: var(--warning); }
+.badge.com { background: #e3f5ec; color: var(--success); }
+button.link-dark { background: none; border: none; color: var(--primary); text-decoration: underline; padding: 0; margin-left: 8px; }
