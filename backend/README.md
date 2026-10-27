@@ -22,20 +22,36 @@ dados do app (CSVs, grafo, checkpoints e coordenadas).
   - nunca se apaga uma edição: ela é arquivada.
 - **Publicação bloqueada:** fica bloqueada, com o motivo explicado, até as
   edições terem planta, estandes, expositores e grafo validados.
+- **Plantas por revisão:**
+  - envio de PNG ou JPEG (até 30 MB);
+  - dimensões lidas do arquivo; hash SHA-256 e tamanho registrados;
+  - renomear, e remover se nenhum estande a usa.
+- **Estandes por revisão:**
+  - identificação oficial única na revisão (ex.: `A-12`), descrição
+    opcional e associação a uma planta da **mesma** revisão;
+  - cadastrar, editar e remover.
+- **Edição só em rascunho:** só revisões em rascunho, de edições em rascunho
+  ou em teste, aceitam alterações; edições arquivadas ficam somente leitura.
+- **Limite de tentativas de login:** 5 falhas por e-mail ou 20 por IP em 15
+  minutos.
 
 ## Modelo de versionamento
 
 ```
 Edição (editions)             slug imutável = editionId do app (ex.: abcasa-2026)
  └── Revisão (edition_revisions)   package_version 1, 2, 3...
-      └── [futuro] planta, estandes, expositores, grafo   ← chave para a revisão
+      ├── plantas (floor_plans)    imagem no armazenamento, pelo SHA-256
+      ├── estandes (stands)        identificação única na revisão
+      └── [futuro] expositores, grafo
 ```
 
 - **Cada edição tem dados independentes.** Os dados espaciais e cadastrais
   pertencerão à revisão.
 - **Duplicar uma edição** cria uma edição nova com a revisão 1 apontando
-  para a revisão de origem (`source_revision_id`). A cópia dos dados usará
-  esse vínculo, e a edição de origem nunca é alterada.
+  para a revisão de origem (`source_revision_id`) e **copia** as plantas e
+  os estandes dela como linhas novas. As imagens são compartilhadas pelo
+  hash: são imutáveis, e os bytes não são copiados. A edição de origem
+  nunca é alterada.
 - **Publicar** será: validar a revisão, marcá-la como publicada e marcar a
   anterior como substituída.
 
@@ -63,6 +79,7 @@ Dentro de `backend/`:
    ```powershell
    $env:EXPOGO_ADMIN_DATABASE_URL = "postgresql+psycopg://expogo_admin:<senha>@127.0.0.1:55432/expogo_admin"
    $env:EXPOGO_ADMIN_SECRET_KEY = "<segredo aleatório>"
+   $env:EXPOGO_ADMIN_STORAGE_DIR = "C:\expogo-admin\plantas"   # fora do repositório
    $env:EXPOGO_ADMIN_COOKIE_SECURE = "0"   # só em desenvolvimento, sem HTTPS
    ```
 
@@ -88,3 +105,12 @@ Dentro de `backend/`:
 
 Os testes usam SQLite em memória (e um arquivo temporário para as
 migrações), sem precisar do PostgreSQL.
+
+Para rodá-los no PostgreSQL, use um banco **descartável**, separado do de
+desenvolvimento, porque o esquema é apagado a cada teste:
+
+```powershell
+docker compose exec -T db psql -U expogo_admin -d expogo_admin -c "CREATE DATABASE expogo_admin_test"
+$env:EXPOGO_ADMIN_TEST_DATABASE_URL = "postgresql+psycopg://expogo_admin:<senha>@127.0.0.1:55432/expogo_admin_test"
+.venv\Scripts\python -m pytest
+```

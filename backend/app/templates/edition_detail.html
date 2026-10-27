@@ -49,18 +49,20 @@
 <section class="card">
   <h2>Revisões</h2>
   <table class="list">
-    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th></tr></thead>
+    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th></tr></thead>
     <tbody>
     {% for r in edition.revisions %}
       <tr>
         <td>{{ r.package_version }}</td>
         <td>{{ revision_label(r.status) }}</td>
-        <td>{{ 'Duplicada de outra edição' if r.source_revision_id else 'Vazia' }}</td>
+        <td>{{ 'Duplicada de outra edição' if r.source_revision_id else 'Criada vazia' }}</td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/plantas">{{ r.floor_plans|length }}</a></td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/estandes">{{ r.stands|length }}</a></td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="hint">Planta, estandes, expositores e grafo ainda não são editados pelo painel.</p>
+  <p class="hint">Expositores e grafo de navegação ainda não são editados pelo painel.</p>
 </section>
 
 <p><a class="button" href="/admin/edicoes/{{ edition.id }}/duplicar">Duplicar esta edição</a></p>

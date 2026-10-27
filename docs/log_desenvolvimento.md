@@ -10667,3 +10667,106 @@ Dentro de `backend/`:
 - **Gestão de plantas e estandes por revisão** (próxima etapa).
 - **Atrás de um proxy reverso,** o IP do cliente precisará vir do cabeçalho
   confiável do proxy. Hoje é o IP da conexão.
+
+## [F5.4] Painel: plantas e estandes por edição e revisão — 2026-10-27
+
+### O que foi implementado
+Segunda etapa do painel (`backend/`), sobre o commit da F5.4 inicial
+(`92e0347`):
+
+- **Plantas por revisão** (`floor_plans`):
+  - envio de PNG ou JPEG de até 30 MB;
+  - dimensões lidas do próprio arquivo (cabeçalho PNG `IHDR` ou JPEG
+    `SOF`), sem dependência nova;
+  - SHA-256 e tamanho registrados;
+  - renomear;
+  - remover, só se nenhum estande usa a planta;
+  - ver a imagem, só com login.
+- **Armazenamento das imagens** (`app/storage.py`):
+  - pasta própria (`EXPOGO_ADMIN_STORAGE_DIR`, fora do repositório);
+  - arquivo endereçado pelo SHA-256 e imutável;
+  - escrita atômica (arquivo temporário + `os.replace`).
+- **Estandes por revisão** (`stands`):
+  - identificação oficial normalizada (maiúsculas, espaços simples), única
+    na revisão, com letras, números, espaço, ponto, hífen e barra, até 32
+    caracteres;
+  - descrição opcional;
+  - associação opcional a uma planta da **mesma** revisão;
+  - cadastrar, editar e remover.
+- **Telas:** lista de plantas com envio, renomeação e remoção; lista e
+  cadastro de estandes; edição de estande. Os detalhes da edição passaram a
+  mostrar, por revisão, a contagem de plantas e estandes, com links.
+- **Duplicar uma edição agora copia as plantas e os estandes** da revisão de
+  origem como linhas novas (`copy_revision_data`), sem tocar na origem. As
+  imagens são compartilhadas pelo hash, sem copiar bytes.
+- **Migração `0003_plantas_estandes`**, aplicada no PostgreSQL de
+  desenvolvimento.
+
+### Decisões técnicas e por quê
+- **Isolamento por revisão.** Toda rota leva a edição **e** a revisão no
+  endereço e confere que uma pertence à outra, e que a planta ou o estande
+  pertence à revisão.
+  - Um identificador de outra edição dá 404, nunca acesso cruzado.
+  - Associar um estande a uma planta de outra revisão é recusado.
+  - A mesma identificação de estande pode existir em edições diferentes.
+- **Versionamento.** Só a revisão em **rascunho**, de edição em rascunho ou
+  em teste, aceita alterações (`is_editable`). Uma edição arquivada fica
+  somente leitura, inclusive pela camada de serviço.
+- **Imagem fora do banco.**
+  - **Endereçada pelo conteúdo:** a duplicação não copia bytes, e nenhuma
+    revisão altera a imagem de outra.
+  - **Metadados no banco:** guarda o que o manifesto do ADR-F53-001 exige da
+    planta (hash, tamanho e dimensões).
+- **Remover em rascunho é edição normal do rascunho.** Não há migração
+  destrutiva. Uma planta usada por estandes não pode ser removida.
+- **Fora desta etapa,** como pedido:
+  - posicionar estandes na planta e alinhar a planta ao grafo;
+  - expositores;
+  - edição visual do grafo;
+  - publicação automática.
+- **App Flutter, grafo, checkpoints, coordenadas e A\*** não foram tocados.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- PostgreSQL: com o contêiner no ar, definir
+  `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test` e
+  rodar o `pytest`.
+
+### Resultados dos testes
+- **`pytest`: 68/68 no SQLite e 68/68 no PostgreSQL 17.11.**
+- **24 testes novos em `test_plans_stands.py`:**
+  - dimensões de PNG e JPEG;
+  - arquivos que não são planta e planta grande demais;
+  - envio com metadados e arquivo guardado, e a imagem servida igual ao
+    enviado;
+  - planta inválida ou com nome repetido;
+  - imagem exige login;
+  - renomear e remover planta, e planta com estandes não é removida;
+  - estande com identificação normalizada, inválida (5 casos) ou repetida;
+  - editar e remover estande;
+  - **isolamento entre edições** (404 cruzado, planta de outra revisão
+    recusada, mesma identificação em edições diferentes);
+  - edição arquivada somente leitura;
+  - duplicação copiando plantas e estandes sem alterar a origem e
+    compartilhando o arquivo;
+  - edição nova vazia;
+  - CSRF.
+- **Teste de fumaça com o PostgreSQL:** `/health` ok, login 200, plantas sem
+  login redirecionam ao login.
+- **`flutter analyze`:** sem achados, e nenhum arquivo do app alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Um teste de isolamento procurava "Pavilhão" na página da outra
+  edição** e o achava no exemplo do campo de envio ("Pavilhão principal").
+  Passou a verificar a mensagem de lista vazia.
+- **Configuração:** `EXPOGO_ADMIN_STORAGE_DIR` passou a ser obrigatória.
+  Dois testes de configuração foram ajustados.
+
+### Pendências / próximos passos
+- **Expositores por revisão,** com associação a estandes.
+- **Posição dos estandes na planta** e alinhamento planta ↔ grafo.
+- **Importação da base atual da ABCasa** para uma revisão, sem alterar os
+  CSVs do app.
+- **Validação e publicação.**
+- **Sem commit desta etapa.**

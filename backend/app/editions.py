@@ -18,6 +18,7 @@ from .models import (
     EditionStatus,
     RevisionStatus,
 )
+from .revision_data import copy_revision_data
 
 #: Formato do `editionId` (ADR-F53-001, D1).
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -105,9 +106,10 @@ def duplicate_edition(
     """Nova edição em rascunho a partir de [source].
 
     A revisão 1 da nova edição registra de qual revisão veio
-    (`source_revision_id`). A cópia dos dados (planta, estandes, expositores
-    e grafo) será feita a partir desse vínculo quando essas tabelas
-    existirem; a edição de origem nunca é alterada.
+    (`source_revision_id`) e recebe uma **cópia** das plantas e dos estandes
+    dela (`copy_revision_data`): linhas novas, independentes. A edição de
+    origem nunca é alterada. Expositores e grafo entram na cópia quando
+    essas tabelas existirem.
     """
     edition = Edition(
         slug=_clean_slug(session, slug),
@@ -125,6 +127,8 @@ def duplicate_edition(
     )
     session.add(edition)
     session.flush()
+    if origin is not None:
+        copy_revision_data(session, origin, edition.revisions[0])
     return edition
 
 

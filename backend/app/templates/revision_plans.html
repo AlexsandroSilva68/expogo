@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Plantas · {{ edition.name }}{% endblock %}
+{% block content %}
+<p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
+<div class="heading">
+  <h1>Plantas <span class="sub">revisão {{ revision.package_version }}</span></h1>
+  <a class="button" href="{{ base }}/estandes">Estandes</a>
+</div>
+{% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
+
+{% if revision.floor_plans %}
+<table class="list">
+  <thead><tr><th>Planta</th><th>Dimensões</th><th>Tamanho</th><th>Arquivo</th>{% if editable %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for p in revision.floor_plans %}
+    <tr>
+      <td>
+        {% if editable %}
+        <form method="post" action="{{ base }}/plantas/{{ p.id }}/nome" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="text" name="name" value="{{ p.name }}" maxlength="120" required aria-label="Nome da planta">
+          <button type="submit">Salvar</button>
+        </form>
+        {% else %}{{ p.name }}{% endif %}
+      </td>
+      <td>{{ p.width }} × {{ p.height }} px</td>
+      <td>{{ (p.byte_size / 1024 / 1024) | round(1) }} MB</td>
+      <td><a href="{{ base }}/plantas/{{ p.id }}/imagem" target="_blank" rel="noopener">Ver imagem</a></td>
+      {% if editable %}
+      <td>
+        <form method="post" action="{{ base }}/plantas/{{ p.id }}/remover">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit">Remover</button>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">Nenhuma planta nesta revisão.</p>
+{% endif %}
+
+{% if editable %}
+<section class="card">
+  <h2>Adicionar planta</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ base }}/plantas" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nome
+      <input type="text" name="name" value="{{ name }}" maxlength="120" required placeholder="Pavilhão principal">
+    </label>
+    <label>Arquivo (PNG ou JPEG, até {{ max_mb }} MB)
+      <input type="file" name="arquivo" accept="image/png,image/jpeg" required>
+    </label>
+    <button type="submit" class="primary">Enviar planta</button>
+  </form>
+  <p class="hint">A imagem só é registrada nesta revisão; outras edições não são afetadas. Alinhar a planta ao grafo de navegação ainda não é feito pelo painel.</p>
+</section>
+{% endif %}
+{% endblock %}

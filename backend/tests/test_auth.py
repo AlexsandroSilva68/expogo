@@ -116,15 +116,19 @@ def test_logout_exige_csrf(logged):
     assert logged.get("/admin/edicoes").status_code == 200
 
 
-def test_config_recusa_segredo_fraco_ou_banco_ausente():
+def test_config_recusa_segredo_fraco_banco_ou_armazenamento_ausente():
     with pytest.raises(ConfigError):
-        Settings(database_url="sqlite://", secret_key="curto")
+        Settings(database_url="sqlite://", secret_key="curto", storage_dir="p")
     with pytest.raises(ConfigError):
-        Settings(database_url="", secret_key="x" * 40)
+        Settings(database_url="", secret_key="x" * 40, storage_dir="p")
+    with pytest.raises(ConfigError):
+        Settings(database_url="sqlite://", secret_key="x" * 40)
 
 
 def test_cookie_de_sessao_seguro_por_padrao():
-    settings = Settings(database_url="sqlite://", secret_key="x" * 40)
+    settings = Settings(
+        database_url="sqlite://", secret_key="x" * 40, storage_dir="p"
+    )
     assert settings.cookie_secure is True
 
 

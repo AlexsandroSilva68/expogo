@@ -33,10 +33,11 @@ TEST_DATABASE_URL = os.environ.get(
 
 
 @pytest.fixture
-def app():
+def app(tmp_path):
     settings = Settings(
         database_url=TEST_DATABASE_URL,
         secret_key="x" * 40,
+        storage_dir=str(tmp_path / "plantas"),
         cookie_secure=False,
     )
     application = create_app(settings)

@@ -1,0 +1,280 @@
+"""Dados de uma revisão: plantas e estandes.
+
+**Isolamento:** toda operação recebe a revisão e só enxerga as linhas dela.
+Uma planta ou um estande de outra revisão (ou de outra edição) nunca é
+aceito, nem para associar.
+
+**Versionamento:** só uma revisão em **rascunho**, de uma edição em
+rascunho ou em teste, pode ser alterada. Revisões publicadas (no futuro) e
+edições arquivadas ficam somente leitura.
+"""
+
+from __future__ import annotations
+
+import re
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .models import (
+    EditionRevision,
+    EditionStatus,
+    FloorPlan,
+    RevisionStatus,
+    Stand,
+)
+from .storage import PlanStorage, inspect_image
+
+MAX_PLAN_NAME = 120
+MAX_STAND_LABEL = 120
+#: Identificação de estande: letras, números e separadores comuns
+#: ("A-12", "B 03", "G.7", "Q/14"), até 32 caracteres.
+STAND_CODE_PATTERN = re.compile(r"^[A-Z0-9](?:[A-Z0-9 .\-/]{0,30}[A-Z0-9])?$")
+
+
+class RevisionDataError(ValueError):
+    """Operação recusada; a mensagem é mostrada ao administrador."""
+
+
+def is_editable(revision: EditionRevision) -> bool:
+    return revision.status == RevisionStatus.RASCUNHO and (
+        revision.edition.status
+        in (EditionStatus.RASCUNHO, EditionStatus.EM_TESTE)
+    )
+
+
+def _require_editable(revision: EditionRevision) -> None:
+    if not is_editable(revision):
+        raise RevisionDataError(
+            "Esta revisão não pode ser alterada: só revisões em rascunho, de "
+            "edições em rascunho ou em teste, são editáveis."
+        )
+
+
+# ---------------------------------------------------------------- plantas
+
+
+def _clean_plan_name(name: str) -> str:
+    name = (name or "").strip()
+    if not name:
+        raise RevisionDataError("Informe o nome da planta.")
+    if len(name) > MAX_PLAN_NAME:
+        raise RevisionDataError(
+            f"O nome da planta pode ter no máximo {MAX_PLAN_NAME} caracteres."
+        )
+    return name
+
+
+def _check_plan_name_free(
+    session: Session, revision: EditionRevision, name: str, ignore_id: int | None
+) -> None:
+    query = select(FloorPlan.id).where(
+        FloorPlan.revision_id == revision.id, FloorPlan.name == name
+    )
+    existing = session.scalar(query)
+    if existing is not None and existing != ignore_id:
+        raise RevisionDataError(f"Já existe uma planta chamada {name} nesta revisão.")
+
+
+def add_floor_plan(
+    session: Session,
+    storage: PlanStorage,
+    revision: EditionRevision,
+    *,
+    name: str,
+    data: bytes,
+    filename: str | None,
+) -> FloorPlan:
+    _require_editable(revision)
+    name = _clean_plan_name(name)
+    _check_plan_name_free(session, revision, name, None)
+    info = inspect_image(data)
+    sha256 = storage.save(data)
+    plan = FloorPlan(
+        revision_id=revision.id,
+        name=name,
+        file_sha256=sha256,
+        content_type=info.content_type,
+        byte_size=len(data),
+        width=info.width,
+        height=info.height,
+        original_filename=(filename or None) and filename[:255],
+    )
+    session.add(plan)
+    session.flush()
+    return plan
+
+
+def rename_floor_plan(
+    session: Session, revision: EditionRevision, plan: FloorPlan, name: str
+) -> None:
+    _require_editable(revision)
+    _require_same_revision(revision, plan)
+    name = _clean_plan_name(name)
+    _check_plan_name_free(session, revision, name, plan.id)
+    plan.name = name
+    session.flush()
+
+
+def remove_floor_plan(
+    session: Session, revision: EditionRevision, plan: FloorPlan
+) -> None:
+    """Remove a planta **desta revisão** (o arquivo, imutável, continua no
+    armazenamento para outras revisões). Recusada se algum estande a usa."""
+    _require_editable(revision)
+    _require_same_revision(revision, plan)
+    in_use = session.scalar(
+        select(Stand.id).where(Stand.floor_plan_id == plan.id).limit(1)
+    )
+    if in_use is not None:
+        raise RevisionDataError(
+            "Esta planta tem estandes associados. Mova ou remova os estandes "
+            "antes de remover a planta."
+        )
+    session.delete(plan)
+    session.flush()
+
+
+def _require_same_revision(
+    revision: EditionRevision, item: FloorPlan | Stand
+) -> None:
+    if item.revision_id != revision.id:
+        raise RevisionDataError("Item de outra revisão.")
+
+
+# ---------------------------------------------------------------- estandes
+
+
+def normalize_stand_code(code: str) -> str:
+    """Maiúsculas e espaços simples: "  a-12 " → "A-12"."""
+    return " ".join((code or "").upper().split())
+
+
+def _clean_stand_code(code: str) -> str:
+    code = normalize_stand_code(code)
+    if not STAND_CODE_PATTERN.fullmatch(code):
+        raise RevisionDataError(
+            "Identificação de estande inválida: use letras, números, espaço, "
+            "ponto, hífen ou barra (ex.: A-12), com até 32 caracteres."
+        )
+    return code
+
+
+def _clean_label(label: str | None) -> str | None:
+    label = (label or "").strip()
+    if len(label) > MAX_STAND_LABEL:
+        raise RevisionDataError(
+            f"A descrição pode ter no máximo {MAX_STAND_LABEL} caracteres."
+        )
+    return label or None
+
+
+def _plan_of_revision(
+    session: Session, revision: EditionRevision, plan_id: int | None
+) -> FloorPlan | None:
+    if plan_id is None:
+        return None
+    plan = session.get(FloorPlan, plan_id)
+    if plan is None or plan.revision_id != revision.id:
+        raise RevisionDataError("A planta escolhida não é desta revisão.")
+    return plan
+
+
+def _check_code_free(
+    session: Session, revision: EditionRevision, code: str, ignore_id: int | None
+) -> None:
+    existing = session.scalar(
+        select(Stand.id).where(Stand.revision_id == revision.id, Stand.code == code)
+    )
+    if existing is not None and existing != ignore_id:
+        raise RevisionDataError(f"O estande {code} já existe nesta revisão.")
+
+
+def add_stand(
+    session: Session,
+    revision: EditionRevision,
+    *,
+    code: str,
+    label: str | None,
+    plan_id: int | None,
+) -> Stand:
+    _require_editable(revision)
+    code = _clean_stand_code(code)
+    _check_code_free(session, revision, code, None)
+    plan = _plan_of_revision(session, revision, plan_id)
+    stand = Stand(
+        revision_id=revision.id,
+        code=code,
+        label=_clean_label(label),
+        floor_plan_id=plan.id if plan else None,
+    )
+    session.add(stand)
+    session.flush()
+    return stand
+
+
+def update_stand(
+    session: Session,
+    revision: EditionRevision,
+    stand: Stand,
+    *,
+    code: str,
+    label: str | None,
+    plan_id: int | None,
+) -> None:
+    _require_editable(revision)
+    _require_same_revision(revision, stand)
+    code = _clean_stand_code(code)
+    _check_code_free(session, revision, code, stand.id)
+    plan = _plan_of_revision(session, revision, plan_id)
+    stand.code = code
+    stand.label = _clean_label(label)
+    stand.floor_plan_id = plan.id if plan else None
+    session.flush()
+
+
+def remove_stand(
+    session: Session, revision: EditionRevision, stand: Stand
+) -> None:
+    _require_editable(revision)
+    _require_same_revision(revision, stand)
+    session.delete(stand)
+    session.flush()
+
+
+# ---------------------------------------------------------------- cópia
+
+
+def copy_revision_data(
+    session: Session, source: EditionRevision, target: EditionRevision
+) -> None:
+    """Copia plantas e estandes de [source] para [target] como **linhas
+    novas**. A origem não é alterada; as imagens são compartilhadas pelo
+    hash (imutáveis), sem copiar bytes."""
+    plan_ids: dict[int, int] = {}
+    for plan in source.floor_plans:
+        copy = FloorPlan(
+            revision_id=target.id,
+            name=plan.name,
+            file_sha256=plan.file_sha256,
+            content_type=plan.content_type,
+            byte_size=plan.byte_size,
+            width=plan.width,
+            height=plan.height,
+            original_filename=plan.original_filename,
+        )
+        session.add(copy)
+        session.flush()
+        plan_ids[plan.id] = copy.id
+    for stand in source.stands:
+        session.add(
+            Stand(
+                revision_id=target.id,
+                code=stand.code,
+                label=stand.label,
+                floor_plan_id=plan_ids.get(stand.floor_plan_id)
+                if stand.floor_plan_id is not None
+                else None,
+            )
+        )
+    session.flush()

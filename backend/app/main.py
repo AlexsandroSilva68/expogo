@@ -12,9 +12,10 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import web
+from . import web, web_revision
 from .config import Settings
 from .db import make_engine, make_session_factory
+from .storage import PlanStorage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -31,6 +32,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
+    storage_root = Path(settings.storage_dir)
+    storage_root.mkdir(parents=True, exist_ok=True)
+    app.state.plan_storage = PlanStorage(storage_root)
 
     app.add_middleware(
         SessionMiddleware,
@@ -46,6 +50,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         name="static",
     )
     app.include_router(web.router)
+    app.include_router(web_revision.router)
 
     @app.get("/health", include_in_schema=False)
     def health() -> dict[str, str]:

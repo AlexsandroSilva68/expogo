@@ -155,3 +155,71 @@ class EditionRevision(Base):
     edition: Mapped[Edition] = relationship(
         back_populates="revisions", foreign_keys=[edition_id]
     )
+    floor_plans: Mapped[list[FloorPlan]] = relationship(
+        back_populates="revision", order_by="FloorPlan.name"
+    )
+    stands: Mapped[list[Stand]] = relationship(
+        back_populates="revision", order_by="Stand.code"
+    )
+
+
+class FloorPlan(Base):
+    """Planta de uma revisão: só metadados; a imagem fica no armazenamento,
+    endereçada por `file_sha256` (ver `app/storage.py`)."""
+
+    __tablename__ = "floor_plans"
+    __table_args__ = (
+        UniqueConstraint("revision_id", "name", name="uq_floor_plan_name"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    content_type: Mapped[str] = mapped_column(String(32))
+    byte_size: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    original_filename: Mapped[str | None] = mapped_column(
+        String(255), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    revision: Mapped[EditionRevision] = relationship(
+        back_populates="floor_plans"
+    )
+
+
+class Stand(Base):
+    """Estande de uma revisão, com a identificação oficial (`code`)."""
+
+    __tablename__ = "stands"
+    __table_args__ = (
+        UniqueConstraint("revision_id", "code", name="uq_stand_code"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    #: Planta em que o estande fica (da mesma revisão), se já definida.
+    floor_plan_id: Mapped[int | None] = mapped_column(
+        ForeignKey("floor_plans.id"), default=None
+    )
+    #: Identificação oficial do estande na feira (ex.: "A-12").
+    code: Mapped[str] = mapped_column(String(32))
+    #: Descrição livre opcional (ex.: "Esquina com a Rua 7").
+    label: Mapped[str | None] = mapped_column(String(120), default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    revision: Mapped[EditionRevision] = relationship(back_populates="stands")
+    floor_plan: Mapped[FloorPlan | None] = relationship()

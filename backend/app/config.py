@@ -21,6 +21,8 @@ class ConfigError(RuntimeError):
 class Settings:
     database_url: str
     secret_key: str
+    #: Pasta das imagens das plantas (fora do repositório).
+    storage_dir: str = ""
     #: Cookie só por HTTPS. Desligar apenas em desenvolvimento local.
     cookie_secure: bool = True
     #: Duração máxima da sessão do administrador, em segundos (8 h).
@@ -34,12 +36,15 @@ class Settings:
                 f"EXPOGO_ADMIN_SECRET_KEY precisa de pelo menos "
                 f"{MIN_SECRET_LENGTH} caracteres"
             )
+        if not self.storage_dir:
+            raise ConfigError("EXPOGO_ADMIN_STORAGE_DIR não definido")
 
     @classmethod
     def from_env(cls) -> Settings:
         return cls(
             database_url=os.environ.get("EXPOGO_ADMIN_DATABASE_URL", ""),
             secret_key=os.environ.get("EXPOGO_ADMIN_SECRET_KEY", ""),
+            storage_dir=os.environ.get("EXPOGO_ADMIN_STORAGE_DIR", ""),
             cookie_secure=os.environ.get("EXPOGO_ADMIN_COOKIE_SECURE", "1")
             != "0",
         )

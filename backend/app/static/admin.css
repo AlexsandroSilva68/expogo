@@ -84,3 +84,16 @@ button.link { background: none; border: none; color: #fff; text-decoration: unde
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; }
 .facts dt { color: var(--text-secondary); }
 .facts dd { margin: 0; }
+select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 15px;
+  background: var(--surface);
+}
+input[type=file] { display: block; margin-top: 6px; }
+.sub { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+.spaced { margin-top: 16px; }

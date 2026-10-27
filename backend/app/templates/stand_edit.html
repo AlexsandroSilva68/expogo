@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Estande {{ stand.code }}{% endblock %}
+{% block content %}
+<p><a href="{{ base }}/estandes">← Estandes</a></p>
+<section class="card narrow">
+  <h1>Estande {{ stand.code }}</h1>
+  {% if editable %}
+  <form method="post" action="{{ base }}/estandes/{{ stand.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Identificação
+      <input type="text" name="code" value="{{ stand.code }}" maxlength="32" required>
+    </label>
+    <label>Descrição (opcional)
+      <input type="text" name="label" value="{{ stand.label or '' }}" maxlength="120">
+    </label>
+    <label>Planta
+      <select name="plan_id">
+        <option value="">Sem planta definida</option>
+        {% for p in revision.floor_plans %}
+        <option value="{{ p.id }}"{% if stand.floor_plan_id == p.id %} selected{% endif %}>{{ p.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="primary">Salvar</button>
+  </form>
+  <form method="post" action="{{ base }}/estandes/{{ stand.id }}/remover" class="spaced">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Remover estande</button>
+  </form>
+  {% else %}
+  <dl class="facts">
+    <dt>Descrição</dt><dd>{{ stand.label or '—' }}</dd>
+    <dt>Planta</dt><dd>{{ stand.floor_plan.name if stand.floor_plan else '—' }}</dd>
+  </dl>
+  <p class="hint">Somente leitura: esta revisão não está em edição.</p>
+  {% endif %}
+</section>
+{% endblock %}
