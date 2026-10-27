@@ -159,6 +159,49 @@ somente leitura):
 - **Fora do escopo:** grafos, checkpoints, coordenadas da base espacial e
   navegação do app não são tocados.
 
+## Cópia do grafo e alinhamento planta ↔ grafo
+
+Em **Edição → Grafo e alinhamento** (por revisão):
+
+- **Cópia do grafo:**
+  - envie `nos.csv`, `arestas.csv` e, opcionalmente,
+    `arestas_geometria.csv`, no formato de `assets/base_espacial/`;
+  - a cópia é **somente leitura**: nós, arestas, pesos e coordenadas ficam
+    exatamente como nos arquivos (coordenada de imagem, +y para baixo), com
+    o SHA-256 de cada arquivo;
+  - o painel valida ids repetidos, tipos de nó, coordenadas, pesos,
+    extremos inexistentes e traçados de arestas inexistentes, e mostra
+    todos os problemas de uma vez;
+  - a substituição é recusada se algum ponto de alinhamento usa um nó que
+    deixaria de existir;
+  - o app continua usando os próprios arquivos.
+- **Alinhamento** (por planta, em **Alinhamento com o grafo**):
+  - o grafo é desenhado sobre a planta;
+  - clique num nó (ou procure-o) e depois no lugar real dele na planta;
+  - cada par vira um ponto de referência (`alignment_points`), guardado
+    em fração da imagem, como a posição dos estandes;
+  - os pontos ajustam, por mínimos quadrados, uma **similaridade** do
+    grafo para os pixels da planta (escala, rotação e deslocamento, sem
+    reflexão, porque os dois lados usam +y para baixo);
+  - com 0 pontos o grafo aparece como no CSV; com 1, só desloca; com 2 ou
+    mais, escala e gira.
+- **Validação da precisão:** para cada ponto, o ajuste é refeito **sem**
+  ele e mede-se onde ele seria previsto (erro de verificação). O
+  alinhamento é **válido** quando:
+  - há pelo menos 3 pontos;
+  - todos os erros de verificação ficam dentro da tolerância (0,25% da
+    diagonal da planta, cerca de 10 px na ABCasa);
+  - os pontos cobrem pelo menos 30% da diagonal.
+
+  As outras situações são "Provisório" (menos de 3 pontos), "Impreciso"
+  (nomeia o pior ponto) e "Pontos concentrados".
+- **Versionamento:** a cópia e os pontos são da revisão; a duplicação os
+  copia como linhas novas; remover uma planta remove os pontos dela; só
+  revisões editáveis gravam.
+- **Fora do escopo:** o painel não altera nós, arestas, checkpoints,
+  coordenadas originais nem o A*, e a navegação do app ainda não usa o
+  alinhamento.
+
 ## Rodar localmente
 
 Dentro de `backend/`:

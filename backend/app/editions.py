@@ -106,10 +106,10 @@ def duplicate_edition(
     """Nova edição em rascunho a partir de [source].
 
     A revisão 1 da nova edição registra de qual revisão veio
-    (`source_revision_id`) e recebe uma **cópia** das plantas e dos estandes
-    dela (`copy_revision_data`): linhas novas, independentes. A edição de
-    origem nunca é alterada. Expositores e grafo entram na cópia quando
-    essas tabelas existirem.
+    (`source_revision_id`) e recebe uma **cópia** dos dados dela (plantas,
+    estandes, expositores, cópia do grafo e alinhamento, ver
+    `copy_revision_data`): linhas novas, independentes. A edição de origem
+    nunca é alterada.
     """
     edition = Edition(
         slug=_clean_slug(session, slug),
@@ -135,8 +135,9 @@ def duplicate_edition(
 def publication_blockers(edition: Edition) -> list[str]:
     """Por que a edição ainda não pode ser publicada (vazio = pode).
 
-    Pendências da revisão mais recente — por ora, expositores sem estande —
-    e, enquanto o grafo não puder ser validado no painel, o bloqueio geral.
+    Pendências da revisão mais recente — expositores sem estande e estandes
+    com expositores (destinos de rota) ainda sem posição na planta — e,
+    enquanto o grafo não puder ser validado no painel, o bloqueio geral.
     """
     blockers: list[str] = []
     revision = latest_revision(edition)
@@ -145,6 +146,16 @@ def publication_blockers(edition: Edition) -> list[str]:
         if sem_estande:
             blockers.append(
                 f"{len(sem_estande)} expositor(es) sem estande vinculado."
+            )
+        # Estande com expositor é destino de rota: precisa estar na planta.
+        sem_posicao = [
+            s for s in revision.stands
+            if s.exhibitors and (s.pos_x is None or s.pos_y is None)
+        ]
+        if sem_posicao:
+            blockers.append(
+                f"{len(sem_posicao)} estande(s) com expositores ainda sem "
+                "posição na planta."
             )
     blockers.append(
         "A edição ainda não tem planta, estandes, expositores e grafo "

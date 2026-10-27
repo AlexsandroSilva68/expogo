@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Grafo · {{ edition.name }}{% endblock %}
+{% block content %}
+<p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
+<div class="heading">
+  <h1>Grafo e alinhamento <span class="sub">revisão {{ revision.package_version }}</span></h1>
+  <span><a class="button" href="{{ base }}/plantas">Plantas</a></span>
+</div>
+{% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+<section class="card">
+  <h2>Cópia do grafo</h2>
+  {% if graph %}
+  <dl class="facts">
+    <dt>Nós</dt><dd>{{ graph.node_count }} ({% for t, n in types %}{{ n }} {{ t }}{% if not loop.last %}, {% endif %}{% endfor %})</dd>
+    <dt>Arestas</dt><dd>{{ graph.edge_count }}{% if graph.geometry %} · {{ graph.geometry|length }} com traçado intermediário{% endif %}</dd>
+    <dt>Gravada em</dt><dd>{{ graph.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
+  </dl>
+  <table class="list graph-files spaced">
+    <thead><tr><th>Arquivo</th><th>Tamanho</th><th>SHA-256</th></tr></thead>
+    <tbody>
+    {% for name, info in graph.source_files.items() %}
+      <tr><td>{{ name }}</td><td>{{ info.bytes }} bytes</td><td><code>{{ info.sha256 }}</code></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Esta revisão ainda não tem cópia do grafo.</p>
+  {% endif %}
+  <p class="hint">A cópia é somente leitura: serve para ver o grafo sobre a planta e alinhar os dois. Nós, arestas, pesos e coordenadas ficam exatamente como nos arquivos, e o aplicativo continua usando os próprios arquivos.</p>
+
+  {% if editable %}
+  <form method="post" action="{{ base }}/grafo" enctype="multipart/form-data" class="spaced">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>nos.csv
+      <input type="file" name="nos" accept=".csv,text/csv" required>
+    </label>
+    <label>arestas.csv
+      <input type="file" name="arestas" accept=".csv,text/csv" required>
+    </label>
+    <label>arestas_geometria.csv (opcional)
+      <input type="file" name="geometria" accept=".csv,text/csv">
+    </label>
+    <button type="submit" class="primary">{{ 'Substituir a cópia' if graph else 'Enviar a cópia do grafo' }}</button>
+    <small class="hint">Os arquivos de <code>assets/base_espacial/</code>, até {{ max_mb }} MB cada. A substituição é recusada se algum ponto de alinhamento usa um nó que não existe nos arquivos novos.</small>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Alinhamento por planta</h2>
+  {% if plans %}
+  <table class="list">
+    <thead><tr><th>Planta</th><th>Pontos</th><th>Situação</th><th></th></tr></thead>
+    <tbody>
+    {% for p, st in plans %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td>{{ st.points|length }}</td>
+        <td><span class="badge st-{{ st.status }}">{{ status_labels[st.status] }}</span></td>
+        <td>{% if graph %}<a href="{{ base }}/plantas/{{ p.id }}/alinhamento">{{ 'Alinhar' if editable else 'Ver alinhamento' }}</a>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nenhuma planta nesta revisão. <a href="{{ base }}/plantas">Adicione uma planta</a> para alinhá-la ao grafo.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -11293,3 +11293,173 @@ ambiente Python separado, sem alterar as dependências do painel.
   autor quiser.
 - **Validação completa e publicação** da revisão.
 - **Sem commit desta etapa:** aguarda autorização.
+
+## [F5.4] Painel: pendência de estandes sem posição e alinhamento planta ↔ grafo (v1) — 2026-10-27
+
+### O que foi implementado
+Sétima etapa do painel (`backend/`), sobre o commit do posicionamento
+(`1c24f3d`):
+
+- **Pendência de publicação** (`publication_blockers`): estandes **com
+  expositores** e ainda sem posição na planta. Eles são destinos de rota e
+  precisam ser navegáveis. Estandes sem expositores não entram.
+- **Análise do formato atual do grafo**, só leitura, em
+  `assets/base_espacial/`:
+  - `nos.csv`: 1.100 nós (885 APROXIMACAO, 166 CRUZAMENTO, 32 POI_WC,
+    14 POI, 3 CONTROLE), com coordenadas de imagem (+y para baixo) da
+    planta 2918 × 3040; 924 são fracionárias;
+  - `arestas.csv`: 2.112 arestas bidirecionais, com peso cadastrado e
+    nenhum extremo inexistente;
+  - `arestas_geometria.csv`: 30 pontos intermediários em 29 arestas;
+  - não há `manifest.json` ainda (previsto para a F5.3.2).
+- **Cópia somente leitura do grafo por revisão** (`app/graph_copy.py`,
+  tabela `graph_copies`):
+  - lê os três CSVs no formato do app e guarda nós, arestas (com peso),
+    traçados e o SHA-256 de cada arquivo;
+  - valida ids repetidos, tipos de nó, coordenadas e pesos inválidos,
+    extremos e traçados de arestas inexistentes, e reúne todos os
+    problemas numa só mensagem.
+- **Alinhamento por pontos de referência** (`app/alignment.py`, tabela
+  `alignment_points`, por planta da revisão):
+  - cada ponto associa um nó do grafo a um lugar na imagem da planta, em
+    fração de 0 a 1;
+  - uma **similaridade** (escala, rotação e deslocamento) é ajustada por
+    mínimos quadrados;
+  - a **precisão** é validada por verificação cruzada: o ajuste é refeito
+    sem cada ponto.
+- **Telas:**
+  - "Grafo e alinhamento" da revisão (`revision_graph.html`), com o envio
+    da cópia, o resumo e a situação do alinhamento de cada planta;
+  - editor de alinhamento (`plan_alignment.html`,
+    `static/plan_alignment.js`).
+- **Editor de alinhamento:**
+  - grafo em SVG sobre a planta, já transformado, com camadas de arestas
+    e nós e controle de opacidade;
+  - busca de nó;
+  - lista de pontos com resíduo, erro de verificação e remoção;
+  - quadro com escala, rotação, deslocamento, RMS, maior erro, tolerância
+    e espalhamento.
+- **Visualizador compartilhado** (`static/plan_viewer.js`): o zoom, a
+  movimentação e a pinça do editor de posições foram extraídos para um
+  módulo usado pelos dois editores.
+- **Migração `0008_grafo_alinhamento`**, aplicada no PostgreSQL de
+  desenvolvimento.
+
+### Decisões técnicas e por quê
+- **Uma cópia do grafo na revisão, em vez de ler os arquivos do app.**
+  - O alinhamento pertence à edição e à revisão, e a duplicação precisa
+    levá-lo junto.
+  - Os hashes registram exatamente qual versão dos arquivos foi alinhada.
+  - O painel não depende do caminho do repositório Flutter nem pode
+    alterá-lo.
+- **A cópia preserva os valores originais** (coordenadas, pesos e ids).
+  Nenhuma conversão de eixo é aplicada: a transformação do alinhamento é
+  derivada e só é usada no desenho. Nós, arestas, checkpoints e o A* não
+  são tocados (CLAUDE.md §7, §8).
+- **Similaridade, e não transformação afim ou projetiva:**
+  - planta e grafo são o mesmo desenho, então só cabem escala uniforme,
+    rotação e deslocamento;
+  - uma afim (6 parâmetros) absorveria erros de marcação como
+    "cisalhamento" e esconderia pontos errados;
+  - não há reflexão, porque os dois lados estão em coordenada de imagem
+    (+y para baixo);
+  - a rotação positiva é horária, como se vê na tela.
+  - A conversão para o domínio do app (+y para cima, §7.4) continua na
+    fronteira de importação do app e não foi tocada.
+- **A validação da precisão usa o erro de verificação (deixar um de
+  fora),** e não só o resíduo.
+  - Com poucos pontos, o resíduo é otimista: com 2 é sempre zero.
+  - O erro de verificação mede se o alinhamento acerta um lugar que não
+    foi usado para construí-lo.
+  - Por isso são exigidos **3 pontos** no mínimo.
+- **Tolerância relativa à planta:** 0,25% da diagonal, cerca de 10 px na
+  ABCasa. O critério continua coerente se a planta for enviada em outra
+  resolução.
+- **Espalhamento mínimo de 30% da diagonal:** pontos exatos, mas todos num
+  canto, não garantem o restante da planta.
+- **Substituir a cópia nunca apaga pontos por omissão:** é recusada se
+  algum ponto usa um nó que deixaria de existir. Mesmo princípio da
+  importação.
+- **Gravação atômica:** se o ajuste for recusado (nós distintos nas mesmas
+  coordenadas), o ponto não fica gravado (`rollback`).
+- **A navegação do app não foi integrada,** como pedido.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+  (PostgreSQL).
+
+Testes de interface (fora do repositório): o painel foi servido com um
+SQLite temporário e dirigido no Chrome real por roteiros Playwright, num
+ambiente Python separado.
+
+### Resultados dos testes
+- **`pytest`: 189/189 no SQLite e 189/189 no PostgreSQL 17.11.**
+- **26 testes novos em `test_alignment.py`:**
+  - o ajuste recupera escala 1,5, rotação 10° e deslocamento (120, 40)
+    exatos;
+  - casos com 0, 1 e 2 pontos;
+  - nós no mesmo lugar são recusados;
+  - **leitura dos CSVs reais do app: 1.100 nós, 2.112 arestas e 29
+    traçados, com coordenadas e pesos idênticos aos do CSV e hashes dos
+    arquivos inalterados antes e depois**;
+  - problemas dos arquivos reunidos;
+  - arquivos mal formados;
+  - resumo da cópia, e envio com erro que não grava;
+  - editor com as coordenadas originais e o traçado em ordem;
+  - alinhamento válido que recupera a transformação;
+  - **ponto 25 px fora detectado (erro de verificação de 25,0 px)** e
+    corrigido;
+  - pontos concentrados não validam;
+  - remover ponto;
+  - pontos inválidos recusados;
+  - ajuste recusado não deixa o ponto gravado;
+  - a cópia não muda com o alinhamento;
+  - **grafo real da ABCasa sobre uma planta de 2918 × 3040: os pontos nos
+    próprios nós dão a identidade**;
+  - somente revisões editáveis;
+  - substituição que não apaga pontos;
+  - duplicação independente;
+  - remover a planta remove os pontos dela;
+  - isolamento entre edições;
+  - CSRF.
+- **1 teste novo de pendência** (`test_positions.py`).
+- **Interface no Chrome:**
+  - **alinhamento 24/24.** Uma planta em grade e um grafo cujos nós caem
+    nos cruzamentos por escala 0,8, rotação −5° e deslocamento (60, −30).
+    Marcando 4 nós (3 por clique no nó e 1 pela busca), o painel recuperou
+    0,80000, −5,000° e (60,00; −30,00), com **todos os 30 nós sobre os
+    cruzamentos** (pior desvio 0,00 px). Também passaram: o tamanho do nó
+    constante e a posição exata sob zoom de 400%, o ponto 40 px fora
+    apontado como "Impreciso" (com o nó nomeado), a remoção, a busca, as
+    camadas, a largura de celular e nenhum erro no navegador;
+  - **editor de posições 22/22,** de novo, depois da extração do
+    visualizador compartilhado.
+- **Banco de desenvolvimento:** `alembic_version` = `0008_grafo_alinhamento`.
+- **App Flutter e base espacial:** nenhum arquivo alterado (`git diff`
+  vazio em `lib/`, `assets/`, `android/` e `test/`).
+
+### Problemas encontrados e como foram resolvidos
+- **No roteiro do navegador, nós fora da área visível:** sem pontos, o
+  grafo aparece com as coordenadas do CSV e alguns cantos ficam fora da
+  tela. O roteiro passou a selecionar pela busca quando o nó não está
+  visível, como faria um usuário. A tela já oferece isso.
+- **A comparação de tamanho do nó sob zoom usava dois nós diferentes** (um
+  marcado, maior). O roteiro foi corrigido para medir o mesmo nó.
+- **As mensagens usavam ponto decimal** ("40.0 px"), diferente do quadro
+  ("40,0"). Foram padronizadas com vírgula.
+- **Observação:** com um ponto errado, os pontos vizinhos também aparecem
+  "Fora", porque o erro contamina os ajustes feitos sem eles. É o
+  comportamento esperado da validação cruzada, e a mensagem nomeia o pior
+  ponto.
+
+### Pendências / próximos passos
+- **Alinhar a planta real da ABCasa no painel** (a cópia local, fora do
+  git) e registrar o resultado.
+- Decidir se um **alinhamento válido** passa a ser pendência de
+  publicação.
+- **Usar o alinhamento:** associar estandes posicionados aos nós de
+  aproximação (sem alterar o grafo) e, na F5.4/sincronização, levar ao
+  pacote. A navegação do app continua sem integração.
+- **Sem commit desta etapa:** aguarda autorização.

@@ -167,3 +167,43 @@ input[type=file] { display: block; margin-top: 6px; }
 .badge.sem { background: #fff4e0; color: var(--warning); }
 .badge.com { background: #e3f5ec; color: var(--success); }
 button.link-dark { background: none; border: none; color: var(--primary); text-decoration: underline; padding: 0; margin-left: 8px; }
+
+/* Alinhamento planta ↔ grafo. */
+.graph-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  overflow: visible; pointer-events: none; --graph-opacity: .85;
+}
+.graph-edges {
+  fill: none; stroke: #0b6bcb; stroke-width: 1.5;
+  vector-effect: non-scaling-stroke; opacity: var(--graph-opacity);
+}
+.graph-overlay .node {
+  r: calc(3.5px * var(--inv)); fill: var(--navy); stroke: #fff; stroke-width: 1;
+  vector-effect: non-scaling-stroke; opacity: var(--graph-opacity);
+  pointer-events: auto; cursor: pointer;
+}
+.graph-overlay .node.t-APROXIMACAO { r: calc(2.5px * var(--inv)); fill: #5a6478; }
+.graph-overlay .node.t-POI, .graph-overlay .node.t-POI_WC { fill: var(--success); }
+.graph-overlay .node.t-CONTROLE { fill: var(--error); }
+.graph-overlay .node.anchored { r: calc(5px * var(--inv)); fill: var(--warning); opacity: 1; }
+.graph-overlay .node.chosen { r: calc(7px * var(--inv)); fill: #f59e0b; stroke: var(--navy); stroke-width: 2; opacity: 1; }
+.placing .graph-overlay .node { pointer-events: none; }
+.hide-edges .graph-edges { display: none; }
+.hide-nodes .node:not(.anchored):not(.chosen) { display: none; }
+.graph-overlay .residual { stroke: var(--error); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.graph-overlay .glyph { transform: scale(calc(10 * var(--inv))); }
+.graph-overlay .ring, .graph-overlay .cross {
+  fill: none; stroke: var(--warning); stroke-width: 2.5; vector-effect: non-scaling-stroke;
+}
+.graph-overlay .target.bad .ring, .graph-overlay .target.bad .cross { stroke: var(--error); }
+.plan-toolbar .toggle.plain { margin-left: 0; }
+.plan-toolbar input[type=range] { width: 90px; }
+.messages { margin: 0 0 10px; padding-left: 18px; }
+.messages li { margin-bottom: 4px; }
+.point-row { display: flex; align-items: center; border-bottom: 1px solid var(--border); }
+.point-row > button:first-child { flex: 1; border-bottom: none; }
+.point-row .link-dark { margin: 0 12px; }
+.badge.st-valido { background: #e3f5ec; color: var(--success); }
+.badge.st-provisorio, .badge.st-concentrado, .badge.st-sem_pontos { background: #fff4e0; color: var(--warning); }
+.badge.st-impreciso, .badge.st-sem_grafo { background: #fdecea; color: var(--error); }
+.graph-files code { font-size: 13px; word-break: break-all; }

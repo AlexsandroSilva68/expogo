@@ -352,3 +352,62 @@ class Exhibitor(Base):
         back_populates="exhibitors",
         order_by="Stand.code",
     )
+
+
+class GraphCopy(Base):
+    """Cópia **somente leitura** do grafo de navegação de uma revisão.
+
+    Feita a partir dos CSVs da base espacial (`nos.csv`, `arestas.csv` e,
+    se houver, `arestas_geometria.csv`), com o hash de cada arquivo. Serve
+    para ver o grafo sobre a planta e alinhar os dois; o painel nunca altera
+    nós, arestas ou coordenadas, e o app continua usando os próprios
+    arquivos. As coordenadas ficam como no CSV: imagem, +y para baixo.
+    """
+
+    __tablename__ = "graph_copies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), unique=True
+    )
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    #: {"nos.csv": {"sha256": ..., "bytes": ...}, ...}
+    source_files: Mapped[dict] = mapped_column(JSON)
+    node_count: Mapped[int] = mapped_column(Integer)
+    edge_count: Mapped[int] = mapped_column(Integer)
+    #: [[id, tipo, rotulo, x, y], ...]
+    nodes: Mapped[list] = mapped_column(JSON)
+    #: [[id, origem, destino, peso, tipo], ...]
+    edges: Mapped[list] = mapped_column(JSON)
+    #: {id_aresta: [[x, y], ...]} — pontos intermediários, em ordem.
+    geometry: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class AlignmentPoint(Base):
+    """Ponto de referência do alinhamento planta ↔ grafo: o nó `node_id`
+    da cópia do grafo fica, na imagem da planta, em (`plan_x`, `plan_y`) —
+    fração da largura e da altura, como a posição dos estandes."""
+
+    __tablename__ = "alignment_points"
+    __table_args__ = (
+        UniqueConstraint("floor_plan_id", "node_id", name="uq_alignment_node"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    floor_plan_id: Mapped[int] = mapped_column(
+        ForeignKey("floor_plans.id"), index=True
+    )
+    node_id: Mapped[str] = mapped_column(String(120))
+    plan_x: Mapped[float] = mapped_column(Float)
+    plan_y: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )

@@ -49,7 +49,7 @@
 <section class="card">
   <h2>Revisões</h2>
   <table class="list">
-    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th></tr></thead>
+    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th><th>Grafo</th></tr></thead>
     <tbody>
     {% for r in edition.revisions %}
       <tr>
@@ -59,11 +59,12 @@
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/plantas">{{ r.floor_plans|length }}</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/estandes">{{ r.stands|length }}</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/expositores">{{ r.exhibitors|length }}</a></td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/grafo">Grafo e alinhamento</a></td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="hint">O grafo de navegação ainda não é editado pelo painel.</p>
+  <p class="hint">O grafo de navegação não é editado pelo painel: a revisão guarda uma cópia somente leitura dele, para alinhar a planta.</p>
 </section>
 
 <p><a class="button" href="/admin/edicoes/{{ edition.id }}/duplicar">Duplicar esta edição</a></p>

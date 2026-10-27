@@ -340,3 +340,16 @@ def test_editor_exige_login(client, db):
     resposta = client.get("/admin/edicoes/1/revisoes/1/plantas/1/posicionar",
                           follow_redirects=False)
     assert resposta.status_code in (303, 401)
+
+
+# ------------------------------------------------------------- publicação
+
+
+def test_estande_com_expositor_sem_posicao_e_pendencia(logged, db, cenario):
+    """Só estandes que precisam ser navegáveis (com expositores) entram."""
+    pagina = logged.get(f"/admin/edicoes/{cenario.id}").text
+    assert "1 estande(s) com expositores ainda sem posição na planta." in pagina
+    azul = planta(db, "Azul")
+    posicionar(logged, cenario, azul.id, estande(db, "A-12").id, 0.5, 0.5)
+    pagina = logged.get(f"/admin/edicoes/{cenario.id}").text
+    assert "sem posição na planta" not in pagina, "B-07, C-01 e D-01 não têm expositores"

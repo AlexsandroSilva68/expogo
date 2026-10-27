@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .models import (
+    AlignmentPoint,
     EditionRevision,
     EditionStatus,
     FloorPlan,
@@ -132,6 +133,11 @@ def remove_floor_plan(
             "Esta planta tem estandes associados. Mova ou remova os estandes "
             "antes de remover a planta."
         )
+    # Os pontos de alinhamento são dados desta planta e saem com ela.
+    for point in session.scalars(
+        select(AlignmentPoint).where(AlignmentPoint.floor_plan_id == plan.id)
+    ):
+        session.delete(point)
     session.delete(plan)
     session.flush()
 
@@ -321,11 +327,13 @@ def is_positioned(stand: Stand) -> bool:
 def copy_revision_data(
     session: Session, source: EditionRevision, target: EditionRevision
 ) -> None:
-    """Copia plantas, estandes (com a posição na planta) e expositores de [source] para [target] como
+    """Copia plantas, estandes (com a posição na planta), expositores, a cópia
+    do grafo e os pontos de alinhamento de [source] para [target] como
     **linhas novas**. A origem não é alterada; as imagens são compartilhadas
     pelo hash (imutáveis), sem copiar bytes; os vínculos expositor ↔
     estande apontam para os estandes copiados."""
     from .exhibitors import copy_exhibitors  # evita import circular
+    from .graph_copy import copy_graph
 
     plan_ids: dict[int, int] = {}
     for plan in source.floor_plans:
@@ -358,3 +366,4 @@ def copy_revision_data(
         session.flush()
         stand_ids[stand.id] = copy.id
     copy_exhibitors(session, source, target, stand_ids)
+    copy_graph(session, source, target, plan_ids)

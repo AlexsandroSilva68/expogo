@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Alinhamento · {{ plan.name }}{% endblock %}
+{% block container_class %} wide{% endblock %}
+{% block content %}
+<p><a href="{{ base }}/grafo">← Grafo e alinhamento</a></p>
+<div class="heading">
+  <h1>Alinhamento: {{ plan.name }} <span class="sub">revisão {{ revision.package_version }} · {{ plan.width }} × {{ plan.height }} px</span></h1>
+  <span><a class="button" href="{{ base }}/plantas/{{ plan.id }}/posicionar">Estandes desta planta</a></span>
+</div>
+{% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
+
+{% if not editor %}
+<section class="card">
+  <p>Esta revisão ainda não tem cópia do grafo. <a href="{{ base }}/grafo">Envie os arquivos do grafo</a> para alinhar a planta.</p>
+</section>
+{% else %}
+<div class="positions" id="alignment" data-csrf="{{ csrf }}">
+  <section class="plan-panel" aria-label="Planta com o grafo">
+    <div class="plan-toolbar">
+      <button type="button" data-zoom="out" aria-label="Diminuir zoom">−</button>
+      <span class="zoom-level" id="zoom-level" aria-live="polite">100%</span>
+      <button type="button" data-zoom="in" aria-label="Aumentar zoom">+</button>
+      <button type="button" data-zoom="fit">Ajustar à tela</button>
+      <label class="toggle"><input type="checkbox" id="show-edges" checked> Arestas</label>
+      <label class="toggle plain"><input type="checkbox" id="show-nodes" checked> Nós</label>
+      <label class="toggle plain">Opacidade
+        <input type="range" id="opacity" min="0.15" max="1" step="0.05" value="0.85" aria-label="Opacidade do grafo">
+      </label>
+    </div>
+    <div class="plan-viewport" id="viewport" tabindex="0"
+         aria-label="Planta {{ plan.name }} com a cópia do grafo. Arraste para mover, use a roda do mouse ou os botões para o zoom.">
+      <div class="plan-stage" id="stage" style="width: {{ plan.width }}px; height: {{ plan.height }}px">
+        <img src="{{ base }}/plantas/{{ plan.id }}/imagem" alt="Planta {{ plan.name }}" draggable="false"
+             width="{{ plan.width }}" height="{{ plan.height }}">
+        <svg class="graph-overlay" id="overlay" viewBox="0 0 {{ plan.width }} {{ plan.height }}"
+             preserveAspectRatio="none" aria-hidden="true">
+          <path class="graph-edges" id="edges"></path>
+          <g id="nodes"></g>
+          <g id="links"></g>
+          <g id="targets"></g>
+        </svg>
+      </div>
+    </div>
+    <p class="hint" id="viewport-hint">
+      {% if editable %}1. Clique num nó do grafo (ou procure ao lado). 2. Clique no lugar onde esse nó fica de verdade na planta.
+      {% else %}Arraste para mover a imagem; use a roda do mouse ou os botões para o zoom.{% endif %}
+    </p>
+  </section>
+
+  <aside class="stand-panel" aria-label="Alinhamento">
+    <section class="card selected" id="status-card">
+      <h2>Situação: <span class="badge" id="status-badge"></span></h2>
+      <ul class="messages" id="status-messages"></ul>
+      <dl class="facts" id="status-facts"></dl>
+    </section>
+    <div class="selected card" id="selected" hidden>
+      <h2 id="selected-title"></h2>
+      <p class="hint" id="selected-label"></p>
+      <p id="selected-help"></p>
+      <button type="button" id="deselect" class="link-dark">Cancelar</button>
+    </div>
+    <p class="error" role="alert" id="message" hidden></p>
+    <input type="text" id="search" placeholder="Procurar nó por id ou rótulo" aria-label="Procurar nó">
+    <ul class="stand-list" id="search-results" hidden></ul>
+    <h2 class="spaced">Pontos de referência</h2>
+    <ul class="stand-list" id="point-list"></ul>
+  </aside>
+</div>
+
+<script type="application/json" id="editor-data">{{ editor|tojson }}</script>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if editor %}
+<script src="/admin/static/plan_viewer.js" defer></script>
+<script src="/admin/static/plan_alignment.js" defer></script>
+{% endif %}
+{% endblock %}

@@ -7,6 +7,7 @@
   <span>
     <a class="button" href="{{ base }}/estandes">Estandes</a>
     <a class="button" href="{{ base }}/expositores">Expositores</a>
+    <a class="button" href="{{ base }}/grafo">Grafo</a>
   </span>
 </div>
 {% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
@@ -32,7 +33,8 @@
       {% set placed = on_plan|selectattr('pos_x', 'ne', none)|list %}
       <td>
         {{ placed|length }} de {{ on_plan|length }} posicionado(s)<br>
-        <a href="{{ base }}/plantas/{{ p.id }}/posicionar">{{ 'Posicionar estandes' if editable else 'Ver posições' }}</a>
+        <a href="{{ base }}/plantas/{{ p.id }}/posicionar">{{ 'Posicionar estandes' if editable else 'Ver posições' }}</a><br>
+        <a href="{{ base }}/plantas/{{ p.id }}/alinhamento">Alinhamento com o grafo</a>
       </td>
       <td><a href="{{ base }}/plantas/{{ p.id }}/imagem" target="_blank" rel="noopener">Ver imagem</a></td>
       {% if editable %}
@@ -65,7 +67,7 @@
     </label>
     <button type="submit" class="primary">Enviar planta</button>
   </form>
-  <p class="hint">A imagem só é registrada nesta revisão; outras edições não são afetadas. A posição dos estandes é gravada em relação à imagem desta planta. Alinhar a planta ao grafo de navegação ainda não é feito pelo painel.</p>
+  <p class="hint">A imagem só é registrada nesta revisão; outras edições não são afetadas. A posição dos estandes é gravada em relação à imagem desta planta. O alinhamento com o grafo de navegação é feito em "Alinhamento com o grafo".</p>
 </section>
 {% endif %}
 {% endblock %}
