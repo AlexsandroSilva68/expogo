@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>{{ title }}</h1>
+  {% if source %}
+  <p class="hint">A nova edição começa em rascunho e registra de qual revisão de <strong>{{ source.name }}</strong> veio. A edição de origem não é alterada.</p>
+  {% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nome
+      <input type="text" name="name" value="{{ name or '' }}" maxlength="120" required placeholder="ABCasa Fair 2027">
+    </label>
+    <label>Identificador
+      <input type="text" name="slug" value="{{ slug or '' }}" maxlength="64" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="abcasa-2027">
+      <small>Letras minúsculas, números e hífens. Não pode ser alterado depois.</small>
+    </label>
+    <button type="submit" class="primary">{{ 'Duplicar' if source else 'Criar edição' }}</button>
+    <a class="button" href="/admin/edicoes">Cancelar</a>
+  </form>
+</section>
+{% endblock %}

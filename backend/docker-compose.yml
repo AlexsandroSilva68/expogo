@@ -1,0 +1,18 @@
+# PostgreSQL de desenvolvimento do painel (F5.4). Só para uso local.
+# A senha vem do arquivo .env (fora do git): POSTGRES_PASSWORD=...
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: expogo_admin
+      POSTGRES_USER: expogo_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    # Porta 55432 no host (configurável): a 5432 costuma estar ocupada por
+    # um PostgreSQL local.
+    ports:
+      - "127.0.0.1:${EXPOGO_PG_PORT:-55432}:5432"
+    volumes:
+      - expogo_admin_pg:/var/lib/postgresql/data
+
+volumes:
+  expogo_admin_pg:

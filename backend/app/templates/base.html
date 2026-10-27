@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Painel{% endblock %} · ExpoGo</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/admin/edicoes">ExpoGo <span>Painel administrativo</span></a>
+    {% if admin %}
+    <form method="post" action="/admin/logout" class="logout">
+      <span class="who">{{ admin.email }}</span>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="link">Sair</button>
+    </form>
+    {% endif %}
+  </header>
+  <main class="container">
+    {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

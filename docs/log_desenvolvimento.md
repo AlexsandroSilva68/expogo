@@ -10489,3 +10489,181 @@ Arquivos:
 - **No celular:** sensação do gesto (limite de 40%), animações e "Desfazer"
   na prática.
 - **Sem commit:** entra no commit único da F5.2.
+
+## [F5.4] Painel administrativo: estrutura, autenticação e edições — 2026-10-27
+
+### O que foi implementado
+Primeira etapa do painel administrativo, em `backend/`, separado do app
+Flutter:
+
+- **Stack:**
+  - FastAPI com páginas HTML (Jinja2);
+  - SQLAlchemy 2 e Alembic;
+  - PostgreSQL (via `docker-compose.yml`) em uso real e SQLite nos testes.
+- **Autenticação administrativa** (`app/admins.py`, `app/security.py`,
+  `app/web.py`):
+  - senha com Argon2id, mínimo de 12 caracteres;
+  - sessão em cookie assinado (HttpOnly, SameSite=Lax e, por padrão, só
+    HTTPS), renovada no login;
+  - CSRF em todos os formulários;
+  - mensagem única para login inválido, sem revelar se o e-mail existe;
+  - administrador inativo não entra.
+  - Não existe usuário padrão: o primeiro administrador é criado por
+    `python -m app.cli create-admin`, com a senha pedida no terminal.
+- **Gestão de edições** (`app/editions.py`, telas em `app/templates/`):
+  - **criar:** gera a edição em rascunho com a revisão 1;
+  - **renomear:** o identificador é imutável;
+  - **duplicar:** a edição nova registra de qual revisão veio, e a origem
+    não muda;
+  - **ciclo de vida:** rascunho ⇄ em teste → publicada → arquivada;
+  - **arquivar** é definitivo, e não existe exclusão.
+  - **Publicar fica bloqueado,** com o motivo explicado, enquanto a edição
+    não tiver planta, estandes, expositores e grafo validados.
+- **Modelo** (`app/models.py`, migração `alembic/versions/0001_inicial.py`):
+  `admin_users`, `editions` e `edition_revisions`, com `package_version`
+  único por edição e `source_edition_id`/`source_revision_id` para a
+  duplicação.
+- **Configuração só por variáveis de ambiente** (`app/config.py`): o painel
+  não sobe sem banco ou com um segredo de sessão menor que 32 caracteres.
+
+### Decisões técnicas e por quê
+- **Iniciar a F5.4 antes de concluir a F5.3** (H8 e migração B3 pendentes)
+  foi decisão explícita do autor. É um desvio de ordem do CLAUDE.md
+  §23/§25, justificado porque o painel fica **isolado em `backend/`**: não
+  toca no app, no grafo, nos checkpoints, nas coordenadas, nos CSVs nem no
+  banco do visitante. A F5.3 continua pendente.
+- **A edição é decisão arquitetural do autor: cada edição tem dados
+  independentes.**
+  - Os dados de planta, estandes, expositores e grafo pertencerão à
+    **revisão** (`edition_revisions`), por chave estrangeira.
+  - Duplicar uma edição será copiar as linhas da revisão de origem para uma
+    revisão nova. Nesta etapa essas tabelas ainda não existem, e a revisão
+    só guarda versão, estado e origem.
+  - Isso segue o ADR-F53-001: `editionId` imutável (D1) e revisões com
+    `packageVersion` crescente (D4).
+- **Páginas HTML no próprio FastAPI** (escolha do autor): uma stack só, em
+  Python, sem Node e sem um segundo projeto Flutter.
+- **Regras de negócio fora das rotas** (`app/editions.py`), para testar sem
+  HTTP. A publicação passa por `publication_blockers`, onde entrarão as
+  validações dos dados.
+- **Sem documentação automática da API** (`/docs` e `/openapi.json`
+  desligados): o painel não expõe uma API pública.
+- **Commit da F5.2 antes de começar** (`195be3a`), a pedido do autor, para o
+  painel partir de uma base limpa.
+
+### Como testar
+Dentro de `backend/` (passo a passo completo no `backend/README.md`):
+
+- `python -m venv .venv` e depois
+  `.venv\Scripts\python -m pip install -r requirements-dev.txt`
+- `.venv\Scripts\python -m pytest`
+- com o PostgreSQL:
+  - `docker compose up -d`;
+  - `alembic upgrade head`;
+  - `python -m app.cli create-admin --email ...`;
+  - `uvicorn --factory app.main:create_app`.
+
+### Resultados dos testes
+- **`pytest`: 38/38.** Cobre:
+  - Argon2 e senha curta;
+  - páginas protegidas;
+  - login certo e errado (mensagem única), administrador inativo;
+  - CSRF no login, no logout e nos formulários, e sessão renovada no login;
+  - configuração insegura recusada, cookie seguro por padrão e ausência de
+    `/docs`;
+  - criação, identificadores inválidos e repetidos, nome obrigatório e
+    HTML escapado;
+  - renomear sem mudar o identificador;
+  - duplicar sem tocar na origem;
+  - transições permitidas e inválidas, publicação bloqueada, arquivamento
+    definitivo, ausência de exclusão e 404;
+  - migração Alembic: `upgrade` cria exatamente o esquema dos modelos e
+    `downgrade` desfaz.
+- **Teste de fumaça real:**
+  - migração aplicada num SQLite temporário;
+  - `uvicorn` no ar: `/health` ok, login 200, edições sem sessão
+    redirecionam ao login (303), CSS servido.
+- **App Flutter:** `flutter analyze` sem achados, e nenhum arquivo do app
+  alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Um teste esperava o redirecionamento 303,** mas o cliente de teste
+  segue redirecionamentos por padrão. Foi ajustado no próprio teste.
+- **Aviso de configuração do Alembic** (`path_separator`): resolvido no
+  `alembic.ini`.
+- **Validação contra o PostgreSQL não feita:** o Docker Desktop não estava
+  rodando nesta máquina. Fica pendente.
+
+### Pendências / próximos passos
+- **Validar contra o PostgreSQL:** abrir o Docker Desktop, rodar
+  `docker compose up -d` e `alembic upgrade head`.
+- **Proteção contra tentativas repetidas de login** (limite ou bloqueio
+  temporário): ainda não existe.
+- **Próximas etapas do painel:**
+  - tabelas de planta, estandes, expositores e grafo por revisão;
+  - cópia dos dados na duplicação;
+  - importação e validação dos dados;
+  - publicação, com uma edição ativa por vez;
+  - API de sincronização para o app (F5.4, conforme ADR D10).
+- **A F5.3** (H8 e migração B3) continua pendente.
+- **Sem commit do painel.**
+
+## [F5.4] Validação no PostgreSQL e limite de tentativas de login — 2026-10-27
+
+### O que foi implementado
+- **PostgreSQL via Docker validado:**
+  - o Docker Desktop foi iniciado e o contêiner `postgres:17` (17.11) subiu
+    pelo `docker-compose.yml`;
+  - a senha fica no `backend/.env`, fora do git;
+  - as migrações `0001_inicial` e `0002_login_attempts` foram aplicadas no
+    banco de desenvolvimento.
+- **Testes também no PostgreSQL:** com `EXPOGO_ADMIN_TEST_DATABASE_URL`, a
+  suíte roda contra um banco descartável (`expogo_admin_test`), separado do
+  de desenvolvimento. Sem a variável, continua no SQLite em memória.
+- **Limite de tentativas de login** (`app/throttle.py`, tabela
+  `login_attempts`, migração `0002`):
+  - 5 falhas por e-mail ou 20 por IP, numa janela de 15 minutos, bloqueiam
+    novas tentativas (HTTP 429, "Muitas tentativas de login...");
+  - durante o bloqueio a senha não é conferida, nem a certa;
+  - um login bem-sucedido limpa as falhas do e-mail;
+  - falhas fora da janela são descartadas ao registrar uma nova.
+
+### Decisões técnicas e por quê
+- **Falhas no banco, e não na memória do processo:** valem com vários
+  processos do servidor e sobrevivem a reinícios.
+- **O bloqueio vale para qualquer e-mail, exista ou não,** para não revelar
+  quais estão cadastrados. O limite por IP pega quem testa muitos e-mails
+  diferentes.
+- **Porta do PostgreSQL no host: 55432,** configurável por `EXPOGO_PG_PORT`.
+  A 5432 já estava ocupada por outro serviço desta máquina, que não foi
+  tocado.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com o contêiner no ar (`docker compose up -d`), definir
+  `EXPOGO_ADMIN_TEST_DATABASE_URL=postgresql+psycopg://expogo_admin:<senha>@127.0.0.1:55432/expogo_admin_test`
+  e rodar o `pytest` (PostgreSQL).
+
+### Resultados dos testes
+- **`pytest`: 44/44 no SQLite e 44/44 no PostgreSQL 17.11.** Os 6 testes
+  novos do limite cobrem:
+  - 5 falhas bloqueiam até a senha certa;
+  - o bloqueio expira depois da janela;
+  - o login certo zera as falhas;
+  - e-mail inexistente também bloqueia;
+  - limite por IP com e-mails diferentes;
+  - falhas antigas descartadas.
+- **Banco de desenvolvimento:** `alembic_version` = `0002_login_attempts`,
+  com as tabelas `admin_users`, `editions`, `edition_revisions` e
+  `login_attempts`.
+
+### Problemas encontrados e como foram resolvidos
+- **Porta 5432 ocupada no host:** o compose passou a usar a 55432.
+- **Os testes no PostgreSQL apagariam o banco de desenvolvimento:** foi
+  criado o banco `expogo_admin_test`, só para os testes.
+
+### Pendências / próximos passos
+- **Gestão de plantas e estandes por revisão** (próxima etapa).
+- **Atrás de um proxy reverso,** o IP do cliente precisará vir do cabeçalho
+  confiável do proxy. Hoje é o IP da conexão.

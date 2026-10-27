@@ -1,0 +1,323 @@
+"""Rotas HTML do painel: login, logout e gestão de edições."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import editions as svc
+from . import throttle
+from .admins import authenticate
+from .db import session_scope
+from .models import AdminUser, Edition, EditionStatus
+from .security import csrf_token, csrf_valid
+
+router = APIRouter(prefix="/admin")
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+SESSION_ADMIN_KEY = "admin_id"
+SESSION_FLASH_KEY = "flash"
+
+
+def get_db(request: Request) -> Iterator[Session]:
+    yield from session_scope(request.app.state.session_factory)
+
+
+Db = Annotated[Session, Depends(get_db)]
+
+
+def _to_login() -> HTTPException:
+    return HTTPException(status_code=303, headers={"Location": "/admin/login"})
+
+
+def current_admin(request: Request, db: Db) -> AdminUser:
+    """O administrador da sessão; sem sessão válida, vai para o login."""
+    admin_id = request.session.get(SESSION_ADMIN_KEY)
+    admin = db.get(AdminUser, admin_id) if isinstance(admin_id, int) else None
+    if admin is None or not admin.is_active:
+        request.session.pop(SESSION_ADMIN_KEY, None)
+        raise _to_login()
+    return admin
+
+
+Admin = Annotated[AdminUser, Depends(current_admin)]
+CsrfField = Annotated[str, Form(alias="csrf")]
+
+
+def _check_csrf(request: Request, token: str | None) -> None:
+    if not csrf_valid(request.session, token):
+        raise HTTPException(status_code=403, detail="Formulário expirado.")
+
+
+def _render(
+    request: Request,
+    name: str,
+    context: dict[str, Any] | None = None,
+    *,
+    status_code: int = 200,
+    admin: AdminUser | None = None,
+) -> HTMLResponse:
+    flash = request.session.pop(SESSION_FLASH_KEY, None)
+    return templates.TemplateResponse(
+        request,
+        name,
+        {
+            "csrf": csrf_token(request.session),
+            "admin": admin,
+            "flash": flash,
+            "status_labels": svc.STATUS_LABELS,
+            "revision_label": svc.revision_status_label,
+            **(context or {}),
+        },
+        status_code=status_code,
+    )
+
+
+def _redirect(url: str, flash: str | None = None, request: Request | None = None
+              ) -> RedirectResponse:
+    if flash and request is not None:
+        request.session[SESSION_FLASH_KEY] = flash
+    return RedirectResponse(url, status_code=303)
+
+
+def _edition_or_404(db: Session, edition_id: int) -> Edition:
+    edition = db.get(Edition, edition_id)
+    if edition is None:
+        raise HTTPException(status_code=404, detail="Edição não encontrada.")
+    return edition
+
+
+# ---------------------------------------------------------------- login
+
+
+@router.get("", include_in_schema=False)
+@router.get("/", include_in_schema=False)
+def home() -> Response:
+    return RedirectResponse("/admin/edicoes", status_code=303)
+
+
+@router.get("/login", response_class=HTMLResponse)
+def login_page(request: Request) -> Response:
+    if request.session.get(SESSION_ADMIN_KEY):
+        return RedirectResponse("/admin/edicoes", status_code=303)
+    return _render(request, "login.html")
+
+
+@router.post("/login", response_class=HTMLResponse)
+def login(
+    request: Request,
+    db: Db,
+    csrf: CsrfField,
+    email: Annotated[str, Form()] = "",
+    password: Annotated[str, Form()] = "",
+) -> Response:
+    _check_csrf(request, csrf)
+    ip = request.client.host if request.client else "desconhecido"
+    if throttle.is_blocked(db, email, ip):
+        # A senha não é conferida durante o bloqueio, nem a certa.
+        return _render(
+            request,
+            "login.html",
+            {
+                "error": "Muitas tentativas de login. Aguarde alguns minutos "
+                "e tente novamente.",
+                "email": email,
+            },
+            status_code=429,
+        )
+    admin = authenticate(db, email, password)
+    if admin is None:
+        throttle.record_failure(db, email, ip)
+        return _render(
+            request,
+            "login.html",
+            {"error": "E-mail ou senha incorretos.", "email": email},
+            status_code=401,
+        )
+    throttle.clear_failures(db, email)
+    # Sessão nova ao entrar: nada da sessão anônima é reaproveitado.
+    request.session.clear()
+    request.session[SESSION_ADMIN_KEY] = admin.id
+    return RedirectResponse("/admin/edicoes", status_code=303)
+
+
+@router.post("/logout")
+def logout(request: Request, csrf: CsrfField) -> Response:
+    _check_csrf(request, csrf)
+    request.session.clear()
+    return RedirectResponse("/admin/login", status_code=303)
+
+
+# ---------------------------------------------------------------- edições
+
+
+@router.get("/edicoes", response_class=HTMLResponse)
+def list_editions(request: Request, db: Db, admin: Admin) -> Response:
+    editions = db.scalars(select(Edition).order_by(Edition.created_at.desc()))
+    return _render(
+        request, "editions_list.html", {"editions": list(editions)}, admin=admin
+    )
+
+
+@router.get("/edicoes/nova", response_class=HTMLResponse)
+def new_edition_page(request: Request, admin: Admin) -> Response:
+    return _render(
+        request,
+        "edition_form.html",
+        {"action": "/admin/edicoes", "title": "Nova edição"},
+        admin=admin,
+    )
+
+
+@router.post("/edicoes", response_class=HTMLResponse)
+def create_edition(
+    request: Request,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    slug: Annotated[str, Form()] = "",
+    name: Annotated[str, Form()] = "",
+) -> Response:
+    _check_csrf(request, csrf)
+    try:
+        edition = svc.create_edition(db, slug=slug, name=name, created_by=admin)
+    except svc.EditionError as e:
+        return _render(
+            request,
+            "edition_form.html",
+            {
+                "action": "/admin/edicoes",
+                "title": "Nova edição",
+                "error": str(e),
+                "slug": slug,
+                "name": name,
+            },
+            status_code=400,
+            admin=admin,
+        )
+    return _redirect(
+        f"/admin/edicoes/{edition.id}", "Edição criada em rascunho.", request
+    )
+
+
+@router.get("/edicoes/{edition_id}", response_class=HTMLResponse)
+def edition_detail(
+    request: Request, edition_id: int, db: Db, admin: Admin
+) -> Response:
+    edition = _edition_or_404(db, edition_id)
+    return _render(
+        request,
+        "edition_detail.html",
+        {
+            "edition": edition,
+            "targets": sorted(svc.TRANSITIONS[edition.status],
+                              key=lambda s: list(EditionStatus).index(s)),
+            "blockers": svc.publication_blockers(edition),
+        },
+        admin=admin,
+    )
+
+
+@router.post("/edicoes/{edition_id}/nome", response_class=HTMLResponse)
+def rename_edition(
+    request: Request,
+    edition_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    name: Annotated[str, Form()] = "",
+) -> Response:
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    try:
+        svc.rename_edition(db, edition, name)
+    except svc.EditionError as e:
+        return _redirect(f"/admin/edicoes/{edition.id}", str(e), request)
+    return _redirect(f"/admin/edicoes/{edition.id}", "Nome atualizado.", request)
+
+
+@router.post("/edicoes/{edition_id}/status", response_class=HTMLResponse)
+def change_status(
+    request: Request,
+    edition_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    target: Annotated[str, Form()] = "",
+) -> Response:
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    try:
+        svc.change_status(db, edition, EditionStatus(target))
+    except ValueError as e:  # EditionError ou estado inexistente
+        message = str(e) if isinstance(e, svc.EditionError) else (
+            "Estado inválido."
+        )
+        return _redirect(f"/admin/edicoes/{edition.id}", message, request)
+    return _redirect(
+        f"/admin/edicoes/{edition.id}",
+        f"Estado alterado para {svc.STATUS_LABELS[edition.status]}.",
+        request,
+    )
+
+
+@router.get("/edicoes/{edition_id}/duplicar", response_class=HTMLResponse)
+def duplicate_page(
+    request: Request, edition_id: int, db: Db, admin: Admin
+) -> Response:
+    source = _edition_or_404(db, edition_id)
+    return _render(
+        request,
+        "edition_form.html",
+        {
+            "action": f"/admin/edicoes/{source.id}/duplicar",
+            "title": f"Duplicar {source.name}",
+            "source": source,
+        },
+        admin=admin,
+    )
+
+
+@router.post("/edicoes/{edition_id}/duplicar", response_class=HTMLResponse)
+def duplicate(
+    request: Request,
+    edition_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    slug: Annotated[str, Form()] = "",
+    name: Annotated[str, Form()] = "",
+) -> Response:
+    _check_csrf(request, csrf)
+    source = _edition_or_404(db, edition_id)
+    try:
+        edition = svc.duplicate_edition(
+            db, source, slug=slug, name=name, created_by=admin
+        )
+    except svc.EditionError as e:
+        return _render(
+            request,
+            "edition_form.html",
+            {
+                "action": f"/admin/edicoes/{source.id}/duplicar",
+                "title": f"Duplicar {source.name}",
+                "source": source,
+                "error": str(e),
+                "slug": slug,
+                "name": name,
+            },
+            status_code=400,
+            admin=admin,
+        )
+    return _redirect(
+        f"/admin/edicoes/{edition.id}",
+        f"Edição duplicada de {source.name}, em rascunho.",
+        request,
+    )

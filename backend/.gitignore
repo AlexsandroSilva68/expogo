@@ -1,0 +1,9 @@
+# Ambiente Python local do painel (nunca versionado).
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Bancos locais de desenvolvimento e segredos.
+*.db
+*.sqlite3
+.env

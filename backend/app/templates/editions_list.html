@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Edições{% endblock %}
+{% block content %}
+<div class="heading">
+  <h1>Edições da feira</h1>
+  <a class="button primary" href="/admin/edicoes/nova">Nova edição</a>
+</div>
+<p class="hint">Cada edição tem seus próprios dados de planta, estandes, expositores e grafo. Para preparar uma edição nova, duplique a anterior.</p>
+{% if editions %}
+<table class="list">
+  <thead><tr><th>Edição</th><th>Identificador</th><th>Estado</th><th>Revisão</th></tr></thead>
+  <tbody>
+  {% for e in editions %}
+    <tr>
+      <td><a href="/admin/edicoes/{{ e.id }}">{{ e.name }}</a></td>
+      <td><code>{{ e.slug }}</code></td>
+      <td><span class="badge {{ e.status.value }}">{{ status_labels[e.status] }}</span></td>
+      <td>{{ e.revisions[-1].package_version if e.revisions else '—' }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">Nenhuma edição cadastrada.</p>
+{% endif %}
+{% endblock %}
