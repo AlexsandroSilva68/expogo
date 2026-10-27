@@ -25,6 +25,8 @@
       <div class="plan-stage" id="stage" style="width: {{ plan.width }}px; height: {{ plan.height }}px">
         <img src="{{ base }}/plantas/{{ plan.id }}/imagem" alt="Planta {{ plan.name }}" draggable="false"
              width="{{ plan.width }}" height="{{ plan.height }}">
+        <svg class="arrival-overlay" id="arrival-lines" viewBox="0 0 {{ plan.width }} {{ plan.height }}"
+             preserveAspectRatio="none" aria-hidden="true"></svg>
         <div class="markers" id="markers"></div>
       </div>
     </div>
@@ -44,6 +46,17 @@
       <p class="hint" id="selected-help"></p>
       <button type="button" id="clear-position" hidden>Remover posição</button>
       {% endif %}
+      <section class="arrival" id="arrival" hidden aria-label="Nó de chegada">
+        <h3>Nó de chegada</h3>
+        <p id="arrival-current"></p>
+        <p class="warn" id="arrival-review" hidden>O estande mudou de lugar depois da escolha. Confira o nó de chegada: escolha outro ou mantenha o atual.</p>
+        {% if editable %}<button type="button" id="arrival-confirm" hidden>Manter este nó</button>{% endif %}
+        <p class="warn" id="arrival-alignment" hidden></p>
+        <p class="hint" id="arrival-help"></p>
+        <ol class="arrival-options" id="arrival-options"></ol>
+        <input type="text" id="arrival-search" placeholder="Procurar nó de aproximação (id ou rótulo)" aria-label="Procurar nó de aproximação">
+        {% if editable %}<button type="button" id="arrival-clear" hidden>Remover nó de chegada</button>{% endif %}
+      </section>
       <button type="button" id="deselect" class="link-dark">Fechar</button>
     </div>
     <p class="error" role="alert" id="message" hidden></p>
@@ -52,6 +65,7 @@
       <label><input type="radio" name="show" value="todos" checked> Todos</label>
       <label><input type="radio" name="show" value="sem"> Sem posição</label>
       <label><input type="radio" name="show" value="com"> Posicionados</label>
+      <label><input type="radio" name="show" value="chegada"> Chegada pendente</label>
     </div>
     <ul class="stand-list" id="stand-list"></ul>
     {% if elsewhere %}

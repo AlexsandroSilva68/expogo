@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .models import (
     AdminUser,
@@ -135,9 +135,10 @@ def duplicate_edition(
 def publication_blockers(edition: Edition) -> list[str]:
     """Por que a edição ainda não pode ser publicada (vazio = pode).
 
-    Pendências da revisão mais recente — expositores sem estande e estandes
-    com expositores (destinos de rota) ainda sem posição na planta — e,
-    enquanto o grafo não puder ser validado no painel, o bloqueio geral.
+    Pendências da revisão mais recente — expositores sem estande; estandes
+    com expositores (destinos de rota) sem posição na planta, sem nó de
+    chegada ou numa planta sem alinhamento válido com o grafo — e, enquanto
+    a publicação não existir no painel, o bloqueio geral.
     """
     blockers: list[str] = []
     revision = latest_revision(edition)
@@ -157,6 +158,9 @@ def publication_blockers(edition: Edition) -> list[str]:
                 f"{len(sem_posicao)} estande(s) com expositores ainda sem "
                 "posição na planta."
             )
+        from .arrival import navigation_blockers  # evita import circular
+
+        blockers.extend(navigation_blockers(object_session(edition), revision))
     blockers.append(
         "A edição ainda não tem planta, estandes, expositores e grafo "
         "validados. A publicação será liberada quando esses dados puderem "

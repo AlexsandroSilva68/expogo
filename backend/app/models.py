@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     Column,
+    Boolean,
     DateTime,
     Enum,
     Float,
@@ -226,6 +227,13 @@ class Stand(Base):
     #: Ambos nulos = estande ainda não posicionado.
     pos_x: Mapped[float | None] = mapped_column(Float, default=None)
     pos_y: Mapped[float | None] = mapped_column(Float, default=None)
+    #: Nó de chegada (APROXIMACAO) na cópia do grafo da revisão, escolhido
+    #: pelo administrador. É uma referência ao id do nó: o grafo não muda.
+    arrival_node_id: Mapped[str | None] = mapped_column(String(120), default=None)
+    #: O estande mudou de lugar depois da escolha do nó de chegada: o nó é
+    #: mantido, mas precisa ser revisto (escolhido de novo ou confirmado)
+    #: antes da publicação.
+    arrival_needs_review: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )

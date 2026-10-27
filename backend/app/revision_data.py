@@ -235,6 +235,8 @@ def update_stand(
     new_plan_id = plan.id if plan else None
     if new_plan_id != stand.floor_plan_id:
         # A posição é relativa à planta: em outra planta, não vale mais.
+        if is_positioned(stand):
+            _flag_arrival_review(stand)
         stand.pos_x = stand.pos_y = None
     stand.code = code
     stand.label = _clean_label(label)
@@ -302,6 +304,8 @@ def set_stand_position(
             "estande antes de posicioná-lo aqui."
         )
     pos_x, pos_y = parse_position(x), parse_position(y)
+    if (stand.floor_plan_id, stand.pos_x, stand.pos_y) != (plan.id, pos_x, pos_y):
+        _flag_arrival_review(stand)
     stand.floor_plan_id = plan.id
     stand.pos_x, stand.pos_y = pos_x, pos_y
     session.flush()
@@ -313,12 +317,21 @@ def clear_stand_position(
     """Tira a posição; o estande continua na mesma planta."""
     _require_editable(revision)
     _require_same_revision(revision, stand)
+    if is_positioned(stand):
+        _flag_arrival_review(stand)
     stand.pos_x = stand.pos_y = None
     session.flush()
 
 
 def is_positioned(stand: Stand) -> bool:
     return stand.pos_x is not None and stand.pos_y is not None
+
+
+def _flag_arrival_review(stand: Stand) -> None:
+    """O estande mudou de lugar: o nó de chegada é **mantido**, mas marcado
+    para revisão antes da publicação (nunca trocado ou apagado sozinho)."""
+    if stand.arrival_node_id:
+        stand.arrival_needs_review = True
 
 
 # ---------------------------------------------------------------- cópia
@@ -361,6 +374,8 @@ def copy_revision_data(
             else None,
             pos_x=stand.pos_x,
             pos_y=stand.pos_y,
+            arrival_node_id=stand.arrival_node_id,
+            arrival_needs_review=stand.arrival_needs_review,
         )
         session.add(copy)
         session.flush()

@@ -107,7 +107,7 @@ input[type=file] { display: block; margin-top: 6px; }
 /* Posicionamento dos estandes na planta. */
 .container.wide { max-width: 1400px; }
 .positions { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
-@media (max-width: 860px) { .positions { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .positions { grid-template-columns: minmax(0, 1fr); } }
 .plan-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .zoom-level { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; }
 .plan-viewport {
@@ -150,7 +150,7 @@ input[type=file] { display: block; margin-top: 6px; }
 .stand-panel .progress { font-weight: 600; margin-top: 0; }
 .stand-panel .selected { padding: 14px 16px; }
 .stand-panel .selected h2 { margin-bottom: 4px; }
-.filters { display: flex; gap: 12px; margin: 8px 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 8px 0; }
 .filters label, .plan-toolbar .toggle { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-weight: 400; margin: 0; }
 .plan-toolbar .toggle { margin-left: auto; }
 .stand-list {
@@ -207,3 +207,33 @@ button.link-dark { background: none; border: none; color: var(--primary); text-d
 .badge.st-provisorio, .badge.st-concentrado, .badge.st-sem_pontos { background: #fff4e0; color: var(--warning); }
 .badge.st-impreciso, .badge.st-sem_grafo { background: #fdecea; color: var(--error); }
 .graph-files code { font-size: 13px; word-break: break-all; }
+
+/* Nó de chegada dos estandes. */
+.arrival { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px; }
+.arrival h3 { font-size: 15px; margin: 0 0 6px; }
+.arrival p { margin: 6px 0; }
+.arrival-options { list-style: none; margin: 8px 0; padding: 0; }
+.arrival-options li {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid var(--border);
+}
+.arrival-options small { display: block; color: var(--text-secondary); font-size: 13px; }
+.arrival-options button { padding: 5px 10px; font-size: 14px; }
+.arrival-options button:focus { outline: 3px solid var(--primary); outline-offset: 1px; }
+.arrival input[type=text] { margin-bottom: 8px; }
+.arrival-overlay {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  overflow: visible; pointer-events: none;
+}
+.arrival-line { stroke: #6b21a8; stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; opacity: .7; }
+.arrival-line.current { stroke: var(--success); stroke-width: 2.5; stroke-dasharray: none; opacity: 1; }
+/* Acima dos marcadores de estande: os candidatos mais próximos ficam
+   justamente ao lado do estande selecionado. */
+.candidate { position: absolute; z-index: 2; width: 0; height: 0; transform: scale(var(--inv)); transform-origin: 0 0; cursor: pointer; }
+.candidate .dot {
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 4px; background: #6b21a8; color: #fff; font-size: 11px; font-weight: 800;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(11, 37, 69, .45);
+}
+.candidate.current .dot { background: var(--success); }

@@ -11463,3 +11463,228 @@ ambiente Python separado.
   aproximação (sem alterar o grafo) e, na F5.4/sincronização, levar ao
   pacote. A navegação do app continua sem integração.
 - **Sem commit desta etapa:** aguarda autorização.
+
+## [F5.4] Painel: nó de chegada dos estandes (associação a nós de aproximação) — 2026-10-27
+
+### O que foi implementado
+Oitava etapa do painel (`backend/`), sobre o commit do alinhamento
+(`dcd6567`):
+
+- **Serviço** (`app/arrival.py`):
+  - `arrival_options`: sugestões e busca, sem gravar nada;
+  - `set_arrival_node` e `clear_arrival_node`;
+  - `navigation_blockers`: pendências de publicação.
+- **Dados:** coluna `stands.arrival_node_id` (migração `0009_no_de_chegada`,
+  aplicada no PostgreSQL de desenvolvimento), com o id de um nó da cópia do
+  grafo da revisão.
+- **Rotas** (`app/web_positions.py`):
+  - `GET .../plantas/{id}/chegada/opcoes` (só consulta);
+  - `POST .../plantas/{id}/chegada`;
+  - `POST .../plantas/{id}/chegada/{estande}/remover`, com CSRF.
+- **Editor de posições:** ao selecionar um estande, aparece a seção "Nó de
+  chegada", com:
+  - o nó atual;
+  - os 5 nós de aproximação mais próximos, numerados na lista e na planta,
+    com linhas tracejadas até o estande;
+  - a distância em pixels da planta e os nós já usados por outros
+    estandes;
+  - a busca manual por id ou rótulo;
+  - o botão "Escolher" e a remoção;
+  - um aviso quando o alinhamento da planta não está válido.
+
+  A lista de estandes ganhou o selo "Sem chegada", o filtro correspondente
+  e a contagem de destinos sem nó de chegada.
+- **Pendências de publicação** para os estandes com expositores:
+  - a revisão sem cópia do grafo;
+  - planta sem alinhamento válido;
+  - estandes sem nó de chegada;
+  - nó de chegada inexistente no grafo.
+- **Proteções e cópia:**
+  - a substituição da cópia do grafo é recusada se um nó de chegada
+    deixaria de existir ou de ser APROXIMACAO;
+  - a duplicação da edição copia o nó de chegada.
+
+### Decisões técnicas e por quê
+- **Sugestões calculadas no servidor com o alinhamento existente.** Os nós
+  APROXIMACAO são levados à planta pela similaridade da etapa anterior e
+  ordenados pela distância até a posição do estande. O servidor é a fonte
+  única do cálculo, e o teste automatizado cobre exatamente o que a tela
+  mostra.
+- **A distância é em pixels da planta**, só para comparar candidatos. Não
+  é convertida nem apresentada como metros (CLAUDE.md §7.1).
+- **Nunca há associação automática:**
+  - a consulta das sugestões não grava;
+  - um clique num candidato no mapa só destaca o botão na lista;
+  - apenas o botão "Escolher" grava.
+
+  Isso atende ao pedido de não associar o mais próximo sem confirmação.
+- **Só nós de aproximação:** o nó de chegada é o ponto do grafo junto ao
+  estande. Cruzamentos, POIs e controles são recusados, tanto nas
+  sugestões quanto na gravação.
+- **Um nó de chegada por estande nesta versão.** A base tem expositores
+  com mais de uma frente (por exemplo, PA0001 e PA0002 para EXP001). Mais
+  de um nó por estande, com a escolha do lado (§9), fica como evolução.
+- **Nó compartilhado é permitido, mas sinalizado** ("também usado por
+  B-07"). Estandes vizinhos podem, legitimamente, ter o mesmo acesso.
+- **Mover o estande não apaga o nó de chegada.** A escolha é explícita e
+  continua válida; as sugestões são recalculadas na hora.
+- **A publicação exige alinhamento válido** só nas plantas que contêm
+  destinos (estandes com expositores). Plantas sem destinos não bloqueiam.
+- **Grafo, Flutter e A\*:** nós, arestas, pesos, coordenadas e checkpoints
+  não foram tocados. O estande guarda só o id do nó.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+  (PostgreSQL).
+
+Testes de interface (fora do repositório): roteiros Playwright no Chrome
+real, contra o painel servido com um SQLite temporário.
+
+### Resultados dos testes
+- **`pytest`: 210/210 no SQLite e 210/210 no PostgreSQL 17.11.**
+- **21 testes novos em `test_arrival.py`:**
+  - sugestões ordenadas pela distância via alinhamento, só de aproximação,
+    com a distância conferida (1,5 × √13 px);
+  - as sugestões mudam com o alinhamento;
+  - busca por id ou rótulo (sem nós de outros tipos);
+  - estande sem posição só tem a busca;
+  - escolha explícita e remoção;
+  - **nó inexistente, cruzamento, POI e vazio recusados**;
+  - nó já usado sinalizado;
+  - a associação não altera a cópia do grafo;
+  - o editor indica os destinos sem chegada;
+  - **pendências de publicação passo a passo** (sem alinhamento → sem nó
+    → nenhuma), sem exigência para estandes sem expositores;
+  - revisão sem cópia do grafo;
+  - substituição da cópia que não desfaz nó de chegada (nem quando o nó
+    muda de tipo);
+  - somente revisões editáveis;
+  - duplicação independente;
+  - isolamento entre edições;
+  - CSRF;
+  - **grafo real da ABCasa: um estande posicionado junto do ponto PA0001
+    recebe P|PA0001 como primeira sugestão (a 2,8 px), sem associação
+    automática.**
+- **Interface no Chrome:**
+  - **nó de chegada 21/21:**
+    - aviso sem alinhamento, e sugestões certas depois dele (P1 a 11 px,
+      P2 a 30 px);
+    - candidato desenhado exatamente sobre o nó (0,00 px);
+    - clique no candidato só destaca, sem associar nem mover;
+    - escolha, indicação do atual e remoção;
+    - filtros e contagem;
+    - busca manual;
+    - pendências da edição zeradas;
+    - celular sem rolagem horizontal;
+    - nenhum erro no navegador.
+  - **Regressão:** posições 22/22 e alinhamento 24/24.
+- **Banco de desenvolvimento:** `alembic_version` = `0009_no_de_chegada`.
+- **App Flutter e base espacial:** nenhum arquivo alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **A linha do nó atual era desenhada duas vezes** quando ele também
+  estava entre as sugestões. Foi corrigido; o teste de interface pegou o
+  caso.
+- **Rolagem horizontal no celular (80 px):** o quarto filtro ("Sem
+  chegada") alargou a fileira de rótulos sem quebra de linha. A fileira
+  passou a quebrar linha, e a coluna do layout ficou limitada
+  (`minmax(0, 1fr)`).
+- **Candidatos escondidos sob o marcador do estande:** os mais próximos
+  ficam colados ao estande. Eles passaram a ser desenhados acima dos
+  marcadores.
+- **Script grande em heredoc do Bash falhou de novo:** o patch do
+  JavaScript foi aplicado por um script Python gravado em arquivo.
+
+### Pendências / próximos passos
+- **Alinhar a planta real da ABCasa no painel** e associar os estandes
+  reais. Os pontos de aproximação já trazem o expositor (`id_expositor`) e
+  podem ajudar a conferir as escolhas.
+- **Mais de um nó de chegada por estande** (estandes com mais de uma
+  frente) e a escolha do lado.
+- **Publicação e pacote:** levar estandes, posições e nós de chegada ao
+  pacote da edição (F5.4/sincronização), sem integrar ainda a navegação do
+  app.
+- **Sem commit desta etapa:** aguarda autorização.
+
+## [F5.4] Ajuste: nó de chegada a revisar quando o estande muda de lugar — 2026-10-27
+
+### O que foi implementado
+Decisões confirmadas pelo autor antes do commit da associação aos nós de
+chegada:
+
+1. **Um nó de chegada por estande na V1.** Já era o comportamento
+   implementado; não houve mudança.
+2. **Ao mover um estande, o nó de chegada é preservado, mas sinalizado
+   para revisão antes da publicação.**
+
+Para a segunda decisão:
+- **Coluna `stands.arrival_needs_review`**, incluída na migração
+  `0009_no_de_chegada`, que ainda não tinha commit.
+- **Quando a marca é ativada** (só se o estande já tem nó de chegada):
+  - ao mover o estande para outro ponto;
+  - ao tirar a posição;
+  - ao trocar a planta, no cadastro ou pela importação.
+
+  Gravar a mesma posição não ativa a marca.
+- **Quando a marca é desfeita:**
+  - ao escolher um nó;
+  - na nova ação **"Manter este nó"**
+    (`POST .../chegada/{estande}/confirmar`);
+  - ao remover o nó.
+- **Pendência de publicação:** "N estande(s) com nó de chegada a revisar:
+  o estande mudou de lugar depois da escolha."
+- **Editor:**
+  - selo "Revisar chegada" na lista;
+  - aviso no painel do estande, com o botão "Manter este nó";
+  - contagem "N chegada(s) a revisar";
+  - o filtro passou a se chamar "Chegada pendente" (sem nó ou a revisar).
+- **Duplicação:** copia a marca.
+
+### Decisões técnicas e por quê
+- **Preservar e sinalizar, em vez de apagar ou trocar.** A escolha do nó é
+  uma decisão do administrador e não deve ser desfeita por omissão. Também
+  não pode seguir para a publicação sem ser conferida depois de o estande
+  mudar de lugar.
+- **A marca só existe se há nó de chegada,** e só muda quando a posição
+  muda de fato.
+- **A migração 0009 foi editada, e não criada uma 0010,** porque a etapa
+  ainda não tinha commit. O PostgreSQL de desenvolvimento estava vazio:
+  - a coluna da versão antiga da 0009 foi removida à mão;
+  - o banco foi marcado em 0008;
+  - a 0009 nova foi aplicada.
+
+  A reversão automática não servia: a nova `downgrade` remove uma coluna
+  que a versão antiga não criou, e o PostgreSQL desfez a tentativa inteira
+  sem alterar nada.
+
+### Como testar
+Os mesmos comandos da entrada anterior (`pytest` em SQLite e PostgreSQL) e
+os roteiros Playwright no Chrome.
+
+### Resultados dos testes
+- **`pytest`: 216/216 no SQLite e 216/216 no PostgreSQL 17.11.**
+- **6 testes novos:**
+  - mover preserva o nó e pede revisão (e "Manter este nó" encerra);
+  - escolher outro nó encerra a revisão;
+  - a mesma posição, ou um estande sem nó, não pede revisão;
+  - tirar a posição ou trocar a planta pede revisão;
+  - remover o nó encerra a revisão, e confirmar sem nó é recusado;
+  - a duplicação copia a marca.
+- **Interface no Chrome:**
+  - **nó de chegada 25/25** (4 verificações novas: mover pelo mapa
+    mantém o nó e pede revisão, selo e contagem, pendência na edição, e
+    "Manter este nó" encerra);
+  - **posições 22/22;**
+  - **alinhamento 24/24.**
+- **Banco de desenvolvimento:** `0009_no_de_chegada`, com
+  `arrival_node_id` e `arrival_needs_review`.
+
+### Problemas encontrados e como foram resolvidos
+- **A reversão da 0009 editada falhou no PostgreSQL de desenvolvimento**
+  (coluna inexistente). Foi resolvida como descrito acima, sem perda de
+  dados: o banco estava vazio.
+
+### Pendências / próximos passos
+- **Avaliação visual do painel pelo autor**, com os dados reais da ABCasa.

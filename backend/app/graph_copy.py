@@ -193,8 +193,9 @@ def save_graph_copy(
 ) -> GraphCopy:
     """Grava (ou substitui) a cópia do grafo da revisão.
 
-    A substituição é recusada se algum ponto de alinhamento usa um nó que
-    não existe na nova cópia: os pontos não são apagados por omissão.
+    A substituição é recusada se algum ponto de alinhamento ou nó de
+    chegada de estande usa um nó que não existe (ou deixa de ser de
+    aproximação) na nova cópia: nada é desfeito por omissão.
     """
     _require_editable(revision)
     new_ids = {n[0] for n in parsed.nodes}
@@ -213,6 +214,18 @@ def save_graph_copy(
         raise RevisionDataError(
             "A nova cópia não tem os nós usados no alinhamento: "
             f"{', '.join(orphans)}. Remova esses pontos antes de substituir."
+        )
+    # Nós de chegada dos estandes também não são desfeitos por omissão.
+    approach = {n[0] for n in parsed.nodes if n[1] == "APROXIMACAO"}
+    lost = sorted(
+        f"{s.code} ({s.arrival_node_id})"
+        for s in revision.stands
+        if s.arrival_node_id and s.arrival_node_id not in approach
+    )
+    if lost:
+        raise RevisionDataError(
+            "A nova cópia não tem os nós de chegada destes estandes: "
+            f"{', '.join(lost)}. Troque ou remova esses nós antes de substituir."
         )
     current = graph_of(session, revision)
     if current is None:

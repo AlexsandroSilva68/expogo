@@ -126,7 +126,9 @@ def test_grava_posicao_relativa_a_planta(logged, db, cenario):
     resposta = posicionar(logged, cenario, azul.id, a12.id, 0.25, 0.75)
     assert resposta.status_code == 200
     assert resposta.json() == {"id": a12.id, "code": "A-12", "label": "",
-                               "x": 0.25, "y": 0.75, "withoutPlan": False}
+                               "x": 0.25, "y": 0.75, "withoutPlan": False,
+                               "arrivalNodeId": None, "arrivalNeedsReview": False,
+                               "navigable": True}
     a12 = estande(db, "A-12")
     assert (a12.pos_x, a12.pos_y) == (0.25, 0.75)
     # O pixel da imagem é derivado das dimensões da planta, não da tela.

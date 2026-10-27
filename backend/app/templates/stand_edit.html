@@ -20,7 +20,7 @@
         <option value="{{ p.id }}"{% if stand.floor_plan_id == p.id %} selected{% endif %}>{{ p.name }}</option>
         {% endfor %}
       </select>
-      {% if stand.pos_x is not none %}<small>Trocar a planta descarta a posição atual do estande nela.</small>{% endif %}
+      {% if stand.pos_x is not none %}<small>Trocar a planta descarta a posição atual do estande nela{% if stand.arrival_node_id %} e deixa o nó de chegada para revisar{% endif %}.</small>{% endif %}
     </label>
     <button type="submit" class="primary">Salvar</button>
   </form>

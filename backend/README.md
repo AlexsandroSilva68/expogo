@@ -202,6 +202,44 @@ Em **Edição → Grafo e alinhamento** (por revisão):
   coordenadas originais nem o A*, e a navegação do app ainda não usa o
   alinhamento.
 
+## Nó de chegada dos estandes
+
+No editor de posições (**Plantas → Posicionar estandes**):
+
+- **Sugestões:** ao selecionar um estande, o painel mostra:
+  - os 5 nós de **aproximação** (APROXIMACAO) mais próximos, numerados na
+    lista e na planta, com linhas até o estande;
+  - a distância em **pixels da planta**, só para comparar candidatos e
+    nunca metros;
+  - os nós já usados por outros estandes.
+
+  As sugestões vêm do servidor e usam o alinhamento da planta para levar
+  os nós do grafo à imagem. Se o alinhamento não está válido, o painel
+  avisa que elas podem estar deslocadas.
+- **Busca manual** por id ou rótulo, também só entre nós de aproximação.
+- **Escolha sempre explícita:** só o botão "Escolher" grava. O clique num
+  candidato no mapa apenas o destaca na lista, e nada é associado por
+  proximidade.
+- **Validação:** o nó precisa existir na cópia do grafo da revisão e ser
+  APROXIMACAO.
+- **Dados:** `stands.arrival_node_id` guarda só o id do nó. Nós, arestas,
+  pesos e coordenadas da cópia não mudam.
+- **Proteção:** substituir a cópia do grafo é recusado se um nó de chegada
+  deixaria de existir ou de ser de aproximação.
+- **Indicação:** estandes com expositores sem nó de chegada aparecem com o
+  selo "Sem chegada", no filtro e na contagem.
+- **Um nó de chegada por estande** nesta versão.
+- **Estande movido:** mover, tirar a posição ou trocar a planta **mantém** o
+  nó de chegada, mas o marca para revisão (selo "Revisar chegada"). A
+  revisão termina ao escolher um nó ou ao clicar em "Manter este nó".
+  Enquanto isso, é pendência de publicação.
+- **Duplicação:** copia o nó de chegada dos estandes e a marca de revisão.
+- **Publicação:** para os estandes com expositores (destinos de rota),
+  exige:
+  - cópia do grafo na revisão;
+  - **alinhamento válido** de cada planta que os contém;
+  - **nó de chegada** existente no grafo e sem revisão pendente.
+
 ## Rodar localmente
 
 Dentro de `backend/`:
