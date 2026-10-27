@@ -4,7 +4,10 @@
 <p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
 <div class="heading">
   <h1>Estandes <span class="sub">revisão {{ revision.package_version }}</span></h1>
-  <a class="button" href="{{ base }}/plantas">Plantas</a>
+  <span>
+    <a class="button" href="{{ base }}/expositores">Expositores</a>
+    <a class="button" href="{{ base }}/plantas">Plantas</a>
+  </span>
 </div>
 {% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
 
@@ -37,13 +40,14 @@
 <p class="hint">{{ revision.stands|length }} estande(s) nesta revisão.</p>
 {% if revision.stands %}
 <table class="list">
-  <thead><tr><th>Identificação</th><th>Descrição</th><th>Planta</th></tr></thead>
+  <thead><tr><th>Identificação</th><th>Descrição</th><th>Planta</th><th>Expositores</th></tr></thead>
   <tbody>
   {% for s in revision.stands %}
     <tr>
       <td><a href="{{ base }}/estandes/{{ s.id }}">{{ s.code }}</a></td>
       <td>{{ s.label or '—' }}</td>
       <td>{{ s.floor_plan.name if s.floor_plan else '—' }}</td>
+      <td>{{ s.exhibitors|map(attribute='name')|join(', ') or '—' }}</td>
     </tr>
   {% endfor %}
   </tbody>

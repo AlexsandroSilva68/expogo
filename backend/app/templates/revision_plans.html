@@ -4,7 +4,10 @@
 <p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
 <div class="heading">
   <h1>Plantas <span class="sub">revisão {{ revision.package_version }}</span></h1>
-  <a class="button" href="{{ base }}/estandes">Estandes</a>
+  <span>
+    <a class="button" href="{{ base }}/estandes">Estandes</a>
+    <a class="button" href="{{ base }}/expositores">Expositores</a>
+  </span>
 </div>
 {% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
 

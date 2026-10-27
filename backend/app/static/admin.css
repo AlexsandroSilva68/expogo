@@ -97,3 +97,5 @@ select {
 input[type=file] { display: block; margin-top: 6px; }
 .sub { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
 .spaced { margin-top: 16px; }
+.warn { color: var(--warning); font-weight: 600; }
+.search { margin-bottom: 8px; }

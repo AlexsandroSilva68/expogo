@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Expositores · {{ edition.name }}{% endblock %}
+{% block content %}
+<p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
+<div class="heading">
+  <h1>Expositores <span class="sub">revisão {{ revision.package_version }}</span></h1>
+  <span>
+    <a class="button" href="{{ base }}/estandes">Estandes</a>
+    <a class="button" href="{{ base }}/plantas">Plantas</a>
+  </span>
+</div>
+{% if not editable %}<p class="hint">Somente leitura: esta revisão não está em edição.</p>{% endif %}
+
+<form method="get" action="{{ base }}/expositores" class="inline search" role="search">
+  <input type="text" name="q" value="{{ query }}" placeholder="Pesquisar por nome, categoria, código ou estande" aria-label="Pesquisar expositores">
+  <button type="submit">Pesquisar</button>
+  {% if query %}<a class="button" href="{{ base }}/expositores">Limpar</a>{% endif %}
+</form>
+
+<p class="hint">
+  {% if query %}{{ results|length }} de {{ revision.exhibitors|length }} expositor(es) para “{{ query }}”.
+  {% else %}{{ revision.exhibitors|length }} expositor(es) nesta revisão.{% endif %}
+</p>
+{% if results %}
+<table class="list">
+  <thead><tr><th>Expositor</th><th>Categoria</th><th>Código</th><th>Estandes</th></tr></thead>
+  <tbody>
+  {% for e in results %}
+    <tr>
+      <td><a href="{{ base }}/expositores/{{ e.id }}">{{ e.name }}</a></td>
+      <td>{{ e.category or '—' }}</td>
+      <td>{% if e.external_code %}<code>{{ e.external_code }}</code>{% else %}—{% endif %}</td>
+      <td>{% if e.stands %}{{ e.stands|map(attribute='code')|join(', ') }}{% else %}<span class="warn">Sem estande</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif query %}
+<p class="empty">Nenhum expositor encontrado.</p>
+{% endif %}
+
+{% if editable %}
+<section class="card spaced">
+  <h2>Cadastrar expositor</h2>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ base }}/expositores">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nome
+      <input type="text" name="name" value="{{ form.name or '' }}" maxlength="150" required>
+    </label>
+    <label>Categoria (opcional)
+      <input type="text" name="category" value="{{ form.category or '' }}" maxlength="80" placeholder="Decoração">
+    </label>
+    <label>Código na planilha (opcional)
+      <input type="text" name="external_code" value="{{ form.external_code or '' }}" maxlength="32" placeholder="EXP001">
+      <small>Único nesta revisão. Usado pela futura importação por planilha para atualizar este cadastro.</small>
+    </label>
+    <label>Estandes
+      <input type="text" name="stand_codes" value="{{ form.stand_codes or '' }}" placeholder="A-12, B-07">
+      <small>Identificações dos estandes desta revisão, separadas por vírgula.</small>
+    </label>
+    <button type="submit" class="primary">Cadastrar</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

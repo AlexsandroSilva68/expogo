@@ -135,9 +135,7 @@ def remove_floor_plan(
     session.flush()
 
 
-def _require_same_revision(
-    revision: EditionRevision, item: FloorPlan | Stand
-) -> None:
+def _require_same_revision(revision: EditionRevision, item) -> None:
     if item.revision_id != revision.id:
         raise RevisionDataError("Item de outra revisão.")
 
@@ -236,8 +234,14 @@ def update_stand(
 def remove_stand(
     session: Session, revision: EditionRevision, stand: Stand
 ) -> None:
+    """Recusada se algum expositor está vinculado ao estande."""
     _require_editable(revision)
     _require_same_revision(revision, stand)
+    if stand.exhibitors:
+        raise RevisionDataError(
+            "Este estande tem expositores vinculados. Desvincule-os antes de "
+            "remover o estande."
+        )
     session.delete(stand)
     session.flush()
 
@@ -248,9 +252,12 @@ def remove_stand(
 def copy_revision_data(
     session: Session, source: EditionRevision, target: EditionRevision
 ) -> None:
-    """Copia plantas e estandes de [source] para [target] como **linhas
-    novas**. A origem não é alterada; as imagens são compartilhadas pelo
-    hash (imutáveis), sem copiar bytes."""
+    """Copia plantas, estandes e expositores de [source] para [target] como
+    **linhas novas**. A origem não é alterada; as imagens são compartilhadas
+    pelo hash (imutáveis), sem copiar bytes; os vínculos expositor ↔
+    estande apontam para os estandes copiados."""
+    from .exhibitors import copy_exhibitors  # evita import circular
+
     plan_ids: dict[int, int] = {}
     for plan in source.floor_plans:
         copy = FloorPlan(
@@ -266,15 +273,17 @@ def copy_revision_data(
         session.add(copy)
         session.flush()
         plan_ids[plan.id] = copy.id
+    stand_ids: dict[int, int] = {}
     for stand in source.stands:
-        session.add(
-            Stand(
-                revision_id=target.id,
-                code=stand.code,
-                label=stand.label,
-                floor_plan_id=plan_ids.get(stand.floor_plan_id)
-                if stand.floor_plan_id is not None
-                else None,
-            )
+        copy = Stand(
+            revision_id=target.id,
+            code=stand.code,
+            label=stand.label,
+            floor_plan_id=plan_ids.get(stand.floor_plan_id)
+            if stand.floor_plan_id is not None
+            else None,
         )
-    session.flush()
+        session.add(copy)
+        session.flush()
+        stand_ids[stand.id] = copy.id
+    copy_exhibitors(session, source, target, stand_ids)

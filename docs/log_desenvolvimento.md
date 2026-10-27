@@ -10770,3 +10770,101 @@ Dentro de `backend/`:
   CSVs do app.
 - **Validação e publicação.**
 - **Sem commit desta etapa.**
+
+## [F5.4] Painel: expositores por edição e revisão — 2026-10-27
+
+### O que foi implementado
+Terceira etapa do painel (`backend/`), sobre o commit de plantas e estandes
+(`dfa113e`):
+
+- **Expositores por revisão** (`exhibitors`):
+  - nome, categoria opcional e **código da planilha** opcional (ex.:
+    `EXP001`), normalizado em maiúsculas e único na revisão;
+  - origem do cadastro (`source`: `manual` ou `planilha`).
+- **Vínculo com estandes** (`exhibitor_stands`, muitos para muitos):
+  - um expositor tem um ou mais estandes, e um estande pode ter mais de um
+    expositor (coexpositores);
+  - os estandes são informados pela identificação ("A-12, B-07") e
+    resolvidos **só dentro da revisão**;
+  - identificações repetidas são ignoradas, e uma desconhecida recusa o
+    formulário com a lista do que não foi encontrado.
+- **Telas:**
+  - lista com pesquisa e cadastro;
+  - edição e remoção;
+  - expositor sem estande sinalizado ("Sem estande");
+  - a lista de estandes mostra os expositores de cada um;
+  - os detalhes da edição mostram a contagem por revisão.
+- **Pesquisa** por nome, categoria, código ou estande, sem diferenciar
+  maiúsculas nem acentos ("decoracao" encontra "Decoração").
+- **Remover um estande com expositor vinculado é recusado.** Remover um
+  expositor apaga só os vínculos dele; os estandes continuam.
+- **Duplicar uma edição** passou a copiar também os expositores e os
+  vínculos, apontando para os estandes **copiados**.
+- **Preparação da importação por planilha** (não implementada):
+  - entrada única validada (`ExhibitorInput` → `_validate`), usada pelo
+    formulário e a ser reusada pela importação;
+  - `external_code` como chave estável de cada linha, para a importação
+    atualizar em vez de duplicar;
+  - `source` para a origem.
+- **Migração `0004_expositores`**, aplicada no PostgreSQL de
+  desenvolvimento.
+
+### Decisões técnicas e por quê
+- **Expositor sem estande é permitido, mas sinalizado.** Exigir ao menos um
+  estande impediria cadastrar expositores antes de a revisão ter estandes
+  e, no futuro, importar uma planilha com linhas ainda sem estande.
+- **Muitos para muitos** porque feiras têm estandes compartilhados e
+  expositores com mais de um estande.
+- **Estandes informados pela identificação, e não por uma lista de
+  marcação:** com centenas de estandes, uma lista de caixas seria pouco
+  prática, e o formato por identificação é o mesmo de uma futura coluna da
+  planilha.
+- **Pesquisa em Python, sobre os expositores da revisão,** e não em SQL:
+  ignorar acentos funciona do mesmo jeito no SQLite e no PostgreSQL, e uma
+  revisão tem centenas de expositores, não milhões.
+- **Mesmas regras das etapas anteriores:**
+  - isolamento por edição e revisão nas rotas (404 cruzado);
+  - edição só em revisão em rascunho, de edição em rascunho ou em teste;
+  - CSRF em todos os formulários;
+  - HTML escapado.
+- **App Flutter, grafos e dados da ABCasa** não foram tocados.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+  (PostgreSQL).
+
+### Resultados dos testes
+- **`pytest`: 97/97 no SQLite e 97/97 no PostgreSQL 17.11.**
+- **29 testes novos em `test_exhibitors.py`:**
+  - cadastro com vários estandes, sem repetidos;
+  - estande com mais de um expositor;
+  - expositor sem estande sinalizado;
+  - estande inexistente recusado;
+  - validação de nome, categoria e código (5 casos);
+  - código único na revisão, e sem código à vontade;
+  - HTML escapado;
+  - edição trocando dados e estandes, mantendo o próprio código;
+  - remoção que mantém os estandes;
+  - estande com expositor não é removido;
+  - pesquisa (8 casos, inclusive sem acento e por estande);
+  - isolamento entre edições;
+  - edição arquivada somente leitura;
+  - duplicação copiando expositores e vínculos sem alterar a origem;
+  - CSRF;
+  - entrada única com origem `planilha` e recusa de código repetido;
+  - separação das identificações de estandes.
+- **Banco de desenvolvimento:** `alembic_version` = `0004_expositores`.
+- **`flutter analyze`:** sem achados, e nenhum arquivo do app alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Import circular** entre `revision_data` (cópia da revisão) e
+  `exhibitors`: a cópia dos expositores é importada dentro da função.
+
+### Pendências / próximos passos
+- **Importação por planilha:** leitura do arquivo, prévia das mudanças e
+  aplicação pela entrada única.
+- **Posição dos estandes na planta** e alinhamento planta ↔ grafo.
+- **Validação e publicação.**
+- **Sem commit desta etapa:** aguarda autorização.

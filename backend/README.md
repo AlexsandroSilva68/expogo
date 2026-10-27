@@ -30,6 +30,14 @@ dados do app (CSVs, grafo, checkpoints e coordenadas).
   - identificação oficial única na revisão (ex.: `A-12`), descrição
     opcional e associação a uma planta da **mesma** revisão;
   - cadastrar, editar e remover.
+- **Expositores por revisão:**
+  - nome, categoria opcional e código opcional da planilha, único na
+    revisão;
+  - vínculo com um ou mais estandes da **mesma** revisão, informados pela
+    identificação ("A-12, B-07"); um estande pode ter mais de um expositor;
+  - cadastrar, editar, remover e pesquisar por nome, categoria, código ou
+    estande, sem diferenciar maiúsculas nem acentos.
+  - Um estande com expositor vinculado não pode ser removido.
 - **Edição só em rascunho:** só revisões em rascunho, de edições em rascunho
   ou em teste, aceitam alterações; edições arquivadas ficam somente leitura.
 - **Limite de tentativas de login:** 5 falhas por e-mail ou 20 por IP em 15
@@ -42,18 +50,30 @@ Edição (editions)             slug imutável = editionId do app (ex.: abcasa-2
  └── Revisão (edition_revisions)   package_version 1, 2, 3...
       ├── plantas (floor_plans)    imagem no armazenamento, pelo SHA-256
       ├── estandes (stands)        identificação única na revisão
-      └── [futuro] expositores, grafo
+      ├── expositores (exhibitors) ↔ estandes (exhibitor_stands)
+      └── [futuro] grafo
 ```
 
 - **Cada edição tem dados independentes.** Os dados espaciais e cadastrais
   pertencerão à revisão.
 - **Duplicar uma edição** cria uma edição nova com a revisão 1 apontando
-  para a revisão de origem (`source_revision_id`) e **copia** as plantas e
-  os estandes dela como linhas novas. As imagens são compartilhadas pelo
+  para a revisão de origem (`source_revision_id`) e **copia** as plantas,
+  os estandes e os expositores dela como linhas novas, com os vínculos
+  apontando para os estandes copiados. As imagens são compartilhadas pelo
   hash: são imutáveis, e os bytes não são copiados. A edição de origem
   nunca é alterada.
 - **Publicar** será: validar a revisão, marcá-la como publicada e marcar a
   anterior como substituída.
+
+## Importação de expositores por planilha (preparada, não implementada)
+
+- **Uma entrada validada:** todo cadastro passa por `ExhibitorInput` e pela
+  mesma validação (`app/exhibitors.py`). A importação vai reusar esse
+  caminho.
+- **Chave de cada linha:** `external_code`, único na revisão. Uma linha com
+  código já cadastrado vai **atualizar** o expositor em vez de duplicá-lo.
+- **Origem do cadastro:** o campo `source` diz se ele veio do painel
+  (`manual`) ou da planilha (`planilha`).
 
 ## Rodar localmente
 

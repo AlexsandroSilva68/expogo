@@ -8,11 +8,10 @@ Hierarquia (ADR-F53-001, D1 e D4):
   `package_version` inteiro e crescente.
 
 **Os dados espaciais e cadastrais pertencem à revisão, não ao sistema.**
-As tabelas futuras de planta, estandes, expositores e grafo terão uma chave
+Plantas, estandes e expositores (e, no futuro, o grafo) têm uma chave
 estrangeira para `edition_revisions.id`. Assim cada edição tem dados
-independentes, e duplicar uma edição significa copiar as linhas da revisão
-de origem para uma revisão nova, sem tocar na original. Nesta etapa essas
-tabelas ainda não existem: a revisão só registra versão, estado e origem.
+independentes, e duplicar uma edição copia as linhas da revisão de origem
+para uma revisão nova, sem tocar na original.
 """
 
 from __future__ import annotations
@@ -21,11 +20,13 @@ import enum
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    Column,
     DateTime,
     Enum,
     ForeignKey,
     Integer,
     String,
+    Table,
     Text,
     UniqueConstraint,
 )
@@ -161,6 +162,9 @@ class EditionRevision(Base):
     stands: Mapped[list[Stand]] = relationship(
         back_populates="revision", order_by="Stand.code"
     )
+    exhibitors: Mapped[list[Exhibitor]] = relationship(
+        back_populates="revision", order_by="Exhibitor.name"
+    )
 
 
 class FloorPlan(Base):
@@ -223,3 +227,69 @@ class Stand(Base):
 
     revision: Mapped[EditionRevision] = relationship(back_populates="stands")
     floor_plan: Mapped[FloorPlan | None] = relationship()
+    exhibitors: Mapped[list[Exhibitor]] = relationship(
+        secondary="exhibitor_stands",
+        back_populates="stands",
+        order_by="Exhibitor.name",
+    )
+
+
+#: Vínculo expositor ↔ estande (muitos para muitos, sempre da mesma revisão:
+#: a regra é garantida pelo serviço `app/exhibitors.py`).
+exhibitor_stands = Table(
+    "exhibitor_stands",
+    Base.metadata,
+    Column(
+        "exhibitor_id", ForeignKey("exhibitors.id"), primary_key=True
+    ),
+    Column("stand_id", ForeignKey("stands.id"), primary_key=True),
+)
+
+
+class ExhibitorSource(enum.StrEnum):
+    """De onde veio o cadastro: o painel ou (no futuro) uma planilha."""
+
+    MANUAL = "manual"
+    PLANILHA = "planilha"
+
+
+class Exhibitor(Base):
+    """Expositor de uma revisão."""
+
+    __tablename__ = "exhibitors"
+    __table_args__ = (
+        UniqueConstraint(
+            "revision_id", "external_code", name="uq_exhibitor_external_code"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(150))
+    category: Mapped[str | None] = mapped_column(String(80), default=None)
+    #: Código do expositor na planilha do organizador (ex.: "EXP001"),
+    #: único na revisão quando informado. É a chave pela qual a futura
+    #: importação atualiza um cadastro existente em vez de duplicá-lo.
+    external_code: Mapped[str | None] = mapped_column(String(32), default=None)
+    source: Mapped[ExhibitorSource] = mapped_column(
+        Enum(ExhibitorSource, native_enum=False, length=20,
+             values_callable=lambda e: [m.value for m in e]),
+        default=ExhibitorSource.MANUAL,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    revision: Mapped[EditionRevision] = relationship(
+        back_populates="exhibitors"
+    )
+    stands: Mapped[list[Stand]] = relationship(
+        secondary=exhibitor_stands,
+        back_populates="exhibitors",
+        order_by="Stand.code",
+    )

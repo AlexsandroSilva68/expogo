@@ -14,7 +14,15 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from . import revision_data as data
-from .models import EditionRevision, FloorPlan, Stand
+from .exhibitors import (
+    ExhibitorInput,
+    add_exhibitor,
+    parse_stand_codes,
+    remove_exhibitor,
+    search_exhibitors,
+    update_exhibitor,
+)
+from .models import EditionRevision, Exhibitor, FloorPlan, Stand
 from .storage import MAX_PLAN_BYTES, ImageError
 from .web import Admin, CsrfField, Db, _check_csrf, _redirect, _render
 
@@ -308,3 +316,183 @@ def remove_stand(
     except data.RevisionDataError as e:
         return _redirect(f"{_base(revision)}/estandes", str(e), request)
     return _redirect(f"{_base(revision)}/estandes", "Estande removido.", request)
+
+
+# ---------------------------------------------------------------- expositores
+
+
+def _exhibitor_or_404(
+    db: Session, revision: EditionRevision, exhibitor_id: int
+) -> Exhibitor:
+    exhibitor = db.get(Exhibitor, exhibitor_id)
+    if exhibitor is None or exhibitor.revision_id != revision.id:
+        raise HTTPException(status_code=404, detail="Expositor não encontrado.")
+    return exhibitor
+
+
+def _exhibitor_input(
+    name: str, category: str, external_code: str, stand_codes: str
+) -> ExhibitorInput:
+    return ExhibitorInput(
+        name=name,
+        category=category,
+        external_code=external_code,
+        stand_codes=parse_stand_codes(stand_codes),
+    )
+
+
+def _exhibitors_page(
+    request: Request,
+    revision: EditionRevision,
+    admin,
+    *,
+    query: str = "",
+    error: str | None = None,
+    form: dict | None = None,
+    status_code: int = 200,
+) -> HTMLResponse:
+    return _render(
+        request,
+        "revision_exhibitors.html",
+        {
+            "edition": revision.edition,
+            "revision": revision,
+            "base": _base(revision),
+            "editable": data.is_editable(revision),
+            "query": query,
+            "results": search_exhibitors(revision, query),
+            "error": error,
+            "form": form or {},
+        },
+        status_code=status_code,
+        admin=admin,
+    )
+
+
+@router.get("/expositores", response_class=HTMLResponse)
+def exhibitors(
+    request: Request,
+    edition_id: int,
+    revision_id: int,
+    db: Db,
+    admin: Admin,
+    q: str = "",
+) -> Response:
+    revision = _revision_or_404(db, edition_id, revision_id)
+    return _exhibitors_page(request, revision, admin, query=q)
+
+
+@router.post("/expositores", response_class=HTMLResponse)
+def create_exhibitor(
+    request: Request,
+    edition_id: int,
+    revision_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    name: Annotated[str, Form()] = "",
+    category: Annotated[str, Form()] = "",
+    external_code: Annotated[str, Form()] = "",
+    stand_codes: Annotated[str, Form()] = "",
+) -> Response:
+    _check_csrf(request, csrf)
+    revision = _revision_or_404(db, edition_id, revision_id)
+    form = {
+        "name": name,
+        "category": category,
+        "external_code": external_code,
+        "stand_codes": stand_codes,
+    }
+    try:
+        add_exhibitor(
+            db,
+            revision,
+            _exhibitor_input(name, category, external_code, stand_codes),
+        )
+    except data.RevisionDataError as e:
+        return _exhibitors_page(
+            request, revision, admin, error=str(e), form=form, status_code=400
+        )
+    return _redirect(
+        f"{_base(revision)}/expositores", "Expositor cadastrado.", request
+    )
+
+
+@router.get("/expositores/{exhibitor_id}", response_class=HTMLResponse)
+def exhibitor_page(
+    request: Request,
+    edition_id: int,
+    revision_id: int,
+    exhibitor_id: int,
+    db: Db,
+    admin: Admin,
+) -> Response:
+    revision = _revision_or_404(db, edition_id, revision_id)
+    exhibitor = _exhibitor_or_404(db, revision, exhibitor_id)
+    return _render(
+        request,
+        "exhibitor_edit.html",
+        {
+            "edition": revision.edition,
+            "revision": revision,
+            "base": _base(revision),
+            "exhibitor": exhibitor,
+            "editable": data.is_editable(revision),
+        },
+        admin=admin,
+    )
+
+
+@router.post("/expositores/{exhibitor_id}", response_class=HTMLResponse)
+def update_exhibitor_route(
+    request: Request,
+    edition_id: int,
+    revision_id: int,
+    exhibitor_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    name: Annotated[str, Form()] = "",
+    category: Annotated[str, Form()] = "",
+    external_code: Annotated[str, Form()] = "",
+    stand_codes: Annotated[str, Form()] = "",
+) -> Response:
+    _check_csrf(request, csrf)
+    revision = _revision_or_404(db, edition_id, revision_id)
+    exhibitor = _exhibitor_or_404(db, revision, exhibitor_id)
+    try:
+        update_exhibitor(
+            db,
+            revision,
+            exhibitor,
+            _exhibitor_input(name, category, external_code, stand_codes),
+        )
+    except data.RevisionDataError as e:
+        return _redirect(
+            f"{_base(revision)}/expositores/{exhibitor.id}", str(e), request
+        )
+    return _redirect(
+        f"{_base(revision)}/expositores", "Expositor atualizado.", request
+    )
+
+
+@router.post("/expositores/{exhibitor_id}/remover", response_class=HTMLResponse)
+def remove_exhibitor_route(
+    request: Request,
+    edition_id: int,
+    revision_id: int,
+    exhibitor_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+) -> Response:
+    _check_csrf(request, csrf)
+    revision = _revision_or_404(db, edition_id, revision_id)
+    exhibitor = _exhibitor_or_404(db, revision, exhibitor_id)
+    try:
+        remove_exhibitor(db, revision, exhibitor)
+    except data.RevisionDataError as e:
+        return _redirect(f"{_base(revision)}/expositores", str(e), request)
+    return _redirect(
+        f"{_base(revision)}/expositores", "Expositor removido.", request
+    )

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ exhibitor.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ base }}/expositores">← Expositores</a></p>
+<section class="card narrow">
+  <h1>{{ exhibitor.name }}</h1>
+  {% if editable %}
+  <form method="post" action="{{ base }}/expositores/{{ exhibitor.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nome
+      <input type="text" name="name" value="{{ exhibitor.name }}" maxlength="150" required>
+    </label>
+    <label>Categoria (opcional)
+      <input type="text" name="category" value="{{ exhibitor.category or '' }}" maxlength="80">
+    </label>
+    <label>Código na planilha (opcional)
+      <input type="text" name="external_code" value="{{ exhibitor.external_code or '' }}" maxlength="32">
+    </label>
+    <label>Estandes
+      <input type="text" name="stand_codes" value="{{ exhibitor.stands|map(attribute='code')|join(', ') }}">
+      <small>Identificações dos estandes desta revisão, separadas por vírgula.</small>
+    </label>
+    <button type="submit" class="primary">Salvar</button>
+  </form>
+  <form method="post" action="{{ base }}/expositores/{{ exhibitor.id }}/remover" class="spaced">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Remover expositor</button>
+  </form>
+  {% else %}
+  <dl class="facts">
+    <dt>Categoria</dt><dd>{{ exhibitor.category or '—' }}</dd>
+    <dt>Código</dt><dd>{{ exhibitor.external_code or '—' }}</dd>
+    <dt>Estandes</dt><dd>{{ exhibitor.stands|map(attribute='code')|join(', ') or '—' }}</dd>
+  </dl>
+  <p class="hint">Somente leitura: esta revisão não está em edição.</p>
+  {% endif %}
+</section>
+{% endblock %}
