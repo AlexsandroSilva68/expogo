@@ -189,11 +189,19 @@ def navigation_blockers(
     rota): cópia do grafo, alinhamento válido de cada planta usada e nó de
     chegada existente no grafo e revisado depois de o estande mudar de
     lugar. Cada uma leva o endereço da tela que a resolve."""
-    targets = [s for s in revision.stands if s.exhibitors]
-    if not targets:
-        return []
+    from .route_validation import validate_routes  # evita import circular
+
     base = revision_base(revision)
     graph = graph_of(session, revision)
+    # Problemas de rota que impedem a publicação (conectividade, alcance,
+    # dados de via): valem sempre que há cópia do grafo.
+    route_issues = [
+        Issue(p.text, p.url)
+        for p in validate_routes(session, revision).blocking
+    ] if graph is not None else []
+    targets = [s for s in revision.stands if s.exhibitors]
+    if not targets:
+        return route_issues
     if graph is None:
         return [Issue(
             "A revisão não tem cópia do grafo: os estandes com expositores não "
@@ -234,4 +242,4 @@ def navigation_blockers(
             f"{', '.join(sorted(s.code for s in lost))}.",
             _editor_url(base, lost, "chegada"),
         ))
-    return blockers
+    return blockers + route_issues

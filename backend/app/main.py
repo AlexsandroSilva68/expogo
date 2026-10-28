@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import web, web_graph, web_import, web_positions, web_revision
+from . import web, web_graph, web_import, web_positions, web_revision, web_routes
 from .config import Settings
 from .db import make_engine, make_session_factory
 from .storage import PlanStorage
@@ -54,6 +54,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(web_import.router)
     app.include_router(web_positions.router)
     app.include_router(web_graph.router)
+    app.include_router(web_routes.router)
 
     @app.get("/health", include_in_schema=False)
     def health() -> dict[str, str]:

@@ -240,6 +240,46 @@ No editor de posições (**Plantas → Posicionar estandes**):
   - **alinhamento válido** de cada planta que os contém;
   - **nó de chegada** existente no grafo e sem revisão pendente.
 
+## Validação das rotas antes da publicação
+
+Em **Rotas** (menu lateral), por revisão. A página só consulta e nunca
+grava, então também funciona em revisões somente leitura.
+
+- **Roteador da retaguarda** (`app/routing.py`): porta fiel do critério do
+  app, sem alterá-lo:
+  - pesos cadastrados na cópia do grafo;
+  - POI, POI_WC e CONTROLE nunca como passagem;
+  - `sentido` de cada aresta respeitado;
+  - `Dmin` por Dijkstra e rotas admissíveis até `Dmin × 1,02`;
+  - menos mudanças de via e, empatando, menor peso;
+  - aresta sem via conta como conector.
+
+  O custo é relativo à planta, **não é metro**. Os oráculos de rota da
+  base real usados nos testes do app (PA0593 → MIMO STYLE = 764,0 e
+  outros) são conferidos também aqui.
+- **Validação** (`app/route_validation.py`). Cada problema diz se
+  **impede a publicação**; os que impedem entram nas pendências da edição.
+  - **Impedem:** cópia sem `via`/`sentido` (é preciso reenviar os
+    arquivos), POI ou banheiro inalcançável a partir de alguma entrada
+    (nós CONTROLE), estande com expositores cujo nó de chegada é
+    inalcançável, nó isolado que seja destino e nó de chegada que não é de
+    aproximação.
+  - **Avisos:** nós isolados, partes desconectadas, falta de entradas,
+    pontos de aproximação sem estande inalcançáveis, nó de chegada
+    distante do estande (mais de 2% da diagonal da planta) e arestas com
+    peso zero.
+- **Teste de rota:**
+  - escolha a origem (busca, atalho das entradas ou clique no mapa) e o
+    destino (estande pelo nó de chegada, expositor, POI ou qualquer nó);
+  - o painel calcula no servidor e desenha a rota sobre a planta, pelo
+    alinhamento;
+  - mostra o custo relativo, `Dmin`, o limite de 2%, as mudanças de via,
+    a sequência de vias e o caminho nó a nó.
+- **Diferença conhecida:** no painel, o estande tem um nó de chegada. No
+  app, um expositor pode ter vários pontos de aproximação, e a rota
+  escolhe o melhor deles. Em empates exatos, a ordem da busca pode escolher
+  outra rota equivalente pelo critério.
+
 ## Rodar localmente
 
 Dentro de `backend/`:

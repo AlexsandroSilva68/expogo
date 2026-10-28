@@ -450,3 +450,38 @@ button.link-dark { background: none; border: none; color: var(--primary); text-d
   border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(11, 37, 69, .45);
 }
 .candidate.current .dot { background: var(--success); }
+
+/* Validação e teste de rotas. */
+.validation .section-title > span { display: flex; gap: 6px; flex-wrap: wrap; }
+.validation .issue small { display: block; color: var(--text-secondary); font-size: 12.5px; margin-top: 2px; }
+.validation .issue.blocking .ic { background: var(--error-soft); color: var(--error); }
+.validation .issue.warning .ic { background: var(--warning-soft); color: var(--warning); }
+.route-facts { padding: 4px 20px 18px; font-size: 13.5px; }
+.validation .all-good { margin-bottom: 12px; }
+.route-overlay .graph-edges { stroke: #7f9cc9; opacity: .55; }
+.route-overlay .node { r: calc(3px * var(--inv)); opacity: .55; }
+.route-overlay .node.t-CONTROLE { r: calc(5px * var(--inv)); opacity: 1; }
+.route-overlay.hide-graph .graph-edges, .route-overlay.hide-graph .node:not(.t-CONTROLE) { display: none; }
+.route-line {
+  fill: none; stroke: #ff5a1f; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+  vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 2px rgba(255, 255, 255, .9));
+}
+.route-end .glyph { transform: scale(calc(9 * var(--inv))); }
+.route-end circle { stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.route-end.origin circle { fill: var(--success); }
+.route-end.destination circle { fill: var(--error); }
+.route-form h2 { margin-bottom: 12px; }
+.pick { margin-bottom: 10px; }
+.pick label { margin-bottom: 6px; }
+.pick .picks { max-height: 240px; margin-bottom: 6px; }
+.chosen {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: 10px; background: var(--primary-soft); margin-bottom: 6px;
+}
+.chosen small, .picks small { display: block; color: var(--text-secondary); font-size: 12.5px; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-button { padding: 4px 10px; font-size: 12.5px; border-radius: 999px; font-weight: 600; }
+.route-result h2 { margin-bottom: 10px; }
+.route-result .facts { font-size: 14px; margin-bottom: 10px; }
+.path-list { margin: 8px 0 0; padding-left: 22px; font-size: 13px; max-height: 240px; overflow: auto; }
+.route-result summary { cursor: pointer; font-weight: 600; color: var(--primary); }

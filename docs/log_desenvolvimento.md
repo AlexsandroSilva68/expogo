@@ -11787,3 +11787,159 @@ Dentro de `backend/`, `.venv\Scripts\python -m pytest` (SQLite), e com
 ### Pendências / próximos passos
 - **Avaliação visual do autor** no painel real (porta 8010).
 - **Sem commit desta etapa:** aguarda autorização.
+
+## [F5.4] Painel: validação das rotas de navegação antes da publicação — 2026-10-27
+
+### O que foi implementado
+Etapa sobre a nova interface do painel, que também segue sem commit:
+
+- **Roteador da retaguarda** (`app/routing.py`): porta fiel, em Python, do
+  critério do app, só para validação. O app não foi alterado. Origem de
+  cada regra:
+  - `transit_policy.dart`: POI, POI_WC e CONTROLE nunca são nó
+    intermediário; só se expandem quando são a origem;
+  - `min_weight_search.dart`: Dijkstra puro (`h = 0`), aresta por aresta
+    (multigrafo), respeitando o `sentido`;
+  - `multicriteria_router.dart`: `Dmin` global, rotas admissíveis até
+    `Dmin × 1,02` (com a mesma folga numérica de 1e-9), fronteira de
+    Pareto por estado (nó, última via nomeada), menos mudanças de via e,
+    empatando, menor peso;
+  - `via_progress.dart`: aresta sem via é conector.
+
+  Também traz a conectividade (partes conexas, nós isolados) e o alcance a
+  partir das entradas (nós CONTROLE).
+- **A cópia do grafo passa a guardar `via` e `sentido`** das arestas
+  (`[id, origem, destino, peso, tipo, via, sentido]`), validando o
+  `sentido` com os mesmos valores aceitos pelo app (`bidirecional`,
+  `a_b`/`origem_destino`, `b_a`/`destino_origem`). As cópias antigas, com
+  5 campos, continuam legíveis, e a validação pede para reenviar.
+- **Validação** (`app/route_validation.py`): lista de problemas, cada um
+  marcado como **impede a publicação** ou **aviso**, com link para a tela
+  que resolve.
+  - **Impedem:**
+    - cópia sem via e sentido;
+    - POI ou banheiro inalcançável a partir de alguma entrada;
+    - estande com expositores cujo nó de chegada é inalcançável a partir
+      de alguma entrada;
+    - nó isolado que é destino;
+    - nó de chegada que não é de aproximação.
+  - **Avisos:**
+    - nós isolados;
+    - partes desconectadas;
+    - grafo sem entradas;
+    - pontos de aproximação sem estande inalcançáveis;
+    - nó de chegada a mais de 2% da diagonal da planta do estande;
+    - arestas com peso zero.
+
+  Os problemas que impedem entram nas pendências de publicação
+  (`navigation_blockers`), e portanto na visão geral da edição e no menu.
+- **Ferramenta visual** (`app/web_routes.py`, `revision_routes.html`,
+  `static/routes.js`, item **Rotas** no menu lateral, com ponto de
+  alerta):
+  - a planta com o grafo levado pelo alinhamento;
+  - a escolha da origem por busca, atalho das entradas ou clique no mapa;
+  - a escolha do destino: estande (pelo nó de chegada), expositor, POI ou
+    nó;
+  - o cálculo no servidor (`GET .../rotas/calcular`, só consulta);
+  - o traçado sobre a planta, com a geometria intermediária das arestas;
+  - o custo relativo, `Dmin`, o limite de 2%, as mudanças de via, as vias
+    e o caminho nó a nó.
+
+### Decisões técnicas e por quê
+- **Portar o critério do app, e não usar um Dijkstra simples:** o painel
+  precisa mostrar a **mesma** rota que o visitante verá. A fidelidade foi
+  provada com os oráculos de rota da base real que os testes do app já
+  conferem:
+  - PA0593 → MIMO STYLE = 764,0, com o caminho exato pela Rua 7;
+  - PA0075 → MARÍLIA DE OLIVEIRA = 791,3;
+  - PA0667 → PLASTSU = 485,3;
+  - PA0023 → HWJ = 523,7;
+  - o empate Rua 15 × Q → Rua 14 × R (272, decidido por 1 mudança de via:
+    E0021, E2130, E2131).
+- **O alcance por Dijkstra a partir de cada entrada basta para garantir
+  rota:** se o destino é alcançável, a rota de peso `Dmin` é admissível
+  pelo critério. Isso evita rodar a busca multicritério para cada par
+  entrada × estande, e a validação da base real leva milissegundos.
+- **Exigir alcance a partir de todas as entradas:** o visitante pode
+  entrar por qualquer uma. Um destino que só é alcançado por algumas é
+  rota quebrada para os demais.
+- **Gravidade:** impede a publicação o que quebra a navegação de um
+  destino. O que só merece conferência (partes isoladas sem destinos,
+  distância suspeita do nó de chegada, peso zero) é aviso.
+- **Só consulta:** a página e o cálculo não gravam nada e funcionam em
+  revisões somente leitura. A única escrita relacionada, substituir a
+  cópia do grafo, continua só em revisões editáveis.
+- **Isolamento:** planta, estande e grafo da revisão do endereço; dados de
+  outra edição dão 404.
+- **O custo é sempre "custo relativo", nunca metro** (CLAUDE.md §7.1).
+- **Diferenças conhecidas, documentadas:**
+  - o painel usa o único nó de chegada do estande, enquanto o app
+    considera todos os pontos de aproximação do expositor;
+  - em empates exatos, a ordem da fila pode escolher outra rota
+    equivalente pelo critério.
+- **Nada no app mudou:** arquivos originais, checkpoints, A* e roteador do
+  Flutter só foram lidos.
+
+### Como testar
+Dentro de `backend/`:
+- `.venv\Scripts\python -m pytest` (SQLite);
+- com `EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+  (PostgreSQL).
+
+Interface com os roteiros Playwright no Chrome, contra o painel servido
+com um SQLite temporário.
+
+### Resultados dos testes
+- **`pytest`: 249/249 no SQLite e 249/249 no PostgreSQL 17.11.**
+- **25 testes novos em `test_routes.py`:**
+  - **os 5 oráculos do app na base real;**
+  - POI e controle não são passagem (mas servem de origem e destino);
+  - sentido `a_b` respeitado;
+  - tolerância de 2% com desempate por vias (dentro e fora do limite);
+  - conector sem via;
+  - casos sem rota explícitos;
+  - a cópia guarda via e sentido, e recusa sentido desconhecido;
+  - **base real da ABCasa sem problemas de rota** (1.100 nós, 2.112
+    arestas, 1 parte conexa, 0 isolados, 3 entradas);
+  - conectividade (isolado e partes);
+  - destinos inalcançáveis impedem a publicação e aparecem na edição e no
+    menu;
+  - POI isolado;
+  - grafo sem entradas;
+  - cópia sem via e sentido (nova e antiga);
+  - nó de chegada distante e peso zero como avisos;
+  - dados do desenho;
+  - rota até estande com traçado;
+  - sem rota e erros;
+  - o cálculo não altera a cópia;
+  - revisão somente leitura consultável;
+  - sem cópia do grafo;
+  - isolamento entre edições.
+- **Interface no Chrome:**
+  - **rotas 17/17**, com os arquivos reais da ABCasa: validação sem
+    impedimentos, oráculo PA0593 → PA0344 com custo 764,0 pela "Rua 7 →
+    Avenida P", traçado começando exatamente na origem, 7 nós, entrada →
+    estande pelo nó de chegada, destino por clique no mapa, sem pendência
+    na edição, celular sem rolagem lateral e nenhum erro no navegador;
+  - **regressão:** posições 22/22, alinhamento 24/24 e chegada 25/25.
+- **Arquivos originais da ABCasa:** SHA-256 idênticos.
+- **App Flutter:** nenhum arquivo alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **No teste do navegador, o clique numa entrada (C|CTR003) selecionou um
+  cruzamento colado a ela,** desenhado por cima, com a planta inteira na
+  tela. As entradas passaram a ser desenhadas por último (ficam sempre
+  clicáveis).
+- **Ainda no roteiro do navegador, o nó estava abaixo da área visível da
+  janela.** O roteiro passou a rolar a página até o nó, como faria o
+  usuário.
+- **Ordem de verificação no cálculo:** um estande de outra edição
+  respondia 400 ("sem cópia do grafo") antes de checar o dono. O estande
+  passou a ser validado primeiro (404, como no resto do painel).
+
+### Pendências / próximos passos
+- **Reenviar a cópia do grafo** onde ela foi gravada antes desta etapa,
+  para trazer via e sentido. No banco de desenvolvimento não há nenhuma.
+- **Vários nós de chegada por estande** (expositores com mais de uma
+  frente), para igualar o app.
+- **Sem commit:** esta etapa e a da nova interface aguardam autorização.

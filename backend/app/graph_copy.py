@@ -4,7 +4,9 @@ Lê os CSVs da base espacial no formato atual do app
 (`assets/base_espacial/`):
 
 - `nos.csv`: `id,tipo,rotulo,x,y,...` (as demais colunas são ignoradas);
-- `arestas.csv`: `id,origem,destino,peso,tipo,...`;
+- `arestas.csv`: `id,origem,destino,peso,tipo,via,sentido,...` (`via` e
+  `sentido` alimentam a validação de rotas, com as mesmas regras do app;
+  sem essas colunas a cópia é aceita, mas a validação a aponta);
 - `arestas_geometria.csv` (opcional): `id_aresta,ordem,x,y`, pontos
   intermediários do traçado de uma aresta.
 
@@ -32,6 +34,16 @@ MAX_GRAPH_FILE_BYTES = 5 * 1024 * 1024
 NODE_TYPES = ("CRUZAMENTO", "APROXIMACAO", "POI", "POI_WC", "CONTROLE")
 _NODE_COLUMNS = ("id", "tipo", "rotulo", "x", "y")
 _EDGE_COLUMNS = ("id", "origem", "destino", "peso", "tipo")
+#: Colunas usadas pelo roteador do app (`base_espacial_importer.dart`).
+ROUTE_COLUMNS = ("via", "sentido")
+#: Valores aceitos em `sentido`, como no app (`directionOf`).
+DIRECTIONS = {
+    "bidirecional": "bidirecional",
+    "a_b": "a_b",
+    "origem_destino": "a_b",
+    "b_a": "b_a",
+    "destino_origem": "b_a",
+}
 _GEOMETRY_COLUMNS = ("id_aresta", "ordem", "x", "y")
 #: Quantos erros a mensagem mostra (o total é sempre informado).
 _MAX_LISTED_ERRORS = 15
@@ -125,6 +137,7 @@ def parse_graph(
 
     edges: list[list] = []
     edge_ids: set[str] = set()
+    route_columns = bool(edge_rows) and all(c in edge_rows[0] for c in ROUTE_COLUMNS)
     for line, row in enumerate(edge_rows, start=2):
         edge_id = (row["id"] or "").strip()
         if not edge_id:
@@ -141,8 +154,18 @@ def parse_graph(
         weight = _number(row["peso"])
         if weight is None or weight < 0:
             errors.append(f"arestas.csv, linha {line}: peso inválido.")
+        via = (row.get("via") or "").strip() or None
+        raw_direction = (row.get("sentido") or "bidirecional").strip().lower()
+        direction = DIRECTIONS.get(raw_direction)
+        if direction is None:
+            errors.append(
+                f"arestas.csv, linha {line}: sentido {row.get('sentido')!r} "
+                "desconhecido."
+            )
         edge_ids.add(edge_id)
-        edges.append([edge_id, row["origem"], row["destino"], weight, row["tipo"]])
+        # [id, origem, destino, peso, tipo, via, sentido]
+        edges.append([edge_id, row["origem"], row["destino"], weight, row["tipo"],
+                      via, direction])
 
     by_edge: dict[str, list[tuple[int, list[float]]]] = {}
     for line, row in enumerate(geometry_rows, start=2):
@@ -167,7 +190,7 @@ def parse_graph(
     }
     source_files = {
         "nos.csv": _file_info(nodes_csv),
-        "arestas.csv": _file_info(edges_csv),
+        "arestas.csv": {**_file_info(edges_csv), "route_columns": route_columns},
     }
     if geometry_csv:
         source_files["arestas_geometria.csv"] = _file_info(geometry_csv)

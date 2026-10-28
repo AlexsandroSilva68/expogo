@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Rotas · {{ edition.name }}{% endblock %}
+{% block container_class %} wide{% endblock %}
+{% block content %}
+<div class="top">
+  <div>
+    <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a> / Rotas</div>
+    <h1>Validação das rotas <span class="sub">revisão {{ revision.package_version }}</span></h1>
+  </div>
+  {% if plans|length > 1 %}
+  <div class="actions" aria-label="Planta">
+    {% for p in plans %}
+    <a class="btn{% if plan and p.id == plan.id %} primary{% endif %}" href="{{ base }}/rotas?planta={{ p.id }}">{{ p.name }}</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+<p class="lead">As rotas são calculadas com as mesmas regras do aplicativo: pesos cadastrados no grafo, POIs e controles nunca como passagem, menor custo com tolerância de 2% e menos mudanças de via. O custo é relativo à planta, não é distância em metros. Nada nesta página altera o grafo.</p>
+
+{% if not validation.has_graph %}
+<div class="card empty-state">
+  <svg><use href="#i-graph"/></svg>
+  <b>Sem cópia do grafo</b>
+  <p>Envie os arquivos da base espacial para validar as rotas desta revisão.</p>
+  <a class="btn primary" href="{{ base }}/grafo"><svg><use href="#i-upload"/></svg>Enviar a cópia do grafo</a>
+</div>
+{% else %}
+
+<section class="card validation" id="validacao">
+  <div class="section-title">
+    <h3>Problemas encontrados</h3>
+    <span>
+      <span class="chip {{ 'bad' if validation.blocking else 'ok' }}">{{ validation.blocking|length }} impede(m) a publicação</span>
+      <span class="chip {{ 'warn' if validation.warnings else 'ok' }}">{{ validation.warnings|length }} aviso(s)</span>
+    </span>
+  </div>
+  {% if validation.problems %}
+  <ul class="issues">
+    {% for p in validation.problems %}
+    <li class="issue {{ 'blocking' if p.blocking else 'warning' }}">
+      <span class="ic"><svg><use href="#i-alert"/></svg></span>
+      <span><b>{{ p.text }}</b><small>{{ 'Impede a publicação' if p.blocking else 'Aviso: não impede a publicação' }}</small></span>
+      {% if p.url %}<a class="fix" href="{{ p.url }}">Ver →</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="all-good"><svg><use href="#i-check"/></svg>Nenhum problema de rota: todos os destinos são alcançáveis a partir das entradas.</div>
+  {% endif %}
+  {% set st = validation.stats %}
+  <dl class="facts route-facts">
+    <dt>Grafo</dt><dd>{{ st.nodes }} nós · {{ st.edges }} arestas · {{ st.components }} parte(s) conexa(s) · {{ st.isolated }} nó(s) isolado(s)</dd>
+    <dt>Entradas</dt><dd>{{ st.gates|join(', ') if st.gates else 'nenhum nó CONTROLE' }}</dd>
+    <dt>Destinos verificados</dt><dd>{{ st.destinations }} (POIs, banheiros e nós de chegada de {{ st.with_arrival }} de {{ st.targets }} estande(s) com expositores)</dd>
+  </dl>
+</section>
+
+{% if not plan %}
+<div class="card empty-state">
+  <svg><use href="#i-map"/></svg>
+  <b>Sem planta para desenhar a rota</b>
+  <p>Envie a planta da feira para ver as rotas calculadas sobre ela.</p>
+  <a class="btn primary" href="{{ base }}/plantas"><svg><use href="#i-upload"/></svg>Enviar a planta</a>
+</div>
+{% else %}
+<div class="positions" id="routes">
+  <section class="plan-panel" aria-label="Planta com a rota">
+    <div class="plan-toolbar">
+      <button type="button" data-zoom="out" aria-label="Diminuir zoom">−</button>
+      <span class="zoom-level" id="zoom-level" aria-live="polite">100%</span>
+      <button type="button" data-zoom="in" aria-label="Aumentar zoom">+</button>
+      <button type="button" data-zoom="fit">Ajustar à tela</button>
+      <label class="toggle"><input type="checkbox" id="show-graph" checked> Grafo</label>
+    </div>
+    <div class="plan-viewport" id="viewport" tabindex="0"
+         aria-label="Planta {{ plan.name }} com o grafo e a rota. Arraste para mover, use a roda do mouse ou os botões para o zoom.">
+      <div class="plan-stage" id="stage" style="width: {{ plan.width }}px; height: {{ plan.height }}px">
+        <img src="{{ base }}/plantas/{{ plan.id }}/imagem" alt="Planta {{ plan.name }}" draggable="false"
+             width="{{ plan.width }}" height="{{ plan.height }}">
+        <svg class="graph-overlay route-overlay" id="overlay" viewBox="0 0 {{ plan.width }} {{ plan.height }}"
+             preserveAspectRatio="none" aria-hidden="true">
+          <path class="graph-edges" id="edges"></path>
+          <g id="nodes"></g>
+          <path class="route-line" id="route-line"></path>
+          <g id="route-ends"></g>
+        </svg>
+      </div>
+    </div>
+    <p class="hint">
+      {% if alignment and not alignment.valid %}<span class="warn">Alinhamento da planta: {{ status_labels_alignment[alignment.status] }}. O traçado pode aparecer deslocado; o cálculo da rota não depende disso.</span>{% else %}Clique num nó da planta para usá-lo como origem ou destino, conforme o campo ativo.{% endif %}
+    </p>
+  </section>
+
+  <aside class="stand-panel" aria-label="Testar uma rota">
+    <section class="card selected route-form">
+      <h2>Testar uma rota</h2>
+      <div class="pick" data-field="origin">
+        <label>Origem
+          <input type="text" id="origin-search" placeholder="Entrada, POI, cruzamento ou ponto" autocomplete="off">
+        </label>
+        <div class="chosen" id="origin-chosen" hidden></div>
+        <ul class="stand-list picks" id="origin-results" hidden></ul>
+        <div class="quick" id="origin-quick"></div>
+      </div>
+      <div class="pick" data-field="destination">
+        <label>Destino
+          <input type="text" id="destination-search" placeholder="Estande, expositor, POI ou nó" autocomplete="off">
+        </label>
+        <div class="chosen" id="destination-chosen" hidden></div>
+        <ul class="stand-list picks" id="destination-results" hidden></ul>
+      </div>
+      <div class="filters" role="radiogroup" aria-label="O clique no mapa define">
+        <span class="hint">Clique no mapa define:</span>
+        <label><input type="radio" name="target" value="origin" checked> Origem</label>
+        <label><input type="radio" name="target" value="destination"> Destino</label>
+      </div>
+      <button type="button" class="primary block" id="compute" disabled>Calcular rota</button>
+      <p class="error" role="alert" id="message" hidden></p>
+    </section>
+    <section class="card route-result" id="result" hidden aria-live="polite"></section>
+  </aside>
+</div>
+<script type="application/json" id="editor-data">{{ editor|tojson }}</script>
+{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if editor %}
+<script src="/admin/static/plan_viewer.js" defer></script>
+<script src="/admin/static/routes.js" defer></script>
+{% endif %}
+{% endblock %}

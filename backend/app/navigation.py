@@ -13,6 +13,7 @@ from .graph_copy import graph_of
 from .issues import revision_base
 from .models import Edition, EditionRevision
 from .revision_data import is_positioned
+from .route_validation import validate_routes
 
 
 @dataclass
@@ -68,6 +69,7 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
         for s in navigable
     )
     issues = publication_issues(edition)
+    route_alert = graph is not None and bool(validate_routes(session, revision).blocking)
 
     if graph is None or not plans:
         align_note, align_url, align_alert = "—", f"{base}/grafo", False
@@ -104,6 +106,8 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
                  f"{_int(graph.node_count)} nós" if graph else "—"),
             item("Alinhamento", "target", align_url, align_note, align_alert,
                  prefix=None),
+            item("Rotas", "route", f"{base}/rotas", "—" if graph is None else "",
+                 route_alert, prefix=f"{base}/rotas"),
         ]),
         NavGroup("Feira", [
             item("Estandes", "grid", f"{base}/estandes", _int(len(stands)),

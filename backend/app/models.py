@@ -387,7 +387,8 @@ class GraphCopy(Base):
     edge_count: Mapped[int] = mapped_column(Integer)
     #: [[id, tipo, rotulo, x, y], ...]
     nodes: Mapped[list] = mapped_column(JSON)
-    #: [[id, origem, destino, peso, tipo], ...]
+    #: [[id, origem, destino, peso, tipo, via, sentido], ...]. Cópias feitas
+    #: antes da validação de rotas têm só os 5 primeiros campos.
     edges: Mapped[list] = mapped_column(JSON)
     #: {id_aresta: [[x, y], ...]} — pontos intermediários, em ordem.
     geometry: Mapped[dict] = mapped_column(JSON)
