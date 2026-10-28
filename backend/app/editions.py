@@ -11,6 +11,8 @@ import re
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, object_session
 
+from .issues import Issue, revision_base
+
 from .models import (
     AdminUser,
     Edition,
@@ -132,41 +134,54 @@ def duplicate_edition(
     return edition
 
 
-def publication_blockers(edition: Edition) -> list[str]:
-    """Por que a edição ainda não pode ser publicada (vazio = pode).
+#: Enquanto a publicação não existir no painel, ela fica sempre bloqueada.
+GENERAL_BLOCKER = (
+    "A edição ainda não tem planta, estandes, expositores e grafo "
+    "validados. A publicação será liberada quando esses dados puderem "
+    "ser importados e testados no painel."
+)
 
-    Pendências da revisão mais recente — expositores sem estande; estandes
-    com expositores (destinos de rota) sem posição na planta, sem nó de
-    chegada ou numa planta sem alinhamento válido com o grafo — e, enquanto
-    a publicação não existir no painel, o bloqueio geral.
-    """
-    blockers: list[str] = []
+
+def publication_issues(edition: Edition) -> list[Issue]:
+    """Pendências da revisão mais recente, com o endereço de cada tela que
+    as resolve: expositores sem estande; estandes com expositores (destinos
+    de rota) sem posição na planta, sem nó de chegada ou numa planta sem
+    alinhamento válido com o grafo."""
+    issues: list[Issue] = []
     revision = latest_revision(edition)
-    if revision is not None:
-        sem_estande = [e for e in revision.exhibitors if not e.stands]
-        if sem_estande:
-            blockers.append(
-                f"{len(sem_estande)} expositor(es) sem estande vinculado."
-            )
-        # Estande com expositor é destino de rota: precisa estar na planta.
-        sem_posicao = [
-            s for s in revision.stands
-            if s.exhibitors and (s.pos_x is None or s.pos_y is None)
-        ]
-        if sem_posicao:
-            blockers.append(
-                f"{len(sem_posicao)} estande(s) com expositores ainda sem "
-                "posição na planta."
-            )
-        from .arrival import navigation_blockers  # evita import circular
+    if revision is None:
+        return issues
+    base = revision_base(revision)
+    sem_estande = [e for e in revision.exhibitors if not e.stands]
+    if sem_estande:
+        issues.append(Issue(
+            f"{len(sem_estande)} expositor(es) sem estande vinculado.",
+            f"{base}/expositores",
+        ))
+    # Estande com expositor é destino de rota: precisa estar na planta.
+    sem_posicao = [
+        s for s in revision.stands
+        if s.exhibitors and (s.pos_x is None or s.pos_y is None)
+    ]
+    if sem_posicao:
+        plan_ids = sorted({s.floor_plan_id for s in sem_posicao if s.floor_plan_id})
+        issues.append(Issue(
+            f"{len(sem_posicao)} estande(s) com expositores ainda sem "
+            "posição na planta.",
+            f"{base}/plantas/{plan_ids[0]}/posicionar?mostrar=sem"
+            if plan_ids else f"{base}/plantas",
+        ))
+    from .arrival import navigation_blockers  # evita import circular
 
-        blockers.extend(navigation_blockers(object_session(edition), revision))
-    blockers.append(
-        "A edição ainda não tem planta, estandes, expositores e grafo "
-        "validados. A publicação será liberada quando esses dados puderem "
-        "ser importados e testados no painel."
-    )
-    return blockers
+    issues.extend(navigation_blockers(object_session(edition), revision))
+    return issues
+
+
+def publication_blockers(edition: Edition) -> list[str]:
+    """Por que a edição ainda não pode ser publicada (vazio = pode): as
+    pendências da revisão mais recente e, enquanto a publicação não existir
+    no painel, o bloqueio geral."""
+    return [i.text for i in publication_issues(edition)] + [GENERAL_BLOCKER]
 
 
 def change_status(

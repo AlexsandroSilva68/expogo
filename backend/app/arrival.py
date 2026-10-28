@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from .alignment import STATUS_LABELS, alignment_state
 from .graph_copy import graph_of
+from .issues import Issue, revision_base
 from .models import EditionRevision, FloorPlan, Stand
 from .revision_data import (
     RevisionDataError,
@@ -172,48 +173,65 @@ def clear_arrival_node(
     session.flush()
 
 
-def navigation_blockers(session: Session, revision: EditionRevision) -> list[str]:
+def _editor_url(base: str, stands: list[Stand], show: str) -> str:
+    """Editor de posições da planta do primeiro estande (já filtrado), ou a
+    lista de plantas se nenhum deles tem planta."""
+    plan_ids = sorted({s.floor_plan_id for s in stands if s.floor_plan_id})
+    if not plan_ids:
+        return f"{base}/plantas"
+    return f"{base}/plantas/{plan_ids[0]}/posicionar?mostrar={show}"
+
+
+def navigation_blockers(
+    session: Session, revision: EditionRevision
+) -> list[Issue]:
     """Pendências de navegação dos estandes com expositores (destinos de
     rota): cópia do grafo, alinhamento válido de cada planta usada e nó de
     chegada existente no grafo e revisado depois de o estande mudar de
-    lugar."""
+    lugar. Cada uma leva o endereço da tela que a resolve."""
     targets = [s for s in revision.stands if s.exhibitors]
     if not targets:
         return []
+    base = revision_base(revision)
     graph = graph_of(session, revision)
     if graph is None:
-        return [
+        return [Issue(
             "A revisão não tem cópia do grafo: os estandes com expositores não "
-            "podem ser associados a nós de chegada."
-        ]
-    blockers: list[str] = []
+            "podem ser associados a nós de chegada.",
+            f"{base}/grafo",
+        )]
+    blockers: list[Issue] = []
     plans = {s.floor_plan for s in targets if s.floor_plan is not None}
     for plan in sorted(plans, key=lambda p: p.name):
         state = alignment_state(session, revision, plan)
         if not state.valid:
-            blockers.append(
+            blockers.append(Issue(
                 f"A planta {plan.name} não tem alinhamento válido com o grafo "
-                f"({STATUS_LABELS[state.status].lower()})."
-            )
+                f"({STATUS_LABELS[state.status].lower()}).",
+                f"{base}/plantas/{plan.id}/alinhamento",
+            ))
     without = [s for s in targets if not s.arrival_node_id]
     if without:
-        blockers.append(
-            f"{len(without)} estande(s) com expositores sem nó de chegada."
-        )
+        blockers.append(Issue(
+            f"{len(without)} estande(s) com expositores sem nó de chegada.",
+            _editor_url(base, without, "chegada"),
+        ))
     review = [s for s in targets if s.arrival_node_id and s.arrival_needs_review]
     if review:
-        blockers.append(
+        blockers.append(Issue(
             f"{len(review)} estande(s) com nó de chegada a revisar: o estande "
-            "mudou de lugar depois da escolha."
-        )
+            "mudou de lugar depois da escolha.",
+            _editor_url(base, review, "chegada"),
+        ))
     approach = {n[0] for n in graph.nodes if n[1] == ARRIVAL_NODE_TYPE}
-    missing = sorted(
-        s.code for s in targets
+    lost = [
+        s for s in targets
         if s.arrival_node_id and s.arrival_node_id not in approach
-    )
-    if missing:
-        blockers.append(
+    ]
+    if lost:
+        blockers.append(Issue(
             "Nó de chegada inexistente no grafo da revisão: "
-            f"{', '.join(missing)}."
-        )
+            f"{', '.join(sorted(s.code for s in lost))}.",
+            _editor_url(base, lost, "chegada"),
+        ))
     return blockers

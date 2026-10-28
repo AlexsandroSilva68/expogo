@@ -1,0 +1,111 @@
+"""Interface do painel: menu lateral, visão geral da edição e pendências com
+o endereço da tela que as resolve. As regras são as mesmas das etapas
+anteriores; aqui se confere o que a tela mostra."""
+
+from __future__ import annotations
+
+import re
+
+from app import editions as svc
+
+from .conftest import csrf_of
+from .test_import import base, criar_edicao, edicao, expositor
+from .test_plans_stands import enviar_planta, png
+from .test_positions import cadastrar, estande, planta, posicionar
+
+
+def test_login_sem_menu_lateral(client):
+    pagina = client.get("/admin/login").text
+    assert 'class="side"' not in pagina
+    assert "Entrar no painel" in pagina
+
+
+def test_lista_de_edicoes_com_menu_e_cartoes(logged, db):
+    pagina = logged.get("/admin/edicoes").text
+    assert 'class="side"' in pagina
+    assert "Nenhuma edição cadastrada" in pagina
+    criar_edicao(logged)
+    pagina = logged.get("/admin/edicoes").text
+    assert 'class="card edition-card"' in pagina
+    assert re.search(r'<a href="/admin/edicoes"\s+class="active"', pagina)
+
+
+def test_menu_da_revisao_com_contagens_e_item_ativo(logged, db):
+    criar_edicao(logged)
+    e = edicao(db)
+    enviar_planta(logged, e, "Azul", png(40, 30, 1))
+    cadastrar(logged, e, "A-12", planta(db, "Azul").id)
+    pagina = logged.get(f"{base(e)}/estandes").text
+    assert "ABCasa 2026" in pagina and "revisão 1" in pagina
+    ativo = re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-(\w+)"/></svg>(\w+)', pagina)
+    assert ativo.groups() == ("grid", "Estandes")
+    for rotulo in ("Plantas", "Grafo", "Alinhamento", "Expositores",
+                   "Posições e chegadas", "Publicação", "Duplicar edição"):
+        assert rotulo in pagina
+    # O editor de posições acende "Posições e chegadas".
+    editor = logged.get(f"{base(e)}/plantas/{planta(db, 'Azul').id}/posicionar").text
+    assert re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-pin"/></svg>Posições', editor)
+
+
+def test_visao_geral_vazia_orienta_o_primeiro_passo(logged, db):
+    criar_edicao(logged)
+    pagina = logged.get(f"/admin/edicoes/{edicao(db).id}").text
+    assert "0%" in pagina
+    assert "Enviar a planta da feira" in pagina
+    assert "O mapa aparece aqui" in pagina
+    assert "Roteiro da edição" in pagina
+
+
+def test_visao_geral_com_dados_e_pendencias_com_link(logged, db):
+    criar_edicao(logged)
+    e = edicao(db)
+    enviar_planta(logged, e, "Azul", png(40, 30, 1))
+    azul = planta(db, "Azul").id
+    cadastrar(logged, e, "A-12", azul)
+    expositor(logged, e, "BONATTO", code="EXP001", stands="A-12")
+    expositor(logged, e, "SOLTO", code="EXP002")
+    pagina = logged.get(f"/admin/edicoes/{e.id}").text
+    # Pendências: o mesmo texto de antes, agora com o endereço que resolve.
+    assert "1 expositor(es) sem estande vinculado." in pagina
+    assert f'href="{base(e)}/expositores">Resolver' in pagina
+    assert f'href="{base(e)}/plantas/{azul}/posicionar?mostrar=sem">Resolver' in pagina
+    assert f'href="{base(e)}/grafo">Resolver' in pagina
+    # Indicadores e miniatura do mapa.
+    assert "Expositores com estande" in pagina and "de 2" in pagina
+    assert f'href="{base(e)}/plantas/{azul}/imagem"' in pagina
+    # O bloqueio geral continua na área de publicação.
+    assert "planta, estandes, expositores e grafo" in pagina
+
+    posicionar(logged, e, azul, estande(db, "A-12").id, 0.5, 0.5)
+    pagina = logged.get(f"/admin/edicoes/{e.id}").text
+    assert 'class="mini-dot warn"' in pagina, "destino ainda sem chegada"
+
+
+def test_publication_blockers_mantem_os_textos(logged, db):
+    criar_edicao(logged)
+    e = edicao(db)
+    cadastrar(logged, e, "A-12")
+    expositor(logged, e, "BONATTO", code="EXP001", stands="A-12")
+    e = edicao(db)
+    textos = svc.publication_blockers(e)
+    assert textos[-1] == svc.GENERAL_BLOCKER
+    assert [i.text for i in svc.publication_issues(e)] == textos[:-1]
+    assert all(i.url for i in svc.publication_issues(e))
+
+
+def test_editor_aceita_filtro_pelo_endereco(logged, db):
+    criar_edicao(logged)
+    e = edicao(db)
+    enviar_planta(logged, e, "Azul", png(40, 30, 1))
+    r = logged.get(f"{base(e)}/plantas/{planta(db, 'Azul').id}/posicionar?mostrar=chegada")
+    assert r.status_code == 200
+    assert 'value="chegada"' in r.text
+
+
+def test_formularios_continuam_com_csrf(logged, db):
+    criar_edicao(logged)
+    e = edicao(db)
+    pagina = logged.get(f"/admin/edicoes/{e.id}").text
+    token = csrf_of(logged)
+    # Sair, nome e estado: todos os formulários da página levam o token.
+    assert pagina.count(f'name="csrf" value="{token}"') >= 3

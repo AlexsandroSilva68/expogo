@@ -11688,3 +11688,102 @@ os roteiros Playwright no Chrome.
 
 ### Pendências / próximos passos
 - **Avaliação visual do painel pelo autor**, com os dados reais da ABCasa.
+
+## [F5.4] Painel: nova interface (menu lateral e visão geral da edição) — 2026-10-27
+
+### O que foi implementado
+Depois da avaliação visual do autor ("a tela está feia, não dá para ver as
+funcionalidades"), foi feito um protótipo estático da página da edição. O
+autor aprovou o protótipo, e a interface do painel foi refeita nessa
+direção. A rodada foi só de interface: regras e dados não mudaram.
+
+- **Menu lateral fixo** (`app/navigation.py`, `templates/base.html`) em
+  todas as páginas logadas:
+  - a edição em contexto (nome, revisão, estado);
+  - Visão geral; Plantas, Grafo e Alinhamento; Estandes, Expositores e
+    Posições e chegadas; Publicação e Duplicar edição;
+  - contagens, o item atual destacado e um ponto onde há pendência;
+  - no celular, o menu vira uma faixa no topo.
+- **Visão geral da edição** (`app/overview.py`,
+  `templates/edition_detail.html`), calculada dos dados reais da revisão:
+  - anel de prontidão (média do progresso das 5 etapas) e cartão "Próximo
+    passo";
+  - miniatura do mapa: a planta, o grafo levado à imagem pelo alinhamento
+    e os estandes coloridos pela situação;
+  - quatro indicadores com barra: estandes no mapa, destinos com chegada,
+    expositores com estande, alinhamento;
+  - roteiro em 6 etapas (feita, em andamento, a fazer);
+  - pendências com o botão "Resolver";
+  - configurações da edição (nome, estado, revisões), como antes.
+- **Pendências com endereço** (`app/issues.py`):
+  - `publication_issues` (editions) e `navigation_blockers` (arrival)
+    devolvem o texto (o mesmo de antes) e o endereço da tela que resolve a
+    pendência;
+  - `publication_blockers` continua devolvendo os textos, mais o bloqueio
+    geral (`GENERAL_BLOCKER`).
+- **Editor de posições:** aceita `?mostrar=sem` ou `?mostrar=chegada`, e
+  os links "Resolver" abrem o editor já filtrado.
+- **Outras telas:**
+  - **lista de edições:** em cartões, com orientação quando está vazia;
+  - **login:** centralizado, com a marca;
+  - **CSS** (`static/admin.css`): componentes redesenhados (cartões,
+    botões, campos com foco visível, tabelas, selos, área de envio de
+    arquivo) e tabelas largas que rolam por dentro no celular.
+
+### Decisões técnicas e por quê
+- **Protótipo antes do código:** o visual foi aprovado num HTML estático,
+  fora do repositório, antes de qualquer mudança no painel.
+- **Os números da visão geral vêm das mesmas regras das pendências,** e os
+  textos das pendências não mudaram (os testes anteriores continuam
+  válidos). Só ganharam o endereço da tela que as resolve.
+- **A prontidão é a média do progresso das 5 etapas de dados.** A
+  publicação não entra porque ainda não existe no painel. A tela diz isso
+  explicitamente e mantém o bloqueio geral.
+- **Sem bibliotecas novas nem CDN:** ícones SVG próprios
+  (`templates/_icons.html`) e CSS puro. O painel continua funcionando
+  offline.
+- **A miniatura usa o alinhamento existente:** o grafo é transformado só
+  para o desenho, sem alterar a cópia nem os arquivos do app.
+
+### Como testar
+Dentro de `backend/`, `.venv\Scripts\python -m pytest` (SQLite), e com
+`EXPOGO_ADMIN_TEST_DATABASE_URL` apontando para `expogo_admin_test`
+(PostgreSQL). Testes de interface com os roteiros Playwright no Chrome.
+
+### Resultados dos testes
+- **`pytest`: 224/224 no SQLite e 224/224 no PostgreSQL 17.11.**
+- **8 testes novos em `test_interface.py`:**
+  - login sem menu;
+  - lista em cartões com o menu;
+  - menu da revisão com contagens e o item ativo certo (inclusive no
+    editor);
+  - visão geral vazia orientando o primeiro passo;
+  - visão geral com dados, pendências com link e a miniatura;
+  - `publication_blockers` mantém os textos;
+  - filtro pelo endereço;
+  - CSRF em todos os formulários.
+- **Interface no Chrome, de novo:** posições 22/22, alinhamento 24/24 e
+  chegada 25/25.
+- **Demonstração com dados reais da ABCasa:** num banco temporário, com
+  planta, grafo e 372 expositores reais, mais 12 estandes de teste.
+  - Foram capturadas 14 telas, e nenhuma teve erro no navegador.
+  - Todas as páginas ficaram sem rolagem lateral no celular (390 px).
+  - O "Resolver" de "sem nó de chegada" abriu o editor filtrado
+    exatamente nos estandes pendentes.
+- **Arquivos originais** (`assets/base_espacial/*.csv` e a planta local):
+  SHA-256 idênticos antes e depois.
+- **App Flutter:** nenhum arquivo alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Um teste procurava "cópia do grafo" na página da edição para concluir
+  que não havia pendência,** mas a expressão agora aparece legitimamente
+  no roteiro. O teste passou a conferir as mensagens de pendência exatas.
+- **No roteiro de demonstração, o primeiro botão de formulário da página
+  passou a ser o "Sair" do menu.** Os seletores foram restritos ao
+  conteúdo principal (`main form`).
+- **A lista de estandes rolava para o lado no celular** (179 px). As
+  tabelas passaram a rolar por dentro.
+
+### Pendências / próximos passos
+- **Avaliação visual do autor** no painel real (porta 8010).
+- **Sem commit desta etapa:** aguarda autorização.

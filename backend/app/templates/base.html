@@ -6,21 +6,54 @@
   <title>{% block title %}Painel{% endblock %} · ExpoGo</title>
   <link rel="stylesheet" href="/admin/static/admin.css">
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/admin/edicoes">ExpoGo <span>Painel administrativo</span></a>
-    {% if admin %}
-    <form method="post" action="/admin/logout" class="logout">
+<body class="{{ 'with-side' if sidebar else 'plain' }}">
+{% include "_icons.html" %}
+{% if sidebar %}
+<div class="app">
+  <aside class="side" aria-label="Menu do painel">
+    <a class="brand" href="/admin/edicoes">
+      <span class="logo"><svg><use href="#i-logo"/></svg></span>
+      <span><b>ExpoGo</b><small>Painel administrativo</small></span>
+    </a>
+    {% if sidebar.edition %}
+    <a class="edition-switch" href="/admin/edicoes" title="Trocar de edição">
+      <small>Edição</small>
+      <strong>{{ sidebar.edition.name }}</strong>
+      <span>revisão {{ sidebar.revision.package_version }} · {{ status_labels[sidebar.edition.status]|lower }}</span>
+    </a>
+    {% endif %}
+    <nav class="nav">
+      {% for group in sidebar.groups %}
+        {% if group.title %}<div class="nav-title">{{ group.title }}</div>{% endif %}
+        {% for item in group.items %}
+        <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
+          <svg><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}
+          {% if item.alert %}<span class="dot" title="Há pendências"></span>{% elif item.note %}<span class="count">{{ item.note }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      {% endfor %}
+    </nav>
+    <form method="post" action="/admin/logout" class="side-foot">
       <span class="who">{{ admin.email }}</span>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit" class="link">Sair</button>
+      <button type="submit" class="link" title="Sair"><svg><use href="#i-logout"/></svg>Sair</button>
     </form>
-    {% endif %}
-  </header>
-  <main class="container{% block container_class %}{% endblock %}">
+  </aside>
+  <main class="main{% block container_class %}{% endblock %}">
     {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  {% block scripts %}{% endblock %}
+</div>
+{% else %}
+<main class="auth">
+  <a class="brand dark" href="/admin/login">
+    <span class="logo"><svg><use href="#i-logo"/></svg></span>
+    <span><b>ExpoGo</b><small>Painel administrativo</small></span>
+  </a>
+  {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+  {{ self.content() }}
+</main>
+{% endif %}
+{% block scripts %}{% endblock %}
 </body>
 </html>

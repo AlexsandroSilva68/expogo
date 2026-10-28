@@ -460,6 +460,13 @@
     renderArrival();
   }
 
+  // Filtro vindo do endereço (links "Resolver" das pendências), por
+  // exemplo ?mostrar=sem ou ?mostrar=chegada.
+  const wanted = new URLSearchParams(location.search).get("mostrar");
+  const radio = wanted && document.querySelector(
+    `input[name="show"][value="${CSS.escape(wanted)}"]`);
+  if (radio) radio.checked = true;
+
   let searchTimer = null;
   arrivalBox.search.addEventListener("input", () => {
     clearTimeout(searchTimer);

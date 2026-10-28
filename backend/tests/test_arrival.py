@@ -253,7 +253,8 @@ def test_sem_destinos_nao_ha_pendencia_de_navegacao(logged, db):
     e = edicao(db)
     cadastrar(logged, e, "A-12")
     texto = pendencias(logged, e)
-    assert "cópia do grafo" not in texto and "nó de chegada" not in texto
+    assert "A revisão não tem cópia do grafo" not in texto
+    assert "sem nó de chegada." not in texto
 
 
 def test_substituir_copia_nao_desfaz_no_de_chegada(logged, db, cenario):

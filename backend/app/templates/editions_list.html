@@ -1,26 +1,35 @@
 {% extends "base.html" %}
 {% block title %}Edições{% endblock %}
 {% block content %}
-<div class="heading">
-  <h1>Edições da feira</h1>
-  <a class="button primary" href="/admin/edicoes/nova">Nova edição</a>
+<div class="top">
+  <div>
+    <div class="crumbs">Painel</div>
+    <h1>Edições da feira</h1>
+  </div>
+  <div class="actions">
+    <a class="btn primary" href="/admin/edicoes/nova"><svg><use href="#i-plus"/></svg>Nova edição</a>
+  </div>
 </div>
-<p class="hint">Cada edição tem seus próprios dados de planta, estandes, expositores e grafo. Para preparar uma edição nova, duplique a anterior.</p>
+<p class="lead">Cada edição tem seus próprios dados de planta, estandes, expositores e grafo. Para preparar uma edição nova, duplique a anterior.</p>
 {% if editions %}
-<table class="list">
-  <thead><tr><th>Edição</th><th>Identificador</th><th>Estado</th><th>Revisão</th></tr></thead>
-  <tbody>
+<div class="edition-cards">
   {% for e in editions %}
-    <tr>
-      <td><a href="/admin/edicoes/{{ e.id }}">{{ e.name }}</a></td>
-      <td><code>{{ e.slug }}</code></td>
-      <td><span class="badge {{ e.status.value }}">{{ status_labels[e.status] }}</span></td>
-      <td>{{ e.revisions[-1].package_version if e.revisions else '—' }}</td>
-    </tr>
+  <a class="card edition-card" href="/admin/edicoes/{{ e.id }}">
+    <span class="edition-icon"><svg><use href="#i-map"/></svg></span>
+    <span class="edition-body">
+      <b>{{ e.name }}</b>
+      <small><code>{{ e.slug }}</code> · revisão {{ e.revisions[-1].package_version if e.revisions else '—' }}</small>
+    </span>
+    <span class="chip st-{{ e.status.value }}">{{ status_labels[e.status] }}</span>
+  </a>
   {% endfor %}
-  </tbody>
-</table>
+</div>
 {% else %}
-<p class="empty">Nenhuma edição cadastrada.</p>
+<div class="card empty-state">
+  <svg><use href="#i-map"/></svg>
+  <b>Nenhuma edição cadastrada</b>
+  <p>Crie a primeira edição para enviar a planta, o grafo, os estandes e os expositores.</p>
+  <a class="btn primary" href="/admin/edicoes/nova"><svg><use href="#i-plus"/></svg>Nova edição</a>
+</div>
 {% endif %}
 {% endblock %}

@@ -18,6 +18,8 @@ from .admins import authenticate
 from .db import session_scope
 from .models import AdminUser, Edition, EditionStatus
 from .security import csrf_token, csrf_valid
+from .navigation import build_sidebar
+from .overview import edition_overview
 
 router = APIRouter(prefix="/admin")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -65,6 +67,9 @@ def _render(
     admin: AdminUser | None = None,
 ) -> HTMLResponse:
     flash = request.session.pop(SESSION_FLASH_KEY, None)
+    context = context or {}
+    # Menu lateral só para quem está logado.
+    sidebar = build_sidebar(request.url.path, context) if admin else None
     return templates.TemplateResponse(
         request,
         name,
@@ -74,7 +79,8 @@ def _render(
             "flash": flash,
             "status_labels": svc.STATUS_LABELS,
             "revision_label": svc.revision_status_label,
-            **(context or {}),
+            "sidebar": sidebar,
+            **context,
         },
         status_code=status_code,
     )
@@ -220,6 +226,7 @@ def edition_detail(
             "targets": sorted(svc.TRANSITIONS[edition.status],
                               key=lambda s: list(EditionStatus).index(s)),
             "blockers": svc.publication_blockers(edition),
+            "overview": edition_overview(db, edition),
         },
         admin=admin,
     )

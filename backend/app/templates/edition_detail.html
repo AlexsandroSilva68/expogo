@@ -1,53 +1,178 @@
 {% extends "base.html" %}
 {% block title %}{{ edition.name }}{% endblock %}
 {% block content %}
-<p><a href="/admin/edicoes">← Edições</a></p>
-<div class="heading">
-  <h1>{{ edition.name }}</h1>
-  <span class="badge {{ edition.status.value }}">{{ status_labels[edition.status] }}</span>
+{% set ov = overview %}
+<div class="top">
+  <div>
+    <div class="crumbs"><a href="/admin/edicoes">Edições</a> / {{ edition.name }}</div>
+    <h1>{{ edition.name }}
+      <span class="chip st-{{ edition.status.value }}">{{ status_labels[edition.status] }}{% if edition.revisions %} · revisão {{ edition.revisions[-1].package_version }}{% endif %}</span>
+    </h1>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/admin/edicoes/{{ edition.id }}/duplicar"><svg><use href="#i-copy"/></svg>Duplicar</a>
+    {% if ov and ov.editor_url %}
+    <a class="btn primary" href="{{ ov.editor_url }}"><svg><use href="#i-pin"/></svg>Abrir o mapa</a>
+    {% elif ov %}
+    <a class="btn primary" href="{{ ov.base }}/plantas"><svg><use href="#i-upload"/></svg>Enviar a planta</a>
+    {% endif %}
+  </div>
 </div>
-<dl class="facts">
-  <dt>Identificador</dt><dd><code>{{ edition.slug }}</code></dd>
-  {% if edition.source_edition %}
-  <dt>Duplicada de</dt><dd><a href="/admin/edicoes/{{ edition.source_edition.id }}">{{ edition.source_edition.name }}</a></dd>
-  {% endif %}
-</dl>
 
-{% if edition.status.value != 'arquivada' %}
-<section class="card">
-  <h2>Nome</h2>
-  <form method="post" action="/admin/edicoes/{{ edition.id }}/nome" class="inline">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="text" name="name" value="{{ edition.name }}" maxlength="120" required aria-label="Nome da edição">
-    <button type="submit">Salvar nome</button>
-  </form>
+{% if ov %}
+<section class="hero">
+  <div class="card ready">
+    {% set circ = 389.6 %}
+    <div class="ring" role="img" aria-label="{{ ov.readiness }}% da edição preparada">
+      <svg width="150" height="150" viewBox="0 0 150 150" aria-hidden="true">
+        <defs><linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#18b4d8"/><stop offset="1" stop-color="#1a66f0"/></linearGradient></defs>
+        <circle cx="75" cy="75" r="62" fill="none" stroke="#edf1f7" stroke-width="14"/>
+        <circle cx="75" cy="75" r="62" fill="none" stroke="url(#ring-grad)" stroke-width="14" stroke-linecap="round"
+                stroke-dasharray="{{ circ }}" stroke-dashoffset="{{ circ * (1 - ov.readiness / 100) }}"/>
+      </svg>
+      <div class="value"><div><b>{{ ov.readiness }}%</b><span>da edição<br>preparada</span></div></div>
+    </div>
+    <div>
+      {% if ov.issues %}
+      <h2>{{ ov.issues|length }} pendência(s) para publicar</h2>
+      {% else %}
+      <h2>Nenhuma pendência nos dados</h2>
+      {% endif %}
+      <p>{{ ov.counts.done }} de {{ ov.counts.total }} etapas concluídas. {% if ov.next_step %}Siga o próximo passo para avançar.{% else %}Os dados desta revisão estão completos.{% endif %}</p>
+      {% if ov.next_step %}
+      <a class="next" href="{{ ov.next_step.url }}">
+        <span class="icon"><svg><use href="#i-pin"/></svg></span>
+        <span><small>Próximo passo</small><b>{{ ov.next_step.title }}</b></span>
+        <span class="go">Começar →</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card map-preview">
+    {% if ov.map %}
+    {% set m = ov.map %}
+    {% set r = [m.plan.width, m.plan.height]|max * 0.007 %}
+    <a href="{{ m.editor_url }}" class="map-link" aria-label="Abrir o mapa de {{ m.plan.name }}">
+      <svg viewBox="0 0 {{ m.plan.width }} {{ m.plan.height }}" preserveAspectRatio="xMidYMid meet" role="img"
+           aria-label="Miniatura da planta {{ m.plan.name }} com o grafo e os estandes">
+        <image href="{{ m.image_url }}" width="{{ m.plan.width }}" height="{{ m.plan.height }}"/>
+        {% if m.edges_path %}<path class="mini-graph" d="{{ m.edges_path }}"/>{% endif %}
+        {% for x, y, tone in m.dots %}<circle class="mini-dot {{ tone }}" cx="{{ '%.1f'|format(x) }}" cy="{{ '%.1f'|format(y) }}" r="{{ '%.1f'|format(r) }}"/>{% endfor %}
+      </svg>
+    </a>
+    <span class="btn map-open">{{ m.plan.name }} · abrir →</span>
+    <div class="legend">
+      <span><i class="l-graph"></i>{{ m.alignment }}</span>
+      <span><i class="l-ok"></i>Com chegada</span>
+      <span><i class="l-warn"></i>Pendente</span>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <svg><use href="#i-map"/></svg>
+      <b>O mapa aparece aqui</b>
+      <p>Envie a planta da feira para ver os estandes e o grafo sobre ela.</p>
+      <a class="btn primary" href="{{ ov.base }}/plantas"><svg><use href="#i-upload"/></svg>Enviar a planta</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="kpis">
+  {% for k in ov.kpis %}
+  <div class="card kpi">
+    <div class="label"><svg><use href="#i-{{ k.icon }}"/></svg>{{ k.label }}</div>
+    <div class="num">{{ k.value }}{% if k.total %} <small>{{ k.total }}</small>{% endif %}</div>
+    <div class="bar"><i class="{{ k.tone }}" style="width: {{ (k.ratio * 100)|round(1) }}%"></i></div>
+    <div class="hint">{{ k.hint }}</div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="split">
+  <div class="card">
+    <div class="section-title"><h3>Roteiro da edição</h3><span>{{ ov.counts.done }} de {{ ov.counts.total }} etapas concluídas</span></div>
+    <ol class="steps">
+      {% for s in ov.steps %}
+      <li class="step {{ s.state }}">
+        <span class="step-badge">{% if s.state == 'done' %}<svg><use href="#i-check"/></svg>{% else %}{{ s.number }}{% endif %}</span>
+        <span><b>{{ s.title }}</b><small>{{ s.detail }}</small></span>
+        <a class="cta" href="{{ s.url }}">{{ s.cta }}{% if s.state == 'doing' %} →{% endif %}</a>
+      </li>
+      {% endfor %}
+      <li class="step todo">
+        <span class="step-badge">6</span>
+        <span><b>Publicação</b><small>Disponível quando não houver pendências</small></span>
+        <span class="chip warn">Bloqueada</span>
+      </li>
+    </ol>
+  </div>
+
+  <div class="card" id="pendencias">
+    <div class="section-title"><h3>Pendências para publicar</h3><span class="chip {{ 'bad' if ov.issues else 'ok' }}">{{ ov.issues|length }}</span></div>
+    {% if ov.issues %}
+    <ul class="issues">
+      {% for i in ov.issues %}
+      <li class="issue">
+        <span class="ic"><svg><use href="#i-alert"/></svg></span>
+        <span><b>{{ i.text }}</b></span>
+        {% if i.url %}<a class="fix" href="{{ i.url }}">Resolver →</a>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="all-good"><svg><use href="#i-check"/></svg>Nenhuma pendência nos dados desta revisão.</div>
+    {% endif %}
+    <p class="note">A publicação ainda não existe no painel: ela continua bloqueada mesmo sem pendências.</p>
+  </div>
 </section>
 {% endif %}
 
-<section class="card">
-  <h2>Estado</h2>
-  {% if targets %}
-  <div class="actions">
-    {% for t in targets %}
-    <form method="post" action="/admin/edicoes/{{ edition.id }}/status">
+<h2 class="section-heading"><svg><use href="#i-settings"/></svg>Configurações da edição</h2>
+<section class="settings">
+  <div class="card pad">
+    <h3>Identificação</h3>
+    <dl class="facts">
+      <dt>Identificador</dt><dd><code>{{ edition.slug }}</code></dd>
+      {% if edition.source_edition %}
+      <dt>Duplicada de</dt><dd><a href="/admin/edicoes/{{ edition.source_edition.id }}">{{ edition.source_edition.name }}</a></dd>
+      {% endif %}
+    </dl>
+    {% if edition.status.value != 'arquivada' %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/nome" class="inline spaced">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="target" value="{{ t.value }}">
-      <button type="submit"{% if t.value == 'publicada' and blockers %} disabled title="{{ blockers|join(' ') }}"{% endif %}>
-        {% if t.value == 'publicada' %}Publicar{% elif t.value == 'arquivada' %}Arquivar{% else %}Mover para {{ status_labels[t] }}{% endif %}
-      </button>
+      <input type="text" name="name" value="{{ edition.name }}" maxlength="120" required aria-label="Nome da edição">
+      <button type="submit">Salvar nome</button>
     </form>
-    {% endfor %}
+    {% endif %}
   </div>
-  {% else %}
-  <p class="hint">Edição arquivada: nenhuma alteração disponível.</p>
-  {% endif %}
-  {% if blockers and edition.status.value in ['rascunho', 'em_teste'] %}
-  <p class="hint">{{ blockers|join(' ') }}</p>
-  {% endif %}
+
+  <div class="card pad" id="publicacao">
+    <h3>Estado e publicação</h3>
+    {% if targets %}
+    <div class="actions">
+      {% for t in targets %}
+      <form method="post" action="/admin/edicoes/{{ edition.id }}/status">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="target" value="{{ t.value }}">
+        <button type="submit"{% if t.value == 'publicada' and blockers %} disabled title="{{ blockers|join(' ') }}"{% endif %}>
+          {% if t.value == 'publicada' %}Publicar{% elif t.value == 'arquivada' %}Arquivar{% else %}Mover para {{ status_labels[t] }}{% endif %}
+        </button>
+      </form>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="hint">Edição arquivada: nenhuma alteração disponível.</p>
+    {% endif %}
+    {% if blockers and edition.status.value in ['rascunho', 'em_teste'] %}
+    <p class="hint">{{ blockers[-1] }}</p>
+    {% endif %}
+  </div>
 </section>
 
 <section class="card">
-  <h2>Revisões</h2>
+  <div class="section-title"><h3>Revisões</h3><span>O grafo não é editado pelo painel: a revisão guarda uma cópia somente leitura dele.</span></div>
+  <div class="table-wrap">
   <table class="list">
     <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th><th>Grafo</th></tr></thead>
     <tbody>
@@ -64,8 +189,6 @@
     {% endfor %}
     </tbody>
   </table>
-  <p class="hint">O grafo de navegação não é editado pelo painel: a revisão guarda uma cópia somente leitura dele, para alinhar a planta.</p>
+  </div>
 </section>
-
-<p><a class="button" href="/admin/edicoes/{{ edition.id }}/duplicar">Duplicar esta edição</a></p>
 {% endblock %}
