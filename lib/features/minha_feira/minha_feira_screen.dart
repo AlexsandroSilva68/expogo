@@ -11,6 +11,7 @@ import '../place_selection/searchable_picker.dart';
 import '../shell/app_shell.dart';
 import 'favoritos_screen.dart';
 import 'gastos_screen.dart';
+import 'relatorios_screen.dart';
 import 'visitas_screen.dart';
 
 /// Minha feira — "Quero organizar minha experiência na feira."
@@ -88,6 +89,20 @@ class MinhaFeiraScreen extends StatelessWidget {
                             onTap: () => _open(
                               context,
                               GastosScreen(controller: controller),
+                            ),
+                          ),
+                          const SizedBox(height: ExpoGoSpacing.md),
+                          _EntryCard(
+                            key: const Key('minha-feira-relatorios'),
+                            icon: Icons.insights_rounded,
+                            iconColor: const Color(0xFF7B5CE6),
+                            title: 'Relatórios',
+                            description:
+                                'Analise sua participação na feira e exporte '
+                                'seus dados.',
+                            onTap: () => _open(
+                              context,
+                              RelatoriosScreen(controller: controller),
                             ),
                           ),
                           const SizedBox(height: ExpoGoSpacing.xl),

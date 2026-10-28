@@ -11943,3 +11943,357 @@ com um SQLite temporário.
 - **Vários nós de chegada por estande** (expositores com mais de uma
   frente), para igualar o app.
 - **Sem commit:** esta etapa e a da nova interface aguardam autorização.
+
+## [F5.5 — Parte 1] Relatórios em "Minha feira": indicadores e Excel completo — 2026-10-28
+
+### O que foi implementado
+Primeira parte dos Relatórios para o comprador da ABCasa 2026: um novo
+cartão em "Minha feira", a tela Relatórios com dois indicadores e a
+exportação de um Excel completo com três abas, compartilhado pelo menu
+nativo do Android. O PDF não faz parte desta entrega.
+
+- **Domínio** (`lib/domain/reports/fair_report.dart`, Dart puro):
+  - `FairReportSnapshot`, a foto imutável dos dados;
+  - `VisitCompletion` e `BudgetUsage`, os indicadores;
+  - `dailyTotalsOf` e `groupTotalsOf`, os totais por dia e por
+    agrupamento;
+  - `formatPercentBr` e os rótulos de ausência ("Não registrado",
+    "Não definido", "Sem visitas planejadas", "Orçamento não definido");
+  - `FairReport.of`, que calcula tudo uma vez. A tela e o Excel leem os
+    mesmos valores, e o PDF futuro também lerá.
+- **Captura** (`lib/data/reports/fair_report_capture.dart`):
+  - lê só os getters do `MinhaFeiraStore`, todos de uma vez antes de
+    qualquer espera, e nunca chama um método que grava;
+  - o catálogo de expositores só complementa região, referência próxima e
+    a categoria que a visita não tiver gravado.
+- **Excel** (`lib/data/reports/fair_report_xlsx.dart`): três abas, Resumo
+  geral, Visitas realizadas e Gastos e orçamento, com:
+  - cabeçalhos destacados e larguras de coluna;
+  - moeda em reais, percentual, data e hora como valores reais do Excel;
+  - totais por dia e por agrupamento ("Expositores por categoria" e
+    "Outros por descrição");
+  - mensagens claras quando não há registros.
+- **Cabeçalho congelado e filtro** (`lib/data/reports/xlsx_sheet_views.dart`):
+  ajuste pontual no XML das abas depois da geração. Detalhes em "Decisões
+  técnicas".
+- **Exportação** (`lib/data/reports/fair_report_export.dart`):
+  - `exportFairReportExcel` faz a captura, o cálculo, a geração e o
+    compartilhamento;
+  - `PlatformReportFileSharer` grava em `<temporários do app>/relatorios/`
+    e abre o compartilhamento (`share_plus`);
+  - `ReportExportException` informa a etapa que falhou (gerar, salvar ou
+    compartilhar).
+- **Interface:**
+  - `lib/features/minha_feira/relatorios_screen.dart`: a tela, com o bloco
+    "Análise da sua feira" e o cartão "Relatório completo em Excel";
+  - `minha_feira_screen.dart`: novo `_EntryCard` "Relatórios" logo abaixo
+    de "Meus gastos". Só acréscimos, nenhuma linha removida.
+- **Dependências:** `excel` ^4.0.6, `archive` ^3.6.1, `xml` ^6.6.1,
+  `path_provider` ^2.1.6 e `share_plus` ^13.3.1. Os registradores de
+  plugins de Linux, macOS e Windows foram regenerados pelo `pub add`.
+
+### Decisões técnicas e por quê
+- **Biblioteca de XLSX.** O pacote `excel` 4.0.6 foi avaliado no
+  código-fonte, antes de entrar no `pubspec`.
+  - Atende: várias abas, estilos, números, formatos personalizados (moeda
+    e percentual), datas e horas.
+  - Não atende: filtro automático e cabeçalho congelado. Não há API para
+    nenhum dos dois.
+  - Solução adotada: em vez de escrever um gerador próprio, um ajuste
+    pontual (cerca de 200 linhas com comentários) insere `<pane>`,
+    `<autoFilter>` e o nome oculto `_xlnm._FilterDatabase`.
+  - O ajuste localiza cada aba pelo nome, segue a ordem de elementos
+    exigida pelo formato e não toca em células nem estilos.
+  - `archive` e `xml` já vinham com o `excel`; foram declarados porque o
+    ajuste os usa diretamente.
+- **Fórmulas.**
+  - O relatório nunca grava fórmula: todo texto vai como texto, inclusive
+    descrições digitadas pelo comprador como `=HYPERLINK(...)`.
+  - Os totais são calculados no Dart, em centavos inteiros, e gravados
+    como valores.
+  - Assim, um texto perigoso nunca é executado, e o Excel mostra os mesmos
+    números que a tela e os testes.
+- **Centavos inteiros.** Todas as somas são feitas em `int` (centavos). O
+  valor em reais só é criado na escrita (`centavos / 100`).
+- **Conclusão das visitas.**
+  - O total planejado é realizadas mais pendentes. O contador "Planejados"
+    de Minha feira mostra só as pendentes, e os rótulos dos relatórios
+    deixam isso claro.
+  - Sem nenhuma visita, aparece "Sem visitas planejadas", nunca 0%.
+- **Orçamento.**
+  - Sem orçamento: "Orçamento não definido", sem percentual.
+  - Com orçamento e sem gastos: 0%.
+  - Acima do orçamento: o percentual passa de 100%, e o saldo vira "Valor
+    ultrapassado", sempre positivo e com o rótulo dizendo o que é.
+  - A cor da barra reaproveita `budgetLevel` e `budgetLevelColor` de "Meus
+    gastos".
+  - Não há alerta nem pop-up novo.
+- **Agrupamento dos gastos.**
+  - Gastos em expositores são agrupados pela categoria do expositor no
+    catálogo, ou "Sem categoria no catálogo".
+  - Gastos "Outro" são agrupados pela descrição digitada, sem diferenciar
+    maiúsculas e minúsculas nem espaços extras. Acentos não são igualados,
+    para não reinterpretar o que o comprador escreveu.
+  - Os rótulos e uma nota na planilha deixam claro que "Outros por
+    descrição" não é categoria oficial.
+  - Nenhuma categoria foi gravada no banco.
+- **Nada inventado.**
+  - Data e horário da visita aparecem como "Não registrado": a tabela
+    `visitas` não guarda esses dados.
+  - Em vez de número de estande, que o app não tem, a planilha mostra a
+    localização real do catálogo: região e referência próxima.
+  - Gastos mostram "data e horário do registro", não da compra.
+- **Banco do visitante intocado.** Como decidido na auditoria, nada de
+  `visitado_em`, `ALTER TABLE` ou mudança no classificador: isso conflitaria
+  com o esquema v0 exato esperado pela migração F5.3.2. A data da visita
+  fica para o contrato do banco v1.
+- **Compartilhamento.**
+  - A pasta temporária é própria (`relatorios/`) e limpa a cada
+    exportação, para não acumular arquivos.
+  - Não é preciso permissão de armazenamento nem internet.
+  - Fechar o compartilhamento sem escolher um destino não mostra mensagem.
+  - A mensagem "Excel gerado" só aparece depois de o arquivo existir.
+  - Um segundo toque durante a geração é ignorado.
+- **Ponto único para a feira:** `kReportFairName = 'ABCasa 2026'`.
+  Quando as edições do ADR-F53-001 existirem, virá do manifesto.
+
+### Como testar
+- `flutter test test/domain/reports test/data/reports test/features/minha_feira`
+- `flutter test` (suíte completa) e `flutter analyze`
+- `flutter build apk --debug`
+- No aparelho: Minha feira → Relatórios → "Exportar Excel completo" →
+  escolher um aplicativo (Drive, e-mail, Arquivos) → abrir o `.xlsx` no
+  Excel.
+
+### Resultados dos testes
+- **43 testes novos, todos passando:**
+  - cálculos (15): sem visitas, todas concluídas, 10 de 15 = 66,7%, sem
+    orçamento, orçamento sem gastos (0%), 42%, ultrapassado (112,5% e
+    saldo negativo), limite exato, 0,10 + 0,20 = 0,30, totais por dia e
+    por agrupamento, imutabilidade;
+  - captura sobre um SQLite real (5): favoritos sem POIs, localização
+    presente e ausente, catálogo indisponível, sem registros, e **hash do
+    arquivo do banco idêntico antes e depois da captura**;
+  - Excel (11): o arquivo é aberto e o XML conferido célula a célula;
+  - exportação de ponta a ponta (2): o banco continua byte a byte igual,
+    o store não é notificado, e a falha chega com a etapa certa;
+  - interface (10): posição do cartão, navegação, indicadores com dados,
+    estados vazios, 0%, ultrapassado sem diálogo, carregamento com um
+    toque só, compartilhamento fechado, falhas ao salvar e ao
+    compartilhar.
+- **No Excel (11):**
+  - três abas na ordem e nenhuma fórmula;
+  - `=HYPERLINK` e `+SOMA` como texto;
+  - valores e totais exatos;
+  - formatos de moeda, percentual e data;
+  - cabeçalho congelado (3 linhas no Resumo, 4 nas demais) e filtros
+    `A4:F6` e `A4:G8`, com os nomes ocultos;
+  - arquivo sem registros válido;
+  - reabertura pelo próprio pacote `excel`.
+- **Validação prática no Microsoft Excel instalado na máquina,** por
+  automação, invisível e somente leitura. As duas amostras, com e sem
+  dados, abriram sem erro, e o Excel mostrou:
+  - "R$ 80,10", "28/10/2026", "09:30", "66,7%" e "115,4%";
+  - cabeçalho congelado e filtro reconhecidos (`AutoFilterMode`), e
+    `HasFormula = False` em todas as abas.
+- **Regressão:**
+  - `flutter test`: **1.350 passaram**, 1 pulado já existente
+    (`user_database_backup_test`, sem permissão para criar link simbólico
+    no Windows);
+  - `flutter analyze`: sem problemas;
+  - os 37 testes anteriores de Minha feira passam sem alteração.
+- **Build:** `flutter build apk --debug` concluído. O aviso de Kotlin (KGP)
+  é de `flutter_tts` e `pedometer`, plugins já existentes.
+- **Áreas intocadas:** sem diferenças em `lib/data/user`, roteamento,
+  grafo, instruções, navegação, sensores, mapa, `lib/app`, `assets`,
+  `android` e nas telas de Favoritos, Minhas visitas e Meus gastos.
+
+### Problemas encontrados e como foram resolvidos
+- **Filtro e cabeçalho congelado sem suporte no `excel` 4.0.6:** resolvido
+  com o ajuste pontual descrito acima.
+- **Formato de hora:** um formato personalizado `hh:mm` é tratado pelo
+  pacote como data e hora, o que não combina com `TimeCellValue`. Foi
+  usado o formato padrão de hora do Excel (`h:mm`, id 20).
+- **Datas gravadas como `46323.0`:** é só a forma como o pacote escreve o
+  número. Os testes passaram a comparar números, não texto.
+- **Automação do Excel:** a chamada `Workbooks.Open` com todos os
+  parâmetros falhou. Com a chamada simples (caminho e somente leitura), os
+  dois arquivos abriram normalmente.
+- **Build Android:** o Gradle instalou sozinho o CMake 3.22.1 no Android
+  SDK na primeira compilação com os novos plugins.
+
+### Pendências / próximos passos
+- **Teste em aparelho Android real:** nenhum aparelho estava conectado.
+  Falta validar o menu de compartilhamento e a abertura do arquivo no
+  celular.
+- **Data e horário da visita:** dependem do contrato do banco do visitante
+  v1 (F5.3.2). Sem eles, ficam "Não registrado".
+- **Parte 2 (PDF):** não iniciada, como pedido.
+- **Sem commit:** a etapa aguarda autorização.
+
+## [F5.5 — Parte 1] Correção: isolamento dos arquivos temporários da exportação — 2026-10-28
+
+### O que foi implementado
+Correção de concorrência apontada pela auditoria independente (Codex)
+antes do commit da Parte 1.
+
+- **Causa raiz, confirmada no código:**
+  - `PlatformReportFileSharer.share` apagava recursivamente a pasta comum
+    `<temporários>/relatorios` a cada exportação
+    (`fair_report_export.dart`, linha 111 da versão anterior);
+  - a trava `_exporting` era da instância da tela
+    (`relatorios_screen.dart`, linha 300);
+  - quem saísse da tela durante a exportação e voltasse ganhava uma tela
+    nova, com a trava solta. Uma segunda exportação podia então apagar o
+    arquivo da primeira, ou gravar outro com o mesmo nome no mesmo minuto.
+  - A corrida foi identificada por análise estática; não foi reproduzida
+    no aparelho.
+- **Também confirmado no código do `share_plus` 13.3.1 (Android):**
+  - antes de abrir o menu, o plugin copia o arquivo para a pasta de cache
+    dele (`Share.kt`, `copyToShareCacheFolder`);
+  - cada novo compartilhamento apaga essa pasta (`clearShareCacheFolder`);
+  - um segundo `share` com o primeiro pendente encerra o primeiro como
+    "unavailable" (`ShareSuccessManager.setCallback`).
+  - Ou seja, o próprio plugin não suporta dois compartilhamentos ao mesmo
+    tempo.
+- **Correção em `lib/data/reports/fair_report_export.dart`:**
+  - **pasta exclusiva por exportação**, criada com `Directory.createTemp`
+    (`relatorios/exportacao_XXXX/`). O arquivo mantém o nome público, então
+    duas exportações no mesmo minuto têm o mesmo nome, mas nunca o mesmo
+    caminho;
+  - **nenhuma exportação apaga a pasta comum nem a de outra.** Cada uma
+    apaga só a própria pasta: quando o compartilhamento retorna (qualquer
+    resultado), quando ele falha, ou logo depois de uma falha de gravação;
+  - **sobras** de exportações interrompidas (app encerrado no meio) são
+    apagadas na exportação seguinte, só depois de 24 h sem modificação.
+    Isso inclui arquivos soltos da versão anterior. A limpeza nunca impede
+    a exportação;
+  - **`ReportExportGate`**, uma trava única no app inteiro (não por tela):
+    `tryRun` liga a trava antes de qualquer espera e a solta no fim, com
+    sucesso ou erro (inclusive erro síncrono). Também avisa a tela quando
+    muda;
+  - `PlatformReportFileSharer` recebe a pasta temporária, a função de
+    compartilhar, o relógio e o prazo das sobras por parâmetro. Os valores
+    padrão são os reais: `getTemporaryDirectory`, `SharePlus` e 24 h.
+- **Correção em `lib/features/minha_feira/relatorios_screen.dart`:**
+  - o cartão do Excel passou a `StatelessWidget`, sem `setState`;
+  - o botão segue a trava global por `ListenableBuilder`;
+  - o `context` só é usado antes da espera. Depois dela, só o
+    `ScaffoldMessenger` do app, e apenas se ainda estiver montado;
+  - `RelatoriosScreen` ganhou o parâmetro opcional `exportGate`, usado
+    pelos testes. Sem ele, a tela usa a trava global.
+
+### Decisões técnicas e por quê
+- **Pasta exclusiva, não só nome exclusivo:** mantém o nome público
+  legível para quem recebe o arquivo e deixa a limpeza de cada exportação
+  restrita à própria pasta. `createTemp` cria o nome único de forma
+  atômica, sem relógio nem contador.
+- **Trava global, além do isolamento:** o isolamento protege os arquivos;
+  a trava evita dois menus de compartilhamento ao mesmo tempo, que o
+  `share_plus` não suporta (ver acima). Com as duas, a segurança não
+  depende de nenhuma tela estar viva.
+- **Quando apagar:**
+  - Depois do retorno do compartilhamento. No Android o destino lê a cópia
+    do plugin, não o nosso arquivo.
+  - As sobras esperam 24 h, muito mais do que dura qualquer exportação, e
+    por isso nunca alcançam uma exportação em andamento.
+  - Nenhum arquivo é apagado enquanto o compartilhamento pode estar
+    lendo.
+- **Saída da tela durante a exportação:**
+  - a exportação continua até o fim, sem cancelamento, porque a geração
+    leva milissegundos e cancelar no meio criaria estados parciais;
+  - a tela que saiu não recebe nenhuma atualização;
+  - uma tela nova mostra "Gerando Excel…" e não inicia outra exportação;
+  - a mensagem final vai para o `ScaffoldMessenger` do app, o mesmo padrão
+    de `saveWithFeedback`.
+- **Sem dependências novas.**
+- **Fora do escopo desta correção:** cálculos, conteúdo das abas,
+  captura, banco do visitante, migração F5.3.2, navegação, mapa, sensores
+  e as telas de Favoritos, Visitas e Gastos.
+
+### Como testar
+- `flutter test test/data/reports/report_file_sharer_test.dart`
+- `flutter test test/features/minha_feira/relatorios_screen_test.dart`
+- `flutter test test/domain/reports test/data/reports test/features/minha_feira`
+- `flutter test`, `flutter analyze` e `flutter build apk --debug`
+
+### Resultados dos testes
+- **Novos em `report_file_sharer_test.dart` (8),** com sistema de arquivos
+  real e um compartilhamento falso que só termina quando o teste manda (sem
+  temporizadores):
+  - duas exportações em sequência, cada uma com o próprio conteúdo;
+  - **duas pendentes ao mesmo tempo com o mesmo nome público:** caminhos
+    distintos, cada arquivo com o próprio conteúdo, e terminar uma (B,
+    cancelada) não apaga o arquivo da outra (A continua legível com o
+    conteúdo de A);
+  - falha de compartilhamento: etapa "share", a própria pasta apagada e a
+    pasta pendente da outra intacta;
+  - falha de gravação: etapa "save", nada compartilhado, pasta apagada;
+  - pasta temporária inutilizável: etapa "save";
+  - limpeza de sobras: as antigas são apagadas, a recente "em uso" não;
+  - `ReportExportGate`: recusa a segunda no mesmo quadro, solta a trava
+    depois de erro assíncrono e de erro síncrono.
+- **Novos em `relatorios_screen_test.dart` (3):**
+  - dois acionamentos do mesmo callback antes de qualquer reconstrução
+    resultam em uma exportação só;
+  - **sair durante a exportação e voltar:** a tela nova mostra "Gerando
+    Excel…" com o botão desabilitado e um toque não inicia outra; quando a
+    primeira termina, o botão volta, a mensagem aparece, nenhuma exceção é
+    lançada e uma nova exportação fica possível;
+  - sair durante uma exportação que falha: nenhum erro de widget
+    descartado, trava liberada e mensagem de falha exibida.
+- **Testes anteriores de Relatórios:** passam sem alteração nos cálculos e
+  nas abas. Os testes de interface passaram a injetar uma trava própria,
+  porque a trava global vazaria estado entre eles.
+- **Relatórios e Minha feira:** 91/91.
+- **Suíte completa:** **1.361 passaram**, 1 pulado já existente
+  (`user_database_backup_test`, link simbólico no Windows).
+- **`flutter analyze`:** sem problemas.
+- **`flutter build apk --debug`:** concluído.
+- **Banco do visitante:** nenhuma diferença em `lib/data/user`, e nenhuma
+  referência a `ALTER TABLE`, `visitado_em` ou `user_version` no código de
+  relatórios.
+
+### Problemas encontrados e como foram resolvidos
+- **Todos os testes novos estouraram 30 s,** inclusive os da trava, que
+  nem usam arquivos. A causa estava no compartilhamento falso: o `close()`
+  de um `StreamController` que nunca foi escutado não termina. Ele passou
+  a cancelar o iterador e fechar sem esperar.
+- **Na volta à tela, o toque final caiu sobre a SnackBar** que cobre a
+  parte de baixo. O teste passou a conferir que o botão está habilitado e
+  a chamar o callback diretamente.
+
+### Pendências / próximos passos
+- **No aparelho Android:** confirmar o menu de compartilhamento, a abertura
+  do arquivo no destino (Drive, e-mail, Arquivos) e a saída e volta à tela
+  durante a exportação. A cópia feita antes do compartilhamento foi confirmada no
+  código do plugin, mas não observado no aparelho.
+- **iOS** (secundário) não foi avaliado.
+- **Sem commit:** aguarda nova revisão antes de encerrar a Parte 1.
+
+### Esclarecimento após a segunda auditoria do Codex (aprovada com ressalvas) — 2026-10-28
+Correção de redação da entrada acima, sem mudança de código. Ela foi
+acrescentada no fim, como manda o log, em vez de reescrever o texto
+anterior.
+
+- **O que protege os arquivos ativos é a trava global, não o prazo de
+  24 h.**
+  - A limpeza de sobras roda dentro do próprio `share`, e toda exportação
+    da tela passa pela `ReportExportGate`.
+  - Como só há uma exportação por vez no app, nenhuma limpeza roda ao
+    mesmo tempo que outra exportação: não há como uma limpeza alcançar uma
+    pasta em uso.
+- **O prazo de 24 h só identifica possíveis sobras,** pastas de
+  exportações interrompidas (por exemplo, app encerrado no meio). Ele não
+  prova que a pasta deixou de ser usada.
+  - A frase "muito mais do que dura qualquer exportação, e por isso nunca
+    alcançam uma exportação em andamento" deve ser lida assim.
+  - O mesmo vale para o comentário equivalente em `PlatformReportFileSharer`.
+- **Pendência mantida:** a validação do compartilhamento num Android
+  físico continua pendente:
+  - menu nativo;
+  - arquivo recebido inteiro no destino;
+  - a cópia feita pelo `share_plus` antes do compartilhamento;
+  - sair e voltar à tela durante a exportação.
+- **Revalidação antes do commit:** os resultados de `flutter test` e
+  `flutter analyze` estão no relatório desta etapa e no commit.
