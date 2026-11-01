@@ -12,7 +12,8 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Exportação do Excel de ponta a ponta sobre o banco real do visitante
-/// (arquivo SQLite): gera, entrega ao compartilhamento e não grava nada.
+/// (arquivo SQLite): gera e grava o arquivo uma vez, sem gravar nada no
+/// banco.
 void main() {
   setUpAll(sqfliteFfiInit);
 
@@ -64,10 +65,11 @@ void main() {
     final s = await aberto();
     var notificacoes = 0;
     s.addListener(() => notificacoes++);
-    final sharer = _GravaSharer(dir);
     final exportado = await exportFairReportExcel(
       store: s,
-      sharer: sharer,
+      files: PlatformReportFileHandler(
+        tempDirectory: () async => Directory(p.join(dir.path, 'cache')),
+      ),
       loadExpositores: () async => const [
         ExpositorCatalogRow(
           idExpositor: 'EXP198',
@@ -82,12 +84,12 @@ void main() {
     await s.close();
 
     expect(exportado.fileName, 'ExpoGo_ABCasa_2026_20261028_1405.xlsx');
-    expect(exportado.status, ReportShareStatus.shared);
+    expect(p.basename(exportado.path), exportado.fileName);
     expect(notificacoes, 0);
     // O banco do visitante continua byte a byte igual.
     expect(sha256.convert(await File(path).readAsBytes()), antes);
 
-    final arquivo = File(p.join(dir.path, 'saida', exportado.fileName));
+    final arquivo = File(exportado.path);
     expect(await arquivo.length(), exportado.byteLength);
     final excel = Excel.decodeBytes(await arquivo.readAsBytes());
     expect(excel.tables.keys.toList(), [
@@ -95,24 +97,37 @@ void main() {
       kVisitsSheet,
       kExpensesSheet,
     ]);
+    // Aba Visitas: pendentes e realizadas, na ordem de "Minhas visitas",
+    // com a localização do catálogo quando há.
     final visitas = excel.tables[kVisitsSheet]!;
-    final linha = visitas.row(4).map((c) => c?.value.toString()).toList();
-    expect(linha, [
+    List<String?> linha(int i) =>
+        visitas.row(i).take(6).map((c) => c?.value.toString()).toList();
+    expect(visitas.row(4).take(6).map((c) => c?.value.toString()).toList(),
+        kVisitsColumns);
+    expect(linha(5), [
+      '1',
+      '5L TREVISAN',
+      'Decoração',
+      'Pendente',
+      'Não disponível',
+      'Não disponível',
+    ]);
+    expect(linha(6), [
+      '2',
       'BEST KAZA',
       'Utilidades',
+      'Visitado',
       'Norte / Leste',
       'Cruzamento Rua 11 × Avenida P',
-      'Não registrado',
-      'Não registrado',
     ]);
   });
 
-  test('falha do compartilhamento chega intacta (com a etapa)', () async {
+  test('falha ao gravar chega intacta (com a etapa)', () async {
     final s = await aberto();
     await expectLater(
       exportFairReportExcel(
         store: s,
-        sharer: _FalhaSharer(
+        files: _FalhaFiles(
           ReportExportException(ReportExportStep.save, StateError('disco')),
         ),
       ),
@@ -127,26 +142,24 @@ void main() {
   });
 }
 
-/// Grava os bytes numa pasta do teste, como faria o compartilhamento real.
-class _GravaSharer implements ReportFileSharer {
-  final Directory root;
-
-  _GravaSharer(this.root);
-
-  @override
-  Future<ReportShareStatus> share(Uint8List bytes, String fileName) async {
-    final out = Directory(p.join(root.path, 'saida'))..createSync();
-    await File(p.join(out.path, fileName)).writeAsBytes(bytes);
-    return ReportShareStatus.shared;
-  }
-}
-
-class _FalhaSharer implements ReportFileSharer {
+/// Falha na gravação; nenhuma outra ação deve ser chamada.
+class _FalhaFiles implements ReportFileHandler {
   final Object error;
 
-  _FalhaSharer(this.error);
+  _FalhaFiles(this.error);
 
   @override
-  Future<ReportShareStatus> share(Uint8List bytes, String fileName) =>
+  Future<SavedReportFile> save(Uint8List bytes, String fileName) =>
       Future.error(error);
+
+  @override
+  Future<ReportShareStatus> share(SavedReportFile file) =>
+      throw UnimplementedError();
+
+  @override
+  Future<ReportOpenStatus> open(SavedReportFile file) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> discard(SavedReportFile file) => throw UnimplementedError();
 }

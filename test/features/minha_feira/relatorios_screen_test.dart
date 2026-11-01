@@ -76,10 +76,10 @@ void main() {
 
   /// Tela com uma trava própria do teste (a do app é global e vazaria
   /// estado entre testes).
-  Widget tela(ReportFileSharer sharer, [ReportExportGate? gate]) =>
+  Widget tela(ReportFileHandler files, [ReportExportGate? gate]) =>
       RelatoriosScreen(
         controller: controller,
-        sharer: sharer,
+        files: files,
         exportGate: gate ?? ReportExportGate(),
       );
 
@@ -131,7 +131,7 @@ void main() {
     expect(find.text('Planejados'), findsNothing);
     expect(find.text('Relatório completo em Excel'), findsOneWidget);
     expect(
-      find.text('Resumo geral • Visitas realizadas • Gastos e orçamento'),
+      find.text('Resumo geral • Visitas • Gastos e orçamento'),
       findsOneWidget,
     );
     // Nenhum botão de PDF, funcional ou não.
@@ -174,84 +174,302 @@ void main() {
   });
 
   group('exportação', () {
-    testWidgets('carregando: um toque só, botão desabilitado, mensagem só '
-        'depois do arquivo', (tester) async {
+    final botao = find.byKey(const Key('relatorios-exportar-excel'));
+    final abrir = find.byKey(const Key('relatorio-gerado-abrir'));
+    final compartilhar = find.byKey(const Key('relatorio-gerado-compartilhar'));
+    final fechar = find.byKey(const Key('relatorio-gerado-fechar'));
+    final mensagem = find.byKey(const Key('relatorio-gerado-mensagem'));
+
+    /// Abre a tela, toca em exportar e conclui a gravação: o aviso aparece.
+    Future<_FakeFiles> gerado(WidgetTester tester) async {
       celular(tester);
       final s = await store(tester);
-      final sharer = _FakeSharer();
-      await tester.pumpWidget(
-        app(tela(sharer), s),
-      );
+      final files = _FakeFiles();
+      await tester.pumpWidget(app(tela(files), s));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(botao);
+      await tester.tap(botao);
+      await tester.pump();
+      files.completeSave();
+      await tester.pumpAndSettle();
+      return files;
+    }
+
+    ButtonStyleButton botaoDe(WidgetTester tester, Finder f) =>
+        tester.widget<ButtonStyleButton>(f);
+
+    testWidgets('gerando: um toque só, botão desabilitado; depois, o aviso '
+        'com Abrir, Compartilhar e Fechar', (tester) async {
+      celular(tester);
+      final s = await store(tester);
+      final files = _FakeFiles();
+      await tester.pumpWidget(app(tela(files), s));
       await tester.pumpAndSettle();
 
-      final botao = find.byKey(const Key('relatorios-exportar-excel'));
       await tester.ensureVisible(botao);
       await tester.tap(botao);
       await tester.pump();
       expect(find.text('Gerando Excel…'), findsOneWidget);
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(ReportReadyDialog), findsNothing);
       await tester.tap(botao, warnIfMissed: false);
       await tester.pump();
-      expect(sharer.calls, hasLength(1));
+      expect(files.saves, hasLength(1));
 
-      sharer.complete(ReportShareStatus.shared);
+      files.completeSave();
       await tester.pumpAndSettle();
-      expect(find.text('Exportar Excel completo'), findsOneWidget);
-      final nome = sharer.calls.single.$2;
+      expect(find.text('Relatório gerado com sucesso!'), findsOneWidget);
+      expect(abrir, findsOneWidget);
+      expect(compartilhar, findsOneWidget);
+      expect(fechar, findsOneWidget);
+      final nome = files.saves.single.$2;
       expect(nome, matches(RegExp(r'^ExpoGo_ABCasa_2026_\d{8}_\d{4}\.xlsx$')));
-      expect(find.text('Excel gerado: $nome'), findsOneWidget);
-      // Os bytes entregues são um XLSX (zip).
-      expect(sharer.calls.single.$1.sublist(0, 2), [0x50, 0x4B]);
+      // O aviso mostra o nome amigável; o nome real fica no arquivo.
+      expect(find.text('Seu relatório Excel está pronto.'), findsOneWidget);
+      expect(find.text('Relatório ABCasa 2026'), findsOneWidget);
+      expect(find.text(nome), findsNothing);
+      expect(find.text('Abrir relatório'), findsOneWidget);
+      // Os bytes gravados são um XLSX (zip).
+      expect(files.saves.single.$1.sublist(0, 2), [0x50, 0x4B]);
+      // Nada foi aberto nem compartilhado sozinho.
+      expect(files.opens, isEmpty);
+      expect(files.shares, isEmpty);
+      expect(find.text('Exportar Excel completo'), findsOneWidget);
     });
 
-    testWidgets('compartilhamento fechado sem escolher: nenhuma mensagem', (
+    testWidgets('layout do aviso: Abrir, Compartilhar e Fechar empilhados, '
+        'os dois primeiros com a mesma largura', (tester) async {
+      await gerado(tester);
+      final a = tester.getRect(abrir);
+      final c = tester.getRect(compartilhar);
+      final f = tester.getRect(fechar);
+      final arquivo = tester.getRect(
+        find.byKey(const Key('relatorio-gerado-arquivo')),
+      );
+      // Ordem vertical: arquivo, Abrir, Compartilhar, Fechar.
+      expect(arquivo.bottom, lessThanOrEqualTo(a.top));
+      expect(a.bottom, lessThanOrEqualTo(c.top));
+      expect(c.bottom, lessThanOrEqualTo(f.top));
+      // Mesma largura, mesma margem e mesma altura para as duas ações.
+      expect(c.width, closeTo(a.width, 0.5));
+      expect(c.left, closeTo(a.left, 0.5));
+      expect(c.height, closeTo(a.height, 0.5));
+      // Fechar centralizado sob as ações.
+      expect(f.center.dx, closeTo(a.center.dx, 0.5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tela pequena com fonte grande: o aviso cabe, sem estouro', (
       tester,
     ) async {
-      celular(tester);
+      tester.view.physicalSize = const Size(320 * 2, 568 * 2);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final s = await store(tester);
-      final sharer = _FakeSharer();
+      final files = _FakeFiles();
       await tester.pumpWidget(
-        app(tela(sharer), s),
+        MaterialApp(
+          theme: ExpoGoTheme.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.6),
+            ),
+            child: ExpoGoAppScope(
+              link: AppShellLink(),
+              store: s,
+              child: child!,
+            ),
+          ),
+          home: tela(files),
+        ),
       );
       await tester.pumpAndSettle();
-      final botao = find.byKey(const Key('relatorios-exportar-excel'));
-      await tester.ensureVisible(botao);
-      await tester.tap(botao);
+      // A lista é preguiçosa: na tela pequena, o botão só existe depois de
+      // rolar até ele.
+      await tester.scrollUntilVisible(
+        botao,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      botaoDe(tester, botao).onPressed!();
       await tester.pump();
-      sharer.complete(ReportShareStatus.dismissed);
+      expect(files.saves, hasLength(1));
+      files.completeSave();
       await tester.pumpAndSettle();
-      expect(find.byType(SnackBar), findsNothing);
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ReportReadyDialog), findsOneWidget);
+      // As três ações continuam alcançáveis (o conteúdo rola se preciso).
+      for (final f in [abrir, compartilhar, fechar]) {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(f).width, greaterThan(0));
+      }
+      await tester.tap(fechar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportReadyDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Abrir e depois Compartilhar: o mesmo arquivo, sem gerar '
+        'outro; nunca diz que abriu', (tester) async {
+      final files = await gerado(tester);
+      final arquivo = files.saved!;
+
+      await tester.tap(abrir);
+      await tester.pump();
+      expect(find.text('Abrindo…'), findsOneWidget);
+      expect(botaoDe(tester, compartilhar).onPressed, isNull);
+      expect(botaoDe(tester, fechar).onPressed, isNull);
+      files.completeOpen(ReportOpenStatus.requested);
+      await tester.pumpAndSettle();
+      expect(find.text(kReportOpenRequested), findsOneWidget);
+      expect(find.textContaining('aberto com sucesso'), findsNothing);
+
+      await tester.tap(compartilhar);
+      await tester.pump();
+      expect(find.text('Compartilhando…'), findsOneWidget);
+      files.completeShare(ReportShareStatus.shared);
+      await tester.pumpAndSettle();
+
+      expect(files.opens.single, same(arquivo));
+      expect(files.shares.single, same(arquivo));
+      expect(files.saves, hasLength(1));
+
+      await tester.tap(fechar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportReadyDialog), findsNothing);
+      // Pedido de abertura feito: o arquivo fica para o app externo.
+      expect(files.discards, isEmpty);
+      expect(files.saves, hasLength(1));
+    });
+
+    testWidgets('sem aplicativo compatível: avisa e sugere Compartilhar; '
+        'fechar apaga o arquivo', (tester) async {
+      final files = await gerado(tester);
+      await tester.tap(abrir);
+      await tester.pump();
+      files.completeOpen(ReportOpenStatus.noApp);
+      await tester.pumpAndSettle();
+      expect(find.text(kReportNoApp), findsOneWidget);
+      expect(find.byType(ReportReadyDialog), findsOneWidget);
+      expect(botaoDe(tester, compartilhar).onPressed, isNotNull);
+
+      await tester.tap(fechar);
+      await tester.pumpAndSettle();
+      expect(files.discards.single, same(files.saved));
+    });
+
+    testWidgets('falha ao abrir: mensagem simples, sem travar; dá para '
+        'tentar de novo', (tester) async {
+      final files = await gerado(tester);
+      await tester.tap(abrir);
+      await tester.pump();
+      files.failOpen(
+        const ReportExportException(ReportExportStep.open, 'OPEN_FAILED'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(kReportOpenFailed), findsOneWidget);
+      expect(find.textContaining('OPEN_FAILED'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(abrir);
+      await tester.pump();
+      expect(files.opens, hasLength(2));
+      files.completeOpen(ReportOpenStatus.requested);
+      await tester.pumpAndSettle();
+      expect(find.text(kReportOpenRequested), findsOneWidget);
+      expect(mensagem, findsOneWidget);
+    });
+
+    testWidgets('compartilhamento fechado sem escolher: nenhuma mensagem; '
+        'falha: mensagem simples', (tester) async {
+      final files = await gerado(tester);
+      await tester.tap(compartilhar);
+      await tester.pump();
+      files.completeShare(ReportShareStatus.dismissed);
+      await tester.pumpAndSettle();
+      expect(mensagem, findsNothing);
+      expect(find.byType(ReportReadyDialog), findsOneWidget);
+
+      await tester.tap(compartilhar);
+      await tester.pump();
+      files.failShare(
+        const ReportExportException(ReportExportStep.share, 'sem menu'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(kReportShareFailed), findsOneWidget);
+      expect(files.shares, hasLength(2));
+      expect(files.saves, hasLength(1));
+    });
+
+    testWidgets('Fechar sem nenhuma ação: o aviso some, o arquivo é apagado '
+        'e nada é gerado de novo', (tester) async {
+      final files = await gerado(tester);
+      await tester.tap(fechar);
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportReadyDialog), findsNothing);
+      expect(files.discards.single, same(files.saved));
+      expect(files.saves, hasLength(1));
       expect(find.text('Exportar Excel completo'), findsOneWidget);
     });
 
-    for (final (etapa, mensagem) in [
+    testWidgets('durante uma ação, voltar não fecha o aviso nem descarta o '
+        'arquivo', (tester) async {
+      final files = await gerado(tester);
+      await tester.tap(compartilhar);
+      await tester.pump();
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      await nav.maybePop();
+      await tester.pump();
+      expect(find.byType(ReportReadyDialog), findsOneWidget);
+      expect(files.discards, isEmpty);
+      files.completeShare(ReportShareStatus.dismissed);
+      await tester.pumpAndSettle();
+      await nav.maybePop();
+      await tester.pumpAndSettle();
+      expect(find.byType(ReportReadyDialog), findsNothing);
+      expect(files.discards, hasLength(1));
+    });
+
+    testWidgets('dois toques em Abrir no mesmo quadro: um pedido só', (
+      tester,
+    ) async {
+      final files = await gerado(tester);
+      final b = botaoDe(tester, abrir);
+      b.onPressed!();
+      b.onPressed!();
+      await tester.pump();
+      expect(files.opens, hasLength(1));
+      files.completeOpen(ReportOpenStatus.requested);
+      await tester.pumpAndSettle();
+    });
+
+    for (final (etapa, texto) in [
       (
         ReportExportStep.save,
         'Não foi possível salvar o arquivo no aparelho. Tente novamente.',
       ),
       (
-        ReportExportStep.share,
-        'O Excel foi gerado, mas não foi possível abrir o compartilhamento. '
-            'Tente novamente.',
+        ReportExportStep.generate,
+        'Não foi possível gerar o Excel. Tente novamente.',
       ),
     ]) {
-      testWidgets('falha ao ${etapa.name}: mensagem simples e botão de '
-          'volta', (tester) async {
+      testWidgets('falha ao ${etapa.name}: mensagem simples, sem aviso, e '
+          'botão de volta', (tester) async {
         celular(tester);
         final s = await store(tester);
-        final sharer = _FakeSharer();
-        await tester.pumpWidget(
-          app(tela(sharer), s),
-        );
+        final files = _FakeFiles();
+        await tester.pumpWidget(app(tela(files), s));
         await tester.pumpAndSettle();
-        final botao = find.byKey(const Key('relatorios-exportar-excel'));
         await tester.ensureVisible(botao);
         await tester.tap(botao);
         await tester.pump();
-        sharer.fail(ReportExportException(etapa, StateError('disco')));
+        files.failSave(ReportExportException(etapa, StateError('disco')));
         await tester.pumpAndSettle();
-        expect(find.text(mensagem), findsOneWidget);
+        expect(find.text(texto), findsOneWidget);
         expect(find.textContaining('disco'), findsNothing);
+        expect(find.byType(ReportReadyDialog), findsNothing);
         expect(find.text('Exportar Excel completo'), findsOneWidget);
       });
     }
@@ -263,35 +481,36 @@ void main() {
       );
     });
 
-    testWidgets('dois acionamentos antes da reconstrução: uma exportação só', (
+    testWidgets('dois acionamentos antes da reconstrução: uma geração só', (
       tester,
     ) async {
       celular(tester);
       final s = await store(tester);
-      final sharer = _FakeSharer();
-      await tester.pumpWidget(app(tela(sharer), s));
+      final files = _FakeFiles();
+      await tester.pumpWidget(app(tela(files), s));
       await tester.pumpAndSettle();
 
       // O mesmo callback, duas vezes, sem nenhum quadro entre elas.
-      final botao = tester.widget<ButtonStyleButton>(
-        find.byKey(const Key('relatorios-exportar-excel')),
-      );
-      botao.onPressed!();
-      botao.onPressed!();
+      final b = botaoDe(tester, botao);
+      b.onPressed!();
+      b.onPressed!();
       await tester.pump();
-      expect(sharer.calls, hasLength(1));
+      expect(files.saves, hasLength(1));
       expect(find.text('Gerando Excel…'), findsOneWidget);
 
-      sharer.complete(ReportShareStatus.shared);
+      files.completeSave();
       await tester.pumpAndSettle();
-      expect(sharer.calls, hasLength(1));
+      expect(files.saves, hasLength(1));
+      expect(find.byType(ReportReadyDialog), findsOneWidget);
     });
 
-    testWidgets('sair durante a exportação e voltar: a tela nova vê a '
-        'exportação em andamento e não inicia outra', (tester) async {
+    testWidgets('sair durante a geração e voltar: a tela nova vê a geração '
+        'em andamento e não inicia outra; o aviso aparece no fim', (
+      tester,
+    ) async {
       celular(tester);
       final s = await store(tester);
-      final sharer = _FakeSharer();
+      final files = _FakeFiles();
       final gate = ReportExportGate();
       final nav = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
@@ -303,8 +522,8 @@ void main() {
           home: const Scaffold(body: Text('Minha feira (raiz)')),
         ),
       );
-      void abrir() => nav.currentState!.push(
-        MaterialPageRoute<void>(builder: (_) => tela(sharer, gate)),
+      void entrar() => nav.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => tela(files, gate)),
       );
       // Transições com o indicador de progresso girando: quadros
       // explícitos (pumpAndSettle não termina enquanto ele gira).
@@ -313,57 +532,55 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       }
 
-      abrir();
+      entrar();
       await transicao();
-      final botao = find.byKey(const Key('relatorios-exportar-excel'));
       await tester.ensureVisible(botao);
       await tester.tap(botao);
       await tester.pump();
-      expect(sharer.calls, hasLength(1));
+      expect(files.saves, hasLength(1));
 
-      // Sai da tela com o compartilhamento ainda pendente.
+      // Sai da tela com a gravação ainda pendente.
       nav.currentState!.pop();
       await transicao();
       expect(find.byType(RelatoriosScreen), findsNothing);
       expect(tester.takeException(), isNull);
 
-      // Volta: outra instância da tela, a mesma exportação em andamento.
-      abrir();
+      // Volta: outra instância da tela, a mesma geração em andamento.
+      entrar();
       await transicao();
       await tester.ensureVisible(botao);
       expect(find.text('Gerando Excel…'), findsOneWidget);
-      expect(tester.widget<ButtonStyleButton>(botao).onPressed, isNull);
+      expect(botaoDe(tester, botao).onPressed, isNull);
       await tester.tap(botao, warnIfMissed: false);
       await tester.pump();
-      expect(sharer.calls, hasLength(1));
+      expect(files.saves, hasLength(1));
 
-      // A primeira termina: o botão da tela nova volta, e a mensagem
-      // aparece pelo ScaffoldMessenger do app.
-      sharer.complete(ReportShareStatus.shared);
+      // A primeira termina: o aviso aparece pelo navegador do app, e o
+      // botão da tela nova volta.
+      files.completeSave();
       await tester.pumpAndSettle();
-      expect(find.text('Exportar Excel completo'), findsOneWidget);
-      expect(
-        find.text('Excel gerado: ${sharer.calls.single.$2}'),
-        findsOneWidget,
-      );
+      expect(find.byType(ReportReadyDialog), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.tap(fechar);
+      await tester.pumpAndSettle();
+      expect(files.discards, hasLength(1));
+      expect(find.text('Exportar Excel completo'), findsOneWidget);
 
-      // E uma nova exportação já é possível (o botão está habilitado; a
-      // SnackBar cobre a parte de baixo, então o callback é chamado direto).
-      final liberado = tester.widget<ButtonStyleButton>(botao).onPressed;
-      expect(liberado, isNotNull);
-      liberado!();
+      // E uma nova exportação já é possível.
+      botaoDe(tester, botao).onPressed!();
       await tester.pump();
-      expect(sharer.calls, hasLength(2));
-      sharer.complete(ReportShareStatus.dismissed);
+      expect(files.saves, hasLength(2));
+      files.completeSave();
+      await tester.pumpAndSettle();
+      await tester.tap(fechar);
       await tester.pumpAndSettle();
     });
 
-    testWidgets('sair durante a exportação que falha: nenhum erro de widget '
+    testWidgets('sair durante a geração que falha: nenhum erro de widget '
         'descartado, e a trava é liberada', (tester) async {
       celular(tester);
       final s = await store(tester);
-      final sharer = _FakeSharer();
+      final files = _FakeFiles();
       final gate = ReportExportGate();
       final nav = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
@@ -376,11 +593,10 @@ void main() {
         ),
       );
       nav.currentState!.push(
-        MaterialPageRoute<void>(builder: (_) => tela(sharer, gate)),
+        MaterialPageRoute<void>(builder: (_) => tela(files, gate)),
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      final botao = find.byKey(const Key('relatorios-exportar-excel'));
       await tester.ensureVisible(botao);
       await tester.tap(botao);
       await tester.pump();
@@ -388,35 +604,214 @@ void main() {
       nav.currentState!.pop();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      sharer.fail(
-        const ReportExportException(ReportExportStep.share, 'sem menu'),
+      files.failSave(
+        const ReportExportException(ReportExportStep.save, 'disco'),
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(gate.isBusy, isFalse);
+      expect(find.byType(ReportReadyDialog), findsNothing);
       expect(
         find.text(
-          'O Excel foi gerado, mas não foi possível abrir o compartilhamento. '
-          'Tente novamente.',
+          'Não foi possível salvar o arquivo no aparelho. Tente novamente.',
         ),
         findsOneWidget,
       );
     });
+
+    group('Fechar seguro (correção da auditoria do Codex)', () {
+      /// Relatórios empilhada sobre uma rota raiz, com o aviso aberto: assim
+      /// um `pop` a mais tiraria a tela de Relatórios, e o teste veria.
+      Future<(_FakeFiles, GlobalKey<NavigatorState>)> avisoSobrePilha(
+        WidgetTester tester,
+      ) async {
+        celular(tester);
+        final s = await store(tester);
+        final files = _FakeFiles();
+        final nav = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: nav,
+            theme: ExpoGoTheme.light(),
+            builder: (context, child) =>
+                ExpoGoAppScope(link: AppShellLink(), store: s, child: child!),
+            home: const Scaffold(body: Text('Minha feira (raiz)')),
+          ),
+        );
+        nav.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => tela(files, ReportExportGate()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(botao);
+        await tester.tap(botao);
+        await tester.pump();
+        files.completeSave();
+        await tester.pumpAndSettle();
+        expect(find.byType(ReportReadyDialog), findsOneWidget);
+        return (files, nav);
+      }
+
+      /// Callback real do botão, lido do widget montado (o mesmo que o
+      /// toque chamaria), sem esperar reconstrução.
+      VoidCallback callback(WidgetTester tester, Finder f) =>
+          botaoDe(tester, f).onPressed!;
+
+      /// Só o aviso saiu: Relatórios continua no topo, sobre a raiz.
+      void soOAvisoSaiu(WidgetTester tester, GlobalKey<NavigatorState> nav) {
+        expect(find.byType(ReportReadyDialog), findsNothing);
+        expect(find.byType(RelatoriosScreen), findsOneWidget);
+        expect(nav.currentState!.canPop(), isTrue);
+        expect(tester.takeException(), isNull);
+      }
+
+      testWidgets('Fechar duas vezes sem reconstrução: um pop só; a tela de '
+          'Relatórios fica', (tester) async {
+        final (files, nav) = await avisoSobrePilha(tester);
+        final fechar1 = callback(tester, fechar);
+        fechar1();
+        fechar1();
+        await tester.pumpAndSettle();
+        soOAvisoSaiu(tester, nav);
+        expect(files.discards, hasLength(1));
+      });
+
+      testWidgets('Abrir e Fechar no mesmo quadro: o aviso fica até a '
+          'abertura terminar, e o arquivo não é descartado', (tester) async {
+        final (files, nav) = await avisoSobrePilha(tester);
+        final abrir1 = callback(tester, abrir);
+        final fechar1 = callback(tester, fechar);
+        abrir1();
+        fechar1();
+        await tester.pump();
+        expect(files.opens, hasLength(1));
+        expect(find.byType(ReportReadyDialog), findsOneWidget);
+        expect(files.discards, isEmpty);
+
+        files.completeOpen(ReportOpenStatus.requested);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReportReadyDialog), findsOneWidget);
+
+        // Depois da ação concluída, Fechar funciona normalmente; com o
+        // pedido de abertura feito, o arquivo fica para o app externo.
+        await tester.tap(fechar);
+        await tester.pumpAndSettle();
+        soOAvisoSaiu(tester, nav);
+        expect(files.discards, isEmpty);
+      });
+
+      testWidgets('Compartilhar e Fechar no mesmo quadro: o aviso fica até o '
+          'menu fechar, e só então o arquivo é descartado', (tester) async {
+        final (files, nav) = await avisoSobrePilha(tester);
+        final compartilhar1 = callback(tester, compartilhar);
+        final fechar1 = callback(tester, fechar);
+        compartilhar1();
+        fechar1();
+        fechar1();
+        await tester.pump();
+        expect(files.shares, hasLength(1));
+        expect(find.byType(ReportReadyDialog), findsOneWidget);
+        expect(files.discards, isEmpty);
+
+        files.completeShare(ReportShareStatus.dismissed);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReportReadyDialog), findsOneWidget);
+        expect(files.discards, isEmpty);
+
+        await tester.tap(fechar);
+        await tester.pumpAndSettle();
+        soOAvisoSaiu(tester, nav);
+        expect(files.discards, hasLength(1));
+      });
+
+      testWidgets('Fechar e depois Abrir no mesmo quadro: nada é aberto '
+          'depois do fechamento', (tester) async {
+        final (files, nav) = await avisoSobrePilha(tester);
+        final fechar1 = callback(tester, fechar);
+        final abrir1 = callback(tester, abrir);
+        final compartilhar1 = callback(tester, compartilhar);
+        fechar1();
+        abrir1();
+        compartilhar1();
+        await tester.pumpAndSettle();
+        soOAvisoSaiu(tester, nav);
+        expect(files.opens, isEmpty);
+        expect(files.shares, isEmpty);
+        expect(files.discards, hasLength(1));
+      });
+
+      testWidgets('voltar do sistema: bloqueado durante a ação, fecha só o '
+          'aviso depois dela', (tester) async {
+        final (files, nav) = await avisoSobrePilha(tester);
+        callback(tester, abrir)();
+        // Voltar no mesmo quadro do toque, antes de qualquer reconstrução.
+        await nav.currentState!.maybePop();
+        await tester.pump();
+        expect(find.byType(ReportReadyDialog), findsOneWidget);
+        expect(files.discards, isEmpty);
+
+        files.completeOpen(ReportOpenStatus.noApp);
+        await tester.pumpAndSettle();
+        await nav.currentState!.maybePop();
+        await tester.pumpAndSettle();
+        soOAvisoSaiu(tester, nav);
+        expect(files.discards, hasLength(1));
+      });
+    });
   });
 }
 
-/// Compartilhamento falso: guarda o que recebeu e só termina quando o
-/// teste mandar.
-class _FakeSharer implements ReportFileSharer {
-  final calls = <(Uint8List, String)>[];
-  Completer<ReportShareStatus>? _pending;
+/// Arquivos falsos: guardam o que receberam, e a gravação, a abertura e o
+/// compartilhamento só terminam quando o teste mandar.
+class _FakeFiles implements ReportFileHandler {
+  final saves = <(Uint8List, String)>[];
+  final opens = <SavedReportFile>[];
+  final shares = <SavedReportFile>[];
+  final discards = <SavedReportFile>[];
+  SavedReportFile? saved;
+
+  Completer<SavedReportFile>? _save;
+  Completer<ReportOpenStatus>? _open;
+  Completer<ReportShareStatus>? _share;
 
   @override
-  Future<ReportShareStatus> share(Uint8List bytes, String fileName) {
-    calls.add((bytes, fileName));
-    return (_pending = Completer<ReportShareStatus>()).future;
+  Future<SavedReportFile> save(Uint8List bytes, String fileName) {
+    saves.add((bytes, fileName));
+    return (_save = Completer<SavedReportFile>()).future;
   }
 
-  void complete(ReportShareStatus status) => _pending!.complete(status);
-  void fail(Object error) => _pending!.completeError(error);
+  void completeSave() {
+    final (bytes, name) = saves.last;
+    _save!.complete(
+      saved = SavedReportFile(
+        path: '/cache/relatorios/exportacao_${saves.length}/$name',
+        fileName: name,
+        byteLength: bytes.length,
+      ),
+    );
+  }
+
+  void failSave(Object error) => _save!.completeError(error);
+
+  @override
+  Future<ReportOpenStatus> open(SavedReportFile file) {
+    opens.add(file);
+    return (_open = Completer<ReportOpenStatus>()).future;
+  }
+
+  void completeOpen(ReportOpenStatus status) => _open!.complete(status);
+  void failOpen(Object error) => _open!.completeError(error);
+
+  @override
+  Future<ReportShareStatus> share(SavedReportFile file) {
+    shares.add(file);
+    return (_share = Completer<ReportShareStatus>()).future;
+  }
+
+  void completeShare(ReportShareStatus status) => _share!.complete(status);
+  void failShare(Object error) => _share!.completeError(error);
+
+  @override
+  Future<void> discard(SavedReportFile file) async => discards.add(file);
 }

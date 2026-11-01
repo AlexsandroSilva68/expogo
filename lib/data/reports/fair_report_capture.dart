@@ -23,8 +23,9 @@ Future<FairReportSnapshot> captureFairReport({
 }) async {
   final generatedAt = now();
   final favorites = store.favorites;
-  final visited = store.visited;
-  final pending = store.planned.length;
+  // Pendentes e realizadas juntas, na ordem gravada de "Minhas visitas".
+  final visits = [...store.planned, ...store.visited]
+    ..sort((a, b) => a.order.compareTo(b.order));
   final expenses = store.expenses;
   final budget = store.budgetCents;
 
@@ -43,21 +44,23 @@ Future<FairReportSnapshot> captureFairReport({
 
   return FairReportSnapshot(
     generatedAt: generatedAt,
-    favoriteExpositores: favorites
-        .where((f) => f.kind == SavedPlaceKind.expositor)
-        .length,
-    visited: [
-      for (final v in visited)
+    favorites: [
+      for (final f in favorites)
+        if (f.kind == SavedPlaceKind.expositor)
+          ReportFavorite(expositorId: f.id, name: f.name),
+    ],
+    visits: [
+      for (final v in visits)
         ReportVisit(
           expositorId: v.place.id,
           name: v.place.name,
+          visited: v.visited,
           category: _present(v.place.category) ??
               _present(catalog[v.place.id]?.categoria),
           region: _present(catalog[v.place.id]?.regiao),
           nearbyReference: _present(catalog[v.place.id]?.referenciaProxima),
         ),
     ],
-    pendingVisits: pending,
     // O store lista do mais recente ao mais antigo; o relatório, em ordem
     // cronológica.
     expenses: [

@@ -1,13 +1,18 @@
 package com.expogo.expogo
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 /**
  * Nome do canal usado pelo lado Dart (ver
@@ -16,14 +21,73 @@ import io.flutter.plugin.common.EventChannel
  */
 private const val ORIENTATION_CHANNEL = "expogo/orientation_sensor"
 
+/**
+ * Canal do relatório Excel (F5.5, "Abrir"), usado por
+ * lib/data/reports/fair_report_export.dart.
+ */
+private const val REPORT_FILES_CHANNEL = "expogo/report_files"
+
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, ORIENTATION_CHANNEL)
             .setStreamHandler(OrientationStreamHandler(applicationContext))
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, REPORT_FILES_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                if (call.method != "open") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val path = call.argument<String>("path")
+                val mimeType = call.argument<String>("mimeType")
+                if (path == null || mimeType == null) {
+                    result.error("BAD_ARGS", "path e mimeType são obrigatórios.", null)
+                    return@setMethodCallHandler
+                }
+                try {
+                    result.success(openReport(File(path), mimeType))
+                } catch (e: Exception) {
+                    // Arquivo fora de cache/relatorios/ (o FileProvider
+                    // recusa), arquivo ausente ou recusa do sistema.
+                    result.error("OPEN_FAILED", e.message, null)
+                }
+            }
+    }
+
+    /**
+     * Pede ao Android que abra o relatório num aplicativo externo
+     * compatível (ACTION_VIEW), com URI content:// do [ReportFileProvider]
+     * e permissão **temporária** de leitura — nunca um caminho file://.
+     *
+     * Devolve "requested" quando o sistema entregou o pedido a um
+     * aplicativo (não garante que ele exibiu o arquivo) e "no_app" quando
+     * nenhum aplicativo abre o tipo. startActivity não depende da
+     * visibilidade de pacotes do Android 11+, então não há <queries>.
+     */
+    private fun openReport(file: File, mimeType: String): String {
+        check(file.isFile) { "Arquivo do relatório não encontrado." }
+        val uri = FileProvider.getUriForFile(this, "$packageName.relatorios", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return try {
+            startActivity(intent)
+            "requested"
+        } catch (e: ActivityNotFoundException) {
+            "no_app"
+        }
     }
 }
+
+/**
+ * FileProvider próprio do relatório. Subclasse para não colidir, no
+ * manifesto final, com o provider do share_plus (que também é um
+ * FileProvider).
+ */
+class ReportFileProvider : FileProvider()
 
 /**
  * Lê o sensor `TYPE_GAME_ROTATION_VECTOR` do Android — rotation vector

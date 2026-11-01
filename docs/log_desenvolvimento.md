@@ -12297,3 +12297,919 @@ anterior.
   - sair e voltar à tela durante a exportação.
 - **Revalidação antes do commit:** os resultados de `flutter test` e
   `flutter analyze` estão no relatório desta etapa e no commit.
+
+## [F5.5] Reformulação do Excel dos Relatórios: painel com gráficos nativos — 2026-10-30
+
+### O que foi implementado
+Reformulação visual e funcional do Excel da F5.5 Parte 1 (commit
+`066a727`), com a identidade do painel administrativo. A planilha
+continua com três abas, só para a feira completa.
+
+- **Domínio** (`lib/domain/reports/fair_report.dart`), só com acréscimos:
+  - a foto dos dados guarda **todas** as visitas planejadas (realizadas e
+    pendentes, com o status e na ordem de "Minhas visitas") e os favoritos
+    com categoria;
+  - novos cálculos:
+    - visitas por categoria (realizadas, pendentes e % concluído);
+    - favoritos por categoria e favoritos ainda não planejados;
+    - gasto acumulado por dia e as 5 maiores despesas;
+    - destaques: categoria mais visitada, categoria com mais pendentes (os
+      empates aparecem juntos), dia de maior gasto, média por dia com
+      gasto registrado (arredondada ao centavo) e maior despesa.
+  - A regra de agrupamento dos gastos, os centavos inteiros e a conclusão
+    das visitas não mudaram.
+- **Captura** (`fair_report_capture.dart`): junta pendentes e realizadas
+  pela ordem gravada. Continua só lendo os getters do store.
+- **Paleta e estilos** (`xlsx_style.dart`, novo): cores reais do painel
+  (`admin.css`, `:root`):
+  - faixa de título azul-marinho `#0B2545`;
+  - cabeçalhos claros `#F8FAFD`, como as listas do painel;
+  - indicadores em azul `#1A66F0` sobre `#E8EFFE`;
+  - status "Visitado" em verde (`#16A36B`/`#E3F6EE`) e "Pendente" em âmbar
+    (`#C27803`/`#FFF4DC`);
+  - valor ultrapassado em vermelho `#D1342F`;
+  - bordas `#E4E9F2`.
+- **As três abas** (`fair_report_xlsx.dart`, reescrito):
+  - **Resumo geral:**
+    - 8 cartões de indicador: favoritos, planejadas, realizadas,
+      pendentes, conclusão, total gasto, orçamento, saldo ou valor
+      ultrapassado;
+    - 4 gráficos;
+    - destaques e favoritos por categoria.
+  - **Visitas:**
+    - indicadores no topo;
+    - **uma tabela nativa única** (Ordem, Expositor, Categoria, Status,
+      Região, Referência próxima), sem colunas de data e hora;
+    - totais por status e por categoria;
+    - 2 gráficos.
+  - **Gastos e orçamento:**
+    - indicadores no topo;
+    - tabela nativa das despesas;
+    - totais por dia (com o acumulado e o % do orçamento **da feira**),
+      totais por agrupamento (com o % do total) e as maiores despesas;
+    - 3 gráficos.
+- **Gráficos nativos** (`xlsx_charts.dart`, novo): o pacote `excel` não
+  gera gráficos, então o XML DrawingML é montado diretamente. Nove
+  gráficos, cada série apontando para as células da sua tabela e com uma
+  cópia dos valores:
+  - roscas de realizadas × pendentes, no Resumo e em Visitas;
+  - barras horizontais de categorias mais visitadas;
+  - colunas empilhadas de visitas por categoria;
+  - colunas de gastos por dia, no Resumo e em Gastos;
+  - linhas de gasto acumulado × orçamento da feira, com o orçamento como
+    linha tracejada fixa;
+  - barras horizontais de gastos por agrupamento, no Resumo e em Gastos.
+- **Montagem do pacote** (`xlsx_sheet_views.dart`, ampliado):
+  - linhas de grade desligadas;
+  - impressão em paisagem ajustada à largura;
+  - cor da guia;
+  - **tabelas nativas** com o estilo "ExpoGo Tabela", registrado em
+    `styles.xml`;
+  - desenhos e gráficos com as relações e os tipos de conteúdo;
+  - remoção de desenhos órfãos;
+  - **verificação de integridade** do pacote final (`verifyXlsxPackage`).
+- **Tela:** o cartão do Excel passou a listar "Resumo geral • Visitas •
+  Gastos e orçamento". O resto da tela não mudou.
+
+### Decisões técnicas e por quê
+- **Gráficos escritos no XML, sem pacote novo.**
+  - O `excel` 4.0.6 não tem gráficos, tabelas nativas, formatação
+    condicional nem configuração de impressão (conferido no código-fonte).
+  - O Syncfusion foi descartado pela licença, e imagens PNG por não serem
+    gráficos editáveis.
+  - Só tipos simples: colunas, barras, colunas empilhadas, rosca e linhas.
+  - `plotVisOnly = 0`: filtrar uma tabela não esconde dados dos gráficos.
+  - Gráficos "absolutos": não se movem quando o filtro esconde linhas.
+- **Correspondência gráfico × tabela:** os dados de cada gráfico vêm de
+  tabelas de totais **visíveis**, abaixo da tabela principal, fora do
+  filtro. O orçamento, valor único da feira, entra como série literal. Nada
+  de abas ocultas.
+- **Tabela única em Visitas:** o Excel permite um filtro por aba. Uma
+  tabela com coluna de status filtra e ordena tudo, e a data da visita
+  poderá entrar depois como mais uma coluna, sem reestruturar a aba.
+- **Tabelas nativas, não filtro simples:** as linhas alternadas se mantêm
+  ao ordenar. Nenhuma mesclagem dentro das regiões com filtro.
+- **Congelamento:** 5 linhas nas abas Visitas e Gastos (título,
+  indicadores em uma faixa compacta, nota e cabeçalho). Nenhuma no Resumo,
+  que é um painel. Os gráficos ficam abaixo da linha congelada, para não
+  serem cortados por ela.
+- **Legibilidade dos gráficos:**
+  - nas contagens e nas barras horizontais de reais, o eixo de valores sai
+    e o valor aparece em cada barra; antes, o eixo mostrava frações de
+    visita e rótulos de reais amontoados;
+  - o zero não ganha rótulo;
+  - folga no eixo para o rótulo da maior barra caber fora dela: 25% nas
+    colunas e 60% nas barras horizontais.
+- **Falha nunca é silenciosa:** especificação de gráfico incoerente ou
+  pacote inconsistente lança erro. A exportação então falha com a
+  mensagem já existente, em vez de entregar um arquivo sem gráfico.
+- **Sem dados, nada inventado:** o gráfico não é criado e um aviso fica no
+  lugar dele; sem orçamento, não há linha de orçamento nem coluna de %.
+- **Período:** só "Feira completa", como decidido. A análise por dia fica
+  por conta da tabela de gastos com filtro, dos totais por dia e dos
+  gráficos.
+
+### Como testar
+- `flutter test test/domain/reports test/data/reports test/features/minha_feira`
+- `flutter test`, `flutter analyze` e `flutter build apk --debug`
+- Validação no Excel desktop: amostras geradas por um teste temporário,
+  com dados fictícios de teste, e abertas pelo Excel via automação,
+  invisível e somente leitura. O script detecta reparos pelos registros
+  `error*.xml` que o Excel grava na pasta temporária.
+
+### Resultados dos testes
+- **Domínio (23):** os 15 anteriores, adaptados, e 8 novos:
+  - visitas por categoria ordenadas, com "Sem categoria" para vazias;
+  - líderes com empate;
+  - favoritos por categoria e não planejados;
+  - acumulado;
+  - dia de pico (no empate, o primeiro);
+  - média arredondada (incluindo o meio centavo);
+  - maiores despesas (limite de 5; no empate, a mais antiga);
+  - imutabilidade.
+- **Captura (6):** +1 teste, com pendentes e realizadas na ordem gravada
+  depois de "voltar a planejado" e favoritos com a categoria do catálogo.
+- **Excel (17, reescritos):**
+  - três abas; pacote íntegro; nenhuma declaração duplicada;
+  - nenhuma fórmula; `=HYPERLINK` e `+SOMA` como texto;
+  - congelamento, sem linhas de grade, paisagem e cor da guia;
+  - os 8 indicadores e os destaques;
+  - tabela nativa de visitas com o status nas cores do painel;
+  - totais por status, por categoria, por dia (com acumulado e % do
+    orçamento) e por agrupamento;
+  - nove gráficos dos tipos certos;
+  - **cada série de cada gráfico com exatamente os valores das células que
+    cita**;
+  - a linha do orçamento constante;
+  - sem registros (sem gráficos, tabelas nem desenhos; avisos no lugar);
+  - dados parciais: só visitas, só gastos sem orçamento, só pendentes;
+  - saldo × ultrapassado.
+- **Gráficos e pacote (17, novos):**
+  - letras de coluna, série de datas, referências com apóstrofo;
+  - especificações incoerentes recusadas;
+  - XML escapado e bem formado; folgas do eixo;
+  - desenho fixo;
+  - um desenho por aba; desenho vazio do modelo removido quando a aba não
+    o usa, mantido quando usa, e substituído quando a aba ganha gráfico;
+  - **`verifyXlsxPackage` barra:** tipo de conteúdo duplicado, relação
+    para parte inexistente, desenho ligado a duas abas, `r:id` ausente e
+    XML mal formado.
+- **Exportação de ponta a ponta (2):** adaptada ao layout novo; o banco
+  continua byte a byte igual.
+- **Microsoft Excel desktop:** as cinco amostras (completa, vazia, só
+  visitas, só gastos, só pendentes) abriram **sem nenhum registro de
+  reparo**:
+  - os 9 gráficos reconhecidos com os tipos certos (rosca, barras
+    horizontais, colunas, colunas empilhadas, linhas com marcadores);
+  - as séries com os valores das tabelas;
+  - as tabelas com o estilo "ExpoGo Tabela";
+  - congelamento, ausência de grade e paisagem conferidos;
+  - nenhuma fórmula.
+  - As abas foram capturadas em imagem e revisadas visualmente.
+- **Regressão:** `flutter test` com **1.393 passando** (eram 1.361), mais o
+  mesmo teste pulado de antes; `flutter analyze` sem problemas; APK de
+  depuração compilado. Nenhuma diferença em `lib/data/user`, exportação,
+  compartilhamento, trava, dependências, navegação, mapas, sensores e
+  telas de Favoritos, Visitas e Gastos.
+
+### Problemas encontrados e como foram resolvidos
+- **O Excel recusou as primeiras amostras com gráficos,** sem abrir nem
+  reparar. A causa foi isolada por eliminação:
+  - sem as tabelas nativas, ainda falhava; sem os gráficos, abria;
+  - uma referência gerada pelo `openpyxl` abriu normalmente;
+  - duas causas encontradas:
+    1. o modelo do pacote `excel` traz um desenho vazio
+       (`xl/drawings/drawing1.xml`) já declarado em `[Content_Types].xml`.
+       O desenho novo usou o mesmo nome e **duplicou a declaração**, e o
+       Excel recusa o pacote;
+    2. ao remover esse desenho órfão, a parte ficava marcada como
+       "removida" mesmo depois de regravada, e **as três abas apontaram
+       para o mesmo desenho**.
+  - **Correções:** remoção dos desenhos órfãos; nomes livres para partes
+    novas; declarações substituídas, nunca duplicadas; a marca de
+    "removida" desfeita ao regravar.
+  - A verificação de integridade passou a barrar os dois casos, com
+    testes.
+- **Alinhamento:** o pacote `excel` não grava o alinhamento à esquerda, que
+  é o padrão, e números e textos saíam desalinhados nos cartões. Os
+  valores passaram a ser alinhados à direita explicitamente.
+- **Bordas em células mescladas:** a mesclagem do pacote descarta o estilo
+  das células cobertas, e a borda aparecia só sob a primeira coluna. As
+  áreas mescladas usam só o fundo alternado, sem borda.
+- **Textos cortados** em células mescladas dos Destaques: textos mais
+  curtos e quebra de linha no detalhe.
+- **Gráficos ilegíveis na primeira versão** (eixo com frações de visita,
+  rótulos de reais sobrepostos, "0" sobre colunas vazias): eixo escondido
+  com o valor em cada barra, zero sem rótulo e folga no eixo.
+- **Um teste temporário de amostras** foi copiado para `test/` só durante
+  a geração e apagado em seguida (nada dele no repositório).
+
+### Pendências / próximos passos
+- **Avaliação do arquivo** pelo autor antes de encerrar a reformulação.
+- **Excel no Android físico:** abrir o arquivo exportado no app (Excel ou
+  Planilhas), conferir gráficos, tabelas e congelamento. Não validado.
+- **Filtro "Dia específico":** adiado até o banco do visitante v1
+  registrar a data da visita (F5.3.2).
+- **Auditoria independente do Codex,** somente leitura.
+- **Sem commit:** aguarda autorização.
+
+## [F5.5] Refinamento final do Excel: um painel e dois relatórios — 2026-11-01
+
+### O que foi implementado
+Depois da avaliação do Excel no Android ("aparência agradou, mas com
+excesso de informações repetidas"), as três abas foram reorganizadas em
+dois tipos de apresentação. A exportação, o compartilhamento, a trava
+global, o isolamento dos temporários, as regras de cálculo e as de
+agrupamento ficaram como estavam.
+
+- **Resumo geral: painel**, a única aba com gráficos.
+  - **Quatro indicadores:**
+    - visitas realizadas, com "de N planejadas";
+    - conclusão das visitas;
+    - total gasto, com o **orçamento da feira** como informação
+      complementar;
+    - saldo disponível ou valor ultrapassado, com o % do orçamento
+      utilizado.
+  - **Três gráficos:**
+    - rosca de visitas realizadas × pendentes;
+    - colunas de gastos por dia (data do registro);
+    - barras horizontais, na largura toda, com a distribuição dos gastos
+      por agrupamento.
+  - **Quatro destaques:** categoria mais visitada, categoria com mais
+    pendentes, dia de maior gasto registrado e favoritos ainda não
+    planejados.
+- **Visitas: "Relatório de visitas"**, só tabelas.
+  - Cabeçalho: faixa azul-marinho e identificação "ExpoGo · ABCasa 2026
+    · Feira completa · gerado em…".
+  - Faixa compacta de indicadores: planejadas, realizadas, pendentes e
+    conclusão.
+  - Tabela nativa única (Ordem, Expositor, Categoria, Status, Região,
+    Referência próxima). Status em cor suave, sem negrito.
+  - Nota sobre a data da visita, que ainda não é registrada.
+  - **Resumo por categoria com linha de total geral.**
+- **Gastos e orçamento: "Relatório financeiro"**, só tabelas.
+  - Mesmo cabeçalho.
+  - Faixa compacta: orçamento da feira, total de despesas, saldo ou valor
+    ultrapassado e % utilizado (este só com orçamento válido).
+  - Tabela nativa das despesas: data do registro (data e hora numa
+    célula), descrição, expositor, tipo de agrupamento, agrupamento e
+    valor.
+  - Resumo por dia: data, despesas, total registrado e total acumulado.
+  - Resumo por agrupamento: tipo, agrupamento, despesas, valor total e %
+    do total gasto.
+  - **Total geral das despesas** destacado ao final.
+- **Código:**
+  - `fair_report_xlsx.dart` reescrito sobre os mesmos utilitários de
+    escrita;
+  - `xlsx_charts.dart` reduzido aos três tipos usados (colunas, barras e
+    rosca), agora com faixas de célula **em linha**;
+  - `xlsx_style.dart` com a faixa compacta dos relatórios.
+
+### Decisões técnicas e por quê
+- **Os três gráficos leem as tabelas de resumo das abas de relatório.**
+  - A rosca lê o cabeçalho ("Realizadas" e "Pendentes") e a linha "Total
+    geral" do Resumo por categoria, na aba Visitas. Para isso a faixa de
+    células passou a aceitar linhas (`XlsxRange.row`), sem precisar de uma
+    tabela auxiliar só para o gráfico.
+  - Os gráficos de gastos leem o Resumo por dia e o Resumo por agrupamento.
+- **Hora do registro:** a coluna separada saiu, porque é a hora do
+  registro no aplicativo e não da compra, e pouco acrescentava. A
+  informação foi **preservada** na própria coluna "Data do registro"
+  (`dd/mm/aaaa hh:mm`), que continua filtrável por data.
+- **Removidos por redundância:**
+  - os cartões de favoritos, planejadas e pendentes (a conclusão e o
+    "de N planejadas" já trazem isso);
+  - o cartão de orçamento (agora complemento do total gasto);
+  - 6 dos 9 gráficos: as roscas e colunas repetidas nas abas de
+    relatório, as colunas empilhadas por categoria e o acumulado ×
+    orçamento;
+  - os destaques "média por dia" e "maior despesa";
+  - a tabela "Favoritos por categoria";
+  - as tabelas "Visitas por status" (o mesmo que o total geral por
+    categoria) e "Maiores despesas";
+  - a coluna "% do orçamento" do resumo por dia.
+- **Sem código morto:**
+  - saíram do domínio a média por dia, a maior despesa, as maiores
+    despesas, os favoritos por categoria e a categoria dos favoritos;
+  - saíram do gerador de gráficos as linhas, as colunas empilhadas e as
+    séries literais;
+  - saíram os estilos e as cores sem uso;
+  - saiu a constante "Não registrado", sem uso desde a reformulação
+    anterior.
+- **Estilo de relatório:**
+  - faixa de indicadores discreta, no fundo claro `#F8FAFD` e com o valor
+    em azul-marinho, no lugar dos cartões;
+  - valores financeiros alinhados à direita;
+  - moeda, datas e percentuais no formato brasileiro.
+- **Total geral:** o rótulo e a contagem ficam num texto só, com as
+  colunas do meio vazias para ele transbordar; na primeira versão, o
+  rótulo era cortado pela contagem.
+
+### Como testar
+- `flutter test test/domain/reports test/data/reports test/features/minha_feira`
+- `flutter test`, `flutter analyze` e `flutter build apk --debug`
+- Validação no Excel desktop, por automação somente leitura com detecção
+  de reparo, sobre amostras com dados fictícios de teste.
+
+### Resultados dos testes
+- **Domínio:** testes ajustados às remoções; continuam cobertos as
+  categorias, os líderes com empate, os favoritos não planejados, o
+  acumulado e o dia de pico.
+- **Excel (20):**
+  - três abas e pacote íntegro;
+  - nenhuma fórmula; `=HYPERLINK` e `+SOMA` como texto;
+  - congelamento, sem linhas de grade, paisagem e cor da guia;
+  - os 4 cartões e os 4 destaques, sem os itens removidos;
+  - **três gráficos, só no Resumo**, com **cada série igual às células
+    que cita** (inclusive a faixa em linha da rosca);
+  - faixa de indicadores e tabelas nativas de Visitas e Gastos;
+  - resumo por categoria com total geral;
+  - data e hora numa coluna;
+  - resumos por dia e por agrupamento, e a soma dos agrupamentos igual ao
+    total geral;
+  - arquivo sem registros e dados parciais;
+  - "% utilizado" ausente sem orçamento.
+- **Gráficos e pacote (18):** faixas em coluna e em linha; rosca com uma
+  cor por fatia e legenda; folgas do eixo; e todas as verificações de
+  integridade (tipo de conteúdo duplicado, relação quebrada, desenho
+  ligado a duas abas, `r:id` ausente, XML mal formado).
+- **Relatórios e Minha feira:** 126/126.
+- **Microsoft Excel desktop:** as cinco amostras (completa, vazia, só
+  visitas, só gastos, só pendentes) abriram **sem nenhum registro de
+  reparo**:
+  - 3 gráficos no Resumo e nenhum nas outras abas;
+  - tabelas com o estilo "ExpoGo Tabela";
+  - abas revisadas visualmente por imagem.
+- **Regressão:** `flutter test` com **1.396 passando**, mais o mesmo teste
+  pulado de antes; `flutter analyze` sem problemas; APK de depuração
+  compilado. Nenhuma diferença em banco, exportação, compartilhamento,
+  dependências, navegação, mapas e sensores.
+
+### Problemas encontrados e como foram resolvidos
+- **Rótulo do total geral cortado** pela contagem na coluna vizinha:
+  passaram a ser um texto só.
+- **Teste de "desenho ligado a duas abas" sem efeito:** com os gráficos
+  só no Resumo, a aba de gastos não tinha mais desenho para trocar. O
+  teste passou a acrescentar à aba de gastos uma relação com o desenho do
+  Resumo, que é o defeito real que a regra barra.
+
+### Pendências / próximos passos
+- **Avaliação do autor** no Android: abrir o Excel exportado no celular.
+  A compatibilidade com o Android **não** foi comprovada aqui.
+- **Auditoria independente do Codex,** somente leitura.
+- **Filtro por dia:** continua adiado (depende da data da visita).
+- **Sem commit:** aguarda autorização.
+
+## [F5.5] Ajustes finais do Excel antes da auditoria — 2026-11-01
+
+### O que foi implementado
+Ajustes de apresentação pedidos após a avaliação visual e funcional do
+arquivo exportado. Ficaram como estavam:
+- a estrutura das três abas;
+- os três gráficos;
+- os cálculos e as regras de agrupamento;
+- a exportação, o compartilhamento, a trava global e os temporários.
+
+- **Cabeçalho único nas três abas:**
+  - títulos "Resumo geral", "Relatório de visitas" e "Relatório
+    financeiro";
+  - abaixo, "ExpoGo · ABCasa 2026 · Dados registrados até DD/MM/AAAA às
+    HH:MM", com o **mesmo instante** nas três: o da captura dos dados para
+    a exportação (`generatedAt`).
+  - Sem itálico e sem a frase técnica sobre a origem dos cálculos.
+- **Resumo geral:** só o cabeçalho mudou. Os 4 indicadores, os 3 gráficos
+  e os 4 destaques foram mantidos. O título do gráfico de colunas passou a
+  "Gastos por data de registro".
+- **Visitas:**
+  - removida a observação sobre a data da visita;
+  - a faixa de indicadores e o "Resumo por categoria" passaram para a
+    coluna A, na mesma margem da tabela, com uma linha em branco entre os
+    blocos;
+  - tabela de 6 colunas e resumo com o total geral, sem mudança.
+- **Gastos e orçamento:**
+  - **a coluna "Tipo de agrupamento" saiu da tabela e do resumo.** A
+    tabela ficou com Data do registro, Descrição, Expositor, Agrupamento e
+    Valor. O resumo por agrupamento ficou com Agrupamento, Despesas, Valor
+    total e % do total gasto, na coluna A;
+  - "Resumo por dia (data do registro)" passou a "Gastos por data de
+    registro";
+  - removidas as duas observações técnicas (sob a tabela e sob o título
+    do agrupamento);
+  - faixa de indicadores na coluna A; total geral mantido ao final.
+- **Domínio** (`fair_report.dart`):
+  - `ExpenseGroupTotal.displayLabel`, o nome mostrado;
+  - `FairReport.groupNameOf(gasto)`, o nome do grupo de cada despesa;
+  - a chave lógica (origem, nome sem diferença de maiúsculas), agora em
+    `_groupKeyOf`;
+  - removida `expenseGroupKindLabel`, sem uso.
+- **Estilos** (`xlsx_style.dart`): a linha de identificação sem itálico;
+  o estilo `integer` (só usado pela Ordem) virou `order`, centralizado.
+
+### Decisões técnicas e por quê
+- **Homônimos de origens diferentes.** Um gasto em expositor de
+  "Decoração" e um gasto "Outro" descrito como "decoração" já eram grupos
+  separados pela chave (origem, nome). Sem a coluna de tipo, porém, os dois
+  apareceriam com o mesmo nome. A solução:
+  - a origem só aparece **quando há colisão**: "Decoração (em
+    expositores)" e "decoração (outros gastos)";
+  - sem colisão, o nome continua o original;
+  - os valores nunca se misturam, e a soma dos grupos continua igual ao
+    total.
+- **Mesmo nome na tabela e no resumo.** A coluna Agrupamento da tabela
+  passou a usar o nome do grupo, e não mais o texto de cada despesa. Assim,
+  filtrar a tabela por um agrupamento mostra exatamente as despesas contadas
+  naquela linha do resumo. Antes, " alimentação " e "Alimentação" somavam
+  no mesmo grupo, mas apareciam escritos de jeitos diferentes na tabela.
+- **Margem esquerda única sem mesclar células.** O nome da categoria (até
+  21 caracteres no catálogo, "Incentivado Presentes") não cabia na coluna
+  Ordem, de largura 10. Mesclar A:B não serviria: o pacote `excel` apaga as
+  células cobertas e, com elas, as bordas. Por isso:
+  - a coluna A passou a 22, com a Ordem centralizada;
+  - na aba Gastos, a coluna A passou a 26, para caber a data e o nome do
+    agrupamento;
+  - "Total planejado" e "Pendentes" ficam em colunas com largura
+    suficiente para o cabeçalho.
+- **Gráficos.** Só as referências mudaram, acompanhando as colunas:
+  - a rosca passou a ler B:C da linha "Total geral" da aba Visitas;
+  - as barras passaram a ler A (nome) e C (valor) do resumo por
+    agrupamento;
+  - as colunas continuam em A e C do resumo por data;
+  - a lógica de geração dos gráficos não foi alterada.
+- **Filtros.**
+  - Os indicadores e resumos são valores gravados da feira inteira no
+    instante da exportação. Filtrar uma tabela só oculta linhas e não muda
+    total nenhum, sem recálculo dinâmico.
+  - O arquivo sai sem filtro aplicado: o `autoFilter` das tabelas não tem
+    `filterColumn` nem `sortState`, e nenhuma linha está oculta.
+  - Agora há teste cobrindo isso.
+- **Destaques revisados:** nenhum repete os cartões. Os cartões mostram
+  quantidades e valores; os destaques mostram categorias, dia de pico e
+  favoritos ainda não planejados. Ficaram os quatro.
+
+### Como testar
+- `flutter test test/domain/reports test/data/reports test/features/minha_feira`
+- `flutter test`, `flutter analyze` e `flutter build apk --debug`
+- Validação no Excel desktop, por automação somente leitura com detecção
+  de reparo, sobre amostras com dados fictícios de teste: completa, vazia,
+  só visitas, só gastos, só pendentes e homônimos.
+
+### Resultados dos testes
+- **Relatórios e Minha feira:** 131/131. Eram 126; os 5 testes novos:
+  - domínio: agrupamentos homônimos de origens diferentes;
+  - Excel: o mesmo cabeçalho e instante nas três abas;
+  - Excel: nenhum texto técnico nem tipo de agrupamento visível;
+  - Excel: tabelas sem filtro, sem ordenação e sem linha oculta;
+  - Excel: homônimos separados no resumo, na tabela e no gráfico.
+- **Testes ajustados à nova estrutura:**
+  - faixas e resumos na coluna A;
+  - tabela de gastos `A5:E10` com 5 colunas e nada à direita dela;
+  - a soma das despesas, dos agrupamentos e dos percentuais (100%) bate
+    com o total geral;
+  - o acumulado por data termina no total;
+  - as referências dos gráficos apontam para as novas colunas.
+- **Microsoft Excel desktop,** por automação somente leitura:
+  - seis amostras de dados fictícios (completa, vazia, só visitas, só
+    gastos, só pendentes e homônimos) abriram **sem nenhum registro de
+    reparo**;
+  - a rosca lê `Visitas!$B$14:$C$14` e `$B$19:$C$19`;
+  - as barras leem as colunas A e C do resumo por agrupamento;
+  - as tabelas ficaram em `A5:F11` (visitas) e `A5:E11` (gastos), com o
+    estilo "ExpoGo Tabela";
+  - as abas foram revisadas por imagem, e os totais conferem (exemplo:
+    R$ 1.225,40 no total geral, no acumulado e na soma dos
+    agrupamentos).
+- **Regressão:**
+  - `flutter test`: **1.401 passando**, mais o mesmo teste pulado de
+    antes;
+  - `flutter analyze` sem problemas;
+  - APK de depuração compilado.
+  - Nenhuma alteração em banco, exportação, compartilhamento, trava,
+    temporários, dependências, navegação, mapas ou sensores.
+
+### Problemas encontrados e como foram resolvidos
+- **A coluna Ordem era estreita para o nome da categoria** depois do
+  alinhamento à margem. Mesclar células foi descartado, porque perderia as
+  bordas. A coluna foi alargada e a Ordem centralizada.
+- **Homônimos ficariam indistinguíveis** sem a coluna de tipo: a origem
+  passou a ser acrescentada ao nome só quando há colisão.
+
+### Pendências / próximos passos
+- **Avaliação do autor** no Android, com os dados reais exportados pelo
+  aplicativo.
+- **Auditoria independente do Codex,** somente leitura.
+- **Sem commit:** aguarda autorização.
+- **Filtro por dia das visitas:** continua adiado, porque a data da
+  visita ainda não é registrada.
+- **PDF:** não iniciado.
+
+## [F5.5] Correção da ressalva do Codex: nomes únicos dos agrupamentos — 2026-11-01
+
+### O que foi implementado
+A auditoria do Codex aprovou a F5.5 Parte 1 com uma ressalva de baixa
+severidade: **grupos distintos podiam receber o mesmo nome visível**.
+
+Exemplo:
+- a categoria de expositor "Decoração" virava "Decoração (em
+  expositores)";
+- um gasto "Outro" descrito literalmente como "Decoração (em
+  expositores)" ficava com exatamente esse nome.
+
+As chaves internas eram diferentes, mas a tabela, o resumo e o gráfico
+mostravam duas linhas iguais.
+
+Correção, só em `lib/domain/reports/fair_report.dart`:
+- **`_displayNames`** gera o nome mostrado de todos os grupos de uma vez e
+  garante que sejam únicos, sem diferença de maiúsculas nem de espaços.
+  Três regras, aplicadas até não haver repetição:
+  1. o mesmo nome em origens diferentes ganha a origem nos dois grupos
+     ("(em expositores)", "(outros gastos)");
+  2. se um nome assim coincide com o de um grupo de outra origem, quem
+     ainda não tem a origem a ganha;
+  3. o que a origem não distingue (mesma origem, nomes que só diferem em
+     espaços) ganha um número: " (2)", " (3)"...
+- **`groupTotalsOf`** passou a percorrer os gastos em ordem cronológica
+  (data do registro e, no empate, id). Assim, o rótulo base de cada grupo
+  (a grafia do primeiro registro) não depende da ordem da lista recebida.
+
+Nomes finais do exemplo do Codex:
+- categoria de expositor "Decoração" → **Decoração (em expositores)**;
+- gasto "Outro" "decoração" → **decoração (outros gastos)**;
+- gasto "Outro" "Decoração (em expositores)" → **Decoração (em
+  expositores) (outros gastos)**.
+
+### Decisões técnicas e por quê
+- **Uma fonte só.** O nome é calculado uma vez em `groupTotalsOf`
+  (`displayLabel`) e usado pelas três estruturas: o resumo e o gráfico
+  leem `displayLabel`, e a tabela lê `FairReport.groupNameOf`, que consulta
+  o mesmo mapa. Nenhuma regra de nomenclatura paralela foi criada no
+  gerador do Excel.
+- **Não depende da ordem.** Os grupos são processados na ordem da origem
+  e da chave, e o rótulo base vem do primeiro registro cronológico. A
+  numeração, quando necessária, segue a mesma ordem.
+- **Identificadores compreensíveis.** A origem, na linguagem do
+  comprador, vem primeiro. Números só entram no caso raro de a origem não
+  distinguir; ids internos nunca aparecem.
+- **Preservado:**
+  - chaves internas, regras de agrupamento e descrições digitadas;
+  - valores, quantidades, totais e percentuais;
+  - layout das abas, indicadores, os três gráficos, banco, exportação e
+    compartilhamento.
+
+### Como testar
+- `flutter test test/domain/reports test/data/reports test/features/minha_feira`
+- `flutter test` e `flutter analyze`
+- Validação no Excel desktop, por automação somente leitura com detecção
+  de reparo, sobre a amostra de homônimos (dados fictícios), que agora
+  inclui o caso do Codex.
+
+### Resultados dos testes
+- **Relatórios e Minha feira:** 134/134. Eram 131; foram acrescentados 3
+  testes de domínio, e o teste de homônimos do Excel foi ampliado.
+- **Domínio:**
+  - os três grupos do Codex, com variações de maiúsculas e espaços que
+    caem nos mesmos grupos ("  DECORAÇÃO  ", " decoração   (EM
+    expositores) "): nomes finais únicos, totais 8.900 + 1.800 + 900 =
+    11.600 centavos, iguais ao total gasto;
+  - cada despesa recebe o nome do seu grupo, e a descrição digitada fica
+    intacta;
+  - os mesmos nomes e totais com a lista em três outras ordens;
+  - categorias da mesma origem que só diferem em espaços: "Mesa  Posta" e
+    "Mesa Posta (2)".
+- **Excel:** o caso do Codex aparece na tabela, no resumo e no gráfico,
+  com nomes únicos. Conferidos:
+  - a soma da tabela por nome é igual ao valor do resumo;
+  - as categorias e os valores do gráfico, nas células e no cache, são
+    iguais aos do resumo;
+  - o total geral (R$ 107,00) está correto;
+  - o pacote está íntegro.
+- **Microsoft Excel desktop:** as amostras (homônimos com o caso do
+  Codex, completa e vazia) abriram **sem nenhum registro de reparo**. A
+  série das barras lê `$A$23:$A$29` e `$C$23:$C$29`, com os 7 nomes
+  distintos.
+- **Regressão:**
+  - `flutter test`: **1.404 passando**, mais o mesmo teste pulado de
+    antes;
+  - `flutter analyze` sem problemas.
+- **Limitação visual conhecida:** um nome longo é cortado na coluna
+  Agrupamento da tabela e na coluna A do resumo. O texto completo continua
+  na célula. O layout aprovado não foi alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Unicidade só nos nomes originais:** a desambiguação comparava os
+  nomes antes do sufixo, e o sufixo podia reproduzir um nome digitado. A
+  verificação passou a ser feita sobre os nomes finais, repetida até não
+  haver coincidência.
+- **Origem inútil entre grupos da mesma origem:** acrescentá-la aos dois
+  não os distinguiria. Nesse caso, o nome recebe um número.
+
+### Pendências / próximos passos
+- **Sem commit:** aguarda autorização.
+- **PDF:** não iniciado.
+
+## [F5.5] Abrir e Compartilhar o relatório Excel — 2026-11-01
+
+### O que foi implementado
+"Exportar Excel completo" deixou de abrir o compartilhamento direto. Agora
+o app **gera o arquivo uma vez** e mostra um aviso, "Relatório gerado com
+sucesso!", com três opções sobre o **mesmo arquivo**:
+- **Abrir:** num aplicativo externo, como o Microsoft Excel;
+- **Compartilhar:** o menu nativo do Android, como antes;
+- **Fechar.**
+
+Nada abre um visualizador dentro do ExpoGo.
+
+- **`lib/data/reports/fair_report_export.dart`:**
+  - `ReportFileSharer` virou **`ReportFileHandler`**, com quatro
+    operações: `save`, `share`, `open` e `discard`;
+  - `exportFairReportExcel` agora só gera e grava, e devolve um
+    `SavedReportFile`;
+  - **`ReportFileSession`** representa o arquivo gerado e as ações do
+    visitante: uma por vez e mesmo arquivo; ao fechar, decide se apaga o
+    arquivo ou o deixa para o app externo;
+  - `PlatformReportFileHandler` substitui `PlatformReportFileSharer`;
+  - novos: `ReportOpenStatus` (pedido entregue, sem app) e a etapa de
+    falha `open`.
+- **Android:**
+  - canal `expogo/report_files` na `MainActivity`: `ACTION_VIEW` com o
+    tipo XLSX e URI `content://` do novo `ReportFileProvider` (subclasse
+    de `FileProvider`, não exportado, restrito a `cache/relatorios/` por
+    `res/xml/report_file_paths.xml`), com `FLAG_GRANT_READ_URI_PERMISSION`;
+  - devolve "requested" ou, quando não há app compatível
+    (`ActivityNotFoundException`), "no_app".
+- **Tela de Relatórios:**
+  - o `_export` mostra o aviso `ReportReadyDialog` no navegador raiz do app
+    e encerra a sessão ao fechar, por qualquer caminho;
+  - estados no aviso: "Abrindo…" e "Compartilhando…", com os outros botões
+    desabilitados e o voltar bloqueado durante a ação; mensagens de pedido
+    enviado, sem app, falha ao abrir e falha ao compartilhar.
+
+### Decisões técnicas e por quê
+- **Canal nativo, sem pacote novo no pub.** Pacotes como `open_filex`
+  resolveriam a abertura, mas trariam dependência, provider e permissões
+  próprias. O canal tem cerca de 40 linhas de Kotlin, ao lado do canal de
+  sensor que já existia.
+  - O `FileProvider` vem do `androidx.core`, que **já ia no APK** pelo
+    `share_plus` (`core-ktx:1.16.0`).
+  - O app passou a declarar `androidx.core:core:1.16.0`, a mesma versão,
+    só para compilar contra ela. Não entra biblioteca nova.
+  - As permissões do APK foram comparadas com as da versão instalada e
+    são **idênticas**. Nenhuma permissão de armazenamento foi acrescentada
+    (as que aparecem já vinham de plugins anteriores).
+- **Subclasse do provider.** O manifesto final já tem o provider do
+  `share_plus`, que também é um `FileProvider`, e dois com a mesma classe
+  colidiriam.
+- **Sem `<queries>`.** `startActivity` não depende da visibilidade de
+  pacotes do Android 11+. A ausência de app compatível é detectada pela
+  exceção, em vez de uma consulta prévia.
+- **"Pedido enviado", nunca "aberto".** O Android só confirma que entregou
+  o pedido a um aplicativo. A mensagem é "Solicitação enviada para abrir o
+  relatório."
+- **Ciclo de vida do arquivo:**
+  - Compartilhar não apaga o arquivo: o `share_plus` lê uma cópia na pasta
+    dele, e o visitante ainda pode abrir depois.
+  - Abrir entrega **o próprio arquivo** ao outro aplicativo, que pode
+    continuar lendo depois de o visitante voltar ao ExpoGo.
+  - Ao fechar o aviso, o arquivo é apagado na hora **se nenhum pedido de
+    abertura foi feito**. Isso inclui os casos de "sem app" e de falha ao
+    abrir. Se houve pedido, o arquivo fica.
+  - As sobras, inclusive os arquivos abertos, são removidas pela limpeza
+    que já existia na exportação seguinte, depois de 24 h. O Android
+    também pode removê-las, porque ficam no cache do app.
+- **Uma geração por vez.** A trava global continua cobrindo a geração. O
+  aviso é modal sobre o app inteiro, então não há duas sessões ao mesmo
+  tempo, nem dois compartilhamentos simultâneos, que o `share_plus` não
+  suporta.
+- **O aviso aparece mesmo se o visitante sair da tela durante a
+  geração.** Ele vai para o navegador raiz, capturado antes da espera, e a
+  tela pode já ter sido descartada sem erro.
+
+### Como testar
+- `flutter test test/data/reports test/features/minha_feira`
+- `flutter test`, `flutter analyze` e `flutter build apk --debug`
+- No aparelho: Minha feira → Relatórios → "Exportar Excel completo" →
+  "Abrir", "Compartilhar" e "Fechar".
+
+### Resultados dos testes
+- **Arquivos e sessão** (`report_file_handler_test.dart`, que substitui
+  `report_file_sharer_test.dart`):
+  - isolamento por pasta e gravação que permanece;
+  - descarte só da própria pasta, nunca de uma que não seja de exportação;
+  - falhas de gravação;
+  - limpeza de sobras antigas, inclusive de arquivos abertos externamente;
+  - compartilhar e abrir entregam o arquivo gravado, com o tipo XLSX, sem
+    apagá-lo;
+  - "sem app", falha e resposta inesperada ao abrir;
+  - na sessão: mesmo arquivo nas duas ações; uma ação por vez; apagado ao
+    fechar sem abrir, depois de compartilhar, sem app ou com falha;
+    mantido depois de um pedido de abertura; fechar espera a ação em
+    andamento.
+- **Tela** (`relatorios_screen_test.dart`):
+  - geração única e o aviso com as três ações;
+  - Abrir e depois Compartilhar com o **mesmo** arquivo, sem nova geração
+    e sem nunca dizer "aberto";
+  - sem aplicativo compatível;
+  - falha ao abrir e nova tentativa;
+  - compartilhamento cancelado ou com falha;
+  - Fechar sem nenhuma ação;
+  - o voltar bloqueado durante uma ação;
+  - dois toques em Abrir no mesmo quadro;
+  - falhas de geração e de gravação;
+  - acionamentos repetidos;
+  - sair durante a geração e voltar (o aviso aparece no fim);
+  - sair durante uma geração que falha.
+- **Exportação de ponta a ponta:** o banco do visitante continua byte a
+  byte igual, e o arquivo é gravado uma vez.
+- **Contagem:** relatórios e tela de Relatórios, 90/90.
+- **Regressão:**
+  - `flutter test`: **1.423 passando**, mais o mesmo teste pulado de
+    antes;
+  - `flutter analyze` sem problemas.
+- **Android:**
+  - APK de depuração compilado; o manifesto final tem o
+    `ReportFileProvider` não exportado, com autoridade
+    `com.expogo.expogo.relatorios`, ao lado do provider do `share_plus`;
+  - permissões e assinatura idênticas às da versão instalada;
+  - instalado com `adb install -r` (`Success`), sem desinstalar nem
+    limpar dados.
+- **Ainda não validado:** a abertura real no aparelho. Depende da
+  validação manual do autor.
+
+### Problemas encontrados e como foram resolvidos
+- **O arquivo era apagado logo depois do compartilhamento.** Isso não
+  serve para "Abrir", porque o outro aplicativo lê o próprio arquivo. A
+  exclusão passou a ser decidida ao fechar o aviso, conforme a abertura
+  tenha sido pedida ou não.
+- **O botão de voltar do Android durante uma ação** fecharia o aviso e
+  descartaria o arquivo enquanto o menu ainda o usava. Durante a ação, o
+  voltar fica bloqueado (`PopScope`), e o encerramento da sessão também
+  espera a ação em andamento.
+
+### Pendências / próximos passos
+- **Validação manual no aparelho** do autor: "Abrir" no Excel instalado,
+  "Compartilhar" e "Fechar". A abertura real depende do app externo e não
+  é coberta pelos testes automáticos.
+- **Auditoria final do Codex,** somente leitura.
+- **Sem commit:** aguarda autorização.
+- **PDF:** não iniciado.
+
+## [F5.5] Correção do bloqueio do Codex: "Fechar" seguro no aviso do Excel — 2026-11-01
+
+### O que foi implementado
+A auditoria final do Codex reprovou a F5.5 Parte 1 por um defeito de
+severidade média no botão "Fechar" do aviso "Relatório gerado com
+sucesso!" (`relatorios_screen.dart`).
+
+O botão chamava `Navigator.of(context).pop()` diretamente. A proteção
+`busy` só valia para o callback escolhido no último build, então nada era
+conferido dentro do handler. Isso deixava dois caminhos abertos:
+1. **Dois acionamentos antes de uma reconstrução:** o segundo `pop` tirava
+   também a tela de Relatórios.
+2. **Abrir ou Compartilhar seguido de Fechar no mesmo quadro:** o aviso
+   fechava com a ação pendente, e o arquivo podia ser descartado durante o
+   compartilhamento.
+
+Correção, só em `_ReportReadyDialogState`:
+- **`_close()`**, o único caminho de fechamento. Ele confere o estado no
+  momento do acionamento:
+  - não faz nada se o fechamento já foi consumido (`_closing`), se o
+    widget saiu (`mounted`) ou se a sessão está ocupada
+    (`ReportFileSession.isBusy`, que fica verdadeiro assim que a ação
+    começa, antes de qualquer quadro);
+  - só tira a rota se ela for a do topo (`ModalRoute.isCurrent`), e marca
+    `_closing` **antes** do `pop`.
+- **Voltar do sistema:** o `PopScope` passou a `canPop: false` com
+  `onPopInvokedWithResult`, que chama o mesmo `_close()`. O comportamento é
+  o de antes (bloqueado durante a ação, fecha depois dela), agora sem
+  depender do último build.
+- **Abrir e Compartilhar** não começam depois de o fechamento ter sido
+  consumido.
+- **Comentário corrigido** (`fair_report_export.dart`, ressalva de baixa
+  severidade): as 24 h são um **prazo de retenção em cache**, sem garantia
+  de que um aplicativo externo tenha terminado de ler. O Android também
+  pode remover o cache a qualquer momento. O prazo não mudou.
+
+### Decisões técnicas e por quê
+- **Estado da sessão, e não do widget.** O `_running` do widget só muda no
+  `setState`, ou seja, no quadro seguinte. Já o `isBusy` da sessão muda
+  sincronamente quando a ação começa. Por isso o fechamento consulta a
+  sessão.
+- **`isCurrent` antes do `pop`.** Garante que o `pop` só remove este aviso,
+  nunca a rota de baixo. Como o aviso é modal e o último empilhado, no uso
+  normal ele é sempre o topo.
+- **Mudança mínima.** Não houve refatoração nem alteração visual. Geração,
+  abas, gráficos, cálculos, FileProvider, canal Kotlin, `share_plus`,
+  banco e navegação ficaram como estavam.
+
+### Como testar
+- `flutter test test/features/minha_feira/relatorios_screen_test.dart test/data/reports`
+- `flutter test`, `flutter analyze`, `git diff --check` e
+  `flutter build apk --debug`
+
+### Resultados dos testes
+- **Cinco testes novos** (grupo "Fechar seguro"). A tela de Relatórios
+  fica empilhada sobre uma rota raiz, e os testes chamam o **callback real**
+  dos botões, lido do widget montado, várias vezes seguidas, **sem
+  `pump()` entre as chamadas**:
+  1. **Fechar duas vezes:** só o aviso sai; Relatórios continua no topo,
+     sobre a raiz; um descarte.
+  2. **Abrir e Fechar no mesmo quadro:** o aviso fica, e nada é
+     descartado. Depois da abertura concluída, Fechar funciona e o arquivo
+     fica para o app externo.
+  3. **Compartilhar e Fechar duas vezes no mesmo quadro:** o aviso fica, e
+     nada é descartado enquanto o menu está aberto. Depois do menu, Fechar
+     descarta uma vez.
+  4. **Fechar e depois Abrir e Compartilhar no mesmo quadro:** nada é
+     aberto nem compartilhado depois do fechamento.
+  5. **Voltar do sistema no mesmo quadro de Abrir:** bloqueado. Depois da
+     ação, fecha só o aviso.
+- **Prova de que os testes pegam o defeito:** com o handler antigo
+  restaurado temporariamente (`pop()` direto e `canPop: !busy`), **os 5
+  falharam**. A correção foi devolvida, e o arquivo foi conferido idêntico
+  com `cmp`.
+- **Relatórios** (tela e `test/data/reports`): 95/95.
+- **Regressão:**
+  - `flutter test`: **1.428 passando**, mais o mesmo teste pulado de
+    antes;
+  - `flutter analyze` sem problemas;
+  - `git diff --check` sem problemas;
+  - APK de depuração compilado, com a mesma assinatura.
+
+### Problemas encontrados e como foram resolvidos
+- **Desabilitar o botão não basta.** A desabilitação visual só vale a
+  partir do quadro seguinte, e dois eventos podem chegar antes dele. A
+  proteção passou para dentro do handler.
+
+### Pendências / próximos passos
+- **Instalação no celular:** pendente, porque o aparelho não estava
+  conectado. O APK já está compilado.
+- **Nova auditoria do Codex**, somente leitura, e autorização para
+  encerrar a F5.5 Parte 1.
+- **Sem commit:** aguarda autorização.
+- **PDF:** não iniciado.
+
+## [F5.5] Ajuste visual do aviso "Relatório gerado" — 2026-11-01
+
+### O que foi implementado
+A validação no Android mostrou o aviso desalinhado:
+- "Fechar" solto no alto das ações;
+- "Compartilhar" pequeno, alinhado à direita;
+- "Abrir" ocupando a largura toda abaixo;
+- o nome técnico do XLSX quebrado em duas linhas.
+
+Só a apresentação do `ReportReadyDialog` mudou
+(`relatorios_screen.dart`), de cima para baixo:
+1. ícone verde de sucesso, centralizado;
+2. o título "Relatório gerado com sucesso!";
+3. o subtítulo "Seu relatório Excel está pronto.";
+4. a identificação amigável, "Relatório ABCasa 2026", com ícone de
+   planilha;
+5. "Abrir relatório", botão primário azul com a largura toda;
+6. "Compartilhar", contornado, com a mesma largura, altura e forma;
+7. "Fechar", discreto e centralizado.
+
+O nome real do arquivo (`ExpoGo_ABCasa_2026_AAAAMMDD_HHMM.xlsx`) não
+mudou: continua indo para o app que abre ou recebe o relatório.
+
+### Decisões técnicas e por quê
+- **Causa do desalinhamento:** o ElevatedButton e o TextButton do tema do
+  app têm `minimumSize: Size.fromHeight(...)`, isto é, largura mínima
+  infinita. Na barra `actions` do AlertDialog, isso faz cada um ocupar uma
+  linha inteira. O OutlinedButton, sem tema, ficava no tamanho do texto.
+- **Botões no conteúdo do aviso:** passaram para uma coluna de largura
+  uniforme, em vez de `actions`. O "Compartilhar" recebeu a mesma altura,
+  forma e espaçamento do botão primário.
+- **Telas pequenas:** `scrollable: true` e `insetPadding` de 24. O
+  conteúdo rola em telas pequenas ou com fonte grande, e os rótulos quebram
+  dentro dos botões, sem estouro.
+- **Sem mudança funcional:** `_close()`, `_do()`, `PopScope`, as chaves
+  dos botões, a geração, o nome do arquivo, o canal Kotlin, o
+  FileProvider, as permissões e a retenção do arquivo ficaram como
+  estavam.
+
+### Como testar
+- `flutter test test/features/minha_feira/relatorios_screen_test.dart test/data/reports`
+- `flutter analyze`, `git diff --check` e `flutter build apk --debug`
+
+### Resultados dos testes
+- **Teste atualizado:** o aviso mostra o subtítulo, "Relatório ABCasa
+  2026" e "Abrir relatório", e não mostra mais o nome técnico do arquivo.
+- **Dois testes novos:**
+  - layout: ordem vertical (arquivo, Abrir, Compartilhar, Fechar); Abrir e
+    Compartilhar com a mesma largura, margem e altura; Fechar centralizado;
+  - tela de 320 × 568 com fonte a 160%: nenhum estouro, as três ações
+    alcançáveis, e Fechar funciona.
+- **Relatórios** (tela e `test/data/reports`): 97/97.
+- `flutter analyze` sem problemas; `git diff --check` sem problemas; APK
+  de depuração compilado.
+
+### Problemas encontrados e como foram resolvidos
+- **No teste de tela pequena, o botão de exportar ainda não tinha sido
+  construído.** A lista é preguiçosa e o botão estava fora da área
+  visível. O teste passou a rolar até ele e a chamar o callback real do
+  botão.
+
+### Pendências / próximos passos
+- **Instalação:** pendente, porque o celular não estava conectado.
+- **Validação visual** do autor no aparelho.
+- **Sem commit:** aguarda autorização.
+- **PDF:** não iniciado.

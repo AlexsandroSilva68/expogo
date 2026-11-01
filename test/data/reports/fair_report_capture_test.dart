@@ -125,6 +125,28 @@ void main() {
     expect(formatPercentBr(r.budget.fraction!), '11,5%');
   });
 
+  test('todas as visitas planejadas, na ordem gravada, com o status; '
+      'favoritos só de expositores', () async {
+    final s = await preenchido();
+    // Volta ao fim dos planejados: a ordem gravada muda, e a foto a segue.
+    await s.returnToPlanned('EXP198');
+    final foto = await captureFairReport(
+      store: s,
+      loadExpositores: () async => catalogo,
+    );
+    expect(
+      [for (final v in foto.visits) (v.expositorId, v.visited)],
+      [('EXP094', false), ('EXP292', true), ('EXP198', false)],
+    );
+    expect(foto.pendingVisits, 2);
+    expect([for (final v in foto.visited) v.expositorId], ['EXP292']);
+    // Favoritos: só expositores (o POI favoritado fica de fora).
+    expect(
+      [for (final f in foto.favorites) (f.expositorId, f.name)],
+      [('EXP094', '5L TREVISAN'), ('EXP198', 'BEST KAZA')],
+    );
+  });
+
   test('a categoria gravada na visita prevalece sobre o catálogo', () async {
     final s = await aberto();
     await s.addVisit(cincoL);

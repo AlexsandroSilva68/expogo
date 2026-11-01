@@ -31,6 +31,19 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Relatório Excel ("Abrir", F5.5): entrega o arquivo a outro
+             aplicativo por URI content:// com permissão temporária de
+             leitura. Só a pasta cache/relatorios/ (ver
+             res/xml/report_file_paths.xml); não exportado. -->
+        <provider
+            android:name=".ReportFileProvider"
+            android:authorities="${applicationId}.relatorios"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/report_file_paths" />
+        </provider>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

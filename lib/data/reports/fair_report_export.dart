@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show ChangeNotifier;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -27,21 +28,32 @@ enum ReportShareStatus {
   unknown,
 }
 
-/// Arquivo gerado e entregue ao compartilhamento.
-class ExportedReport {
+/// O que aconteceu com o pedido de abrir o arquivo **já gerado**.
+enum ReportOpenStatus {
+  /// O Android aceitou o pedido e o entregou a um aplicativo. Não garante
+  /// que o aplicativo conseguiu exibir o arquivo.
+  requested,
+
+  /// Nenhum aplicativo do aparelho abre planilhas XLSX.
+  noApp,
+}
+
+/// Arquivo do relatório gravado no aparelho, pronto para abrir ou
+/// compartilhar. Gerado uma vez; as duas ações usam este mesmo arquivo.
+class SavedReportFile {
+  final String path;
   final String fileName;
   final int byteLength;
-  final ReportShareStatus status;
 
-  const ExportedReport({
+  const SavedReportFile({
+    required this.path,
     required this.fileName,
     required this.byteLength,
-    required this.status,
   });
 }
 
 /// Etapa em que a exportação falhou.
-enum ReportExportStep { generate, save, share }
+enum ReportExportStep { generate, save, share, open }
 
 /// Falha da exportação, com a etapa em que aconteceu. A interface mostra
 /// uma mensagem simples; [cause] vai só para o log.
@@ -55,21 +67,31 @@ class ReportExportException implements Exception {
   String toString() => 'ReportExportException(${step.name}): $cause';
 }
 
-/// Grava o arquivo e o oferece ao visitante. Separado para os testes não
-/// dependerem de pasta do sistema nem do compartilhamento do Android.
-abstract interface class ReportFileSharer {
-  /// Grava [bytes] como [fileName] e abre o compartilhamento.
-  Future<ReportShareStatus> share(Uint8List bytes, String fileName);
+/// Grava o arquivo do relatório e o entrega a outros aplicativos. Separado
+/// para os testes não dependerem de pasta do sistema nem do Android.
+abstract interface class ReportFileHandler {
+  /// Grava [bytes] como [fileName], numa pasta só desta exportação.
+  Future<SavedReportFile> save(Uint8List bytes, String fileName);
+
+  /// Abre o compartilhamento nativo com [file].
+  Future<ReportShareStatus> share(SavedReportFile file);
+
+  /// Pede ao Android que abra [file] num aplicativo externo compatível.
+  Future<ReportOpenStatus> open(SavedReportFile file);
+
+  /// Apaga [file] e a pasta dele. Melhor esforço: nunca falha.
+  Future<void> discard(SavedReportFile file);
 }
 
 /// Exporta o Excel completo do relatório: captura (só leitura), calcula,
-/// gera os bytes e compartilha.
+/// gera os bytes e grava o arquivo — **uma vez**. Abrir e compartilhar
+/// ficam com [ReportFileSession], sobre o arquivo devolvido.
 ///
 /// Nada aqui grava no banco do visitante: a captura usa só leituras do
 /// [MinhaFeiraStore], e o arquivo vai para a pasta temporária do app.
-Future<ExportedReport> exportFairReportExcel({
+Future<SavedReportFile> exportFairReportExcel({
   required MinhaFeiraStore store,
-  required ReportFileSharer sharer,
+  required ReportFileHandler files,
   ExpositorRowsLoader? loadExpositores,
   DateTime Function() now = DateTime.now,
 }) async {
@@ -86,21 +108,76 @@ Future<ExportedReport> exportFairReportExcel({
   } catch (e) {
     throw ReportExportException(ReportExportStep.generate, e);
   }
-  final status = await sharer.share(bytes, fileName);
-  return ExportedReport(
-    fileName: fileName,
-    byteLength: bytes.length,
-    status: status,
-  );
+  return files.save(bytes, fileName);
 }
 
-/// Uma exportação por vez **no app inteiro** — não por tela.
+/// O relatório gerado e as ações do visitante sobre ele (abrir,
+/// compartilhar), até ele fechar o aviso.
+///
+/// - Uma ação por vez: enquanto uma está em andamento, outra devolve
+///   `null` sem fazer nada (dois toques no mesmo quadro não passam os dois).
+/// - Ao fechar ([close]), o arquivo é apagado na hora **se nunca foi pedido
+///   para abrir**. O compartilhamento lê uma cópia (o `share_plus` copia o
+///   arquivo para a pasta dele antes de abrir o menu), mas o aplicativo que
+///   abre o relatório lê **este** arquivo, pela URI concedida, e pode
+///   continuar lendo depois de o visitante voltar ao ExpoGo. Por isso,
+///   depois de um pedido de abertura, o arquivo fica, e a limpeza de sobras
+///   ([PlatformReportFileHandler.staleAfter]) o remove numa exportação
+///   seguinte.
+class ReportFileSession {
+  final ReportFileHandler files;
+  final SavedReportFile file;
+
+  bool _openRequested = false;
+  bool _closed = false;
+  Future<void>? _pending;
+
+  ReportFileSession(this.files, this.file);
+
+  bool get isBusy => _pending != null;
+  bool get isClosed => _closed;
+
+  /// Se um aplicativo externo recebeu o pedido de abrir o arquivo.
+  bool get openRequested => _openRequested;
+
+  Future<ReportShareStatus>? share() => _run(() => files.share(file));
+
+  Future<ReportOpenStatus>? open() => _run(() async {
+    final status = await files.open(file);
+    if (status == ReportOpenStatus.requested) _openRequested = true;
+    return status;
+  });
+
+  /// Encerra a sessão: espera a ação em andamento e apaga o arquivo se
+  /// nenhum aplicativo externo foi chamado para abri-lo. Idempotente.
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    try {
+      await _pending;
+    } catch (_) {
+      // O erro já foi entregue a quem iniciou a ação.
+    }
+    if (!_openRequested) await files.discard(file);
+  }
+
+  Future<T>? _run<T>(Future<T> Function() action) {
+    if (_closed || _pending != null) return null;
+    final future = Future.sync(action);
+    _pending = future.then<void>((_) {}, onError: (_) {});
+    return future.whenComplete(() => _pending = null);
+  }
+}
+
+/// Uma geração por vez **no app inteiro** — não por tela.
 ///
 /// A trava da tela não basta: o visitante pode sair de Relatórios durante a
-/// geração e voltar, e a tela nova é outra instância. E o `share_plus` não
-/// suporta dois compartilhamentos ao mesmo tempo no Android: um segundo
-/// `share` encerra o primeiro como "unavailable" (`ShareSuccessManager`) e
-/// apaga a pasta de cópias dele (`Share.clearShareCacheFolder`).
+/// geração e voltar, e a tela nova é outra instância. Depois da geração, o
+/// aviso com "Abrir" e "Compartilhar" é modal sobre o app inteiro, então
+/// também não há duas sessões ao mesmo tempo — o que importa porque o
+/// `share_plus` não suporta dois compartilhamentos simultâneos no Android
+/// (um segundo `share` encerra o primeiro como "unavailable" e apaga a
+/// pasta de cópias dele).
 class ReportExportGate extends ChangeNotifier {
   bool _busy = false;
 
@@ -130,9 +207,25 @@ typedef ShareFilesFn = Future<ShareResult> Function(ShareParams params);
 Future<ShareResult> _shareWithPlugin(ShareParams params) =>
     SharePlus.instance.share(params);
 
-/// Compartilhamento real: grava o arquivo numa pasta **exclusiva desta
-/// exportação** e abre o menu nativo (`share_plus`). Sem internet e sem
-/// permissão de armazenamento.
+/// Pede ao Android que abra o arquivo em [path] com [mimeType]. Devolve
+/// `'requested'` ou `'no_app'`; falhas chegam como exceção.
+typedef OpenFileFn = Future<String?> Function(String path, String mimeType);
+
+/// Canal nativo da `MainActivity`: `ACTION_VIEW` com uma URI `content://`
+/// do `ReportFileProvider` e permissão temporária de leitura — nunca um
+/// caminho `file://`.
+const MethodChannel _reportFilesChannel = MethodChannel('expogo/report_files');
+
+Future<String?> _openWithPlatform(String path, String mimeType) =>
+    _reportFilesChannel.invokeMethod<String>('open', {
+      'path': path,
+      'mimeType': mimeType,
+    });
+
+/// Arquivos reais do relatório: grava numa pasta **exclusiva desta
+/// exportação**, abre o menu nativo de compartilhamento (`share_plus`) e
+/// pede ao Android que abra o arquivo num aplicativo externo. Sem internet
+/// e sem permissão de armazenamento.
 ///
 /// ## Isolamento
 ///
@@ -145,25 +238,35 @@ Future<ShareResult> _shareWithPlugin(ShareParams params) =>
 ///
 /// ## Ciclo de vida do arquivo
 ///
-/// - A pasta da exportação é apagada quando o compartilhamento **retorna**
-///   (qualquer resultado) ou falha. No Android isso é seguro: antes de abrir
-///   o menu, o `share_plus` **copia** o arquivo para a pasta de cache dele
-///   (`Share.copyToShareCacheFolder`), e é essa cópia que o app de destino
-///   lê.
+/// - O arquivo fica na pasta da exportação enquanto o aviso "Relatório
+///   gerado" está aberto: abrir e compartilhar usam o mesmo arquivo.
+/// - Compartilhar não o apaga: o `share_plus` **copia** o arquivo para a
+///   pasta de cache dele (`Share.copyToShareCacheFolder`), e é essa cópia
+///   que o app de destino lê.
+/// - Abrir entrega ao outro aplicativo uma URI `content://` deste arquivo
+///   (`ReportFileProvider`, só a pasta `relatorios/` do cache), com
+///   permissão temporária de leitura.
+/// - Ao fechar o aviso, [ReportFileSession] apaga a pasta se nenhum pedido
+///   de abertura foi feito; se foi, ela fica para o aplicativo externo.
 /// - Se a gravação falhar, a pasta é apagada na hora.
-/// - Sobras de exportações interrompidas (app encerrado no meio) são
-///   apagadas na exportação seguinte, só depois de [staleAfter] — muito
-///   além da duração de qualquer exportação, então nunca a pasta de uma
-///   exportação em andamento. Essa limpeza nunca impede a exportação.
-class PlatformReportFileSharer implements ReportFileSharer {
+/// - Sobras (arquivos abertos externamente, exportações interrompidas) são
+///   apagadas numa exportação seguinte, depois de [staleAfter]. Esse é um
+///   **prazo de retenção em cache**, não uma garantia: o ExpoGo não sabe
+///   quando um aplicativo externo terminou de ler o arquivo, e um app que
+///   ainda o tenha aberto depois do prazo pode perder o acesso. Por estar
+///   no cache do app, o próprio Android também pode remover essas pastas a
+///   qualquer momento. A limpeza nunca impede a exportação.
+class PlatformReportFileHandler implements ReportFileHandler {
   final Future<Directory> Function() tempDirectory;
   final ShareFilesFn shareFiles;
+  final OpenFileFn openFile;
   final DateTime Function() now;
   final Duration staleAfter;
 
-  const PlatformReportFileSharer({
+  const PlatformReportFileHandler({
     this.tempDirectory = getTemporaryDirectory,
     this.shareFiles = _shareWithPlugin,
+    this.openFile = _openWithPlatform,
     this.now = DateTime.now,
     this.staleAfter = const Duration(hours: 24),
   });
@@ -172,7 +275,7 @@ class PlatformReportFileSharer implements ReportFileSharer {
   static const String exportDirPrefix = 'exportacao_';
 
   @override
-  Future<ReportShareStatus> share(Uint8List bytes, String fileName) async {
+  Future<SavedReportFile> save(Uint8List bytes, String fileName) async {
     final Directory exportDir;
     final File file;
     try {
@@ -192,10 +295,21 @@ class PlatformReportFileSharer implements ReportFileSharer {
       await _deleteQuietly(exportDir);
       throw ReportExportException(ReportExportStep.save, e);
     }
+    return SavedReportFile(
+      path: file.path,
+      fileName: fileName,
+      byteLength: bytes.length,
+    );
+  }
+
+  @override
+  Future<ReportShareStatus> share(SavedReportFile file) async {
     try {
       final result = await shareFiles(
         ShareParams(
-          files: [XFile(file.path, mimeType: kXlsxMimeType, name: fileName)],
+          files: [
+            XFile(file.path, mimeType: kXlsxMimeType, name: file.fileName),
+          ],
           subject: 'Relatório ExpoGo — $kReportFairName',
         ),
       );
@@ -206,9 +320,34 @@ class PlatformReportFileSharer implements ReportFileSharer {
       };
     } catch (e) {
       throw ReportExportException(ReportExportStep.share, e);
-    } finally {
-      await _deleteQuietly(exportDir);
     }
+  }
+
+  @override
+  Future<ReportOpenStatus> open(SavedReportFile file) async {
+    final String? result;
+    try {
+      result = await openFile(file.path, kXlsxMimeType);
+    } catch (e) {
+      throw ReportExportException(ReportExportStep.open, e);
+    }
+    return switch (result) {
+      'requested' => ReportOpenStatus.requested,
+      'no_app' => ReportOpenStatus.noApp,
+      _ => throw ReportExportException(
+        ReportExportStep.open,
+        StateError('resposta inesperada do Android: $result'),
+      ),
+    };
+  }
+
+  /// Apaga só a pasta exclusiva da exportação (nunca `relatorios/` nem a
+  /// pasta de outra).
+  @override
+  Future<void> discard(SavedReportFile file) async {
+    final dir = Directory(p.dirname(file.path));
+    if (!p.basename(dir.path).startsWith(exportDirPrefix)) return;
+    await _deleteQuietly(dir);
   }
 
   /// Apaga, dentro de `relatorios/`, o que não muda há mais de

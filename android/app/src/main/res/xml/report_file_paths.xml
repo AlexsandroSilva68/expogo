@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pastas que o ReportFileProvider pode entregar a outros aplicativos:
+     só os relatórios gerados (cache/relatorios/, a pasta temporária usada
+     por lib/data/reports/fair_report_export.dart). -->
+<paths>
+    <cache-path name="relatorios" path="relatorios/" />
+</paths>

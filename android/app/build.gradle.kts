@@ -56,3 +56,11 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider do relatório Excel ("Abrir", F5.5). A mesma versão que
+    // o share_plus já traz para o APK (androidx.core:core-ktx:1.16.0):
+    // declarada aqui só para o código do app compilar contra ela, sem
+    // biblioteca nova no APK.
+    implementation("androidx.core:core:1.16.0")
+}
