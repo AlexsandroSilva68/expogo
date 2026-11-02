@@ -5,22 +5,24 @@ import '../../core/design/expogo_card.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../data/reports/fair_report_export.dart';
+import '../../data/reports/pdf/report_pdf.dart' show loadReportPdfFonts;
+import '../../data/reports/pdf/report_pdf_content.dart'
+    show ReportTooLargeException;
 import '../../data/user/minha_feira_store.dart';
 import '../../domain/reports/fair_report.dart';
 import '../common/navy_header.dart';
 import '../shell/app_shell.dart';
-import 'gastos_screen.dart';
 
-/// Relatórios (F5.5) — "Como foi a minha participação na feira?"
+/// Relatórios (F5.5) — a exportação dos dados de "Minha feira": o Excel
+/// completo e três PDFs (Resumo da participação, Relatório de visitas e
+/// Relatório financeiro). Os indicadores ficam dentro dos relatórios.
 ///
-/// Dois indicadores calculados dos registros do visitante (conclusão das
-/// visitas e utilização do orçamento) e a exportação do Excel completo.
 /// Só lê "Minha feira": nada aqui grava favoritos, visitas ou gastos.
 class RelatoriosScreen extends StatelessWidget {
   final NavigationSessionController controller;
 
-  /// Onde o Excel é gravado, aberto e compartilhado. Injetável para
-  /// testes; o app usa o Android.
+  /// Onde os relatórios são gravados, abertos e compartilhados. Injetável
+  /// para testes; o app usa o Android.
   final ReportFileHandler files;
 
   /// Trava de "uma exportação por vez". `null` usa a do app
@@ -28,11 +30,15 @@ class RelatoriosScreen extends StatelessWidget {
   /// os testes passam a sua.
   final ReportExportGate? exportGate;
 
+  /// Fontes dos PDFs. Injetável para testes; o app as lê dos assets.
+  final ReportPdfFontsLoader loadPdfFonts;
+
   const RelatoriosScreen({
     super.key,
     required this.controller,
     this.files = const PlatformReportFileHandler(),
     this.exportGate,
+    this.loadPdfFonts = loadReportPdfFonts,
   });
 
   @override
@@ -45,7 +51,7 @@ class RelatoriosScreen extends StatelessWidget {
         children: [
           const NavyHeader(
             title: 'Relatórios',
-            subtitle: '$kReportFairName • Analise sua participação',
+            subtitle: '$kReportFairName • Exporte seus relatórios',
           ),
           Expanded(
             child: store == null
@@ -57,15 +63,16 @@ class RelatoriosScreen extends StatelessWidget {
                         return const StoreUnavailableNotice();
                       }
                       if (!store.isLoaded) {
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
+                        return const Center(child: CircularProgressIndicator());
                       }
                       return _RelatoriosBody(
-                        store: store,
-                        controller: controller,
-                        files: files,
-                        gate: exportGate ?? reportExportGate,
+                        exporter: _Exporter(
+                          store: store,
+                          controller: controller,
+                          files: files,
+                          gate: exportGate ?? reportExportGate,
+                          loadPdfFonts: loadPdfFonts,
+                        ),
                       );
                     },
                   ),
@@ -77,268 +84,100 @@ class RelatoriosScreen extends StatelessWidget {
 }
 
 class _RelatoriosBody extends StatelessWidget {
-  final MinhaFeiraStore store;
-  final NavigationSessionController controller;
-  final ReportFileHandler files;
-  final ReportExportGate gate;
+  final _Exporter exporter;
 
-  const _RelatoriosBody({
-    required this.store,
-    required this.controller,
-    required this.files,
-    required this.gate,
-  });
+  const _RelatoriosBody({required this.exporter});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final completion = VisitCompletion(
-      done: store.visited.length,
-      pending: store.planned.length,
-    );
-    final budget = BudgetUsage(
-      spentCents: store.spentCents,
-      budgetCents: store.budgetCents,
+    final sectionStyle = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w700,
     );
     return ListView(
       padding: const EdgeInsets.all(ExpoGoSpacing.screen),
       children: [
-        Text(
-          'Análise da sua feira',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text('Planilha Excel', style: sectionStyle),
         const SizedBox(height: ExpoGoSpacing.md),
-        _VisitsIndicator(completion: completion),
-        const SizedBox(height: ExpoGoSpacing.md),
-        _BudgetIndicator(budget: budget),
+        _ExcelCard(exporter: exporter),
         const SizedBox(height: ExpoGoSpacing.xl),
-        Text(
-          'Exportar dados',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        Text('Relatórios PDF', style: sectionStyle),
         const SizedBox(height: ExpoGoSpacing.md),
-        _ExcelExportCard(
-          store: store,
-          controller: controller,
-          files: files,
-          gate: gate,
-        ),
+        for (final (kind, description) in const [
+          (
+            ReportKind.summary,
+            'Indicadores, gráficos e destaques em uma página.',
+          ),
+          (
+            ReportKind.visits,
+            'Expositores planejados, status e totais por categoria.',
+          ),
+          (
+            ReportKind.finance,
+            'Orçamento, despesas e resumos por data e agrupamento.',
+          ),
+        ]) ...[
+          _PdfCard(exporter: exporter, kind: kind, description: description),
+          const SizedBox(height: ExpoGoSpacing.md),
+        ],
       ],
     );
   }
 }
 
-// ------------------------------------------------------------ indicadores
-
-class _VisitsIndicator extends StatelessWidget {
-  final VisitCompletion completion;
-
-  const _VisitsIndicator({required this.completion});
-
-  @override
-  Widget build(BuildContext context) {
-    final fraction = completion.fraction;
-    return _IndicatorCard(
-      key: const Key('relatorios-conclusao-visitas'),
-      icon: Icons.event_available_rounded,
-      color: ExpoGoColors.primary,
-      title: 'Conclusão das visitas',
-      value: fraction == null ? kNoPlannedVisits : formatPercentBr(fraction),
-      detail: fraction == null
-          ? 'Planeje expositores em Minhas visitas para acompanhar.'
-          : '${completion.done} de ${completion.total} visitas concluídas',
-      progress: fraction,
-    );
-  }
-}
-
-class _BudgetIndicator extends StatelessWidget {
-  final BudgetUsage budget;
-
-  const _BudgetIndicator({required this.budget});
-
-  @override
-  Widget build(BuildContext context) {
-    final fraction = budget.fraction;
-    if (fraction == null) {
-      return const _IndicatorCard(
-        key: Key('relatorios-uso-orcamento'),
-        icon: Icons.account_balance_wallet_rounded,
-        color: ExpoGoColors.success,
-        title: 'Utilização do orçamento',
-        value: kBudgetNotSetIndicator,
-        detail: 'Defina um orçamento em Meus gastos para acompanhar.',
-      );
-    }
-    // As mesmas faixas (e cores) da barra de "Meus gastos".
-    final color = budgetLevelColor(
-      budgetLevel(budget.spentCents, budget.budgetCents)!,
-    );
-    final balance = budget.balanceCents!;
-    return _IndicatorCard(
-      key: const Key('relatorios-uso-orcamento'),
-      icon: Icons.account_balance_wallet_rounded,
-      color: ExpoGoColors.success,
-      progressColor: color,
-      title: 'Utilização do orçamento',
-      value: formatPercentBr(fraction),
-      detail:
-          '${formatBrl(budget.spentCents)} de ${formatBrl(budget.budgetCents!)}',
-      progress: fraction,
-      footnote: budget.exceeded
-          ? 'Ultrapassado em ${formatBrl(-balance)}'
-          : 'Saldo disponível: ${formatBrl(balance)}',
-      footnoteColor: budget.exceeded ? color : null,
-    );
-  }
-}
-
-class _IndicatorCard extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String title;
-
-  /// Percentual ("66,7%") ou a frase de ausência ("Sem visitas planejadas").
-  final String value;
-  final String detail;
-
-  /// Fração para a barra (pode passar de 1; a barra para no cheio), ou
-  /// `null` sem barra.
-  final double? progress;
-  final Color? progressColor;
-  final String? footnote;
-  final Color? footnoteColor;
-
-  const _IndicatorCard({
-    super.key,
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.value,
-    required this.detail,
-    this.progress,
-    this.progressColor,
-    this.footnote,
-    this.footnoteColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isPercent = progress != null;
-    return ExpoGoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(ExpoGoRadius.md),
-                ),
-                child: Icon(icon, color: color),
-              ),
-              const SizedBox(width: ExpoGoSpacing.md),
-              Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
-            ],
-          ),
-          const SizedBox(height: ExpoGoSpacing.md),
-          Text(
-            value,
-            style: isPercent
-                ? theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  )
-                : theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: ExpoGoColors.textSecondary,
-                  ),
-          ),
-          const SizedBox(height: 2),
-          Text(detail, style: theme.textTheme.bodySmall),
-          if (progress != null) ...[
-            const SizedBox(height: ExpoGoSpacing.md),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
-              child: LinearProgressIndicator(
-                value: progress!.clamp(0.0, 1.0),
-                minHeight: 8,
-                backgroundColor: ExpoGoColors.border,
-                color: progressColor ?? color,
-              ),
-            ),
-          ],
-          if (footnote != null) ...[
-            const SizedBox(height: ExpoGoSpacing.sm),
-            Text(
-              footnote!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: footnoteColor,
-                fontWeight: footnoteColor == null ? null : FontWeight.w700,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------- Excel
-
-class _ExcelExportCard extends StatelessWidget {
+/// Gera um relatório **uma vez** e oferece "Abrir" e "Compartilhar" sobre
+/// ele, num aviso modal.
+///
+/// - Uma geração por vez no app inteiro ([ReportExportGate]), entre o Excel
+///   e os PDFs: a trava é ligada antes de qualquer espera, então um segundo
+///   toque — em qualquer botão, nesta tela ou numa nova instância dela —
+///   não gera outro arquivo.
+/// - O [BuildContext] só é usado antes da espera. Depois dela, nada da tela
+///   é tocado (ela pode já ter saído): o aviso vai para o navegador raiz do
+///   app, e uma falha, para o [ScaffoldMessenger] do app.
+/// - Ao fechar o aviso (por qualquer caminho), a sessão é encerrada e o
+///   arquivo é apagado ou deixado para o aplicativo externo
+///   ([ReportFileSession.close]).
+class _Exporter {
   final MinhaFeiraStore store;
   final NavigationSessionController controller;
   final ReportFileHandler files;
   final ReportExportGate gate;
+  final ReportPdfFontsLoader loadPdfFonts;
 
-  const _ExcelExportCard({
+  const _Exporter({
     required this.store,
     required this.controller,
     required this.files,
     required this.gate,
+    required this.loadPdfFonts,
   });
 
-  /// Gera o arquivo **uma vez** e oferece "Abrir" e "Compartilhar" sobre
-  /// ele, num aviso modal.
-  ///
-  /// - Uma geração por vez no app inteiro ([ReportExportGate]): a trava é
-  ///   ligada antes de qualquer espera, então um segundo toque — nesta tela
-  ///   ou numa nova instância dela, se o visitante saiu e voltou — não gera
-  ///   outro arquivo.
-  /// - O [context] só é usado antes da espera. Depois dela, nada da tela é
-  ///   tocado (ela pode já ter saído): o aviso vai para o navegador raiz do
-  ///   app, e uma falha, para o [ScaffoldMessenger] do app.
-  /// - Ao fechar o aviso (por qualquer caminho), a sessão é encerrada e o
-  ///   arquivo é apagado ou deixado para o aplicativo externo
-  ///   ([ReportFileSession.close]).
-  Future<void> _export(BuildContext context) async {
+  Future<void> export(BuildContext context, ReportKind kind) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final navigator = Navigator.of(context, rootNavigator: true);
     final run = gate.tryRun(
-      () => exportFairReportExcel(
+      () => exportFairReport(
+        kind: kind,
         store: store,
         files: files,
         loadExpositores: controller.placeCatalog?.listExpositorRows,
+        loadPdfFonts: loadPdfFonts,
       ),
+      kind: kind,
     );
     if (run == null) return;
     final SavedReportFile file;
     try {
       file = await run;
     } catch (e) {
-      debugPrint('ExpoGo relatórios: falha ao exportar o Excel: $e');
+      debugPrint('ExpoGo relatórios: falha ao exportar ${kind.name}: $e');
       if (messenger != null && messenger.mounted) {
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(exportFailureMessage(e))));
+          ..showSnackBar(
+            SnackBar(content: Text(exportFailureMessage(e, kind))),
+          );
       }
       return;
     }
@@ -350,13 +189,107 @@ class _ExcelExportCard extends StatelessWidget {
           context: navigator.context,
           barrierDismissible: false,
           barrierColor: Colors.black54,
-          builder: (_) => ReportReadyDialog(session: session),
+          builder: (_) => ReportReadyDialog(session: session, kind: kind),
         ),
       );
     } finally {
       await session.close();
     }
   }
+}
+
+/// Botão de exportação: desabilitado enquanto **qualquer** relatório é
+/// gerado; "Gerando…" só no botão do relatório em geração.
+class _ExportButton extends StatelessWidget {
+  /// Chave do próprio botão (os testes leem o callback dele).
+  final Key buttonKey;
+  final _Exporter exporter;
+  final ReportKind kind;
+  final String label;
+  final bool primary;
+
+  const _ExportButton({
+    required this.buttonKey,
+    required this.exporter,
+    required this.kind,
+    required this.label,
+    required this.primary,
+  });
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: exporter.gate,
+    builder: (context, _) {
+      final gate = exporter.gate;
+      final generating = gate.isBusy && gate.activeKind == kind;
+      final onPressed = gate.isBusy
+          ? null
+          : () => exporter.export(context, kind);
+      final icon = generating
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(
+              primary ? Icons.ios_share_rounded : Icons.picture_as_pdf_rounded,
+            );
+      final text = Text(
+        generating ? (kind.isPdf ? 'Gerando PDF…' : 'Gerando Excel…') : label,
+      );
+      if (primary) {
+        return ElevatedButton.icon(
+          key: buttonKey,
+          onPressed: onPressed,
+          icon: icon,
+          label: text,
+        );
+      }
+      return OutlinedButton.icon(
+        key: buttonKey,
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: ExpoGoColors.primary,
+          minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight),
+          side: BorderSide(
+            color: onPressed == null
+                ? ExpoGoColors.border
+                : ExpoGoColors.primary,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+          ),
+        ),
+        icon: icon,
+        label: text,
+      );
+    },
+  );
+}
+
+/// Ícone quadrado dos cartões.
+class _CardIcon extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+
+  const _CardIcon(this.icon, this.color);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+    ),
+    child: Icon(icon, color: color),
+  );
+}
+
+class _ExcelCard extends StatelessWidget {
+  final _Exporter exporter;
+
+  const _ExcelCard({required this.exporter});
 
   @override
   Widget build(BuildContext context) {
@@ -368,30 +301,17 @@ class _ExcelExportCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: ExpoGoColors.success.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(ExpoGoRadius.md),
-                ),
-                child: const Icon(
-                  Icons.table_view_rounded,
-                  color: ExpoGoColors.success,
-                ),
-              ),
+              const _CardIcon(Icons.table_view_rounded, ExpoGoColors.success),
               const SizedBox(width: ExpoGoSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Relatório completo em Excel',
-                      style: theme.textTheme.titleSmall,
-                    ),
+                    Text('Relatório Excel', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 2),
                     Text(
-                      'Exporte os dados da ABCasa organizados em três abas.',
+                      'Resumo, visitas e gastos em uma planilha com gráficos '
+                      'e tabelas.',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -399,34 +319,73 @@ class _ExcelExportCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: ExpoGoSpacing.md),
-          Text(
-            'Resumo geral • Visitas • Gastos e orçamento',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: ExpoGoColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
           const SizedBox(height: ExpoGoSpacing.lg),
-          ListenableBuilder(
-            listenable: gate,
-            builder: (context, _) {
-              final busy = gate.isBusy;
-              return ElevatedButton.icon(
-                key: const Key('relatorios-exportar-excel'),
-                onPressed: busy ? null : () => _export(context),
-                icon: busy
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.ios_share_rounded),
-                label: Text(
-                  busy ? 'Gerando Excel…' : 'Exportar Excel completo',
+          _ExportButton(
+            buttonKey: const Key('relatorios-exportar-excel'),
+            exporter: exporter,
+            kind: ReportKind.excel,
+            label: 'Exportar Excel',
+            primary: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PdfCard extends StatelessWidget {
+  final _Exporter exporter;
+  final ReportKind kind;
+  final String description;
+
+  const _PdfCard({
+    required this.exporter,
+    required this.kind,
+    required this.description,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Cartões mais compactos na vertical; o botão mantém a área de toque
+    // mínima (ExpoGoTouch.minHeight).
+    return ExpoGoCard(
+      padding: const EdgeInsets.fromLTRB(
+        ExpoGoSpacing.lg,
+        ExpoGoSpacing.md,
+        ExpoGoSpacing.lg,
+        ExpoGoSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _CardIcon(
+                Icons.picture_as_pdf_rounded,
+                ExpoGoColors.primary,
+              ),
+              const SizedBox(width: ExpoGoSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(kind.title, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(description, style: theme.textTheme.bodySmall),
+                  ],
                 ),
-              );
-            },
+              ),
+            ],
+          ),
+          const SizedBox(height: ExpoGoSpacing.sm),
+          _ExportButton(
+            buttonKey: Key('relatorios-gerar-pdf-${kind.name}'),
+            exporter: exporter,
+            kind: kind,
+            label: 'Gerar PDF',
+            primary: false,
           ),
         ],
       ),
@@ -435,9 +394,16 @@ class _ExcelExportCard extends StatelessWidget {
 }
 
 /// Mensagem ao visitante para uma falha da geração — sem detalhe técnico.
-String exportFailureMessage(Object error) => switch (error) {
+String exportFailureMessage(
+  Object error, [
+  ReportKind kind = ReportKind.excel,
+]) => switch (error) {
   ReportExportException(step: ReportExportStep.save) =>
     'Não foi possível salvar o arquivo no aparelho. Tente novamente.',
+  ReportExportException(cause: ReportTooLargeException()) =>
+    'Há registros demais para um PDF. Use o Relatório Excel, que '
+        'traz todos os dados.',
+  _ when kind.isPdf => 'Não foi possível gerar o PDF. Tente novamente.',
   _ => 'Não foi possível gerar o Excel. Tente novamente.',
 };
 
@@ -446,6 +412,9 @@ const String kReportOpenRequested =
     'Solicitação enviada para abrir o relatório.';
 const String kReportNoApp =
     'Nenhum aplicativo para abrir planilhas foi encontrado no aparelho. '
+    'Use "Compartilhar" para enviar o arquivo.';
+const String kReportNoAppPdf =
+    'Nenhum aplicativo para abrir PDF foi encontrado no aparelho. '
     'Use "Compartilhar" para enviar o arquivo.';
 const String kReportOpenFailed =
     'Não foi possível abrir o relatório. Tente novamente ou use '
@@ -468,7 +437,14 @@ const String kReportShareFailed =
 class ReportReadyDialog extends StatefulWidget {
   final ReportFileSession session;
 
-  const ReportReadyDialog({super.key, required this.session});
+  /// O relatório gerado: define os textos e o ícone do aviso.
+  final ReportKind kind;
+
+  const ReportReadyDialog({
+    super.key,
+    required this.session,
+    required this.kind,
+  });
 
   @override
   State<ReportReadyDialog> createState() => _ReportReadyDialogState();
@@ -531,7 +507,10 @@ class _ReportReadyDialogState extends State<ReportReadyDialog> {
     widget.session.open,
     (ReportOpenStatus s) => switch (s) {
       ReportOpenStatus.requested => (kReportOpenRequested, false),
-      ReportOpenStatus.noApp => (kReportNoApp, true),
+      ReportOpenStatus.noApp => (
+        widget.kind.isPdf ? kReportNoAppPdf : kReportNoApp,
+        true,
+      ),
     },
     kReportOpenFailed,
   );
@@ -585,7 +564,7 @@ class _ReportReadyDialogState extends State<ReportReadyDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Seu relatório Excel está pronto.',
+              widget.kind.readyMessage,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: ExpoGoColors.textSecondary,
@@ -608,14 +587,18 @@ class _ReportReadyDialogState extends State<ReportReadyDialog> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(
-                    Icons.table_view_rounded,
-                    color: ExpoGoColors.success,
+                  Icon(
+                    widget.kind.isPdf
+                        ? Icons.picture_as_pdf_rounded
+                        : Icons.table_view_rounded,
+                    color: widget.kind.isPdf
+                        ? ExpoGoColors.primary
+                        : ExpoGoColors.success,
                   ),
                   const SizedBox(width: ExpoGoSpacing.sm),
                   Flexible(
                     child: Text(
-                      'Relatório $kReportFairName',
+                      widget.kind.friendlyName,
                       style: theme.textTheme.titleSmall,
                     ),
                   ),

@@ -13213,3 +13213,462 @@ mudou: continua indo para o app que abre ou recebe o relatório.
 - **Validação visual** do autor no aparelho.
 - **Sem commit:** aguarda autorização.
 - **PDF:** não iniciado.
+
+## [F5.5 Parte 2] Relatórios PDF e nova tela de Relatórios — 2026-11-01
+
+### O que foi implementado
+Três relatórios em PDF, gerados offline a partir dos mesmos dados e
+cálculos do Excel, e a tela de Relatórios simplificada.
+
+- **Tela de Relatórios** (`relatorios_screen.dart`):
+  - saíram "Análise da sua feira" e os dois cartões de indicadores (os
+    indicadores ficam dentro dos relatórios);
+  - um cartão "Relatório Excel", com a descrição das três abas e o botão
+    "Exportar Excel";
+  - a seção "Relatórios PDF", com três opções independentes ("Resumo da
+    participação", "Relatório de visitas", "Relatório financeiro"), cada
+    uma com o botão "Gerar PDF".
+- **Fluxo de exportação:** depois de gerar, o mesmo aviso do Excel, com
+  Abrir, Compartilhar e Fechar, agora com os textos do tipo gerado ("Seu
+  relatório em PDF está pronto.", "Resumo da participação — ABCasa 2026",
+  ícone de PDF).
+- **`report_kind.dart`:** `ReportKind` (excel, summary, visits, finance)
+  com o nome, o tipo MIME, o nome do arquivo e os textos do aviso.
+- **`fair_report_export.dart`:**
+  - `exportFairReport(kind)` faz uma captura, uma geração e uma gravação;
+    `exportFairReportExcel` virou um atalho para ela;
+  - `SavedReportFile.mimeType`: abrir e compartilhar usam o tipo do
+    arquivo;
+  - a trava global passou a valer para os quatro relatórios e informa
+    qual está em geração (`activeKind`).
+- **`pdf/report_pdf_content.dart`:** o conteúdo dos três PDFs (textos,
+  valores, tabelas, barras, destaques), puro e testável, calculado do
+  `FairReport`.
+- **`pdf/report_pdf.dart`:** o desenho (A4 vertical, cabeçalho
+  azul-marinho, rodapé "Página X de Y", tabelas, rosca e barras) e as
+  fontes (`ReportPdfFonts`).
+- **Fontes:** Roboto Regular e Bold, com a licença Apache 2.0, copiadas do
+  SDK do Flutter para `assets/fonts/`.
+
+**Estrutura dos PDFs:**
+- **Resumo da participação (uma página A4):**
+  - quatro indicadores em grade 2 × 2: visitas realizadas de N
+    planejadas, conclusão, total gasto com o orçamento, e saldo ou valor
+    ultrapassado com o % utilizado;
+  - rosca de realizadas × pendentes;
+  - os quatro destaques do Excel;
+  - barras por agrupamento: até 8, e o resto somado em "Demais
+    agrupamentos (N)", com a nota apontando o Relatório financeiro.
+- **Relatório de visitas:**
+  - faixa de indicadores;
+  - tabela com Nº, Expositor, Categoria, Status (verde ou âmbar), Região e
+    Referência próxima ("Não disponível" quando o dado não existe);
+  - Resumo por categoria com o total geral.
+- **Relatório financeiro:**
+  - faixa com orçamento, total gasto, saldo ou valor ultrapassado e %
+    utilizado;
+  - despesas em quatro colunas (data e hora do registro, descrição,
+    expositor ou "—", valor);
+  - "Gastos por data de registro" com o acumulado;
+  - "Resumo por agrupamento", com os nomes desambiguados;
+  - Total geral destacado.
+
+### Decisões técnicas e por quê
+- **`pdf` fixado em `>=3.12.0 <3.13.0`.** A 3.13 exige `xml` 7, e o
+  pós-processador do Excel usa `xml` 6 (o `excel` 4.0.6 exige `archive`
+  3). Com o `pub get`, a resolução efetiva só acrescentou `pdf` 3.12.0,
+  `barcode`, `bidi`, `image`, `path_parsing` e `qr`. `archive`, `xml` e
+  `excel` ficaram nas mesmas versões. O `printing` não foi usado: Abrir e
+  Compartilhar já existiam.
+- **Recursos conferidos no código da 3.12.0 instalada:**
+  - `TableRow(repeat: true)` repete o cabeçalho em cada página;
+  - `Table.canSpan` quebra entre linhas, nunca no meio de uma;
+  - `PieDataSet(innerRadius)` desenha a rosca, inclusive o círculo
+    completo;
+  - `TtfParser` é público;
+  - o limite `maxPages` do `MultiPage` só é verificado em `assert`, ou
+    seja, apenas em depuração.
+- **Limite explícito de tamanho:** acima de 5.000 linhas numa tabela, a
+  geração falha com `ReportTooLargeException`, e a tela orienta usar o
+  Excel. O teto de páginas ficou em 400.
+- **Linhas sem corte:** o pacote não divide uma linha de tabela entre
+  páginas, e a descrição de um gasto é livre, sem limite de tamanho. Por
+  isso, no PDF, cada célula tem teto de 300 caracteres, com "…" e corte
+  por caractere (nunca no meio de um emoji). O Excel continua com o texto
+  completo.
+- **Caracteres sem glifo:** a revisão visual mostrou que o pacote desenha
+  uma caixa (☒) no lugar de um emoji. As fontes passaram a calcular os
+  caracteres que desenham (`TtfParser`), e o resto é omitido de todo texto
+  vindo do visitante ou do catálogo. Acentos e símbolos usados no app (ç,
+  ã, ê, º, ×, ·, …, —) continuam.
+- **Modelo de conteúdo separado do desenho:** com fonte embutida, o texto
+  não fica legível no arquivo PDF. Os testes conferem o modelo (textos,
+  valores, totais), e o desenho é testado pela estrutura (PDF válido,
+  páginas, A4).
+- **Gráficos vetoriais:** a rosca usa o `pw.Chart` do pacote. As barras
+  foram montadas com `Row` e `Expanded` proporcionais ao maior valor, para
+  ter controle dos rótulos longos.
+- **Desempenho:** a geração ficou no fluxo atual, como aprovado. No
+  desktop, em modo de depuração:
+  - casos comuns: até 153 ms;
+  - 1.000 visitas: 1,6 s;
+  - 1.000 despesas: 0,7 s.
+
+  Com volumes realistas, um comprador planeja dezenas de visitas, e não
+  milhares. O isolamento (`Isolate.run`) fica proposto para o caso de
+  travamento perceptível no aparelho.
+- **Sem mudanças em:** geração do XLSX, regras de negócio, banco, canal
+  Kotlin, FileProvider e manifesto. O canal já recebia o tipo MIME, e os
+  PDFs ficam na mesma pasta `cache/relatorios/`.
+
+### Como testar
+- `flutter test test/data/reports test/features/minha_feira`
+- `flutter test`, `flutter analyze`, `git diff --check` e
+  `flutter build apk --debug`
+- Revisão visual: PDFs de amostra com dados fictícios, convertidos em
+  imagem num ambiente Python isolado (`pypdfium2`) fora do projeto.
+
+### Resultados dos testes
+- **Conteúdo dos PDFs** (`report_pdf_content_test.dart`, 18 testes):
+  - cabeçalho com o instante da captura;
+  - indicadores iguais aos do Excel;
+  - barras desambiguadas com soma igual ao total;
+  - 12 agrupamentos: os 8 maiores e "Demais agrupamentos (4)", sem perder
+    valor;
+  - destaques;
+  - visitas na ordem, com status e "Não disponível", sem coluna de data, e
+    o resumo por categoria com o total geral;
+  - despesas em quatro colunas, com a fórmula como texto;
+  - resumos por data e por agrupamento somando o total geral (56.560
+    centavos);
+  - casos vazios;
+  - limite de linhas;
+  - textos longos e emoji no ponto de corte;
+  - limpeza de caracteres em todo texto do visitante;
+  - nomes e tipos dos arquivos (o do Excel inalterado).
+- **Desenho** (`report_pdf_test.dart`, 6 testes):
+  - os três PDFs válidos (`%PDF-` … `%%EOF`), em A4 e com uma página;
+  - sem dados: os três gerados;
+  - **1.000 visitas e 1.000 despesas:** mais de 20 páginas cada, e o
+    Resumo continua em uma;
+  - textos longos, quebras de linha e emoji: gerados sem erro;
+  - limpeza: acentos ficam, emoji sai;
+  - limite de linhas com erro explícito.
+- **Exportação:**
+  - de ponta a ponta, sobre o banco real: os três PDFs com nome e tipo
+    próprios, e o banco do visitante byte a byte igual;
+  - falha das fontes: erro de geração, nada gravado;
+  - abrir e compartilhar levam o tipo PDF.
+- **Tela** (29 testes):
+  - estrutura simplificada, sem os indicadores;
+  - cada PDF gerado de verdade uma vez, com "Gerando PDF…" e o Excel e os
+    outros PDFs desabilitados;
+  - aviso com os textos do PDF, Abrir sem app compatível, e Fechar
+    descartando o arquivo;
+  - o Excel em geração bloqueia os PDFs, mesmo com acionamentos no mesmo
+    quadro;
+  - mensagem de registros demais;
+  - mensagens de falha por tipo;
+  - todos os testes de antes do Excel, inclusive o Fechar seguro.
+- **Revisão visual** de 12 amostras (completa, vazia, 12 agrupamentos e
+  1.000 itens):
+  - A4, cabeçalho repetido nas páginas, nenhuma linha cortada;
+  - total geral de 1.000 despesas: R$ 14.995,00, conferido.
+- **Regressão:**
+  - `flutter test`: **1.460 passando** (eram 1.428), mais o mesmo teste
+    pulado de antes;
+  - `flutter analyze` sem problemas;
+  - `git diff --check` sem problemas.
+- **APK:** de depuração, compilado, com a Roboto e a licença dentro dele.
+
+### Problemas encontrados e como foram resolvidos
+- **Emoji desenhado como caixa:** resolvido com a limpeza pelos glifos da
+  fonte.
+- **Faixa do título e cartões de destaque** ocupavam só a largura do
+  texto: passaram à largura da página.
+- **Testes de tela:** a lista é preguiçosa, e o último cartão não existia
+  na altura de um celular. Os testes dos PDFs usam uma tela mais alta. A
+  chave dos botões foi para o próprio botão, para os testes lerem o
+  callback real.
+- **Medida do A4:** o PDF grava 595,27559 × 841,88976. O teste compara com
+  tolerância.
+
+### Pendências / próximos passos
+- **Validação do autor:** os três PDFs no aparelho e no computador
+  (layout, leitura e impressão).
+- **Instalação:** pendente se o aparelho não estiver conectado.
+- **Desempenho no aparelho:** medir com volume grande; se houver
+  travamento, propor o isolamento.
+- **Auditoria do Codex,** somente leitura.
+- **Sem commit:** aguarda autorização.
+
+## [F5.5 Parte 2] Correção do Codex: integridade dos textos nos PDFs — 2026-11-01
+
+### O que foi implementado
+A auditoria do Codex reprovou a Parte 2 por um defeito bloqueante:
+`ReportPdfFonts.clean()` **removia em silêncio** os caracteres que a
+Roboto não desenha. "Pedido 東京" virava "Pedido", e "東京" virava um texto
+vazio. Isso valia para nomes de expositores, descrições, categorias,
+agrupamentos e referências.
+
+- **Marcação no lugar da remoção:** `ReportPdfFonts.represent()`
+  (`report_pdf.dart`) devolve o texto e se houve substituição.
+  - O que as fontes desenham fica igual.
+  - Cada **sequência** de caracteres sem glifo vira um único `[?]`
+    (`kPdfUnsupportedMarker`): "Pedido 東京" → "Pedido [?]", "東京" →
+    "[?]", "Família 👨‍👩‍👧" → "Família [?]", com a junção ZWJ incluída na
+    sequência.
+  - Controles viram espaço.
+  - A iteração é por caractere (rune): pares substitutos ficam juntos, e um
+    substituto solto vira marcador, sem exceção.
+- **Registro e nota** (`report_pdf_content.dart`):
+  - cada documento registra, em `PdfTextLog`, se houve marcação ou
+    abreviação;
+  - `pdfAdaptationNote` gera uma nota discreta, logo abaixo dos
+    indicadores, **só quando houve adaptação**. Os dois casos juntos viram
+    uma nota consolidada;
+  - textos:
+    - marcação: "Alguns caracteres não puderam ser representados neste
+      PDF (indicados por [?]). Consulte o relatório Excel para visualizar
+      o texto original.";
+    - abreviação: "Textos longos foram abreviados neste PDF (terminados em
+      …). Consulte o relatório Excel para visualizar o conteúdo
+      completo.".
+- **Textos longos:** o limite de 300 caracteres por célula foi mantido e
+  agora é sinalizado pela nota. O corte nunca parte um marcador.
+- **Rótulo das barras do Resumo:** era cortado em silêncio em duas linhas
+  (`maxLines: 2`). Agora é abreviado explicitamente, em 60 caracteres, com
+  "…" e a nota.
+
+### Decisões técnicas e por quê
+- **`[?]` como marcador:** curto, cabe em colunas estreitas e é desenhado
+  pela Roboto. É inequívoco porque a nota do documento explica o que ele
+  indica. Um texto longo como "[caracteres não representados]" repetido
+  por célula pesaria nas tabelas.
+- **A nota cita o marcador e o "…".** Foi um pequeno acréscimo ao texto
+  sugerido, para o leitor saber onde está cada adaptação.
+- **Nota abaixo dos indicadores**, na primeira página. É visível sem
+  procurar e flui com o documento (`MultiPage`), sem cortar conteúdo nem
+  forçar página.
+- **Só a representação no PDF muda.** Banco, Excel, domínio, cálculos,
+  valores, agrupamentos, gráficos (exceto o rótulo da barra), fluxo
+  Abrir / Compartilhar / Fechar, Kotlin, FileProvider, tela, limite de
+  5.000 registros e retenção ficaram como estavam. Sem dependência nem
+  fonte nova.
+
+### Como testar
+- `flutter test test/data/reports test/features/minha_feira/relatorios_screen_test.dart`
+- `flutter test`, `flutter analyze`, `git diff --check` e
+  `flutter build apk --debug`
+- Revisão visual de amostras com dados fictícios: dados comuns, texto
+  misto, texto todo sem suporte e textos longos.
+
+### Resultados dos testes
+- **Conteúdo** (`report_pdf_content_test.dart`; o grupo de textos foi
+  reescrito):
+  - texto normal (acentos, R$, %, pontuação) inalterado e sem nota;
+  - "Pedido 東京" → "Pedido [?]";
+  - "Loja 東京大阪 e 札幌!" → "Loja [?] e [?]!", um marcador por sequência;
+  - "東京" e "😀😀😀" → "[?]", nunca vazio;
+  - abreviação com "…" sinalizada;
+  - o corte nunca parte um marcador (quatro posições testadas);
+  - nota só quando houve adaptação, consolidada nos dois casos;
+  - todo texto do visitante marcado nos três documentos, com a nota só no
+    documento afetado, e valores e totais intocados;
+  - o rótulo da barra abreviado em 60 caracteres.
+- **Fontes reais** (`report_pdf_test.dart`):
+  - acentuação portuguesa, R$, percentuais e pontuação inalterados;
+  - ideogramas, emoji e a sequência com ZWJ viram um marcador por
+    sequência;
+  - controles viram espaço;
+  - um substituto solto vira marcador, sem exceção;
+  - os três PDFs com marcação e textos longos: válidos, em uma página e
+    com a nota.
+- **Relatórios** (tela e `test/data/reports`): 136/136.
+- **Regressão:**
+  - `flutter test`: **1.469 passando** (eram 1.460), mais o mesmo teste
+    pulado de antes;
+  - `flutter analyze` sem problemas;
+  - `git diff --check` sem problemas;
+  - APK de depuração compilado.
+- **Revisão visual** de 9 amostras (comum, misto e longos, nos três
+  documentos):
+  - os marcadores ficam legíveis nas colunas estreitas;
+  - a nota fica discreta, abaixo dos indicadores, e some no caso comum;
+  - com os dois casos juntos, uma nota só;
+  - todos os documentos continuaram em uma página.
+
+### Problemas encontrados e como foram resolvidos
+- **Corte silencioso no gráfico de barras:** encontrado durante a correção
+  (`maxLines: 2` no rótulo). Passou a ser abreviação explícita, com a nota.
+- **Amostras e suíte ao mesmo tempo:** os dois processos disputaram o
+  `sqlite3.dll` da build. As amostras foram geradas depois da suíte.
+
+### Pendências / próximos passos
+- **Reauditoria pontual do Codex.**
+- **Validação dos documentos** pelo autor.
+- **Sem commit:** aguarda autorização.
+
+## [F5.5 Parte 2] Refinamentos finais da tela Relatórios e dos PDFs — 2026-11-01
+
+### O que foi implementado
+Depois da aprovação da Parte 2 pelo Codex e da revisão visual dos três
+PDFs, uma última rodada de ajustes pontuais, antes do commit.
+
+- **Tela Relatórios** (`relatorios_screen.dart`):
+  - subtítulo: "ABCasa 2026 • Exporte seus relatórios" (era "Analise sua
+    participação");
+  - título da seção do Excel: "Planilha Excel". O cartão continua
+    "Relatório Excel", sem a repetição de antes;
+  - descrição do Excel: "Resumo, visitas e gastos em uma planilha com
+    gráficos e tabelas.";
+  - cartões PDF mais compactos na vertical: margem interna vertical de 12
+    (era 16) e espaço de 8 (era 12) antes do botão. O botão mantém a área de
+    toque mínima.
+- **Resumo da participação** (`report_pdf_content.dart`):
+  - os destaques ganharam redação natural, com singular, plural e empate,
+    por meio de `pdfCountPhrase`:
+    - "1 visita realizada por categoria (empate)" (era "1 realizada(s) cada
+      (empate)");
+    - "2 visitas pendentes";
+    - "R$ 377,40 em 2 despesas";
+    - "de 1 favorito: …";
+  - o cálculo e a escolha dos destaques não mudaram;
+  - o espaçamento foi conferido nas amostras e já estava equilibrado, então
+    não foi alterado.
+- **Relatório financeiro:**
+  - as despesas detalhadas aparecem em **ordem cronológica do registro**
+    (`pdfExpensesChronological`). O desempate é estável: pelo id e, por
+    fim, pela ordem recebida;
+  - uma observação discreta acima da tabela (`kPdfExpenseDatesNote`): "As
+    datas apresentadas correspondem ao registro das despesas no
+    aplicativo.".
+- **Tabelas dos PDFs** (`report_pdf.dart`): as linhas alternadas já
+  existiam, mas usavam o mesmo fundo quase branco dos cartões (`#F8FAFD`).
+  Passaram a ter cor própria, um pouco mais marcada (`#F1F4F9`), para
+  continuar perceptíveis na impressão.
+
+### Decisões técnicas e por quê
+- **A ordenação vale só no PDF.** Ela é feita sobre uma cópia da lista: a
+  lista do relatório, que o Excel usa, fica como estava. Totais, resumos por
+  data e por agrupamento e percentuais não dependem da ordem, por isso ficam
+  idênticos.
+- **Desempate pelo id e depois pela posição.** O `List.sort` do Dart não é
+  estável; levar o índice original no desempate garante o mesmo resultado
+  sempre, mesmo com instante e id repetidos.
+- **Observação acima da tabela.** Fica junto ao título da seção, e por isso
+  é vista antes da leitura, mesmo quando a tabela continua em outras
+  páginas.
+- **"(s)" também nos destaques de despesas e favoritos.** O pedido citava as
+  frases de visitas; as outras duas frases dos mesmos destaques tinham a
+  mesma construção e foram corrigidas juntas. O total do Relatório
+  financeiro ("· N registro(s)") e o Excel ficaram como estavam, fora do
+  escopo.
+- **A ordem das visitas foi mantida**, porque pode representar a sequência
+  planejada pelo comprador.
+- **Não mudaram:** captura, domínio `FairReport`, banco, Excel, valores,
+  agrupamentos, marcador `[?]`, avisos de abreviação, trava global de
+  exportação, fluxo Abrir / Compartilhar / Fechar, FileProvider, Android,
+  navegação indoor. Nenhuma dependência nova.
+
+### Como testar
+- `flutter test test/data/reports test/features/minha_feira/relatorios_screen_test.dart`
+- `flutter test`, `flutter analyze`, `git diff --check` e
+  `flutter build apk --debug`
+
+### Resultados dos testes
+- **Novos testes:**
+  - redação dos destaques no singular, no plural e no empate, sem "(s)" nem
+    "cada";
+  - despesas fora de ordem saem cronológicas, inclusive com instantes
+    iguais (desempate pelo id e pela ordem recebida);
+  - todas as despesas e os valores originais são preservados;
+  - a lista do relatório não muda de ordem;
+  - os totais são idênticos aos da ordem recebida (R$ 10,30 no caso de
+    teste);
+  - na tela, em 320 × 568 com a fonte em 160%, os quatro cartões aparecem
+    sem estouro, e os botões mantêm a altura mínima de toque.
+- **Testes atualizados:** os textos novos da tela (subtítulo, "Planilha
+  Excel", descrição do Excel) e as frases dos destaques.
+- **Relatórios** (tela e `test/data/reports`): 139/139.
+- **Suíte completa:** **1.472 passando** (eram 1.469), mais o mesmo teste
+  pulado de antes.
+- `flutter analyze` sem problemas; `git diff --check` sem problemas.
+- **APK de depuração:** compilado, com o pacote `com.expogo.expogo` e a
+  assinatura conferidos.
+- **Revisão visual** das três amostras, com dados fictícios e despesas
+  gravadas fora de ordem:
+  - as despesas aparecem de 28/10 a 30/10, em ordem;
+  - a observação das datas está acima da tabela;
+  - as frases estão naturais;
+  - as linhas alternadas ficaram visíveis;
+  - cada documento continua em uma página A4.
+
+### Problemas encontrados e como foram resolvidos
+- **Celular desconectado:** na hora da instalação, `adb devices` não listou
+  nenhum aparelho. O APK ficou compilado, à espera da conexão.
+
+### Pendências / próximos passos
+- **Instalação no celular**, quando ele estiver conectado.
+- **Validação final** do autor.
+- **Sem commit:** aguarda autorização.
+
+## [F5.5 Parte 2] Ajuste final: pluralização no total do Relatório financeiro e instalação — 2026-11-02
+
+### O que foi implementado
+- **Total do Relatório financeiro** (`report_pdf_content.dart`): a linha do
+  total agora diz "Total geral das despesas · 7 registros" (era "7
+  registro(s)"):
+  - usa a mesma função dos destaques do Resumo, `pdfCountPhrase`;
+  - resultados: "0 registros", "1 registro", "2 registros".
+- Só a apresentação do PDF mudou. Cálculos, valores, tabelas e ordenação
+  cronológica ficaram iguais.
+- **O Excel não foi alterado** e continua com "registro(s)", como combinado
+  para esta etapa.
+- **Instalação no celular:**
+  - `adb install -r`, depois de conferir o aparelho, o pacote
+    `com.expogo.expogo` e a assinatura;
+  - os dados existentes foram preservados.
+
+### Decisões técnicas e por quê
+- **Reaproveitar `pdfCountPhrase`**, criada na rodada anterior. Toda a
+  pluralização dos PDFs fica numa regra só, já testada.
+- **Zero no plural** ("0 registros"), como pedido e como é natural em
+  português.
+
+### Como testar
+- `flutter test test/data/reports test/features/minha_feira/relatorios_screen_test.dart`
+- `flutter test`, `flutter analyze`, `git diff --check` e
+  `flutter build apk --debug`
+
+### Resultados dos testes
+- **Novo teste:** o total com 0, 1, 2 e 7 despesas dá "0 registros", "1
+  registro", "2 registros" e "7 registros", sem "(s)".
+- **Testes atualizados:** as três verificações do total que esperavam
+  "registro(s)".
+- **PDFs, exportação e tela Relatórios:** 140/140.
+- **Suíte completa:** **1.473 passando** (eram 1.472), mais o mesmo teste
+  pulado de antes.
+- `flutter analyze` sem problemas; `git diff --check` sem problemas.
+- **APK de depuração:**
+  - compilado, com o pacote e a assinatura de sempre;
+  - as fontes dos PDFs estão no APK;
+  - os textos novos da tela e dos PDFs estão no código compilado.
+- **Instalação:**
+  - aparelho `8PGMNZIBDUHMRKTW` (2303ERA42L);
+  - `Success`;
+  - a data da primeira instalação continua 27/10/2026, o que confirma que
+    o app foi atualizado, não reinstalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Finais de linha:** o `sed -i` do Git Bash converteu o arquivo de teste
+  de CRLF para LF. Isso foi detectado na hora e o CRLF foi restaurado antes
+  dos testes.
+
+### Pendências / próximos passos
+- **Validação manual no Android** pelo autor:
+  - Excel e os três PDFs;
+  - abrir, compartilhar e fechar;
+  - visual;
+  - ausência de travamentos.
+- **Sem commit:** aguarda autorização.

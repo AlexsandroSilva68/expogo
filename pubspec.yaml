@@ -58,6 +58,10 @@ dependencies:
   xml: ^6.6.1
   path_provider: ^2.1.6
   share_plus: ^13.3.1
+  # PDFs dos relatórios (F5.5 Parte 2). Fixado abaixo de 3.13: a 3.13
+  # exige xml 7, e o pós-processador do Excel usa xml 6 (o excel 4.0.6
+  # exige archive 3). 3.12.x é a última compatível com os dois.
+  pdf: ">=3.12.0 <3.13.0"
 
 dev_dependencies:
   flutter_test:
@@ -94,6 +98,10 @@ flutter:
     # Planta do mapa: pasta rastreada, imagem local e opcional
     # (assets/map/README.md).
     - assets/map/
+    # Fontes dos relatórios PDF (F5.5 Parte 2): Roboto Regular e Bold,
+    # Apache 2.0 (assets/fonts/LICENSE-Roboto.txt), copiadas do SDK do
+    # Flutter. Embutidas no PDF: acentos e caracteres do português.
+    - assets/fonts/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -6,6 +6,7 @@ import 'package:excel/excel.dart' show Excel;
 import 'package:expogo/data/base_espacial/catalogo_rows.dart';
 import 'package:expogo/data/reports/fair_report_export.dart';
 import 'package:expogo/data/reports/fair_report_xlsx.dart';
+import 'package:expogo/data/reports/pdf/report_pdf.dart';
 import 'package:expogo/data/user/minha_feira_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -122,6 +123,66 @@ void main() {
     ]);
   });
 
+  test('os três PDFs: um arquivo por relatório, com tipo e nome próprios, '
+      'sem alterar o banco do visitante', () async {
+    await preencher();
+    final antes = sha256.convert(await File(path).readAsBytes());
+    final s = await aberto();
+    var notificacoes = 0;
+    s.addListener(() => notificacoes++);
+    Future<ReportPdfFonts> fontes() async => ReportPdfFonts.fromData(
+      File('assets/fonts/Roboto-Regular.ttf').readAsBytesSync().buffer.asByteData(),
+      File('assets/fonts/Roboto-Bold.ttf').readAsBytesSync().buffer.asByteData(),
+    );
+    final files = PlatformReportFileHandler(
+      tempDirectory: () async => Directory(p.join(dir.path, 'cache')),
+    );
+    for (final (kind, nome) in [
+      (ReportKind.summary, 'ExpoGo_ABCasa_2026_Resumo_20261028_1405.pdf'),
+      (ReportKind.visits, 'ExpoGo_ABCasa_2026_Visitas_20261028_1405.pdf'),
+      (ReportKind.finance, 'ExpoGo_ABCasa_2026_Financeiro_20261028_1405.pdf'),
+    ]) {
+      final f = await exportFairReport(
+        kind: kind,
+        store: s,
+        files: files,
+        now: () => DateTime(2026, 10, 28, 14, 5),
+        loadPdfFonts: fontes,
+      );
+      expect(f.fileName, nome);
+      expect(f.mimeType, kPdfMimeType);
+      final bytes = await File(f.path).readAsBytes();
+      expect(bytes.length, f.byteLength);
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    }
+    await s.close();
+    expect(notificacoes, 0);
+    expect(sha256.convert(await File(path).readAsBytes()), antes);
+  });
+
+  test('falha das fontes do PDF: erro de geração, nada gravado', () async {
+    final s = await aberto();
+    final files = PlatformReportFileHandler(
+      tempDirectory: () async => Directory(p.join(dir.path, 'cache')),
+    );
+    await expectLater(
+      exportFairReport(
+        kind: ReportKind.summary,
+        store: s,
+        files: files,
+        loadPdfFonts: () async => throw StateError('fonte ausente'),
+      ),
+      throwsA(
+        isA<ReportExportException>().having(
+          (e) => e.step,
+          'step',
+          ReportExportStep.generate,
+        ),
+      ),
+    );
+    expect(Directory(p.join(dir.path, 'cache', 'relatorios')).existsSync(), isFalse);
+  });
+
   test('falha ao gravar chega intacta (com a etapa)', () async {
     final s = await aberto();
     await expectLater(
@@ -149,7 +210,11 @@ class _FalhaFiles implements ReportFileHandler {
   _FalhaFiles(this.error);
 
   @override
-  Future<SavedReportFile> save(Uint8List bytes, String fileName) =>
+  Future<SavedReportFile> save(
+    Uint8List bytes,
+    String fileName,
+    String mimeType,
+  ) =>
       Future.error(error);
 
   @override

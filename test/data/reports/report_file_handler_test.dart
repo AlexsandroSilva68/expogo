@@ -58,8 +58,8 @@ void main() {
   group('gravação e isolamento', () {
     test('duas exportações com o mesmo nome: caminhos distintos, conteúdos '
         'próprios, e o arquivo continua lá depois de gravado', () async {
-      final a = await files.save(bytes('conteúdo A'), nome);
-      final b = await files.save(bytes('conteúdo B'), nome);
+      final a = await files.save(bytes('conteúdo A'), nome, kXlsxMimeType);
+      final b = await files.save(bytes('conteúdo B'), nome, kXlsxMimeType);
       expect(p.basename(a.path), nome);
       expect(p.basename(b.path), nome);
       expect(p.dirname(a.path), isNot(p.dirname(b.path)));
@@ -72,8 +72,8 @@ void main() {
 
     test('descartar apaga só a própria pasta; a pasta comum e a outra '
         'exportação ficam', () async {
-      final a = await files.save(bytes('A'), nome);
-      final b = await files.save(bytes('B'), nome);
+      final a = await files.save(bytes('A'), nome, kXlsxMimeType);
+      final b = await files.save(bytes('B'), nome, kXlsxMimeType);
       await files.discard(b);
       expect(File(b.path).existsSync(), isFalse);
       expect(Directory(p.dirname(b.path)).existsSync(), isFalse);
@@ -88,7 +88,12 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsStringSync('fora de pasta de exportação');
       await files.discard(
-        SavedReportFile(path: solto.path, fileName: nome, byteLength: 1),
+        SavedReportFile(
+          path: solto.path,
+          fileName: nome,
+          byteLength: 1,
+          mimeType: kXlsxMimeType,
+        ),
       );
       expect(solto.existsSync(), isTrue);
       expect(base.existsSync(), isTrue);
@@ -98,7 +103,7 @@ void main() {
       // Um nome que aponta para uma subpasta inexistente faz a gravação
       // falhar depois de a pasta exclusiva ter sido criada.
       await expectLater(
-        files.save(bytes('x'), p.join('nao_existe', nome)),
+        files.save(bytes('x'), p.join('nao_existe', nome), kXlsxMimeType),
         falhaNa(ReportExportStep.save),
       );
       expect(pastasDeExportacao(), isEmpty);
@@ -108,7 +113,7 @@ void main() {
       // `relatorios` existe como arquivo: a pasta não pode ser criada.
       File(p.join(tmp.path, 'relatorios')).writeAsStringSync('ocupado');
       await expectLater(
-        files.save(bytes('x'), nome),
+        files.save(bytes('x'), nome, kXlsxMimeType),
         falhaNa(ReportExportStep.save),
       );
     });
@@ -129,7 +134,7 @@ void main() {
         ..createSync();
       File(p.join(emUso.path, nome)).writeAsStringSync('em uso');
 
-      await files.save(bytes('nova'), nome);
+      await files.save(bytes('nova'), nome, kXlsxMimeType);
       expect(velha.existsSync(), isFalse);
       expect(solto.existsSync(), isFalse);
       expect(File(p.join(emUso.path, nome)).readAsStringSync(), 'em uso');
@@ -139,7 +144,7 @@ void main() {
   group('compartilhar e abrir', () {
     test('compartilhar entrega o arquivo gravado, com o tipo XLSX, e não o '
         'apaga', () async {
-      final f = await files.save(bytes('relatório'), nome);
+      final f = await files.save(bytes('relatório'), nome, kXlsxMimeType);
       final pedido = files.share(f);
       final call = await share.next();
       expect(call.path, f.path);
@@ -150,8 +155,26 @@ void main() {
       expect(File(f.path).existsSync(), isTrue);
     });
 
+    test('PDF: o tipo do arquivo segue para abrir e compartilhar', () async {
+      const pdf = 'ExpoGo_ABCasa_2026_Resumo_20261028_1405.pdf';
+      final f = await files.save(bytes('%PDF'), pdf, kPdfMimeType);
+      expect(f.mimeType, kPdfMimeType);
+      expect(p.extension(f.path), '.pdf');
+      final aberto = files.open(f);
+      final o = await open.next();
+      expect(o.mimeType, kPdfMimeType);
+      o.complete('requested');
+      expect(await aberto, ReportOpenStatus.requested);
+      final compartilhado = files.share(f);
+      final c = await share.next();
+      expect(c.mimeType, kPdfMimeType);
+      expect(c.path, f.path);
+      c.complete(ShareResultStatus.success);
+      await compartilhado;
+    });
+
     test('resultados do compartilhamento', () async {
-      final f = await files.save(bytes('x'), nome);
+      final f = await files.save(bytes('x'), nome, kXlsxMimeType);
       for (final (status, esperado) in [
         (ShareResultStatus.dismissed, ReportShareStatus.dismissed),
         (ShareResultStatus.unavailable, ReportShareStatus.unknown),
@@ -163,7 +186,7 @@ void main() {
     });
 
     test('falha no compartilhamento: erro "share" e o arquivo intacto', () async {
-      final f = await files.save(bytes('x'), nome);
+      final f = await files.save(bytes('x'), nome, kXlsxMimeType);
       final pedido = files.share(f);
       (await share.next()).fail(StateError('menu indisponível'));
       await expectLater(pedido, falhaNa(ReportExportStep.share));
@@ -171,7 +194,7 @@ void main() {
     });
 
     test('abrir pede ao Android o arquivo gravado com o tipo XLSX', () async {
-      final f = await files.save(bytes('x'), nome);
+      final f = await files.save(bytes('x'), nome, kXlsxMimeType);
       final pedido = files.open(f);
       final call = await open.next();
       expect(call.path, f.path);
@@ -182,14 +205,14 @@ void main() {
     });
 
     test('sem aplicativo compatível: "noApp", sem erro', () async {
-      final f = await files.save(bytes('x'), nome);
+      final f = await files.save(bytes('x'), nome, kXlsxMimeType);
       final pedido = files.open(f);
       (await open.next()).complete('no_app');
       expect(await pedido, ReportOpenStatus.noApp);
     });
 
     test('falha ou resposta inesperada ao abrir: erro "open"', () async {
-      final f = await files.save(bytes('x'), nome);
+      final f = await files.save(bytes('x'), nome, kXlsxMimeType);
       final falha = files.open(f);
       (await open.next()).fail(StateError('OPEN_FAILED'));
       await expectLater(falha, falhaNa(ReportExportStep.open));
@@ -202,7 +225,7 @@ void main() {
 
   group('ReportFileSession', () {
     Future<ReportFileSession> sessao() async =>
-        ReportFileSession(files, await files.save(bytes('relatório'), nome));
+        ReportFileSession(files, await files.save(bytes('relatório'), nome, kXlsxMimeType));
 
     test('abrir e compartilhar usam o mesmo arquivo, sem gerar outro', () async {
       final s = await sessao();

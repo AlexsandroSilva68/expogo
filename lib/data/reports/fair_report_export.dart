@@ -11,10 +11,10 @@ import '../../domain/reports/fair_report.dart';
 import '../user/minha_feira_store.dart';
 import 'fair_report_capture.dart';
 import 'fair_report_xlsx.dart';
+import 'pdf/report_pdf.dart';
+import 'report_kind.dart';
 
-/// Tipo MIME do XLSX.
-const String kXlsxMimeType =
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export 'report_kind.dart';
 
 /// O que aconteceu com o compartilhamento do arquivo **já gerado**.
 enum ReportShareStatus {
@@ -34,7 +34,7 @@ enum ReportOpenStatus {
   /// que o aplicativo conseguiu exibir o arquivo.
   requested,
 
-  /// Nenhum aplicativo do aparelho abre planilhas XLSX.
+  /// Nenhum aplicativo do aparelho abre o tipo do arquivo (XLSX ou PDF).
   noApp,
 }
 
@@ -45,10 +45,15 @@ class SavedReportFile {
   final String fileName;
   final int byteLength;
 
+  /// Tipo do arquivo ([kXlsxMimeType] ou [kPdfMimeType]): o mesmo na
+  /// abertura e no compartilhamento.
+  final String mimeType;
+
   const SavedReportFile({
     required this.path,
     required this.fileName,
     required this.byteLength,
+    required this.mimeType,
   });
 }
 
@@ -70,8 +75,13 @@ class ReportExportException implements Exception {
 /// Grava o arquivo do relatório e o entrega a outros aplicativos. Separado
 /// para os testes não dependerem de pasta do sistema nem do Android.
 abstract interface class ReportFileHandler {
-  /// Grava [bytes] como [fileName], numa pasta só desta exportação.
-  Future<SavedReportFile> save(Uint8List bytes, String fileName);
+  /// Grava [bytes] como [fileName], do tipo [mimeType], numa pasta só desta
+  /// exportação.
+  Future<SavedReportFile> save(
+    Uint8List bytes,
+    String fileName,
+    String mimeType,
+  );
 
   /// Abre o compartilhamento nativo com [file].
   Future<ReportShareStatus> share(SavedReportFile file);
@@ -83,17 +93,24 @@ abstract interface class ReportFileHandler {
   Future<void> discard(SavedReportFile file);
 }
 
-/// Exporta o Excel completo do relatório: captura (só leitura), calcula,
-/// gera os bytes e grava o arquivo — **uma vez**. Abrir e compartilhar
-/// ficam com [ReportFileSession], sobre o arquivo devolvido.
+/// Carrega as fontes dos PDFs.
+typedef ReportPdfFontsLoader = Future<ReportPdfFonts> Function();
+
+/// Exporta um relatório ([kind]): captura (só leitura), calcula, gera os
+/// bytes e grava o arquivo — **uma vez**, sobre **uma** captura. Abrir e
+/// compartilhar ficam com [ReportFileSession], sobre o arquivo devolvido.
 ///
 /// Nada aqui grava no banco do visitante: a captura usa só leituras do
-/// [MinhaFeiraStore], e o arquivo vai para a pasta temporária do app.
-Future<SavedReportFile> exportFairReportExcel({
+/// [MinhaFeiraStore], e o arquivo vai para a pasta temporária do app. Uma
+/// falha de geração (inclusive um relatório grande demais para PDF,
+/// [ReportTooLargeException]) chega como [ReportExportStep.generate].
+Future<SavedReportFile> exportFairReport({
+  required ReportKind kind,
   required MinhaFeiraStore store,
   required ReportFileHandler files,
   ExpositorRowsLoader? loadExpositores,
   DateTime Function() now = DateTime.now,
+  ReportPdfFontsLoader loadPdfFonts = loadReportPdfFonts,
 }) async {
   final Uint8List bytes;
   final String fileName;
@@ -103,13 +120,34 @@ Future<SavedReportFile> exportFairReportExcel({
       loadExpositores: loadExpositores,
       now: now,
     );
-    bytes = buildFairReportXlsx(FairReport.of(snapshot));
-    fileName = fairReportExcelFileName(snapshot.generatedAt);
+    final report = FairReport.of(snapshot);
+    bytes = switch (kind) {
+      ReportKind.excel => buildFairReportXlsx(report),
+      ReportKind.summary => await buildSummaryPdf(report, await loadPdfFonts()),
+      ReportKind.visits => await buildVisitsPdf(report, await loadPdfFonts()),
+      ReportKind.finance => await buildFinancePdf(report, await loadPdfFonts()),
+    };
+    fileName = kind.fileName(snapshot.generatedAt);
   } catch (e) {
     throw ReportExportException(ReportExportStep.generate, e);
   }
-  return files.save(bytes, fileName);
+  return files.save(bytes, fileName, kind.mimeType);
 }
+
+/// O Excel completo (o caminho de antes, agora um caso de
+/// [exportFairReport]).
+Future<SavedReportFile> exportFairReportExcel({
+  required MinhaFeiraStore store,
+  required ReportFileHandler files,
+  ExpositorRowsLoader? loadExpositores,
+  DateTime Function() now = DateTime.now,
+}) => exportFairReport(
+  kind: ReportKind.excel,
+  store: store,
+  files: files,
+  loadExpositores: loadExpositores,
+  now: now,
+);
 
 /// O relatório gerado e as ações do visitante sobre ele (abrir,
 /// compartilhar), até ele fechar o aviso.
@@ -180,19 +218,27 @@ class ReportFileSession {
 /// pasta de cópias dele).
 class ReportExportGate extends ChangeNotifier {
   bool _busy = false;
+  ReportKind? _active;
 
   bool get isBusy => _busy;
 
-  /// Executa [task] se nenhuma exportação estiver em andamento; senão
-  /// devolve `null` sem executar nada. A trava é ligada **antes** de
-  /// qualquer espera — dois toques no mesmo quadro não passam os dois — e
-  /// liberada quando a tarefa termina, com sucesso ou falha.
-  Future<T>? tryRun<T>(Future<T> Function() task) {
+  /// O relatório em geração (para a tela mostrar "Gerando…" só no botão
+  /// dele), ou `null`.
+  ReportKind? get activeKind => _active;
+
+  /// Executa [task] se nenhuma exportação estiver em andamento — de
+  /// **qualquer** relatório, Excel ou PDF —; senão devolve `null` sem
+  /// executar nada. A trava é ligada **antes** de qualquer espera — dois
+  /// toques no mesmo quadro não passam os dois — e liberada quando a tarefa
+  /// termina, com sucesso ou falha.
+  Future<T>? tryRun<T>(Future<T> Function() task, {ReportKind? kind}) {
     if (_busy) return null;
     _busy = true;
+    _active = kind;
     notifyListeners();
     return Future.sync(task).whenComplete(() {
       _busy = false;
+      _active = null;
       notifyListeners();
     });
   }
@@ -275,7 +321,11 @@ class PlatformReportFileHandler implements ReportFileHandler {
   static const String exportDirPrefix = 'exportacao_';
 
   @override
-  Future<SavedReportFile> save(Uint8List bytes, String fileName) async {
+  Future<SavedReportFile> save(
+    Uint8List bytes,
+    String fileName,
+    String mimeType,
+  ) async {
     final Directory exportDir;
     final File file;
     try {
@@ -299,6 +349,7 @@ class PlatformReportFileHandler implements ReportFileHandler {
       path: file.path,
       fileName: fileName,
       byteLength: bytes.length,
+      mimeType: mimeType,
     );
   }
 
@@ -308,7 +359,7 @@ class PlatformReportFileHandler implements ReportFileHandler {
       final result = await shareFiles(
         ShareParams(
           files: [
-            XFile(file.path, mimeType: kXlsxMimeType, name: file.fileName),
+            XFile(file.path, mimeType: file.mimeType, name: file.fileName),
           ],
           subject: 'Relatório ExpoGo — $kReportFairName',
         ),
@@ -327,7 +378,7 @@ class PlatformReportFileHandler implements ReportFileHandler {
   Future<ReportOpenStatus> open(SavedReportFile file) async {
     final String? result;
     try {
-      result = await openFile(file.path, kXlsxMimeType);
+      result = await openFile(file.path, file.mimeType);
     } catch (e) {
       throw ReportExportException(ReportExportStep.open, e);
     }

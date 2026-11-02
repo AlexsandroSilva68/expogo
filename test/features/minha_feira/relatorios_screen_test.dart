@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:expogo/app/navigation_session_controller.dart';
+import 'package:expogo/core/design/expogo_dimensions.dart';
 import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/data/reports/fair_report_export.dart';
+import 'package:expogo/data/reports/pdf/report_pdf.dart';
+import 'package:expogo/data/reports/pdf/report_pdf_content.dart'
+    show ReportTooLargeException;
 import 'package:expogo/data/user/minha_feira_store.dart';
 import 'package:expogo/features/minha_feira/minha_feira_screen.dart';
 import 'package:expogo/features/minha_feira/relatorios_screen.dart';
@@ -12,8 +17,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Relatórios (F5.5): o cartão em Minha feira, os dois indicadores e a
-/// exportação do Excel pela interface.
+/// Relatórios (F5.5): o cartão em Minha feira, a tela simplificada (Excel
+/// e três PDFs) e a exportação pela interface.
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -72,7 +77,25 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
+  /// Celular "alto": os quatro botões construídos ao mesmo tempo (a lista é
+  /// preguiçosa e, na altura normal, o último cartão ainda não existe).
+  void celularAlto(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1170, 3600);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   final controller = NavigationSessionController();
+
+  /// As fontes reais dos PDFs, lidas do disco (sem depender do bundle).
+  Future<ReportPdfFonts> fontesDoDisco() async => ReportPdfFonts.fromData(
+    File('assets/fonts/Roboto-Regular.ttf')
+        .readAsBytesSync()
+        .buffer
+        .asByteData(),
+    File('assets/fonts/Roboto-Bold.ttf').readAsBytesSync().buffer.asByteData(),
+  );
 
   /// Tela com uma trava própria do teste (a do app é global e vazaria
   /// estado entre testes).
@@ -81,6 +104,7 @@ void main() {
         controller: controller,
         files: files,
         exportGate: gate ?? ReportExportGate(),
+        loadPdfFonts: fontesDoDisco,
       );
 
   testWidgets('Minha feira: Relatórios abaixo de Meus gastos e antes do '
@@ -111,66 +135,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RelatoriosScreen), findsOneWidget);
     expect(find.text('Relatórios'), findsOneWidget);
-    expect(find.text('ABCasa 2026 • Analise sua participação'), findsOneWidget);
+    expect(find.text('ABCasa 2026 • Exporte seus relatórios'), findsOneWidget);
+    expect(find.text('ABCasa 2026 • Analise sua participação'), findsNothing);
   });
 
-  testWidgets('indicadores com dados reais', (tester) async {
-    celular(tester);
+  testWidgets('tela simplificada: um cartão Excel e três PDFs, sem os '
+      'indicadores', (tester) async {
+    celularAlto(tester);
     final s = await store(tester);
-    await tester.pumpWidget(app(RelatoriosScreen(controller: controller), s));
+    await tester.pumpWidget(app(tela(_FakeFiles()), s));
     await tester.pumpAndSettle();
 
-    expect(find.text('Análise da sua feira'), findsOneWidget);
-    // 1 de 2 visitas; R$ 115 de R$ 500.
-    expect(find.text('50%'), findsOneWidget);
-    expect(find.text('1 de 2 visitas concluídas'), findsOneWidget);
-    expect(find.text('23%'), findsOneWidget);
-    expect(find.text('R\$ 115,00 de R\$ 500,00'), findsOneWidget);
-    expect(find.text('Saldo disponível: R\$ 385,00'), findsOneWidget);
-    // Sem repetir os contadores de Minha feira.
+    // Os indicadores saíram da tela (continuam dentro dos relatórios).
+    expect(find.text('Análise da sua feira'), findsNothing);
+    expect(find.text('Conclusão das visitas'), findsNothing);
+    expect(find.text('Utilização do orçamento'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.text('Planejados'), findsNothing);
-    expect(find.text('Relatório completo em Excel'), findsOneWidget);
+
+    // Excel: título, descrição das três abas e o botão.
+    expect(find.text('Planilha Excel'), findsOneWidget); // seção
+    expect(find.text('Relatório Excel'), findsOneWidget); // cartão
     expect(
-      find.text('Resumo geral • Visitas • Gastos e orçamento'),
+      find.text(
+        'Resumo, visitas e gastos em uma planilha com gráficos e tabelas.',
+      ),
       findsOneWidget,
     );
-    // Nenhum botão de PDF, funcional ou não.
-    expect(find.textContaining('PDF'), findsNothing);
+    expect(find.text('Exportar Excel'), findsOneWidget);
+
+    // PDFs: três opções independentes, cada uma com o seu botão.
+    expect(find.text('Relatórios PDF'), findsOneWidget);
+    for (final titulo in [
+      'Resumo da participação',
+      'Relatório de visitas',
+      'Relatório financeiro',
+    ]) {
+      expect(find.text(titulo), findsOneWidget);
+    }
+    double y(Finder f) => tester.getTopLeft(f).dy;
+    final ordem = [
+      y(find.byKey(const Key('relatorios-exportar-excel'))),
+      for (final k in ['summary', 'visits', 'finance'])
+        y(find.byKey(Key('relatorios-gerar-pdf-$k'))),
+    ];
+    expect(ordem, orderedEquals([...ordem]..sort()));
+    expect(find.text('Gerar PDF'), findsNWidgets(3));
   });
 
-  testWidgets('sem visitas e sem orçamento: frases de ausência, nunca 0%', (
-    tester,
-  ) async {
-    celular(tester);
-    final s = await store(tester, visitas: false, orcamento: null);
-    await tester.pumpWidget(app(RelatoriosScreen(controller: controller), s));
+  testWidgets('tela pequena com fonte grande: os quatro cartões sem '
+      'estouro, botões com a área de toque mínima', (tester) async {
+    tester.view.physicalSize = const Size(320 * 2, 568 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final s = await store(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ExpoGoTheme.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.6)),
+          child: ExpoGoAppScope(link: AppShellLink(), store: s, child: child!),
+        ),
+        home: tela(_FakeFiles()),
+      ),
+    );
     await tester.pumpAndSettle();
-
-    expect(find.text('Sem visitas planejadas'), findsOneWidget);
-    expect(find.text('Orçamento não definido'), findsOneWidget);
-    expect(find.text('0%'), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
-  });
-
-  testWidgets('orçamento sem gastos: 0%', (tester) async {
-    celular(tester);
-    final s = await store(tester, visitas: false, gastos: false);
-    await tester.pumpWidget(app(RelatoriosScreen(controller: controller), s));
-    await tester.pumpAndSettle();
-    expect(find.text('0%'), findsOneWidget);
-    expect(find.text('Saldo disponível: R\$ 500,00'), findsOneWidget);
-  });
-
-  testWidgets('orçamento ultrapassado: passa de 100%, sem diálogo', (
-    tester,
-  ) async {
-    celular(tester);
-    final s = await store(tester, orcamento: 10000);
-    await tester.pumpWidget(app(RelatoriosScreen(controller: controller), s));
-    await tester.pumpAndSettle();
-    expect(find.text('115%'), findsOneWidget);
-    expect(find.text('Ultrapassado em R\$ 15,00'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(tester.takeException(), isNull);
+    for (final k in [
+      'relatorios-exportar-excel',
+      'relatorios-gerar-pdf-summary',
+      'relatorios-gerar-pdf-visits',
+      'relatorios-gerar-pdf-finance',
+    ]) {
+      final b = find.byKey(Key(k));
+      await tester.scrollUntilVisible(
+        b,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: k);
+      expect(
+        tester.getSize(b).height,
+        greaterThanOrEqualTo(ExpoGoTouch.minHeight),
+        reason: k,
+      );
+    }
   });
 
   group('exportação', () {
@@ -233,7 +285,7 @@ void main() {
       // Nada foi aberto nem compartilhado sozinho.
       expect(files.opens, isEmpty);
       expect(files.shares, isEmpty);
-      expect(find.text('Exportar Excel completo'), findsOneWidget);
+      expect(find.text('Exportar Excel'), findsOneWidget);
     });
 
     testWidgets('layout do aviso: Abrir, Compartilhar e Fechar empilhados, '
@@ -271,9 +323,8 @@ void main() {
         MaterialApp(
           theme: ExpoGoTheme.light(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(1.6),
-            ),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.6)),
             child: ExpoGoAppScope(
               link: AppShellLink(),
               store: s,
@@ -411,7 +462,7 @@ void main() {
       expect(find.byType(ReportReadyDialog), findsNothing);
       expect(files.discards.single, same(files.saved));
       expect(files.saves, hasLength(1));
-      expect(find.text('Exportar Excel completo'), findsOneWidget);
+      expect(find.text('Exportar Excel'), findsOneWidget);
     });
 
     testWidgets('durante uma ação, voltar não fecha o aviso nem descarta o '
@@ -470,7 +521,7 @@ void main() {
         expect(find.text(texto), findsOneWidget);
         expect(find.textContaining('disco'), findsNothing);
         expect(find.byType(ReportReadyDialog), findsNothing);
-        expect(find.text('Exportar Excel completo'), findsOneWidget);
+        expect(find.text('Exportar Excel'), findsOneWidget);
       });
     }
 
@@ -564,7 +615,7 @@ void main() {
       await tester.tap(fechar);
       await tester.pumpAndSettle();
       expect(files.discards, hasLength(1));
-      expect(find.text('Exportar Excel completo'), findsOneWidget);
+      expect(find.text('Exportar Excel'), findsOneWidget);
 
       // E uma nova exportação já é possível.
       botaoDe(tester, botao).onPressed!();
@@ -760,24 +811,179 @@ void main() {
       });
     });
   });
+
+  group('PDFs', () {
+    final excel = find.byKey(const Key('relatorios-exportar-excel'));
+    Finder pdf(ReportKind k) =>
+        find.byKey(Key('relatorios-gerar-pdf-${k.name}'));
+    final abrir = find.byKey(const Key('relatorio-gerado-abrir'));
+    final fechar = find.byKey(const Key('relatorio-gerado-fechar'));
+    ButtonStyleButton botaoDe(WidgetTester tester, Finder f) =>
+        tester.widget<ButtonStyleButton>(f);
+
+    for (final (kind, parte, amigavel) in [
+      (ReportKind.summary, 'Resumo', 'Resumo da participação — ABCasa 2026'),
+      (ReportKind.visits, 'Visitas', 'Relatório de visitas — ABCasa 2026'),
+      (ReportKind.finance, 'Financeiro', 'Relatório financeiro — ABCasa 2026'),
+    ]) {
+      testWidgets('${kind.name}: gera um PDF real, uma vez, e oferece Abrir '
+          'e Compartilhar', (tester) async {
+        celularAlto(tester);
+        final s = await store(tester);
+        final files = _FakeFiles();
+        await tester.pumpWidget(app(tela(files), s));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(pdf(kind));
+        await tester.tap(pdf(kind));
+        await tester.pump();
+        expect(find.text('Gerando PDF…'), findsOneWidget);
+        // Ninguém mais gera enquanto isso: nem o Excel, nem outro PDF.
+        expect(botaoDe(tester, excel).onPressed, isNull);
+        for (final outro in ReportKind.values.where((k) => k.isPdf)) {
+          expect(botaoDe(tester, pdf(outro)).onPressed, isNull);
+        }
+        expect(files.saves, hasLength(1));
+
+        final (bytes, nome) = files.saves.single;
+        expect(files.mimeTypes.single, kPdfMimeType);
+        expect(
+          nome,
+          matches(RegExp('^ExpoGo_ABCasa_2026_${parte}_\\d{8}_\\d{4}\\.pdf\$')),
+        );
+        expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+
+        files.completeSave();
+        await tester.pumpAndSettle();
+        expect(find.text('Seu relatório em PDF está pronto.'), findsOneWidget);
+        expect(find.text(amigavel), findsOneWidget);
+        expect(find.text(nome), findsNothing);
+
+        await tester.tap(abrir);
+        await tester.pump();
+        expect(files.opens.single, same(files.saved));
+        expect(files.opens.single.mimeType, kPdfMimeType);
+        files.completeOpen(ReportOpenStatus.noApp);
+        await tester.pumpAndSettle();
+        expect(find.text(kReportNoAppPdf), findsOneWidget);
+
+        await tester.tap(fechar);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReportReadyDialog), findsNothing);
+        expect(files.discards.single, same(files.saved));
+        expect(files.saves, hasLength(1));
+        // Tudo liberado de novo.
+        expect(botaoDe(tester, excel).onPressed, isNotNull);
+        expect(botaoDe(tester, pdf(kind)).onPressed, isNotNull);
+      });
+    }
+
+    testWidgets('Excel em geração: os três PDFs ficam desabilitados, e o '
+        'Excel segue o fluxo de antes', (tester) async {
+      celularAlto(tester);
+      final s = await store(tester);
+      final files = _FakeFiles();
+      await tester.pumpWidget(app(tela(files), s));
+      await tester.pumpAndSettle();
+
+      // Dois acionamentos do PDF logo após o Excel, no mesmo quadro.
+      botaoDe(tester, excel).onPressed!();
+      final resumo = botaoDe(tester, pdf(ReportKind.summary)).onPressed!;
+      resumo();
+      await tester.pump();
+      expect(files.saves, hasLength(1));
+      expect(files.mimeTypes.single, kXlsxMimeType);
+      expect(find.text('Gerando Excel…'), findsOneWidget);
+      expect(find.text('Gerando PDF…'), findsNothing);
+      for (final k in ReportKind.values.where((k) => k.isPdf)) {
+        expect(botaoDe(tester, pdf(k)).onPressed, isNull);
+      }
+
+      files.completeSave();
+      await tester.pumpAndSettle();
+      expect(find.text('Seu relatório Excel está pronto.'), findsOneWidget);
+      expect(find.text('Relatório ABCasa 2026'), findsOneWidget);
+      await tester.tap(fechar);
+      await tester.pumpAndSettle();
+      expect(files.saves, hasLength(1));
+    });
+
+    testWidgets('registros demais para um PDF: mensagem que indica o Excel', (
+      tester,
+    ) async {
+      celularAlto(tester);
+      final s = await store(tester);
+      final files = _FakeFiles();
+      await tester.pumpWidget(app(tela(files), s));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(pdf(ReportKind.visits));
+      // A falha de geração (registros demais) chega como a de antes.
+      files.failNextSave = const ReportExportException(
+        ReportExportStep.generate,
+        ReportTooLargeException(ReportKind.visits, 6000),
+      );
+      await tester.tap(pdf(ReportKind.visits));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Há registros demais para um PDF. Use o Relatório Excel, que traz '
+          'todos os dados.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(ReportReadyDialog), findsNothing);
+    });
+
+    test('mensagens de falha por tipo', () {
+      expect(
+        exportFailureMessage(StateError('x'), ReportKind.finance),
+        'Não foi possível gerar o PDF. Tente novamente.',
+      );
+      expect(
+        exportFailureMessage(StateError('x')),
+        'Não foi possível gerar o Excel. Tente novamente.',
+      );
+      expect(
+        exportFailureMessage(
+          const ReportExportException(ReportExportStep.save, 'disco'),
+          ReportKind.summary,
+        ),
+        'Não foi possível salvar o arquivo no aparelho. Tente novamente.',
+      );
+    });
+  });
 }
 
 /// Arquivos falsos: guardam o que receberam, e a gravação, a abertura e o
 /// compartilhamento só terminam quando o teste mandar.
 class _FakeFiles implements ReportFileHandler {
   final saves = <(Uint8List, String)>[];
+  final mimeTypes = <String>[];
   final opens = <SavedReportFile>[];
   final shares = <SavedReportFile>[];
   final discards = <SavedReportFile>[];
   SavedReportFile? saved;
+
+  /// Se definido, a próxima gravação falha com este erro.
+  Object? failNextSave;
 
   Completer<SavedReportFile>? _save;
   Completer<ReportOpenStatus>? _open;
   Completer<ReportShareStatus>? _share;
 
   @override
-  Future<SavedReportFile> save(Uint8List bytes, String fileName) {
+  Future<SavedReportFile> save(
+    Uint8List bytes,
+    String fileName,
+    String mimeType,
+  ) {
     saves.add((bytes, fileName));
+    mimeTypes.add(mimeType);
+    final falha = failNextSave;
+    if (falha != null) {
+      failNextSave = null;
+      return Future.error(falha);
+    }
     return (_save = Completer<SavedReportFile>()).future;
   }
 
@@ -788,6 +994,7 @@ class _FakeFiles implements ReportFileHandler {
         path: '/cache/relatorios/exportacao_${saves.length}/$name',
         fileName: name,
         byteLength: bytes.length,
+        mimeType: mimeTypes.last,
       ),
     );
   }
