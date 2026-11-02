@@ -15,11 +15,25 @@ administrador ativo (``--admin``), que fica registrado::
     python -m app.cli space-invite-owner --space <id> --email e@empresa --admin a@x
     python -m app.cli space-revoke-owner --space <id> --admin a@x
     python -m app.cli space-suspend --space <id> --admin a@x
+    python -m app.cli space-unlink --space <id> --revision 1 --admin a@x
+    python -m app.cli space-revoke-invite --space <id> --invitation 7 --admin a@x
     python -m app.cli space-list --edition abcasa-2026
+    python -m app.cli space-show --edition abcasa-2026 --space <id>
     python -m app.cli user-deactivate --email c@x --admin a@x
 
 Não há tela no painel para isso nesta fase. O convite depende de um
 provedor de e-mail: sem ele, o comando falha (não simula o envio).
+
+Os comandos usam os mesmos serviços que o painel usará (F6.2): as mesmas
+regras, travas e o mesmo histórico administrativo, sempre com o
+administrador de ``--admin`` como autor.
+
+**Autenticação:** todo comando que altera dados pede a senha do
+administrador de ``--admin`` no terminal, sem eco (nunca em argumentos), e
+a confere como o login do painel: mesmo Argon2id, mesmo limite de
+tentativas (`login_attempts`). Sem a senha certa, nada é feito e nada é
+registrado. As consultas (``space-list``, ``space-show``) não pedem senha,
+como antes.
 """
 
 from __future__ import annotations
@@ -27,18 +41,21 @@ from __future__ import annotations
 import argparse
 import getpass
 import sys
+from collections.abc import Callable
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import exhibitor_access as access
 from . import identity
+from . import space_overview as overview
+from . import throttle
 from .access_errors import AccessError
-from .admins import create_admin, normalize_email
+from .admins import authenticate, create_admin, normalize_email
 from .config import Settings
 from .db import make_engine, make_session_factory, session_scope
 from .mailer import Mailer, UnconfiguredMailer
-from .models import AdminUser, Edition, Exhibitor, ExhibitorSpace
+from .models import AdminUser, Edition, EditionRevision, Exhibitor, ExhibitorSpace
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
@@ -66,11 +83,47 @@ def _parser() -> argparse.ArgumentParser:
     c = admin_command("space-invite-owner", "convida o acesso principal da empresa")
     c.add_argument("--space", required=True)
     c.add_argument("--email", required=True)
+    c = admin_command("space-unlink", "desfaz a associação numa revisão editável")
+    c.add_argument("--space", required=True)
+    c.add_argument("--revision", required=True, type=int,
+                   help="número da revisão (package_version) na edição do espaço")
+    c = admin_command("space-revoke-invite",
+                      "revoga o convite de acesso principal pendente")
+    c.add_argument("--space", required=True)
+    c.add_argument("--invitation", required=True, type=int)
     c = admin_command("user-deactivate", "desativa uma conta externa")
     c.add_argument("--email", required=True)
     c = sub.add_parser("space-list", help="lista os espaços de uma edição")
     c.add_argument("--edition", required=True)
+    c = sub.add_parser("space-show", help="detalhe e histórico de um espaço")
+    c.add_argument("--edition", required=True)
+    c.add_argument("--space", required=True)
     return parser
+
+
+#: Comandos só de consulta: não pedem senha (como antes da F6.2 / E1).
+_READ_ONLY = {"space-list", "space-show"}
+#: "Endereço" das tentativas da linha de comando no limite do painel.
+_CLI_ORIGIN = "cli"
+
+
+def _authenticate_admin(factory, email: str, read_password: Callable[[str], str]) -> None:
+    """Confere a senha do administrador antes do comando, como o login do
+    painel. Uma falha conta para o limite de tentativas (e fica gravada
+    mesmo com o comando recusado); a senha nunca é impressa."""
+    password = read_password(f"Senha do administrador {email}: ")
+    session = factory()
+    try:
+        if throttle.is_blocked(session, email, _CLI_ORIGIN):
+            raise ValueError("muitas tentativas; aguarde alguns minutos")
+        if authenticate(session, email, password) is None:
+            throttle.record_failure(session, email, _CLI_ORIGIN)
+            session.commit()
+            raise ValueError("administrador ou senha incorretos")
+        throttle.clear_failures(session, email)
+        session.commit()
+    finally:
+        session.close()
 
 
 def _admin(session: Session, email: str) -> AdminUser:
@@ -101,14 +154,29 @@ def _space(session: Session, public_id: str) -> ExhibitorSpace:
 def _run(session: Session, args: argparse.Namespace, mailer: Mailer) -> str:
     if args.command == "space-list":
         edition = _edition(session, args.edition)
-        spaces = session.scalars(
-            select(ExhibitorSpace)
-            .where(ExhibitorSpace.edition_id == edition.id)
-            .order_by(ExhibitorSpace.display_name)
-        ).all()
         return "\n".join(
-            f"{s.public_id}  {s.status.value:<9} {s.display_name}" for s in spaces
+            f"{s.public_id}  {s.status.value:<9} {s.name}"
+            f"  acesso={s.owner_email or '-'}"
+            f"  convite={s.pending_invitation.email if s.pending_invitation else '-'}"
+            for s in overview.list_spaces(session, edition)
         ) or "Nenhum espaço."
+    if args.command == "space-show":
+        detail = overview.space_detail(
+            session, _edition(session, args.edition), args.space
+        )
+        lines = [f"{detail.summary.name} ({detail.summary.status.value})"]
+        lines += [
+            f"  revisão {link.package_version}: {link.exhibitor_name}"
+            f" [{link.exhibitor_code or 'sem código'}]"
+            for link in detail.links
+        ]
+        lines += [
+            f"  {e.created_at:%Y-%m-%d %H:%M} {e.kind.value} por {e.admin_email}"
+            + (f" ({e.email})" if e.email else "")
+            + (f" ({e.exhibitor_name})" if e.exhibitor_name else "")
+            for e in detail.events
+        ]
+        return "\n".join(lines)
     admin = _admin(session, args.admin)
     if args.command == "space-create":
         space = access.create_space(
@@ -128,12 +196,28 @@ def _run(session: Session, args: argparse.Namespace, mailer: Mailer) -> str:
             raise ValueError(f"cadastro {args.exhibitor} não encontrado")
         access.link_exhibitor(session, space, exhibitor, admin)
         return f"Associado: {space.display_name} ↔ {exhibitor.name} (#{exhibitor.id})"
+    if args.command == "space-unlink":
+        revision = session.scalar(
+            select(EditionRevision).where(
+                EditionRevision.edition_id == space.edition_id,
+                EditionRevision.package_version == args.revision,
+            )
+        )
+        if revision is None:
+            raise ValueError(f"revisão {args.revision} não encontrada na edição")
+        exhibitor = access.unlink_exhibitor(session, space, revision, admin)
+        return f"Associação desfeita: {space.display_name} ↔ {exhibitor.name}"
+    if args.command == "space-revoke-invite":
+        done = access.revoke_owner_invitation(session, space, args.invitation, admin)
+        return "Convite revogado." if done else "O convite já estava revogado."
     if args.command == "space-enable":
-        access.enable_space(session, space, admin)
-        return f"Espaço habilitado: {space.display_name}"
+        changed = access.enable_space(session, space, admin)
+        return (f"Espaço habilitado: {space.display_name}" if changed
+                else f"O espaço já estava ativo: {space.display_name}")
     if args.command == "space-suspend":
-        access.suspend_space(session, space, admin)
-        return f"Espaço suspenso: {space.display_name}"
+        changed = access.suspend_space(session, space, admin)
+        return (f"Espaço suspenso: {space.display_name}" if changed
+                else f"O espaço já estava suspenso: {space.display_name}")
     if args.command == "space-invite-owner":
         invitation = access.invite_owner(session, mailer, space, args.email, admin)
         return f"Convite enviado para {invitation.email}"
@@ -148,6 +232,7 @@ def main(
     *,
     settings: Settings | None = None,
     mailer: Mailer | None = None,
+    read_password: Callable[[str], str] = getpass.getpass,
 ) -> int:
     args = _parser().parse_args(argv)
 
@@ -170,6 +255,8 @@ def main(
     settings = settings or Settings.from_env()
     factory = make_session_factory(make_engine(settings.database_url))
     try:
+        if args.command not in _READ_ONLY:
+            _authenticate_admin(factory, args.admin, read_password)
         for session in session_scope(factory):
             print(_run(session, args, mailer or UnconfiguredMailer()))
     except (ValueError, AccessError) as e:

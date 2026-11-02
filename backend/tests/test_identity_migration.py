@@ -90,3 +90,31 @@ def test_0010_cria_os_indices_unicos_parciais(url):
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(text(sessao), {"p": "portal", "h": "5" * 64, "r": None})
     engine.dispose()
+
+
+def test_0011_historico_dos_espacos_upgrade_e_downgrade(url):
+    """F6.2 / E1: a 0011 só acrescenta `exhibitor_space_events`; o
+    `downgrade` volta exatamente à 0010, com os dados preservados."""
+    config = _config(url)
+    command.upgrade(config, "0010_identidade")
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO admin_users (email, password_hash, is_active, created_at) "
+            "VALUES ('a@x', 'h', 1, CURRENT_TIMESTAMP)"
+        ))
+    antes = set(inspect(engine).get_table_names())
+    command.upgrade(config, "0011_historico_espacos")
+    inspector = inspect(engine)
+    assert set(inspector.get_table_names()) - antes == {"exhibitor_space_events"}
+    fks = {fk["referred_table"] for fk in inspector.get_foreign_keys("exhibitor_space_events")}
+    assert fks == {"exhibitor_spaces", "admin_users", "edition_revisions",
+                   "exhibitor_invitations", "exhibitor_memberships"}
+    colunas = {c["name"]: c for c in inspector.get_columns("exhibitor_space_events")}
+    assert colunas["admin_id"]["nullable"] is False
+    assert not any("token" in c or "hash" in c for c in colunas)
+    command.downgrade(config, "0010_identidade")
+    assert set(inspect(engine).get_table_names()) == antes
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT email FROM admin_users")).scalar_one() == "a@x"
+    engine.dispose()

@@ -14498,3 +14498,218 @@ auditoria daquela fase.
   planta, o arquivo gravado no armazenamento fica sem registro (comportamento
   anterior, sem efeito no banco; o armazenamento é endereçado pelo hash).
 - **Sem commit:** aguarda autorização.
+
+## [F6.2 / E1] Serviços administrativos dos espaços dos expositores — 2026-11-02
+
+### O que foi implementado
+Primeira etapa da F6.2 (habilitação e gestão de acesso dos expositores da
+ABCasa). Só serviços e linha de comando, sem telas e sem rotas novas.
+Detalhes em `docs/ExpoGo_F62_Acesso_Expositores.md`.
+
+- **Histórico administrativo** (D2): modelo `ExhibitorSpaceEvent` e
+  migração `0011_historico_espacos` (só acrescenta).
+  - Eventos de criação, associação, desassociação, habilitação, suspensão,
+    reabilitação, emissão e reemissão de convite, revogação de convite e
+    revogação do acesso principal.
+  - Sempre com o administrador, na mesma transação, sem tokens.
+- **`backend/app/exhibitor_access.py`:**
+  - trava do espaço (`_lock_space`) como primeira trava das ações do
+    administrador;
+  - edição arquivada só leitura;
+  - revisão editável para associar e desassociar;
+  - convite de acesso principal único por espaço (D3);
+  - `revoke_owner_invitation` (revogação de convite pelo administrador);
+  - `unlink_exhibitor`.
+- **`backend/app/exhibitors.py`:** `remove_exhibitor` recusa o cadastro
+  associado com erro de domínio. Antes, o painel respondia 500 por
+  violação de chave estrangeira.
+- **`backend/app/space_overview.py`** (novo): consultas da lista e do
+  detalhe dos espaços, associações, equipe, convite pendente (sem token) e
+  histórico, isoladas por edição.
+- **`backend/app/api_exhibitors.py`:** o login no portal exige o acesso
+  principal ativo num espaço **ativo** (D6).
+- **`backend/app/cli.py`:**
+  - comandos novos `space-unlink`, `space-revoke-invite` e `space-show`;
+  - `space-list` mais completo;
+  - `space-enable` e `space-suspend` avisam quando nada mudou.
+- **Documentação:** `docs/ExpoGo_F62_Acesso_Expositores.md` (novo) e o
+  README do backend.
+
+### Decisões técnicas e por quê
+- **Espaço como primeira trava:** dois administradores agindo sobre o mesmo
+  espaço ficam em série. A ordem global vira espaço → vínculo → convites →
+  histórico (→ conta → sessões). Nenhum caminho trava o espaço depois de
+  outra coisa; o aceite de convite só lê o espaço.
+- **Conferir o acesso principal depois das travas:** a emissão revoga os
+  pendentes e só então confere se já há responsável, com o estado
+  confirmado. Um aceite concorrente ou termina antes (e a emissão é
+  recusada) ou encontra o convite revogado.
+- **Revogar convites de qualquer e-mail na emissão (D3):** é o que garante
+  "um pendente por espaço". Os convites de funcionário de outros e-mails
+  não são tocados.
+- **Dados publicados:** só o que o modelo já tem foi usado, sem estados
+  novos.
+  - `is_editable` (revisão em rascunho de edição em rascunho ou em teste)
+    vale para associar e desassociar;
+  - edição arquivada bloqueia as ações sobre o espaço;
+  - os estados `publicada` e `substituida` de revisão existem, mas nenhum
+    código os atribui ainda.
+- **Associação já copiada:** desassociar é recusado (`link_copied`), porque
+  apagar a linha quebraria a referência da cópia. É a única parte com
+  risco de perda de rastreabilidade, e foi resolvida recusando.
+- **Histórico sem chave estrangeira para o cadastro:** guarda id, nome e
+  código, para continuar legível se o cadastro desassociado for removido.
+- **Cópias automáticas de revisão sem evento:** não são ação do
+  administrador e já têm `copied_from_id`.
+- **Teste da F6.1 ajustado:** com a D3, "dois convites de acesso principal
+  pendentes" não se alcança mais pelos serviços. O teste de concorrência
+  passou a montá-los direto no banco, para continuar provando o índice
+  parcial de um responsável ativo (a última defesa).
+
+### Como testar
+- **SQLite:** `cd backend` e `.venv\Scripts\python -m pytest`.
+- **PostgreSQL descartável:**
+  `docker compose -p expogo_f61_test -f docker-compose.test.yml up -d`,
+  com as variáveis `EXPOGO_TEST_ENV=1`,
+  `EXPOGO_TEST_DB_CONFIRM=expogo_f61_test` e
+  `EXPOGO_ADMIN_TEST_DATABASE_URL=postgresql+psycopg://expogo_test@127.0.0.1:55433/expogo_f61_test`;
+  depois `pytest` e `docker compose ... down`.
+
+### Resultados dos testes
+- **`tests/test_space_admin.py`** (23 novos, aprovados no SQLite e no
+  PostgreSQL):
+  - histórico e desfazimento;
+  - convite único, reemissão, revogação e expiração;
+  - convites de funcionário intactos;
+  - revogação pelo administrador (idempotente, já aceito, outro espaço);
+  - associação e desassociação;
+  - revisão não editável e edição arquivada;
+  - associação copiada;
+  - remoção de cadastro associado (serviço e painel, sem 500);
+  - consultas isoladas e sem token;
+  - login no portal com espaço suspenso, com vários espaços e para
+    funcionário.
+- **`tests/test_space_admin_concurrency.py`** (3 novos, PostgreSQL, 10
+  rodadas cada, estado final conferido):
+  - quatro administradores emitindo ao mesmo tempo;
+  - emissão × aceite;
+  - revogação × aceite.
+- **CLI** (+2): histórico com o administrador; sem administrador, nada é
+  registrado.
+- **Migração `0011`** (+1): `upgrade` e `downgrade`, chaves estrangeiras,
+  administrador obrigatório, nenhuma coluna de token.
+- **Suítes completas:**
+  - **PostgreSQL descartável:** 401 aprovados, 8 pulados, 0 falhas, nenhum
+    deadlock no log durante a suíte. A primeira rodada teve 1 falha: o
+    teste da F6.1 descrito acima, que esperava o comportamento anterior à
+    D3; ajustado e aprovado;
+  - **SQLite:** 386 aprovados, 23 pulados (os de concorrência), 0 falhas.
+- **Banco do painel:** o container `backend-db-1` ficou parado, e o volume
+  dele não foi usado. O Docker Desktop já estava aberto (nada foi
+  iniciado); o container de testes foi removido no fim.
+- `git diff --check` sem problemas. O Flutter não foi alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste da F6.1 incompatível com a D3:** ajustado, sem relaxar o que
+  ele prova (ver decisões).
+- **Patch da linha de comando:** o primeiro script de alteração não
+  encaixou num trecho e não gravou nada (a gravação era só no fim);
+  refeito a partir de um arquivo.
+
+### Pendências / próximos passos
+- **E2:** entrega do convite pelo link manual (D1); SMTP real antes da
+  produção.
+- **E3 e E4:** telas de consulta e de ações no painel.
+- **E5:** validação final e documentação da fase.
+- **Auditoria do Codex** da E1 (somente leitura).
+- **Sem commit:** aguarda autorização.
+
+## [F6.2 / E1] Correções da revisão: edição arquivada, autoria na CLI e conflitos — 2026-11-02
+
+### O que foi implementado
+Uma revisão técnica da E1, feita pelo Claude Opus e portanto não
+independente (é o implementador), apontou dois achados médios e quatro
+baixos. Todos foram tratados antes do commit. A E1 continua **pendente de
+auditoria retroativa do Codex**. Detalhes em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §2.12.
+
+- **M1: edição arquivada só leitura também para o expositor.**
+  - Convites não são aceitos.
+  - A gestão da equipe pelo portal é recusada (409 `edition_archived`),
+    com as consultas mantidas.
+  - `authz.exhibitor_context(writable=...)`, `require_exhibitor(writable=...)`,
+    `TeamWriter` nas rotas que alteram dados, e `_require_team_manager`
+    com a edição.
+  - Nada é apagado.
+- **M2: autoria na linha de comando.** Os comandos que alteram dados pedem
+  a senha do administrador no terminal (sem eco), conferida por
+  `admins.authenticate` com o limite de tentativas do painel.
+- **B1:** associar e remover cadastro travam o cadastro (ficam em série); a
+  violação de integridade restante vira erro de domínio.
+- **B2:** a associação a desfazer é travada com `FOR UPDATE`, e a violação
+  de chave estrangeira vira `link_copied` (caso documentado, hoje
+  inalcançável).
+- **B3:** revogar o acesso principal ou suspender o espaço encerra as
+  sessões de portal da conta sem nenhum espaço ativo.
+- **B4:** comportamento documentado e coberto por teste.
+
+### Decisões técnicas e por quê
+- **`FOR SHARE` na edição:** basta para pôr em série o arquivamento (que
+  grava a edição) com as operações que conferem a edição, sem que essas
+  operações se bloqueiem entre si. A edição é travada sempre antes de
+  vínculos e convites, e o arquivamento só trava a edição: não há ciclo.
+- **Consulta continua em edição arquivada:** "só leitura" pede bloquear as
+  alterações, não a leitura. Por isso a rota distingue `TeamManager`
+  (consulta) de `TeamWriter` (alteração).
+- **Senha na linha de comando com o mecanismo do painel:** reaproveita o
+  Argon2id, o `authenticate` e o `login_attempts`, sem senha em argumento e
+  sem decisão arquitetural nova. A conferência acontece numa transação
+  própria antes do comando, para que a falha conte no limite mesmo com o
+  comando recusado.
+- **Travar o cadastro, e não só traduzir o erro:** com o cadastro travado,
+  as duas operações ficam em série e a segunda vê o resultado da primeira
+  (mensagem clara). A tradução da violação de integridade fica como última
+  defesa.
+- **Mesma regra de portal para revogação e suspensão:** a sessão de portal
+  vale enquanto a conta for o acesso principal de algum espaço **ativo**,
+  igual ao login (D6).
+
+### Como testar
+- **SQLite:** `cd backend` e `.venv\Scripts\python -m pytest`.
+- **PostgreSQL descartável:** como nas entradas anteriores (projeto
+  `expogo_f61_test`, porta 55433).
+
+### Resultados dos testes
+- **Novos:**
+  - `test_space_admin.py` (+7): M1 (aceite; gestão da equipe com consulta
+    mantida; serviços; outra edição não afetada), B3 (dois casos) e B4;
+  - `test_space_admin_concurrency.py` (+3, PostgreSQL, 10 rodadas):
+    associação simultânea do mesmo cadastro, remoção × associação,
+    arquivamento × aceite, com o estado final conferido;
+  - `test_identity_cli.py` (+3): senha errada, bloqueio, consultas sem
+    senha.
+- **Ajustados:**
+  - `test_identity_cli.py`: o auxiliar `run` passa a fornecer a senha pelo
+    "terminal" simulado;
+  - `test_exhibitor_access.py::test_suspensao_do_expositor_bloqueia_tudo`:
+    o responsável cujo único espaço foi suspenso agora recebe 401 (sessão
+    de portal encerrada, B3), e não 403; o funcionário continua com 403.
+- **Suítes completas:**
+  - PostgreSQL descartável: **411 aprovados, 11 pulados, 0 falhas**, sem
+    nenhum deadlock no log;
+  - SQLite: **396 aprovados, 26 pulados, 0 falhas**.
+- **Banco do painel:** o container `backend-db-1` ficou parado, e o volume
+  dele não foi usado. O container de testes foi removido no fim.
+- `git diff --check` sem problemas. O Flutter não foi alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Script da CLI com aspas escapadas:** o script de alteração tinha aspas
+  escapadas por engano e não compilava; corrigido antes de rodar, sem
+  efeito nos arquivos.
+- **Teste novo de remoção × associação:** lia o id de um objeto já
+  removido; corrigido guardando o id antes da disputa.
+
+### Pendências / próximos passos
+- **Auditoria retroativa do Codex** da E1 inteira, incluindo esta revisão.
+- **E2 a E5** não iniciadas.
+- **Sem commit:** aguarda autorização.

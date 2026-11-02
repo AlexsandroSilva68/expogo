@@ -829,3 +829,60 @@ class AuthAttempt(Base):
     attempted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), index=True
     )
+
+
+# ========================================================= F6.2 / E1: histórico
+
+
+class SpaceEventKind(enum.StrEnum):
+    """Ações administrativas sobre um espaço de expositor."""
+
+    CRIADO = "criado"
+    ASSOCIADO = "associado"
+    DESASSOCIADO = "desassociado"
+    HABILITADO = "habilitado"
+    SUSPENSO = "suspenso"
+    REABILITADO = "reabilitado"
+    CONVITE_EMITIDO = "convite_emitido"
+    CONVITE_REEMITIDO = "convite_reemitido"
+    CONVITE_REVOGADO = "convite_revogado"
+    ACESSO_REVOGADO = "acesso_revogado"
+
+
+class ExhibitorSpaceEvent(Base):
+    """Histórico administrativo de um espaço: só acrescenta, sempre com o
+    administrador que agiu, gravado na mesma transação da ação.
+
+    Guarda o mínimo para auditoria: nunca tokens, senhas ou segredos. O
+    cadastro do expositor é guardado por id **e** por nome e código (sem
+    chave estrangeira), porque um cadastro desassociado pode ser removido
+    depois, e o histórico precisa continuar legível.
+    """
+
+    __tablename__ = "exhibitor_space_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_spaces.id"), index=True
+    )
+    kind: Mapped[SpaceEventKind] = mapped_column(_enum(SpaceEventKind))
+    admin_id: Mapped[int] = mapped_column(ForeignKey("admin_users.id"))
+    revision_id: Mapped[int | None] = mapped_column(
+        ForeignKey("edition_revisions.id"), default=None
+    )
+    #: Cadastro associado/desassociado (sem chave estrangeira, ver acima).
+    exhibitor_id: Mapped[int | None] = mapped_column(Integer, default=None)
+    exhibitor_name: Mapped[str | None] = mapped_column(String(150), default=None)
+    exhibitor_code: Mapped[str | None] = mapped_column(String(32), default=None)
+    invitation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("exhibitor_invitations.id"), default=None
+    )
+    membership_id: Mapped[int | None] = mapped_column(
+        ForeignKey("exhibitor_memberships.id"), default=None
+    )
+    #: E-mail do convite ou do acesso principal (visível ao administrador
+    #: global, decisão D7 da F6.2).
+    email: Mapped[str | None] = mapped_column(String(254), default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )

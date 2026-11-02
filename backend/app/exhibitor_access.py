@@ -38,6 +38,16 @@ administrador) não fecha convites; enquanto o espaço estiver suspenso
 nenhum convite é aceito, e ao ser reabilitado os convites ainda válidos
 voltam a valer, porque nenhuma decisão sobre o vínculo os contradiz.
 
+**Ações do administrador (F6.2 / E1).** Toda ação sobre um espaço trava
+a linha do espaço **antes** de qualquer outra (`_lock_space`), recusa
+edições arquivadas (só leitura) e registra o evento em
+`exhibitor_space_events` na mesma transação, sempre com o administrador.
+Ordem global das travas: **espaço → vínculo → convites → histórico**, e,
+quando há sessões, **conta → sessões** depois. Associar e desassociar
+cadastros exige revisão editável (`revision_data.is_editable`). Há no
+máximo **um** convite de acesso principal pendente por espaço: emitir
+outro revoga o anterior (de qualquer e-mail).
+
 **Regras.** Ninguém altera o próprio vínculo nem concede o que não tem; o
 funcionário só pode receber as permissões de [STAFF_GRANTABLE]; o espaço só
 é habilitado ou suspenso pelo administrador (não há rota para isso).
@@ -62,10 +72,12 @@ from .models import (
     AppUser,
     Edition,
     EditionRevision,
+    EditionStatus,
     Exhibitor,
     ExhibitorInvitation,
     ExhibitorMembership,
     ExhibitorSpace,
+    ExhibitorSpaceEvent,
     ExhibitorSpaceLink,
     InvitationPermission,
     MembershipEvent,
@@ -73,6 +85,7 @@ from .models import (
     MembershipPermission,
     MembershipRole,
     MembershipStatus,
+    SpaceEventKind,
     SpaceStatus,
     utcnow,
 )
@@ -202,10 +215,122 @@ def _record(
 # ============================================================ administrador
 
 
+def _lock_space(session: Session, space_id: int) -> ExhibitorSpace:
+    """O espaço, com a linha travada e os valores relidos do banco.
+
+    Primeira trava de toda ação administrativa sobre o espaço (`FOR NO KEY
+    UPDATE`, como a conta e o vínculo): duas ações simultâneas, de dois
+    administradores, ficam em série.
+    """
+    space = session.scalar(
+        select(ExhibitorSpace)
+        .where(ExhibitorSpace.id == space_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if space is None:
+        raise _not_found()
+    return space
+
+
+def _require_open_edition(session: Session, space: ExhibitorSpace) -> None:
+    """Edição arquivada: só leitura, para o administrador e para o
+    expositor (decisão D5 e revisão da E1).
+
+    Lê o estado com `FOR SHARE` na linha da edição: um arquivamento
+    simultâneo (que grava a edição) espera esta transação terminar, ou
+    esta espera o arquivamento e então vê a edição arquivada. Nunca há
+    alteração depois de a edição ficar arquivada. A edição é travada
+    depois do espaço (ações do administrador) e antes de vínculos e
+    convites (ações do expositor); o arquivamento só trava a edição.
+    """
+    status = session.scalar(
+        select(Edition.status)
+        .where(Edition.id == space.edition_id)
+        .with_for_update(read=True)
+    )
+    if status is None or status == EditionStatus.ARQUIVADA:
+        raise AccessError(
+            409, "edition_archived",
+            "A edição está arquivada: os expositores dela são só para consulta.",
+        )
+
+
+def _revoke_portal_without_active_space(session: Session, user_id: int) -> None:
+    """Encerra as sessões de portal da conta se ela não for mais o acesso
+    principal de nenhum espaço **ativo** (a mesma regra do login no portal,
+    D6). As sessões pessoais do app não são tocadas."""
+    from .identity import revoke_all_sessions
+    from .models import SessionPurpose
+
+    still_owner = session.scalar(
+        select(ExhibitorMembership.id)
+        .join(ExhibitorSpace, ExhibitorSpace.id == ExhibitorMembership.space_id)
+        .where(
+            ExhibitorMembership.user_id == user_id,
+            ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
+            ExhibitorMembership.status == MembershipStatus.ATIVO,
+            ExhibitorSpace.status == SpaceStatus.ATIVO,
+        )
+        .limit(1)
+    )
+    if still_owner is None:
+        revoke_all_sessions(
+            session, user_id, "sem_espaco_ativo", SessionPurpose.PORTAL
+        )
+
+
+def _require_editable_revision(revision: EditionRevision) -> None:
+    from .revision_data import is_editable
+
+    if not is_editable(revision):
+        raise AccessError(
+            409, "revision_not_editable",
+            "Esta revisão não pode ser alterada: só revisões em rascunho, de "
+            "edições em rascunho ou em teste, são editáveis.",
+        )
+
+
+def _space_event(
+    session: Session,
+    space: ExhibitorSpace,
+    kind: SpaceEventKind,
+    admin: AdminUser,
+    *,
+    revision_id: int | None = None,
+    exhibitor: Exhibitor | None = None,
+    invitation_id: int | None = None,
+    membership_id: int | None = None,
+    email: str | None = None,
+) -> None:
+    """Registra a ação no histórico do espaço (mesma transação). Nunca
+    recebe tokens nem segredos."""
+    session.add(
+        ExhibitorSpaceEvent(
+            space_id=space.id,
+            kind=kind,
+            admin_id=admin.id,
+            revision_id=revision_id,
+            exhibitor_id=exhibitor.id if exhibitor else None,
+            exhibitor_name=exhibitor.name if exhibitor else None,
+            exhibitor_code=exhibitor.external_code if exhibitor else None,
+            invitation_id=invitation_id,
+            membership_id=membership_id,
+            email=email,
+        )
+    )
+    session.flush()
+
+
 def create_space(
     session: Session, edition: Edition, display_name: str, admin: AdminUser
 ) -> ExhibitorSpace:
     """Espaço novo, pendente: só opera depois de habilitado."""
+    if edition.status == EditionStatus.ARQUIVADA:
+        raise AccessError(
+            409, "edition_archived",
+            "A edição está arquivada: os expositores dela são só para consulta.",
+        )
     name = " ".join((display_name or "").split())
     if not name or len(name) > 150:
         raise AccessError(422, "invalid_name", "Informe o nome do expositor.")
@@ -218,23 +343,49 @@ def create_space(
     )
     session.add(space)
     session.flush()
+    _space_event(session, space, SpaceEventKind.CRIADO, admin)
     return space
 
 
-def enable_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> None:
+def enable_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> bool:
+    """Habilita (pendente) ou reabilita (suspenso). Já ativo: nada muda e
+    nada é registrado (devolve `False`)."""
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
+    if space.status == SpaceStatus.ATIVO:
+        return False
+    kind = (
+        SpaceEventKind.REABILITADO
+        if space.status == SpaceStatus.SUSPENSO
+        else SpaceEventKind.HABILITADO
+    )
     space.status = SpaceStatus.ATIVO
     space.enabled_by_admin_id = admin.id
     space.enabled_at = utcnow()
     space.suspended_at = None
     session.flush()
+    _space_event(session, space, kind, admin)
+    return True
 
 
-def suspend_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> None:
+def suspend_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> bool:
     """Bloqueia todas as operações protegidas do espaço; os vínculos ficam
-    como estão e voltam a valer se o espaço for habilitado de novo."""
+    como estão e voltam a valer se o espaço for habilitado de novo. Já
+    suspenso: nada muda e nada é registrado (devolve `False`)."""
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
+    if space.status == SpaceStatus.SUSPENSO:
+        return False
     space.status = SpaceStatus.SUSPENSO
     space.suspended_at = utcnow()
     session.flush()
+    _space_event(session, space, SpaceEventKind.SUSPENSO, admin)
+    # O acesso principal deste espaço perde o portal se não tiver outro
+    # espaço ativo (ordem: espaço → edição → conta → sessões).
+    owner = active_owner(session, space)
+    if owner is not None:
+        _revoke_portal_without_active_space(session, owner.user_id)
+    return True
 
 
 def link_exhibitor(
@@ -243,15 +394,30 @@ def link_exhibitor(
     exhibitor: Exhibitor,
     admin: AdminUser,
 ) -> ExhibitorSpaceLink:
-    """Associa o espaço ao cadastro do expositor numa revisão da mesma
-    edição. Uma associação por espaço em cada revisão, e um espaço por
-    cadastro."""
+    """Associa o espaço ao cadastro do expositor numa revisão editável da
+    mesma edição. Uma associação por espaço em cada revisão, e um espaço por
+    cadastro. Nunca por semelhança de nome: o cadastro é sempre indicado."""
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
+    # Trava o cadastro (espaço → cadastro): duas associações do mesmo
+    # cadastro, ou a associação e a remoção dele, ficam em série.
+    exhibitor = session.scalar(
+        select(Exhibitor)
+        .where(Exhibitor.id == exhibitor.id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if exhibitor is None:
+        raise AccessError(
+            409, "exhibitor_missing", "O cadastro do expositor não existe mais."
+        )
     revision = session.get(EditionRevision, exhibitor.revision_id)
     if revision is None or revision.edition_id != space.edition_id:
         raise AccessError(
             422, "edition_mismatch",
             "O expositor pertence a outra edição.",
         )
+    _require_editable_revision(revision)
     if session.scalar(
         select(ExhibitorSpaceLink.id).where(
             ExhibitorSpaceLink.exhibitor_id == exhibitor.id
@@ -277,9 +443,98 @@ def link_exhibitor(
         exhibitor_id=exhibitor.id,
         created_by_admin_id=admin.id,
     )
-    session.add(link)
-    session.flush()
+    try:
+        with session.begin_nested():
+            session.add(link)
+            session.flush()
+    except IntegrityError as error:
+        # Última defesa (restrições do banco): conflito concorrente que as
+        # travas não cobrem. A transação externa é desfeita pelo chamador.
+        raise _link_conflict(error) from None
+    _space_event(
+        session, space, SpaceEventKind.ASSOCIADO, admin,
+        revision_id=revision.id, exhibitor=exhibitor,
+    )
     return link
+
+
+def _link_conflict(error: IntegrityError) -> AccessError:
+    text_ = str(error.orig)
+    if "uq_space_link_revision" in text_:
+        return AccessError(
+            409, "space_already_linked",
+            "O espaço já tem um cadastro associado nesta revisão.",
+        )
+    if "uq_space_link_exhibitor" in text_:
+        return AccessError(
+            409, "exhibitor_already_linked",
+            "Este cadastro já está associado a um espaço.",
+        )
+    return AccessError(
+        409, "concurrent_change",
+        "Outra operação alterou este cadastro ao mesmo tempo. Tente novamente.",
+    )
+
+
+def unlink_exhibitor(
+    session: Session,
+    space: ExhibitorSpace,
+    revision: EditionRevision,
+    admin: AdminUser,
+) -> Exhibitor:
+    """Desfaz a associação do espaço naquela revisão (para corrigir um
+    cadastro associado por engano). Exige revisão editável.
+
+    Não remove o espaço, os vínculos, os convites nem o cadastro. Recusa
+    uma associação que já foi copiada para outra revisão (a cópia aponta
+    para ela). Devolve o cadastro que estava associado.
+    """
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
+    if revision.edition_id != space.edition_id:
+        raise _not_found()
+    _require_editable_revision(revision)
+    # `FOR UPDATE` (e não `NO KEY UPDATE`): a linha vai ser apagada, e uma
+    # cópia simultânea que passe a apontar para ela (`copied_from_id`)
+    # espera esta transação em vez de passar pela verificação abaixo.
+    link = session.scalar(
+        select(ExhibitorSpaceLink)
+        .where(
+            ExhibitorSpaceLink.space_id == space.id,
+            ExhibitorSpaceLink.revision_id == revision.id,
+        )
+        .with_for_update()
+    )
+    if link is None:
+        raise AccessError(
+            404, "not_linked", "O espaço não tem cadastro associado nesta revisão."
+        )
+    if session.scalar(
+        select(ExhibitorSpaceLink.id).where(
+            ExhibitorSpaceLink.copied_from_id == link.id
+        )
+    ):
+        raise AccessError(
+            409, "link_copied",
+            "Esta associação já foi copiada para outra revisão e não pode ser "
+            "desfeita aqui.",
+        )
+    exhibitor = session.get(Exhibitor, link.exhibitor_id)
+    try:
+        with session.begin_nested():
+            session.delete(link)
+            session.flush()
+    except IntegrityError:
+        raise AccessError(
+            409, "link_copied",
+            "Esta associação já foi copiada para outra revisão e não pode ser "
+            "desfeita aqui.",
+        ) from None
+    _space_event(
+        session, space, SpaceEventKind.DESASSOCIADO, admin,
+        revision_id=revision.id, exhibitor=exhibitor,
+    )
+    return exhibitor
 
 
 def copy_space_links(
@@ -345,6 +600,23 @@ def active_owner(session: Session, space: ExhibitorSpace) -> ExhibitorMembership
     )
 
 
+def _close_pending_owner_invitations(session: Session, space_id: int) -> int:
+    """Revoga os convites de acesso principal pendentes do espaço, de
+    qualquer e-mail (decisão D3: no máximo um pendente por espaço)."""
+    result = session.execute(
+        update(ExhibitorInvitation)
+        .where(
+            ExhibitorInvitation.space_id == space_id,
+            ExhibitorInvitation.role == MembershipRole.RESPONSAVEL,
+            ExhibitorInvitation.accepted_at.is_(None),
+            ExhibitorInvitation.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount
+
+
 def invite_owner(
     session: Session,
     mailer: Mailer,
@@ -353,20 +625,93 @@ def invite_owner(
     admin: AdminUser,
 ) -> ExhibitorInvitation:
     """Convite do acesso administrativo principal da empresa, para o
-    e-mail indicado por ela. Só o administrador do ExpoGo emite."""
+    e-mail indicado por ela. Só o administrador do ExpoGo emite.
+
+    No máximo um convite de acesso principal pendente por espaço: emitir
+    revoga o anterior (reemissão), de qualquer e-mail. Ordem das travas:
+    espaço → vínculo do destinatário → convites. A verificação de acesso
+    principal ativo é feita **depois** das travas e do fechamento dos
+    pendentes, com o estado confirmado: um aceite concorrente ou termina
+    antes (e esta emissão é recusada) ou encontra o convite já revogado.
+    """
     email = clean_email(email)
     require_mailer(mailer)
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
     if space.status == SpaceStatus.SUSPENSO:
         raise AccessError(409, "space_suspended", "O expositor está suspenso.")
+    recipient = session.scalar(select(AppUser.id).where(AppUser.email == email))
+    if recipient is not None:
+        _lock_membership(
+            session,
+            ExhibitorMembership.user_id == recipient,
+            ExhibitorMembership.space_id == space.id,
+        )
+    reissued = _close_pending_owner_invitations(session, space.id) > 0
     if active_owner(session, space) is not None:
         raise AccessError(
             409, "owner_exists",
             "O expositor já tem um acesso principal ativo. Revogue-o antes.",
         )
-    return _create_invitation(
+    invitation = _create_invitation(
         session, mailer, space, email, MembershipRole.RESPONSAVEL, frozenset(),
         issued_by_admin=admin,
     )
+    _space_event(
+        session, space,
+        SpaceEventKind.CONVITE_REEMITIDO if reissued else SpaceEventKind.CONVITE_EMITIDO,
+        admin, invitation_id=invitation.id, email=email,
+    )
+    return invitation
+
+
+def revoke_owner_invitation(
+    session: Session, space: ExhibitorSpace, invitation_id: int, admin: AdminUser
+) -> bool:
+    """O administrador revoga o convite de acesso principal pendente.
+
+    - de outro espaço, de funcionário ou inexistente: 404;
+    - já aceito: 409 `invitation_closed` (para tirar o acesso, revogue o
+      acesso principal);
+    - já revogado: nada muda e nada é registrado (devolve `False`);
+    - pendente (mesmo expirado): revogado e registrado (devolve `True`).
+
+    O consumo é condicional: um aceite simultâneo ou vence (e aqui é 409)
+    ou encontra o convite revogado.
+    """
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
+    invitation = session.get(ExhibitorInvitation, invitation_id)
+    if (
+        invitation is None
+        or invitation.space_id != space.id
+        or invitation.role != MembershipRole.RESPONSAVEL
+    ):
+        raise _not_found()
+    result = session.execute(
+        update(ExhibitorInvitation)
+        .where(
+            ExhibitorInvitation.id == invitation.id,
+            ExhibitorInvitation.accepted_at.is_(None),
+            ExhibitorInvitation.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    session.refresh(invitation)
+    if result.rowcount != 1:
+        if invitation.accepted_at is not None:
+            raise AccessError(
+                409, "invitation_closed",
+                "O convite já foi aceito. Para retirar o acesso, revogue o "
+                "acesso principal.",
+            )
+        return False
+    _space_event(
+        session, space, SpaceEventKind.CONVITE_REVOGADO, admin,
+        invitation_id=invitation.id, email=invitation.email,
+    )
+    return True
 
 
 def revoke_owner(
@@ -374,11 +719,11 @@ def revoke_owner(
 ) -> ExhibitorMembership | None:
     """Revoga o acesso principal ativo (para entregá-lo a outro e-mail).
 
+    Ordem: espaço → vínculo → convites → histórico → conta → sessões.
     Encerra também as sessões de portal da conta, se ela não for
-    responsável por nenhum outro espaço."""
-    from .identity import revoke_all_sessions
-    from .models import SessionPurpose
-
+    responsável por nenhum outro espaço **ativo** (regra D6)."""
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
     owner = _lock_membership(
         session,
         ExhibitorMembership.space_id == space.id,
@@ -392,19 +737,11 @@ def revoke_owner(
     _close_pending_invitations(session, space.id, owner.user.email)
     session.flush()
     _record(session, owner, MembershipEventKind.REVOGADO, actor_admin_id=admin.id)
-    session.flush()
-    still_owner = session.scalar(
-        select(ExhibitorMembership.id).where(
-            ExhibitorMembership.user_id == owner.user_id,
-            ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
-            ExhibitorMembership.status == MembershipStatus.ATIVO,
-        )
+    _space_event(
+        session, space, SpaceEventKind.ACESSO_REVOGADO, admin,
+        membership_id=owner.id, email=owner.user.email,
     )
-    if still_owner is None:
-        revoke_all_sessions(
-            session, owner.user_id, "acesso_principal_revogado",
-            SessionPurpose.PORTAL,
-        )
+    _revoke_portal_without_active_space(session, owner.user_id)
     return owner
 
 
@@ -481,7 +818,7 @@ def invite_staff(
 ) -> ExhibitorInvitation:
     """O responsável autoriza o e-mail de um funcionário. O vínculo só
     existe quando a conta pessoal verificada desse e-mail aceitar."""
-    _require_team_manager(actor)
+    _require_team_manager(session, actor)
     email = clean_email(email)
     granted = _grantable(actor, parse_permissions(permissions))
     if email == actor.user.email:
@@ -525,6 +862,9 @@ def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMem
     space = invitation.space
     if space.status == SpaceStatus.SUSPENSO:
         raise AccessError(409, "space_suspended", "O expositor está suspenso.")
+    # Edição arquivada: só leitura também para o expositor (M1). Trava a
+    # edição em modo compartilhado antes do vínculo (edição → vínculo).
+    _require_open_edition(session, space)
 
     # 1. Trava o vínculo existente (a mesma ordem da suspensão/revogação:
     #    vínculo → convite). Uma revogação em andamento termina antes.
@@ -606,7 +946,7 @@ def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMem
 def revoke_invitation(
     session: Session, actor: ExhibitorMembership, invitation_id: int
 ) -> None:
-    _require_team_manager(actor)
+    _require_team_manager(session, actor)
     invitation = session.get(ExhibitorInvitation, invitation_id)
     if invitation is None or invitation.space_id != actor.space_id:
         raise _not_found()
@@ -646,8 +986,11 @@ def invitation_state(invitation: ExhibitorInvitation) -> str:
 # ========================================================= gestão da equipe
 
 
-def _require_team_manager(actor: ExhibitorMembership) -> None:
-    """Defesa em profundidade: a rota já passou por `app/authz.py`."""
+def _require_team_manager(session: Session, actor: ExhibitorMembership) -> None:
+    """Defesa em profundidade: a rota já passou por `app/authz.py`. Inclui
+    a edição arquivada (só leitura), conferida com a edição travada em modo
+    compartilhado antes de qualquer vínculo ou convite."""
+    _require_open_edition(session, actor.space)
     if (
         actor.status != MembershipStatus.ATIVO
         or actor.space.status != SpaceStatus.ATIVO
@@ -681,7 +1024,7 @@ def _set_permissions(membership: ExhibitorMembership, permissions: set[str] | fr
 def _staff_target(
     session: Session, actor: ExhibitorMembership, membership_id: int
 ) -> ExhibitorMembership:
-    _require_team_manager(actor)
+    _require_team_manager(session, actor)
     target = _lock_membership(session, ExhibitorMembership.id == membership_id)
     # Vínculo de outro espaço: "não encontrado", como se não existisse.
     if target is None or target.space_id != actor.space_id:

@@ -159,12 +159,40 @@ def update_exhibitor(
 def remove_exhibitor(
     session: Session, revision: EditionRevision, exhibitor: Exhibitor
 ) -> None:
-    """Remove o expositor e os vínculos dele; os estandes continuam."""
+    """Remove o expositor e os vínculos dele; os estandes continuam.
+
+    Recusada se o cadastro está associado ao espaço de um expositor (F6.1):
+    o cadastro e a associação ficam como estão, e o painel mostra a
+    mensagem, sem erro de banco.
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    from .models import ExhibitorSpaceLink
+
     _require_editable(revision)
     _require_same_revision(revision, exhibitor)
+    linked = RevisionDataError(
+        "Este expositor está associado ao espaço de acesso de um "
+        "expositor. Desfaça a associação antes de removê-lo."
+    )
+    # Trava o cadastro antes de conferir a associação: uma associação
+    # simultânea (que também trava o cadastro) fica em série com a remoção.
+    session.scalar(
+        select(Exhibitor.id).where(Exhibitor.id == exhibitor.id).with_for_update()
+    )
+    if session.scalar(
+        select(ExhibitorSpaceLink.id).where(
+            ExhibitorSpaceLink.exhibitor_id == exhibitor.id
+        )
+    ):
+        raise linked
     exhibitor.stands = []
-    session.delete(exhibitor)
-    session.flush()
+    try:
+        with session.begin_nested():
+            session.delete(exhibitor)
+            session.flush()
+    except IntegrityError:
+        raise linked from None
 
 
 # ---------------------------------------------------------------- pesquisa

@@ -374,7 +374,11 @@ O que existe:
   - sessão única no Portal do Expositor.
 - **Comandos do administrador:** `python -m app.cli space-create`,
   `space-link`, `space-enable`, `space-suspend`, `space-invite-owner`,
-  `space-revoke-owner`, `space-list` e `user-deactivate`.
+  `space-revoke-owner`, `space-unlink`, `space-revoke-invite`, `space-list`,
+  `space-show` e `user-deactivate`. Todos registram o histórico
+  administrativo do espaço (F6.2 / E1, `docs/ExpoGo_F62_Acesso_Expositores.md`).
+  Os que alteram dados pedem a senha do administrador de `--admin` no
+  terminal (sem eco, nunca em argumento), conferida como no login do painel.
 
 Sem provedor de e-mail configurado, cadastro, recuperação e convites
 respondem 503: nada é simulado. Entidades, permissões, contratos da API,

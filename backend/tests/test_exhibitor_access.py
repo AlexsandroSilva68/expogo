@@ -474,10 +474,13 @@ def test_suspensao_do_expositor_bloqueia_tudo(client, db, mailer):
     token, _ = staff(client, mailer, portal, w.space_a, "f@a.com", [PUBLICAR])
     access.suspend_space(db, db.merge(w.space_a), w.admin)
     db.commit()
-    for t, path in [(portal, f"{team_url(w.space_a)}/team"),
-                    (token, f"{API}/exhibitors/{w.space_a.public_id}/context")]:
-        r = client.get(path, headers=auth(t))
-        assert r.status_code == 403 and r.json()["error"]["code"] == "space_unavailable"
+    # Funcionário (sessão pessoal do app): a sessão continua, o espaço não.
+    r = client.get(f"{API}/exhibitors/{w.space_a.public_id}/context", headers=auth(token))
+    assert r.status_code == 403 and r.json()["error"]["code"] == "space_unavailable"
+    # Responsável sem outro espaço ativo: a sessão de portal é encerrada
+    # (F6.2 / E1, revisão B3), e a pessoal do app continua.
+    assert client.get(f"{team_url(w.space_a)}/team", headers=auth(portal)).status_code == 401
+    assert client.get(f"{API}/me", headers=auth(login(client, "dono@a.com"))).status_code == 200
     # O outro expositor não é afetado.
     owner_b = owner_with_portal(client, db, mailer, w, w.space_b, "dono@b.com")
     assert client.get(f"{team_url(w.space_b)}/team", headers=auth(owner_b)).status_code == 200

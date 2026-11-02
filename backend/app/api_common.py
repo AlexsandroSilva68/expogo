@@ -134,8 +134,10 @@ def require_exhibitor(
     *purposes: SessionPurpose,
     permission: str | None = None,
     role: MembershipRole | None = None,
+    writable: bool = False,
 ) -> Callable[..., ExhibitorContext]:
-    """Contexto do expositor da URL (`space_id`), conferido em `app/authz.py`."""
+    """Contexto do expositor da URL (`space_id`), conferido em `app/authz.py`.
+    [writable]: a rota altera dados (bloqueada em edição arquivada)."""
     principal_dep = require_session(*purposes)
 
     def dependency(
@@ -144,7 +146,8 @@ def require_exhibitor(
         principal: Annotated[Principal, Depends(principal_dep)],
     ) -> ExhibitorContext:
         return exhibitor_context(
-            db, principal, space_id, permission=permission, role=role
+            db, principal, space_id, permission=permission, role=role,
+            writable=writable,
         )
 
     return dependency

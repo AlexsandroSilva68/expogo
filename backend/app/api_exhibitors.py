@@ -36,9 +36,11 @@ from .authz import ExhibitorContext
 from .exhibitor_access import Permission
 from .models import (
     ExhibitorMembership,
+    ExhibitorSpace,
     MembershipRole,
     MembershipStatus,
     SessionPurpose,
+    SpaceStatus,
 )
 
 router = APIRouter(prefix=API_PREFIX)
@@ -51,6 +53,18 @@ TeamManager = Annotated[
             SessionPurpose.PORTAL,
             permission=Permission.EQUIPE_GERIR,
             role=MembershipRole.RESPONSAVEL,
+        )
+    ),
+]
+#: Gestão da equipe que **altera** dados: bloqueada em edição arquivada.
+TeamWriter = Annotated[
+    ExhibitorContext,
+    Depends(
+        require_exhibitor(
+            SessionPurpose.PORTAL,
+            permission=Permission.EQUIPE_GERIR,
+            role=MembershipRole.RESPONSAVEL,
+            writable=True,
         )
     ),
 ]
@@ -73,20 +87,28 @@ def context(ctx: AnyContext):
 @router.post("/portal/auth/login")
 def portal_login(body: LoginBody, request: Request, db: ApiDb):
     """Sessão de portal (8 h). Só para a conta que é o acesso principal
-    ativo de algum expositor; revoga a sessão de portal anterior."""
+    ativo de algum expositor **ativo**: um espaço suspenso ou pendente não
+    conta, mas também não impede o acesso pelos outros espaços ativos da
+    conta. Revoga a sessão de portal anterior. Funcionários não acessam o
+    portal (decisão da F6.1). Cada operação continua conferida em
+    `app/authz.py`, espaço a espaço."""
     auth = identity.authenticate(db, body.email, body.password, client_ip(request))
     user = auth.user
     is_owner = db.scalar(
-        select(ExhibitorMembership.id).where(
+        select(ExhibitorMembership.id)
+        .join(ExhibitorSpace, ExhibitorSpace.id == ExhibitorMembership.space_id)
+        .where(
             ExhibitorMembership.user_id == user.id,
             ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
             ExhibitorMembership.status == MembershipStatus.ATIVO,
+            ExhibitorSpace.status == SpaceStatus.ATIVO,
         )
+        .limit(1)
     )
     if is_owner is None:
         raise AccessError(
             403, "portal_not_allowed",
-            "Esta conta não é o acesso principal de nenhum expositor.",
+            "Esta conta não é o acesso principal de nenhum expositor ativo.",
         )
     raw, record = identity.create_session(db, auth, SessionPurpose.PORTAL)
     return session_payload(raw, record)
@@ -123,7 +145,7 @@ class InviteBody(Body):
 
 
 @router.post("/portal/exhibitors/{space_id}/invitations", status_code=201)
-def invite(body: InviteBody, ctx: TeamManager, db: ApiDb, mailer: MailerDep):
+def invite(body: InviteBody, ctx: TeamWriter, db: ApiDb, mailer: MailerDep):
     invitation = access.invite_staff(
         db, mailer, ctx.membership, body.email, body.permissions
     )
@@ -154,7 +176,7 @@ def invitations(ctx: TeamManager, db: ApiDb):
 @router.delete(
     "/portal/exhibitors/{space_id}/invitations/{invitation_id}", status_code=204
 )
-def revoke_invitation(invitation_id: int, ctx: TeamManager, db: ApiDb):
+def revoke_invitation(invitation_id: int, ctx: TeamWriter, db: ApiDb):
     access.revoke_invitation(db, ctx.membership, invitation_id)
     return Response(status_code=204)
 
@@ -165,7 +187,7 @@ class PermissionsBody(Body):
 
 @router.put("/portal/exhibitors/{space_id}/members/{membership_id}/permissions")
 def set_permissions(
-    membership_id: int, body: PermissionsBody, ctx: TeamManager, db: ApiDb
+    membership_id: int, body: PermissionsBody, ctx: TeamWriter, db: ApiDb
 ):
     target = access.set_staff_permissions(
         db, ctx.membership, membership_id, body.permissions
@@ -181,7 +203,7 @@ _STATUS_ACTIONS = {
 
 
 @router.post("/portal/exhibitors/{space_id}/members/{membership_id}/{action}")
-def change_status(membership_id: int, action: str, ctx: TeamManager, db: ApiDb):
+def change_status(membership_id: int, action: str, ctx: TeamWriter, db: ApiDb):
     status = _STATUS_ACTIONS.get(action)
     if status is None:
         raise AccessError(404, "not_found", "Operação desconhecida.")

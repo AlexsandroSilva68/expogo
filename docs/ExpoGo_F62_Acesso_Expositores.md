@@ -1,0 +1,326 @@
+# ExpoGo — F6.2: habilitação e gestão de acesso dos expositores
+
+> Fase dividida em etapas pequenas e auditáveis (E1 a E5). Este documento
+> registra as decisões aprovadas e o que cada etapa entregou. Base: a
+> fundação de identidade da F6.1 (`docs/ExpoGo_F61_Identidade.md`), cujos
+> serviços são reaproveitados, sem duplicar regras.
+
+## 1. Decisões aprovadas
+
+| | Decisão |
+|---|---|
+| D1 | Convite: link manual temporário na E2; SMTP real antes da produção. |
+| D2 | Histórico administrativo persistente dos espaços. |
+| D3 | No máximo um convite de acesso principal pendente por espaço. |
+| D4 | Associação espaço ↔ cadastro editável, com restrições de integridade. |
+| D5 | Ações sobre o espaço em edições em rascunho, em teste e publicadas; edição arquivada é só leitura. |
+| D6 | Login no portal considera o estado ativo dos espaços. |
+| D7 | E-mail integral visível ao administrador global. |
+| D8 | Equipe do expositor visível só para consulta no painel global. |
+
+## 2. E1: serviços administrativos, integridade e segurança
+
+Só serviços (e a linha de comando, que os usa). Sem telas nem rotas novas;
+nada foi exposto na API pública.
+
+### 2.1 Histórico administrativo (D2)
+
+- **Tabela e migração:** tabela nova `exhibitor_space_events`, criada pela
+  migração `0011_historico_espacos`. A migração só acrescenta, e o
+  `downgrade` remove só essa tabela.
+- **Campos:**
+  - espaço, tipo, administrador (obrigatório) e data;
+  - revisão, cadastro (id, nome e código), convite, vínculo e e-mail,
+    conforme a ação.
+- **Tipos:** `criado`, `associado`, `desassociado`, `habilitado`,
+  `suspenso`, `reabilitado`, `convite_emitido`, `convite_reemitido`,
+  `convite_revogado`, `acesso_revogado`.
+- **Gravação:** sempre na mesma transação da ação. Uma ação recusada ou
+  desfeita não deixa evento.
+- **Nunca registra** tokens, hashes ou senhas.
+- **Cadastro sem chave estrangeira:** o cadastro do expositor é guardado
+  por id, nome e código, sem chave estrangeira. Um cadastro desassociado
+  pode ser removido depois, e o histórico continua legível.
+- **Ações sem mudança não registram:** habilitar um espaço já ativo ou
+  suspender um já suspenso não muda nada (o serviço devolve `False`).
+- **Autoria na linha de comando:** todo comando exige `--admin` (um
+  administrador ativo). Não há evento sem autor.
+- **Cópias de revisão:** as associações copiadas automaticamente junto com
+  uma revisão (F6.1) não geram evento, porque não são uma ação do
+  administrador. Ficam rastreáveis pelo `copied_from_id`.
+
+### 2.2 Convite de acesso principal único (D3)
+
+- **Emissão** (`invite_owner`), em ordem:
+  1. trava o espaço;
+  2. trava o vínculo do destinatário (se existir);
+  3. revoga **todos** os convites de acesso principal pendentes do espaço,
+     de qualquer e-mail;
+  4. confere, já com o estado confirmado, que não há acesso principal ativo;
+  5. cria o convite novo.
+- **Histórico:** reemissão (`convite_reemitido`) quando havia um pendente;
+  senão, `convite_emitido`.
+- **Dois administradores ao mesmo tempo:** ficam em série na trava do
+  espaço, e no fim há um só convite pendente.
+- **Aceite simultâneo à emissão:**
+  - o aceite vem antes: a emissão vê o acesso principal e é recusada
+    (`owner_exists`);
+  - o aceite vem depois: encontra o convite já revogado
+    (`invalid_invitation`);
+  - nunca termina com acesso ativo e convite pendente, nem com dois
+    responsáveis.
+- **Convites de funcionário:** não são tocados, a não ser o do próprio
+  e-mail convidado para acesso principal (a decisão mais recente sobre a
+  pessoa prevalece, regra da F6.1).
+- **Convite revogado ou expirado:** não é aceito (regras da F6.1).
+
+### 2.3 Revogação de convite pelo administrador
+
+`revoke_owner_invitation(space, invitation_id, admin)`, só por serviço e
+pela linha de comando, nunca pela API pública:
+
+| Situação do convite | Resultado |
+|---|---|
+| Pendente (mesmo expirado) | Revogado, com evento `convite_revogado` |
+| Já revogado | Nada muda e nada é registrado (idempotente, devolve `False`) |
+| Já aceito | 409 `invitation_closed` (para tirar o acesso, revogue o acesso principal) |
+| De outro espaço, de funcionário ou inexistente | 404 |
+
+- **Revogação simultânea a um aceite:** o consumo condicional decide: ou o
+  aceite vence (409) ou encontra o convite revogado.
+
+### 2.4 Associação e desassociação (D4)
+
+- **Estados que existem no modelo atual** (nenhum foi criado):
+  - edição: `rascunho`, `em_teste`, `publicada`, `arquivada`;
+  - revisão: `rascunho`, `publicada`, `substituida`. Os dois últimos
+    existem, mas nenhum código os atribui ainda.
+
+  A regra de edição de dados de revisão já existente é
+  `revision_data.is_editable`: revisão em rascunho, de edição em rascunho
+  ou em teste.
+- **Associar** (`link_exhibitor`) e **desassociar** (`unlink_exhibitor`)
+  exigem:
+  - revisão editável;
+  - a mesma edição;
+  - edição não arquivada.
+- **Um cadastro, um espaço:** um cadastro pertence a no máximo um espaço,
+  e um espaço tem uma associação por revisão.
+- **Sem semelhança de nome:** nada é associado por semelhança. O cadastro
+  é sempre indicado, e `unlinked_exhibitors` lista os candidatos livres.
+- **O que a desassociação preserva:** o espaço, os vínculos, os convites e
+  o cadastro. Ela só remove a associação daquela revisão e registra
+  `desassociado` com o nome e o código do cadastro.
+- **Associação já copiada:** se ela já foi copiada para outra revisão
+  (`copied_from_id`), a desassociação é recusada (`link_copied`). Apagar a
+  associação quebraria a referência da cópia (perda de rastreabilidade).
+- **Edição publicada:** as associações não mudam (a revisão não é
+  editável); só as ações sobre o espaço (D5).
+
+### 2.5 Remoção de cadastro associado
+
+- **Antes:** `remove_exhibitor` apagava o cadastro sem olhar as
+  associações, e a chave estrangeira fazia o painel responder **500**.
+- **Agora:** a remoção é recusada com erro de domínio
+  (`RevisionDataError`: "Este expositor está associado ao espaço de acesso
+  de um expositor..."). O painel redireciona com a mensagem, e o cadastro e
+  a associação ficam como estão.
+
+### 2.6 Consultas administrativas (`app/space_overview.py`)
+
+- **`list_spaces(edition)`:** nome, situação, cadastro associado na revisão
+  mais recente, e-mail do acesso principal, convite pendente (e-mail,
+  validade, se expirou) e tamanho da equipe.
+- **`space_detail(edition, public_id)`:**
+  - o resumo;
+  - associações por revisão (e se foram copiadas);
+  - equipe (nome, e-mail, papel, situação, permissões), só para consulta;
+  - histórico com o e-mail do administrador.
+- **`space_in_edition` e `unlinked_exhibitors`.**
+- **Isolamento:** um espaço de outra edição dá 404.
+- **Nunca saem daqui** tokens, hashes ou senhas.
+
+### 2.7 Login no portal (D6)
+
+- **Regra:** a conta precisa ser o acesso principal ativo de **algum
+  espaço ativo**. Um espaço suspenso ou pendente não conta, mas também não
+  impede o acesso pelos outros espaços ativos da conta.
+- **Por espaço:** cada operação continua conferida espaço a espaço
+  (`app/authz.py`). Um espaço suspenso responde `space_unavailable` mesmo
+  com sessão de portal válida.
+- **Funcionários:** continuam fora do portal (decisão da F6.1). A regra
+  considera só o vínculo de responsável, sem ampliar privilégios.
+- **Sessão pessoal:** a sessão do app não é afetada.
+
+### 2.8 Ordem das travas (acréscimo ao mapa da F6.1)
+
+O espaço passa a ser a **primeira** trava das ações do administrador:
+
+| Caminho | Ordem |
+|---|---|
+| Habilitar, suspender, reabilitar | espaço → histórico |
+| Associar, desassociar | espaço → associação → histórico |
+| Emitir convite de acesso principal | espaço → vínculo do destinatário → convites → histórico |
+| Revogar convite (administrador) | espaço → convite → histórico |
+| Revogar acesso principal | espaço → vínculo → convites → histórico → conta → sessões de portal |
+
+- **Sem ciclo novo:** nenhum caminho trava o espaço depois de um vínculo,
+  um convite ou uma conta. O aceite de convite não trava o espaço, só o lê.
+- **Mesma forma de trava:** `FOR NO KEY UPDATE`, compatível com as chaves
+  estrangeiras que apontam para o espaço.
+
+### 2.9 Linha de comando
+
+- **Mesmos serviços:** os comandos usam os mesmos serviços e regras que o
+  painel usará.
+- **Comandos novos:** `space-unlink --space --revision --admin`,
+  `space-revoke-invite --space --invitation --admin` e
+  `space-show --edition --space` (detalhe e histórico).
+- **Comandos alterados:**
+  - `space-list` mostra o acesso principal e o convite pendente;
+  - `space-enable` e `space-suspend` avisam quando nada mudou.
+- **Mudanças de comportamento:**
+  - `space-link` passa a exigir revisão editável;
+  - todos os comandos de espaço recusam edição arquivada.
+
+### 2.10 Testes e resultados
+
+- **`tests/test_space_admin.py`** (23):
+  - histórico de cada ação com o administrador;
+  - sem tokens no histórico;
+  - ação recusada não deixa histórico;
+  - habilitar ou suspender sem mudança não registra;
+  - convite principal único;
+  - reemitido, revogado e expirado não são aceitos;
+  - convites de funcionário intactos;
+  - convite com acesso ativo recusado;
+  - revogação pelo administrador (idempotente; já aceito explícito; outro
+    espaço ou funcionário dá 404);
+  - desassociar e associar outro cadastro;
+  - mesma edição e cadastro livre;
+  - revisão não editável bloqueia a associação;
+  - edição arquivada é só leitura;
+  - associação copiada não é desfeita;
+  - remoção de cadastro associado recusada, inclusive pelo painel (ciclo
+    HTTP real, sem 500);
+  - consultas isoladas por edição e sem token;
+  - cadastros livres;
+  - login no portal com espaço suspenso, com vários espaços e para
+    funcionário.
+- **`tests/test_space_admin_concurrency.py`** (3, PostgreSQL, 10 rodadas
+  cada):
+  - quatro administradores emitindo ao mesmo tempo: um só convite
+    pendente, e todas as emissões registradas;
+  - emissão × aceite;
+  - revogação × aceite, com o estado final conferido.
+- **`tests/test_identity_cli.py`** (+2) e **`tests/test_identity_migration.py`**
+  (+1, `0011` com `upgrade` e `downgrade`).
+- **Ajustado:**
+  `tests/test_identity_concurrency.py::test_dois_acessos_principais_simultaneos`.
+  Com a D3, dois convites de acesso principal pendentes não se alcançam
+  mais pelos serviços. Os dois convites passaram a ser montados direto no
+  banco, para continuar provando o índice parcial de um responsável ativo.
+- **Resultados:**
+  - PostgreSQL descartável: **401 aprovados, 8 pulados, 0 falhas**, nenhum
+    deadlock no log durante a suíte;
+  - SQLite: **386 aprovados, 23 pulados, 0 falhas**;
+  - migrações aprovadas nos dois.
+
+### 2.12 Revisão da E1 (antes do commit)
+
+Uma revisão técnica (Claude Opus, sem independência, porque é o
+implementador; pendente de auditoria retroativa do Codex) apontou dois
+achados médios e quatro baixos. Todos foram tratados.
+
+- **M1: edição arquivada só leitura também para o expositor.**
+  - **Aceite de convite:** recusado (409 `edition_archived`); o convite não
+    é consumido.
+  - **Gestão da equipe pelo portal:** convidar, alterar permissões,
+    suspender, reativar, revogar e revogar convite pendente são recusados.
+    Rotas novas com `writable=True` (`TeamWriter`); as consultas (`GET`)
+    continuam. O serviço também recusa (`_require_team_manager`).
+  - **Trava compartilhada da edição:** `_require_open_edition` lê o estado
+    com `FOR SHARE` na edição, então um arquivamento simultâneo espera a
+    operação ou é visto por ela. A edição é travada depois do espaço (ações
+    do administrador) e antes de vínculos e convites (ações do expositor);
+    o arquivamento só trava a edição.
+  - **Nada é apagado:** vínculos, convites e histórico ficam como estão.
+    Outras edições não são afetadas.
+- **M2: autoria na linha de comando.** Todo comando que altera dados pede a
+  senha do administrador de `--admin` no terminal, sem eco (nunca em
+  argumento), e a confere com o mesmo `admins.authenticate` e o mesmo
+  limite de tentativas (`login_attempts`) do login do painel.
+  - Sem a senha certa, nada é feito e nada é registrado.
+  - As consultas (`space-list`, `space-show`) não pedem senha, como antes.
+  - Não foi preciso decisão arquitetural nova: só mecanismos existentes.
+- **B1: conflitos concorrentes viram erro de domínio.**
+  - Associar trava o cadastro (espaço → cadastro), e remover o cadastro
+    também o trava antes de conferir a associação. Duas associações do
+    mesmo cadastro, ou associação × remoção, ficam em série.
+  - Como última defesa, a violação das restrições do banco é traduzida
+    (`exhibitor_already_linked`, `space_already_linked`,
+    `exhibitor_missing`, ou a mensagem de cadastro associado), com a
+    transação desfeita.
+  - A CLI recebe esses erros como erro de domínio, sem traceback.
+- **B2: desassociação × cópia de revisão.**
+  - A associação a desfazer é travada com `FOR UPDATE`, então uma cópia que
+    passasse a apontar para ela espera.
+  - Uma violação de chave estrangeira restante vira `link_copied`.
+  - Hoje a cópia só acontece entre edições diferentes, então esse caso não
+    é alcançável pelos serviços; fica só documentado e protegido.
+- **B3: sessões de portal sem espaço ativo.**
+  - Revogar o acesso principal ou **suspender o espaço** encerra as
+    sessões de portal da conta se ela não for mais o acesso principal de
+    nenhum espaço ativo (a mesma regra do login, D6). Os outros espaços
+    ativos e as sessões pessoais do app não são afetados.
+  - Um teste da F6.1 passou a esperar 401 (sessão de portal encerrada) em
+    vez de 403 para o responsável cujo único espaço foi suspenso. O
+    funcionário continua recebendo 403 `space_unavailable`.
+- **B4: convite de acesso principal × convite de funcionário.**
+  Comportamento documentado e coberto por teste: convidar para acesso
+  principal um e-mail com convite de funcionário pendente no mesmo espaço
+  fecha esse convite (a decisão mais recente sobre a pessoa prevalece). Os
+  convites de outras pessoas ficam.
+
+**Ordem das travas, atualizada:** espaço → edição (compartilhada) →
+cadastro → vínculo → convites → histórico → conta → sessões. O arquivamento
+trava só a edição; o aceite e a gestão da equipe travam a edição
+(compartilhada) antes do vínculo.
+
+**Testes adicionados:**
+
+- `test_space_admin.py` (+7):
+  - M1: aceite, gestão da equipe e consulta; serviços; outra edição não é
+    afetada;
+  - B3: revogação com o outro espaço suspenso; suspensão com outro espaço
+    ativo;
+  - B4.
+- `test_space_admin_concurrency.py` (+3, PostgreSQL, 10 rodadas):
+  - mesmo cadastro em dois espaços ao mesmo tempo;
+  - remoção × associação;
+  - arquivamento × aceite.
+- `test_identity_cli.py` (+3): senha errada (nada feito, falha contada,
+  senha fora da saída); bloqueio após tentativas; consultas sem senha.
+
+**Resultados:**
+
+- PostgreSQL descartável: **411 aprovados, 11 pulados, 0 falhas**, nenhum
+  deadlock no log;
+- SQLite: **396 aprovados, 26 pulados, 0 falhas**.
+
+### 2.11 Limitações e pendências para E2 a E5
+
+- **E2:** a entrega do convite pelo link manual (D1). Até lá, sem provedor
+  de e-mail, emitir convite responde 503 em produção, como na F6.1.
+- **E3 e E4:** telas de consulta e de ações no painel, sobre estes
+  serviços.
+- **Edição publicada:** as associações só mudam numa revisão nova
+  (recurso ainda inexistente).
+- **Sessões de portal:** corrigido na revisão (§2.12, B3). Revogar o acesso
+  principal ou suspender o espaço encerra as sessões de portal sem nenhum
+  espaço ativo.
+- **Autoria na linha de comando:** autenticada por senha (§2.12, M2). Quem
+  roda a linha de comando ainda precisa das credenciais do banco; a senha
+  confere a identidade do administrador registrado no histórico.
+- **Auditoria retroativa do Codex:** a E1 (incluindo esta revisão) está
+  pendente de auditoria retroativa do Codex.

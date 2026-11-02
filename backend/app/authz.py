@@ -30,6 +30,7 @@ from .exhibitor_access import effective_permissions
 from .identity import resolve_session
 from .models import (
     AppUser,
+    EditionStatus,
     ExhibitorMembership,
     ExhibitorSpace,
     MembershipRole,
@@ -93,7 +94,11 @@ def exhibitor_context(
     *,
     permission: str | None = None,
     role: MembershipRole | None = None,
+    writable: bool = False,
 ) -> ExhibitorContext:
+    """[writable]: a operação altera dados do espaço. Numa edição
+    arquivada (só leitura), é recusada com 409 `edition_archived`; a
+    consulta continua permitida."""
     space = session.scalar(
         select(ExhibitorSpace).where(ExhibitorSpace.public_id == space_public_id)
     )
@@ -122,4 +127,9 @@ def exhibitor_context(
         permission is not None and permission not in permissions
     ):
         raise AccessError(403, "forbidden", "Sem permissão para esta operação.")
+    if writable and space.edition.status == EditionStatus.ARQUIVADA:
+        raise AccessError(
+            409, "edition_archived",
+            "A edição está arquivada: os expositores dela são só para consulta.",
+        )
     return ExhibitorContext(principal, space, membership, permissions)

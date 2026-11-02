@@ -101,14 +101,27 @@ def test_mesmo_convite_aceito_uma_vez(app, db, mailer):
 
 def test_dois_acessos_principais_simultaneos(app, db, mailer):
     """Dois convites de acesso principal pendentes (e-mails diferentes)
-    aceitos ao mesmo tempo: só um vira responsável."""
+    aceitos ao mesmo tempo: só um vira responsável.
+
+    Desde a F6.2 / E1 (decisão D3), a emissão deixa um só convite pendente
+    por espaço, então este estado não se alcança pelos serviços. Os dois
+    convites são montados direto no banco (como dados anteriores à D3), para
+    continuar provando a última defesa: o índice parcial
+    `uq_space_responsavel_ativo`.
+    """
+    from app.identity import secret_hash
+    from app.models import ExhibitorInvitation
+
     w = world(db)
     users = [_verified(db, f"dono{i}@a.com") for i in range(2)]
-    tokens = []
-    for u in users:
-        access.invite_owner(db, mailer, w.space_a, u.email, w.admin)
-        db.commit()
-        tokens.append(mailer.last(MailKind.INVITATION, u.email).token)
+    tokens = [f"convite-legado-{i}" for i in range(2)]
+    for u, token in zip(users, tokens):
+        db.add(ExhibitorInvitation(
+            space_id=w.space_a.id, email=u.email, role=MembershipRole.RESPONSAVEL,
+            token_hash=secret_hash(token), issued_by_admin_id=w.admin.id,
+            expires_at=utcnow() + access.INVITATION_TTL,
+        ))
+    db.commit()
 
     def work(session, i):
         access.accept_invitation(session, session.get(AppUser, users[i].id), tokens[i])
