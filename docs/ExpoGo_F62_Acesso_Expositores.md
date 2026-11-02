@@ -880,3 +880,52 @@ trava o espaço (`FOR SHARE`) e relê a situação dele. Detalhes em
   - SQLite: **480 aprovados, 44 pulados, 0 falhas**.
   - Os cinco arquivos de concorrência passaram em 3 execuções seguidas,
     50 aprovados em cada.
+
+### 5.10 Suspensões e revogações simultâneas da mesma conta (sem commit)
+
+> **Situação de auditoria:** problema confirmado pelo Codex; correção
+> **pendente de auditoria**. A correção do aceite (§5.9) foi aprovada pelo
+> Codex e versionada (`73d87dd`).
+
+A conta passou a ser travada sempre, antes de conferir se ainda há espaço
+ativo. Detalhes, causa e premissa de isolamento em
+`docs/ExpoGo_F61_Identidade.md` §16.
+
+**Testes** (`tests/test_owner_spaces_race.py`, PostgreSQL, determinísticos
+com `pg_locks`, conferindo o estado persistido):
+- **premissa:** o isolamento é `read committed`;
+- **os dois últimos espaços ao mesmo tempo:** suspender + suspender,
+  revogar + revogar, suspender + revogar e revogar + suspender;
+  - a segunda operação espera a trava da conta, e nenhuma falha;
+  - o portal fica encerrado: nenhuma sessão ativa, o token antigo dá 401
+    e o login é recusado;
+  - a sessão do app continua;
+  - o estado de cada espaço ou vínculo fica conferido;
+- **terceiro espaço ativo:** o portal continua, só para ele;
+- **reabilitação:** não devolve a sessão encerrada; só um novo login
+  vale;
+- **8 rodadas com largada simultânea:** nenhuma falha de banco, e o
+  portal encerrado em todas;
+- **login com a suspensão do penúltimo e depois do último espaço:** o login
+  espera a trava e entra; a última suspensão encerra a sessão criada;
+- **falha de commit** (também no SQLite): na última suspensão, a
+  suspensão e o encerramento do portal são desfeitos juntos.
+
+**Teste ajustado** em `tests/test_portal_login_race.py`:
+- **Por que mudou:** com vários espaços, o login e a suspensão agora
+  disputam a trava da conta. O teste anterior executava as duas operações
+  na mesma thread e travaria.
+- **Como ficou:** usa a ordem forçada nas duas ordens e mantém o requisito
+  funcional, a sessão continuar válida com outro espaço ativo.
+
+**Verificação inversa:**
+- sem a trava antecipada, 9 testes falham;
+- numa sondagem temporária, as duas suspensões terminaram sem esperar,
+  sobrou 1 sessão de portal ativa e o token antigo respondeu 200 em `/me`;
+- o código foi restaurado e conferido por hash.
+
+**Suítes completas:**
+- PostgreSQL descartável: **513 aprovados, 21 pulados, 0 falhas**;
+- SQLite: **481 aprovados, 53 pulados, 0 falhas**;
+- os seis arquivos de concorrência passaram em 3 execuções seguidas, 60
+  aprovados em cada.

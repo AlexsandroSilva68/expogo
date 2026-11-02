@@ -370,6 +370,14 @@ def _lock_account(session: Session, user_id: int) -> tuple[int, bool] | None:
     return (row.auth_generation, row.is_active) if row else None
 
 
+def lock_account(session: Session, user_id: int) -> None:
+    """Trava a conta (`FOR NO KEY UPDATE`, ver [_lock_account]) até o fim
+    da transação, para quem precisa decidir algo sobre as sessões dela
+    com o estado já serializado (ex.: encerrar o portal de quem ficou sem
+    espaço ativo)."""
+    _lock_account(session, user_id)
+
+
 def _authentication_expired() -> AccessError:
     return AccessError(
         401, "authentication_expired",

@@ -683,3 +683,49 @@ UPDATE`, explícitas ou implícitas no `UPDATE`):
   - regras de e-mail verificado, de e-mail do convite e de uso único;
   - isolamento por espaço e por edição;
   - login do app.
+
+## 16. Correção posterior (F6.2): decisão sobre o portal serializada por conta
+
+> **Situação de auditoria:** problema confirmado pela auditoria
+> independente do Codex; correção **pendente de auditoria**.
+
+- **Causa:** `_revoke_portal_without_active_space` (chamada por
+  `suspend_space` e `revoke_owner`) conferia, **sem trava**, se a conta
+  ainda era o acesso principal de algum espaço ativo, e só travava a conta
+  quando a decisão era encerrar o portal.
+  - Com uma conta responsável por A e B, duas operações simultâneas
+    (suspender ou revogar o acesso principal, em qualquer combinação) viam,
+    cada uma, o outro espaço ainda ativo, porque a outra transação não
+    tinha confirmado.
+  - Nenhuma encerrava o portal. Depois dos dois commits, a conta ficava
+    sem espaço ativo e com a sessão de portal válida.
+  - Isso foi reproduzido no PostgreSQL: com o código anterior, as duas
+    suspensões terminam, sobra 1 sessão de portal ativa e o token antigo
+    responde 200 em `/me`.
+- **Correção:** a conta é travada **sempre**, antes da conferência
+  (`identity.lock_account`, o mesmo `FOR NO KEY UPDATE` de
+  `_lock_account`), e a trava dura até o commit ou o rollback.
+  - A segunda operação espera a primeira confirmar e só então confere.
+  - Se nenhum espaço ativo resta, encerra **só** as sessões de portal.
+  - Se resta outro espaço ativo, preserva o portal.
+  - As sessões do app nunca são tocadas.
+- **Correção da §14:** a afirmação de que a suspensão e a revogação
+  "travam a mesma conta antes de confirmar" só valia quando a decisão era
+  encerrar o portal. Agora vale sempre que há um acesso principal
+  envolvido, e o login no portal (`require` sob a mesma trava) fica em
+  série com todas essas decisões.
+- **Ordem das travas:** espaço → edição → (vínculo → convites → eventos,
+  na revogação) → conta → sessões. Depois da conta nenhum espaço é
+  travado: a conferência só lê. Logo, duas operações em espaços
+  diferentes da mesma conta não formam ciclo, porque cada uma só disputa a
+  conta depois do próprio espaço.
+- **Premissa de isolamento:**
+  - o backend não configura isolamento, e o PostgreSQL usa o padrão
+    `READ COMMITTED`, conferido por um teste (`SHOW transaction_isolation`)
+    que falha se isso mudar;
+  - em `READ COMMITTED`, cada comando vê o que já foi confirmado no
+    instante em que começa; a conferência feita depois de esperar a trava
+    vê o espaço que a outra transação tirou;
+  - **limite:** em `REPEATABLE READ` ou `SERIALIZABLE`, a transação veria
+    uma fotografia anterior. Essa garantia deixaria de valer, e o desenho
+    teria de ser revisto (por exemplo, tratando a falha de serialização).

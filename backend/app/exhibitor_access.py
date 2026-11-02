@@ -265,10 +265,23 @@ def _lock_open_edition(session: Session, edition_id: int) -> None:
 def _revoke_portal_without_active_space(session: Session, user_id: int) -> None:
     """Encerra as sessões de portal da conta se ela não for mais o acesso
     principal de nenhum espaço **ativo** (a mesma regra do login no portal,
-    D6). As sessões pessoais do app não são tocadas."""
-    from .identity import revoke_all_sessions
+    D6). As sessões pessoais do app não são tocadas.
+
+    A conta é travada **antes** da conferência, sempre (e não só quando a
+    decisão é encerrar). Duas suspensões ou revogações simultâneas dos
+    últimos espaços ativos da mesma conta ficam em série aqui: a segunda
+    só confere depois de a primeira confirmar e, em `READ COMMITTED` (o
+    isolamento do backend), a consulta feita depois da espera já vê o
+    espaço que a primeira suspendeu. Sem isso, cada uma via o outro espaço
+    ainda ativo e nenhuma encerrava o portal. O login no portal confere
+    sob a mesma trava (`open_portal_session`). Depois da conta nenhum
+    espaço é travado: a conferência só lê. Ordem: espaço → edição → … →
+    conta → sessões.
+    """
+    from .identity import lock_account, revoke_all_sessions
     from .models import SessionPurpose
 
+    lock_account(session, user_id)
     still_owner = session.scalar(
         select(ExhibitorMembership.id)
         .join(ExhibitorSpace, ExhibitorSpace.id == ExhibitorMembership.space_id)

@@ -15331,3 +15331,91 @@ Correção do risco residual registrado na correção anterior (commit
 - **E4.3 e E4.4:** não iniciadas.
 - **Auditoria do Codex:** E1, E2, E3, a correção F5.4, a E4.1, a E4.2, a
   correção do login no portal (`1eaf71a`) e esta.
+
+## [F6.1 / F6.2] Suspensões e revogações simultâneas da mesma conta — 2026-11-02
+
+### O que foi implementado
+Antes, a correção do aceite foi aprovada pela auditoria independente do
+Codex e versionada (`73d87dd`). Esta entrada corrige o problema que o
+Codex confirmou na mesma auditoria. **Sem commit**; pendente de
+auditoria.
+
+- **`backend/app/identity.py`:** nova `lock_account(session, user_id)`,
+  forma pública da trava da conta (`FOR NO KEY UPDATE`).
+- **`backend/app/exhibitor_access.py`:**
+  `_revoke_portal_without_active_space` trava a conta **sempre**, antes
+  de conferir se ainda há espaço ativo. Antes, travava só quando decidia
+  encerrar o portal.
+- **`backend/tests/test_owner_spaces_race.py`** (novo).
+- **`backend/tests/test_portal_login_race.py`:** o teste de vários
+  espaços foi reescrito para a nova espera, mantendo o requisito
+  funcional.
+- **Documentação:**
+  - `docs/ExpoGo_F61_Identidade.md` §16, com a correção da afirmação da
+    §14;
+  - `docs/ExpoGo_F62_Acesso_Expositores.md` §5.10.
+
+### Decisões técnicas e por quê
+- **A menor correção, no helper comum:** suspensão e revogação passam
+  pelo mesmo `_revoke_portal_without_active_space`, então uma linha cobre
+  as quatro combinações. A conta é a unidade certa de serialização,
+  porque a decisão é sobre as sessões dela.
+- **Trava incondicional:** travar só quando a decisão é encerrar deixava
+  a própria decisão sem proteção, e era essa a falha.
+- **Ordem das travas:** espaço → edição → (vínculo → convites → eventos)
+  → conta → sessões. Depois da conta nenhum espaço é travado (a
+  conferência só lê); logo, não há ciclo entre operações em espaços
+  diferentes da mesma conta.
+- **Isolamento:** a correção depende de `READ COMMITTED`.
+  - O backend não configura isolamento, então vale o padrão do
+    PostgreSQL.
+  - Um teste confere `SHOW transaction_isolation` e falha se isso mudar.
+  - O limite com `REPEATABLE READ` e `SERIALIZABLE` está documentado.
+- **Custo aceito:** com vários espaços, o login no portal e a suspensão
+  de um deles agora esperam um pelo outro (milissegundos). O teste antigo
+  que exigia ausência de espera foi ajustado, não removido.
+
+### Como testar
+- **PostgreSQL descartável** (como nas entradas anteriores):
+  `tests/test_owner_spaces_race.py` e `tests/test_portal_login_race.py`.
+- **SQLite:** `tests/test_owner_spaces_race.py` (só a falha de commit
+  roda).
+
+### Resultados dos testes
+- **`test_owner_spaces_race.py`:** 10 casos no PostgreSQL. Cobrem:
+  - a premissa de isolamento;
+  - as quatro combinações de suspensão e revogação dos dois últimos
+    espaços;
+  - terceiro espaço ativo;
+  - reabilitação;
+  - 8 rodadas com largada simultânea;
+  - login com a suspensão do penúltimo e do último espaço;
+  - falha de commit (também no SQLite).
+- **Verificação inversa:**
+  - sem a trava antecipada, 9 testes falham;
+  - a sondagem mostrou o vazamento: as duas suspensões terminam, sobra 1
+    sessão de portal ativa e o token antigo responde 200;
+  - o código foi restaurado e conferido por hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **513 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **481 aprovados, 53 pulados, 0 falhas**.
+  - Os seis arquivos de concorrência passaram em 3 execuções seguidas (60
+    aprovados em cada), sem deadlock.
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste de vários espaços da correção do login:** executava o login e a
+  suspensão na mesma thread, esperando que não houvesse espera. Com a
+  trava incondicional, a suspensão esperaria o próprio teste. Foi
+  reescrito com a ordem forçada nas duas ordens, e o requisito (a sessão
+  continua válida com outro espaço ativo) foi mantido.
+- **Primeira verificação inversa inconclusiva:** vários testes falharam
+  já na asserção de espera, antes de chegar ao estado final. Uma sondagem
+  à parte mostrou o vazamento propriamente dito.
+
+### Pendências / próximos passos
+- **Commit desta correção:** aguarda autorização.
+- **E4.3 e E4.4:** não iniciadas.
+- **Auditoria do Codex:** esta correção. As anteriores seguem como
+  registradas.

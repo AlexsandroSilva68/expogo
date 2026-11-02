@@ -140,30 +140,21 @@ def test_login_e_revogacao_do_acesso_principal_nas_duas_ordens(app, client, db, 
 
 
 @so_postgres
-def test_varios_espacos_suspensao_aberta_nao_bloqueia_nem_derruba_o_login(
+def test_varios_espacos_o_login_continua_valendo_nas_duas_ordens(
         app, client, db, mailer):
-    """Com outro espaço ativo, a suspensão não encerra o portal (nem trava a
-    conta): o login, antes ou depois dela, continua valendo para o outro
-    espaço."""
+    """Com outro espaço ativo, a suspensão não encerra o portal: o login,
+    antes ou depois dela, continua valendo para o outro espaço.
+
+    A suspensão sempre trava a conta antes de decidir (correção das
+    suspensões simultâneas), então login e suspensão ficam em série nas
+    duas ordens; o resultado é o mesmo: uma sessão de portal ativa."""
     w = world(db)
     _dono_de_dois(client, db, mailer, w)
-    for primeiro_e_o_login in (True, False):
-        s1 = app.state.session_factory()
-        s2 = app.state.session_factory()
-        try:
-            if primeiro_e_o_login:
-                _login()(s1)
-                _suspender(w.space_a.id, w.admin.id)(s2)  # não espera
-                s2.commit()
-                s1.commit()
-            else:
-                _suspender(w.space_a.id, w.admin.id)(s1)
-                _login()(s2)  # não espera: o espaço B continua ativo
-                s2.commit()
-                s1.commit()
-        finally:
-            s1.close()
-            s2.close()
+    for primeiro, segundo in ((_login(), _suspender(w.space_a.id, w.admin.id)),
+                              (_suspender(w.space_a.id, w.admin.id), _login())):
+        esperou, resultado = _em_ordem(app, primeiro, segundo)
+        assert esperou, "login e suspensão disputam a trava da conta"
+        assert resultado == {"ok": True}
         assert portal_ativas(db) == 1
         access.enable_space(db, db.get(ExhibitorSpace, w.space_a.id), w.admin)
         db.commit()
