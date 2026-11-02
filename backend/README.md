@@ -280,6 +280,17 @@ grava, então também funciona em revisões somente leitura.
   escolhe o melhor deles. Em empates exatos, a ordem da busca pode escolher
   outra rota equivalente pelo critério.
 
+## Custo das pendências de publicação
+
+As pendências de publicação, o menu lateral e a visão geral percorrem os
+vínculos expositor ↔ estande da revisão. `editions.load_stand_links`
+carrega esses vínculos em consultas agrupadas (os dois lados), antes de
+percorrê-los. Assim, o número de consultas não depende de quantos
+cadastros e estandes a revisão tem: 9 em `publication_issues` e de 14 a 17
+nas páginas do painel, com 5 e com 125 cadastros (antes: 405 consultas com
+200 cadastros). As regras e os resultados não mudaram: os testes de
+`tests/test_publication_queries.py` comparam os dois caminhos.
+
 ## Rodar localmente
 
 Dentro de `backend/`:

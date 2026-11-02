@@ -14885,3 +14885,93 @@ expositores da ABCasa. Detalhes em `docs/ExpoGo_F62_Acesso_Expositores.md`
 - **N+1 do menu da F5.4:** correção com autorização própria.
 - **Auditoria retroativa do Codex:** a E1 (com a revisão), a E2 e a E3.
 - **Sem commit:** aguarda autorização.
+
+## [F5.4 / Correção] Consultas agrupadas nas pendências de publicação (N+1) — 2026-11-02
+
+### O que foi implementado
+Correção isolada de desempenho no painel da F5.4, achada na medição da
+F6.2/E3. Feita depois do commit da E3 (`6682a5b`) e **ainda sem commit**.
+
+- **`backend/app/editions.py`:** nova `load_stand_links(revision)`. Ela
+  carrega de uma vez os vínculos expositor ↔ estande da revisão, nos dois
+  sentidos (`Exhibitor.stands` e `Stand.exhibitors`), com `selectinload`.
+  `publication_issues` chama essa função antes de percorrer os vínculos.
+- **`backend/app/navigation.py`** (menu lateral) e
+  **`backend/app/overview.py`** (visão geral): chamam a mesma função antes
+  de percorrer `s.exhibitors`. Os dois percorrem esses vínculos antes de
+  calcular as pendências; sem isso, o N+1 continuaria neles.
+- **`backend/tests/test_publication_queries.py`** (novo, 4 testes).
+- **Documentação:** seção "Custo das pendências de publicação" no
+  `backend/README.md` e uma nota de atualização em
+  `docs/ExpoGo_F62_Acesso_Expositores.md` §4.4 e §4.6.
+
+### Decisões técnicas e por quê
+- **Pré-carregar, sem reescrever as regras:** as pendências continuam
+  calculadas pelo mesmo código Python, sobre as mesmas coleções. Só muda
+  como elas são carregadas. Contagens em SQL seriam mais rápidas, mas
+  reescreveriam as regras e poderiam ignorar alterações ainda não
+  gravadas na sessão.
+- **Carregar os dois lados do vínculo:** o N+1 medido na E3 era
+  `e.stands` (um por cadastro). Com estandes cadastrados, aparece o mesmo
+  problema em `s.exhibitors` (um por estande), no menu, na visão geral e
+  em `arrival.navigation_blockers`.
+- **Coleções já carregadas não são recarregadas:** a função não faz nada
+  se todos os vínculos já estão na sessão. Por isso chamá-la no menu, na
+  visão geral e nas pendências não repete consultas. O `selectinload` não
+  sobrescreve coleções já carregadas, inclusive com alterações ainda não
+  gravadas.
+- **Fora do escopo** (sem mudança): outras telas que percorrem
+  `revision.stands`, como posições e rotas. Elas não foram medidas nesta
+  correção.
+
+### Como testar
+- **SQLite:** `cd backend` e
+  `.venv\Scripts\python -m pytest tests/test_publication_queries.py -s`
+  (mostra a medição).
+- **PostgreSQL descartável:** como nas entradas anteriores
+  (`docker-compose.test.yml`, projeto `expogo_f61_test`).
+
+### Resultados dos testes
+- **`tests/test_publication_queries.py`** (4 testes, aprovados no SQLite e
+  no PostgreSQL):
+  - **resultados iguais com e sem a carga agrupada:** pendências, visão
+    geral, menu e o HTML de quatro páginas, com casos variados e mais 30
+    cadastros e 30 estandes;
+  - **alteração ainda não gravada respeitada;**
+  - **custo constante:** 5 e 125 cadastros (4 e 124 estandes);
+  - **publicação continua bloqueada.**
+- **Medição antes da correção** (2, 50 e 200 cadastros, com o mesmo número
+  de estandes):
+  - `publication_issues`: 9, 105 e 405 consultas;
+  - visão geral: 16, 112 e 412;
+  - acessos: 15, 111 e 411;
+  - expositores: 14, 110 e 410.
+- **Medição depois:** 9, 16, 15 e 14 consultas, iguais nos três tamanhos.
+  Pelo teste, com 5 e com 125 cadastros: `[9, 17, 14, 15]` →
+  `[9, 17, 14, 15]` (pendências, visão geral, expositores e acessos), no
+  SQLite e no PostgreSQL.
+- **Suítes completas:**
+  - SQLite: **430 aprovados, 26 pulados, 0 falhas**;
+  - PostgreSQL descartável: **435 aprovados, 21 pulados, 0 falhas**.
+- **Bancos e ambiente:** nenhum banco real acessado. O container de testes
+  foi removido no fim; `backend-db-1` não foi tocado.
+
+### Problemas encontrados e como foram resolvidos
+- **A primeira versão não reduzia nada:**
+  - os objetos pré-carregados eram descartados, porque o mapa de
+    identidades do SQLAlchemy só guarda referências fracas;
+  - depois, `revision.exhibitors` voltava a buscar instâncias sem os
+    vínculos;
+  - a correção foi carregar primeiro as coleções da revisão, que mantêm
+    referências fortes aos objetos.
+- **O menu continuava linear:** ele percorre `s.exhibitors` antes de
+  calcular as pendências. A mesma função foi chamada nele e na visão geral.
+- **Comparação da visão geral entre sessões:** a miniatura do mapa guarda
+  a planta (objeto do banco), que só se compara por identidade. O teste
+  compara pelo id.
+
+### Pendências / próximos passos
+- **Commit desta correção:** aguarda autorização, separado da E3.
+- **Auditoria retroativa do Codex** continua pendente para a E1, a E2 e a
+  E3. Esta correção também entra na lista.
+- **E4 não iniciada.**

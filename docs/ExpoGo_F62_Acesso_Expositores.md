@@ -520,6 +520,9 @@ painel é assinado, mas não cifrado.
     autorização, por ser código da F5.4): carregar os estandes dos
     cadastros de uma vez (`selectinload`) nessa função, sem mudar o
     resultado.
+  - **Atualização (2026-11-02):** corrigido depois do commit da E3, como
+    correção separada da F5.4 (`editions.load_stand_links`; ver o
+    `backend/README.md`, "Custo das pendências de publicação", e o log).
 
 ### 4.5 Testes e resultados
 
@@ -548,6 +551,7 @@ painel é assinado, mas não cifrado.
 - As ações (criar, associar, habilitar, suspender, convidar) continuam só
   na linha de comando até a E4.
 - O N+1 preexistente do menu (§4.4) afeta todas as páginas do painel com
-  edição no contexto.
+  edição no contexto (corrigido depois, como correção separada da F5.4;
+  ver a atualização em §4.4).
 - Sem paginação: se uma edição chegar a milhares de espaços, a tabela
   inteira é renderizada (as consultas continuam constantes).

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import re
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, object_session
+from sqlalchemy import func, inspect, select
+from sqlalchemy.orm import Session, object_session, selectinload
 
 from .issues import Issue, revision_base
 
@@ -18,7 +18,9 @@ from .models import (
     Edition,
     EditionRevision,
     EditionStatus,
+    Exhibitor,
     RevisionStatus,
+    Stand,
 )
 from .revision_data import copy_revision_data
 
@@ -142,6 +144,35 @@ GENERAL_BLOCKER = (
 )
 
 
+def load_stand_links(revision: EditionRevision) -> None:
+    """Carrega de uma vez os vínculos expositor ↔ estande da revisão
+    (`Exhibitor.stands` e `Stand.exhibitors`), para que percorrê-los não
+    custe uma consulta por cadastro e por estande. Não muda nenhum
+    resultado: coleções já carregadas (inclusive com alterações ainda não
+    gravadas) são mantidas como estão."""
+    session = object_session(revision)
+    if session is None:
+        return
+    # As coleções da revisão mantêm os objetos vivos: o mapa de identidades
+    # só guarda referências fracas, e sem isso os vínculos carregados abaixo
+    # seriam descartados antes do uso.
+    exhibitors, stands = revision.exhibitors, revision.stands
+    if all("stands" not in inspect(e).unloaded for e in exhibitors) and all(
+        "exhibitors" not in inspect(s).unloaded for s in stands
+    ):
+        return  # já carregados nesta sessão
+    session.scalars(
+        select(Exhibitor)
+        .where(Exhibitor.revision_id == revision.id)
+        .options(selectinload(Exhibitor.stands))
+    ).all()
+    session.scalars(
+        select(Stand)
+        .where(Stand.revision_id == revision.id)
+        .options(selectinload(Stand.exhibitors))
+    ).all()
+
+
 def publication_issues(edition: Edition) -> list[Issue]:
     """Pendências da revisão mais recente, com o endereço de cada tela que
     as resolve: expositores sem estande; estandes com expositores (destinos
@@ -151,6 +182,7 @@ def publication_issues(edition: Edition) -> list[Issue]:
     revision = latest_revision(edition)
     if revision is None:
         return issues
+    load_stand_links(revision)
     base = revision_base(revision)
     sem_estande = [e for e in revision.exhibitors if not e.stands]
     if sem_estande:

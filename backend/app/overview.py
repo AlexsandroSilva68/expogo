@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from sqlalchemy.orm import Session
 
 from .alignment import STATUS_LABELS, AlignmentState, alignment_state
-from .editions import latest_revision, publication_issues
+from .editions import latest_revision, load_stand_links, publication_issues
 from .graph_copy import graph_of
 from .issues import Issue, revision_base
 from .models import Edition, FloorPlan
@@ -92,6 +92,7 @@ def edition_overview(session: Session, edition: Edition) -> Overview | None:
     plans = list(revision.floor_plans)
     graph = graph_of(session, revision)
     states = {p.id: alignment_state(session, revision, p) for p in plans}
+    load_stand_links(revision)
     stands = list(revision.stands)
     exhibitors = list(revision.exhibitors)
     navigable = [s for s in stands if s.exhibitors]

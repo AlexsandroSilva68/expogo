@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import object_session
 
 from .alignment import STATUS_LABELS, alignment_state
-from .editions import latest_revision, publication_issues
+from .editions import latest_revision, load_stand_links, publication_issues
 from .graph_copy import graph_of
 from .issues import revision_base
 from .models import Edition, EditionRevision
@@ -63,6 +63,7 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
     base = revision_base(revision)
     plans = list(revision.floor_plans)
     graph = graph_of(session, revision)
+    load_stand_links(revision)
     stands = list(revision.stands)
     navigable = [s for s in stands if s.exhibitors]
     pending_places = any(
