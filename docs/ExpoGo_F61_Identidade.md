@@ -594,7 +594,7 @@ UPDATE`, explícitas ou implícitas no `UPDATE`):
   - `tests/test_migrations.py` desconsidera só a tabela-marcador;
   - suíte completa no PostgreSQL: 368 aprovados e 0 falhas, depois das correções da quarta auditoria;
   - os testes de concorrência mostram que as travas se comportam como esperado nos cenários cobertos, mas **não provam ausência de deadlock em todos os caminhos possíveis**. A garantia vem da regra de ordem (§11.5, mapa de travas) e precisa ser mantida em todo código novo que grave sessões, tokens, vínculos ou convites.
-- **Painel administrativo (F5.4):** `app/web.py` confirma a transação depois de enviar a resposta (dependência de escopo `"request"`), o mesmo problema corrigido na API em §11.5. Fora do escopo da F6.1; não alterado.
+- **Painel administrativo (F5.4):** `app/web.py` confirmava a transação depois de enviar a resposta (dependência de escopo `"request"`), o mesmo problema corrigido na API em §11.5. **Corrigido em tarefa própria** (2026-11-02, `Db = Depends(get_db, scope="function")`, testes em `tests/test_panel_transactions.py`), aprovado na auditoria do Codex.
 - **Portal:** usa `Bearer` nesta fase. Cookie seguro (HttpOnly, SameSite=Strict, Secure) com proteção CSRF, sobre as mesmas sessões `portal`, fica para a F6.2.
 - **Limite de tentativas por IP:** usa o endereço da conexão. Atrás de proxy, será preciso confiar no cabeçalho do proxy de forma controlada.
 - **Desativação de conta:** só pela linha de comando. Não há reativação nem tela.
@@ -602,7 +602,7 @@ UPDATE`, explícitas ou implícitas no `UPDATE`):
 
 ## 13. Dependências para a F6.2
 
-0. **Pré-requisito (pendência separada, F5.4):** corrigir a confirmação transacional tardia no painel administrativo (`app/web.py`, `get_db`), onde um HTTP 303 de sucesso pode sair antes de um `commit` que falha (reproduzido pelo Codex na criação de edição). Deve ser feito **antes** das funcionalidades administrativas da F6.2.
+0. **Pré-requisito (pendência separada, F5.4; corrigido em 2026-11-02 e aprovado na auditoria do Codex):** corrigir a confirmação transacional tardia no painel administrativo (`app/web.py`, `get_db`), onde um HTTP 303 de sucesso pode sair antes de um `commit` que falha (reproduzido pelo Codex na criação de edição). Deve ser feito **antes** das funcionalidades administrativas da F6.2.
 
 1. **Provedor real de e-mail** e os links das mensagens (verificação, recuperação, convite).
 2. **Portal do Expositor:** sessão por cookie seguro com CSRF; telas de equipe e convites sobre as rotas `/portal/...`.

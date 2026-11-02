@@ -29,10 +29,21 @@ SESSION_FLASH_KEY = "flash"
 
 
 def get_db(request: Request) -> Iterator[Session]:
+    """Uma sessão do banco por requisição: confirma no fim, desfaz em erro
+    (`session_scope`), **antes** de a resposta ser enviada.
+
+    A dependência é declarada com `scope="function"` ([Db]): o FastAPI
+    encerra esta função logo depois da rota e antes de enviar a resposta.
+    Com o escopo padrão (`"request"`), o encerramento só acontece depois do
+    envio, e um `commit` que falhasse deixaria o administrador com um
+    redirecionamento de sucesso (303) de uma operação desfeita. Assim, uma
+    falha no `commit` desfaz a transação e vira a própria resposta (500).
+    """
     yield from session_scope(request.app.state.session_factory)
 
 
-Db = Annotated[Session, Depends(get_db)]
+#: `scope="function"`: confirma antes de responder (ver [get_db]).
+Db = Annotated[Session, Depends(get_db, scope="function")]
 
 
 def _to_login() -> HTTPException:

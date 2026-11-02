@@ -14397,3 +14397,104 @@ anteriores e apontou dois novos. Os dois foram corrigidos.
   Obrigatória antes das funcionalidades administrativas da F6.2.
 - **Provedor real de e-mail:** antes da disponibilização pública.
 - **F6.2:** só depois da pendência acima.
+
+## [F5.4] Correção: painel administrativo confirma a transação antes de responder — 2026-11-02
+
+### O que foi implementado
+Pendência registrada no encerramento da F6.1, apontada pelo Codex na
+auditoria daquela fase.
+
+- **O problema:** o painel administrativo (F5.4) respondia antes de
+  confirmar a transação. O Codex reproduziu um HTTP 303 de sucesso para a
+  criação de uma edição cujo `commit` falhou, sem nada gravado.
+- **Correção** (`backend/app/web.py`): a dependência de banco do painel
+  passou a ser `Db = Annotated[Session, Depends(get_db, scope="function")]`,
+  com uma explicação em `get_db`. Nenhuma outra linha de código de produção
+  mudou.
+- **Testes:** `backend/tests/test_panel_transactions.py`, 7 testes novos.
+
+### Decisões técnicas e por quê
+- **Causa:** `get_db` usa `session_scope` (confirma no fim, desfaz em erro)
+  numa dependência com `yield`. No FastAPI 0.162, o escopo padrão
+  (`"request"`) só encerra essas dependências **depois** de enviar a
+  resposta (`fastapi/routing.py`). O redirecionamento de sucesso já tinha
+  saído quando o `commit` falhava.
+- **Por que `scope="function"` serve aqui** (avaliado no painel, e não só
+  copiado da F6.1):
+  - **Rotas afetadas:** `Db` vem de `web.py` e é usado por todas as rotas
+    do painel (`web`, `web_revision`, `web_import`, `web_positions`,
+    `web_graph`, `web_routes`): login, edições (criar, renomear, mudar
+    estado, duplicar), plantas, estandes, expositores, importações,
+    posições, cópia do grafo, alinhamento, nó de chegada e validação de
+    rotas. Uma única declaração corrige todas.
+  - **Dependências:** a única que usa `Db` é `current_admin`, que não é
+    geradora. Por isso a regra do FastAPI (uma dependência geradora de
+    escopo `"request"` não pode depender de uma `"function"`) não se
+    aplica.
+  - **Nenhuma confirmação no meio da requisição:** nenhuma rota chama
+    `commit()` explicitamente; só `session_scope`, uma vez.
+  - **Respostas:** as páginas são renderizadas dentro da rota (o template é
+    montado ao criar a resposta), e os redirecionamentos não usam o banco.
+    O `FileResponse` da planta lê o arquivo do disco, não do banco, depois
+    da rota. A fábrica de sessões já usa `expire_on_commit=False`.
+  - **CSRF e autenticação:** não mudaram. Um CSRF inválido ou uma sessão
+    ausente lançam exceção antes de qualquer gravação, e `session_scope`
+    desfaz a transação.
+  - **Login errado:** devolve a página (não lança exceção), então o
+    registro da falha (limite de tentativas) continua sendo confirmado.
+- **Falha no `commit`:** a transação é desfeita e o erro segue como 500.
+  Como o `SessionMiddleware` não chega a enviar a resposta, o cookie não é
+  atualizado: nem a mensagem de sucesso nem o login ficam gravados. O
+  painel não tem página própria para esse erro; a resposta é a página
+  genérica de erro do servidor.
+- **`session_scope` não foi alterado:** a linha de comando também o usa.
+
+### Como testar
+- **SQLite:** `cd backend` e `.venv\Scripts\python -m pytest tests/test_panel_transactions.py`
+  (e a suíte completa).
+- **PostgreSQL descartável:** como nas entradas da F6.1 (container
+  `expogo_f61_test`, porta 55433).
+
+### Resultados dos testes
+- **`tests/test_panel_transactions.py`** (7, todos aprovados no SQLite e no
+  PostgreSQL), pelo ciclo HTTP real do painel (login com CSRF,
+  formulários, redirecionamentos), conferindo a resposta e o estado
+  gravado:
+  - criação de edição com `commit` bem-sucedido: 303 e a edição gravada;
+  - criação de edição com `commit` falho: 500, sem redirecionamento,
+    nenhuma edição gravada, sem a mensagem de sucesso;
+  - renomear com `commit` falho: 500, nome anterior preservado; sem a
+    falha, 303 e o nome novo gravado;
+  - duplicação com `commit` falho: 500, nenhuma edição nem revisão nova;
+  - login com `commit` falho: 500, sem sessão de administrador e sem data
+    de último acesso gravada;
+  - CSRF ausente ou errado (403) e sem login (303 para o login) continuam
+    valendo, sem tentar confirmar nada;
+  - login errado continua registrando a falha.
+- **Prova:** com a declaração antiga restaurada por um instante, os 4
+  testes de `commit` falho **falharam** (o defeito aparece). A correção foi
+  recolocada em seguida e conferida.
+- **Suítes completas:**
+  - SQLite: **360 aprovados, 20 pulados**, 0 falhas;
+  - PostgreSQL descartável: **375 aprovados, 5 pulados**, 0 falhas;
+  - migrações aprovadas.
+
+  O container de testes foi removido no fim; o banco do painel
+  (`backend-db-1`) ficou parado e o volume dele não foi usado.
+- `git diff --check` sem problemas. O Flutter e a API da F6.1 não foram
+  alterados.
+
+### Problemas encontrados e como foram resolvidos
+- **Cópia de segurança na prova:** a primeira tentativa de copiar
+  `web.py` falhou por permissão e não deixou arquivo. A cópia usada ficou na
+  pasta temporária do usuário e foi apagada depois de restaurar o arquivo.
+
+### Pendências / próximos passos
+- **Auditoria do Codex** desta correção (somente leitura).
+- **Página de erro do painel:** uma página própria para "não foi possível
+  salvar, tente de novo" (em vez da genérica) seria uma melhoria de
+  interface, não uma correção; fica para quando for pedida.
+- **Arquivos de planta:** se o `commit` falhar depois do envio de uma
+  planta, o arquivo gravado no armazenamento fica sem registro (comportamento
+  anterior, sem efeito no banco; o armazenamento é endereçado pelo hash).
+- **Sem commit:** aguarda autorização.
