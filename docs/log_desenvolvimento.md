@@ -14713,3 +14713,87 @@ auditoria retroativa do Codex**. Detalhes em
 - **Auditoria retroativa do Codex** da E1 inteira, incluindo esta revisão.
 - **E2 a E5** não iniciadas.
 - **Sem commit:** aguarda autorização.
+
+## [F6.2 / E2] Entrega manual segura do convite de acesso principal — 2026-11-02
+
+### O que foi implementado
+Entrega do convite inicial ao responsável pelo expositor sem depender de
+SMTP, só pela linha de comando. Detalhes em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §3.
+
+- **`ManualDelivery`** (`backend/app/mailer.py`): um carteiro de uma
+  operação, que só aceita o convite de **acesso principal**, guarda em
+  memória e entrega **uma vez**. Junto vem `DeliveryChannel`
+  (`email`/`manual`), declarado por todos os carteiros.
+- **`space-invite-owner --manual`** (`backend/app/cli.py`): mostra o
+  convite gerado (não enviado), a validade, o código e o link (com
+  `EXPOGO_INVITE_BASE_URL`, token no fragmento).
+  - Mensagens corrigidas: "gerado", "não enviado" e "enviado por e-mail"
+    só quando há envio.
+  - A saída de todos os comandos passou a ser impressa só depois da
+    confirmação da transação.
+- **Histórico:** coluna `exhibitor_space_events.delivery` (migração
+  `0012_canal_do_convite`, só acrescenta), preenchida nos eventos de
+  emissão e reemissão.
+- **`backend/app/config.py`:** `invite_base_url` opcional e validada
+  (https, ou http só em localhost; sem consulta nem fragmento).
+- **Documentação:** §3 da F6.2 e o README do backend.
+
+### Decisões técnicas e por quê
+- **Um carteiro novo, e não mudar o serviço para devolver o token:** os
+  serviços, as regras, as travas e a concorrência da E1 ficaram iguais, e o
+  SMTP futuro é só outro carteiro no mesmo protocolo. O token continua
+  existindo só dentro da mensagem.
+- **Uma única mensagem, só de acesso principal:** se o carteiro manual
+  chegasse a outro fluxo (funcionário, verificação, recuperação), ele
+  falha em vez de expor um token (D-D).
+- **Imprimir depois da confirmação:** sem isso, um código poderia aparecer
+  para um convite que nunca chegou a existir (transação desfeita). A
+  mudança vale para todos os comandos.
+- **Token no fragmento da URL:** o fragmento não é enviado ao servidor, então
+  não aparece em logs de acesso nem no `Referer`.
+- **Nenhum atalho de verificação de e-mail (D-A):** um código entregue pelo
+  administrador não prova que a pessoa controla a caixa de e-mail.
+
+### Como testar
+- **SQLite:** `cd backend` e `.venv\Scripts\python -m pytest tests/test_invite_manual.py`
+  (e a suíte completa).
+- **PostgreSQL descartável:** como nas entradas anteriores.
+
+### Resultados dos testes
+- **`tests/test_invite_manual.py`** (17 novos, aprovados):
+  - entrega única;
+  - só convite de acesso principal;
+  - código mostrado uma vez, sem dizer "enviado";
+  - só o hash no banco e o canal no histórico;
+  - nenhum token no histórico nem nas consultas;
+  - link com token no fragmento;
+  - URL base validada;
+  - sem canal, nada gerado;
+  - senha errada sem código;
+  - nenhum código se a confirmação falhar;
+  - aceite pela conta certa e recusa da errada, com uso único;
+  - reemissão, revogação e expiração;
+  - canal `email` com provedor;
+  - entrega manual recusada para funcionário.
+- **Migração `0012`** (+1): `upgrade` e `downgrade` preservando os eventos.
+- **Suítes completas:**
+  - PostgreSQL descartável: **419 aprovados, 21 pulados, 0 falhas**,
+    nenhum deadlock;
+  - SQLite: **414 aprovados, 26 pulados, 0 falhas**.
+- **Banco do painel:** o container `backend-db-1` ficou parado. O Docker
+  Desktop já estava aberto (nada foi iniciado); o container de testes foi
+  removido no fim.
+- `git diff --check` sem problemas. O Flutter, o portal e as telas não
+  foram alterados.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- **SMTP real** antes de disponibilizar o fluxo aos expositores (D-A): sem
+  ele, o cadastro e a verificação do responsável respondem 503.
+- **E3 e E4:** telas do painel (na E4, código só na resposta do `POST`,
+  com `no-store` e nunca em flash).
+- **Auditoria retroativa do Codex:** a E1 (com a revisão) e a E2.
+- **Sem commit:** aguarda autorização.

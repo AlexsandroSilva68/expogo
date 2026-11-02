@@ -379,6 +379,9 @@ O que existe:
   administrativo do espaço (F6.2 / E1, `docs/ExpoGo_F62_Acesso_Expositores.md`).
   Os que alteram dados pedem a senha do administrador de `--admin` no
   terminal (sem eco, nunca em argumento), conferida como no login do painel.
+  `space-invite-owner --manual` gera o convite de acesso principal e o
+  mostra **uma vez** (código e, com `EXPOGO_INVITE_BASE_URL`, o link), sem
+  enviar nada (F6.2 / E2).
 
 Sem provedor de e-mail configurado, cadastro, recuperação e convites
 respondem 503: nada é simulado. Entidades, permissões, contratos da API,

@@ -118,3 +118,41 @@ def test_0011_historico_dos_espacos_upgrade_e_downgrade(url):
     with engine.connect() as conn:
         assert conn.execute(text("SELECT email FROM admin_users")).scalar_one() == "a@x"
     engine.dispose()
+
+
+def test_0012_canal_do_convite_upgrade_e_downgrade(url):
+    """F6.2 / E2: a 0012 só acrescenta `exhibitor_space_events.delivery`
+    (nula); o `downgrade` remove só a coluna e preserva os eventos."""
+    config = _config(url)
+    command.upgrade(config, "0011_historico_espacos")
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text(
+            "INSERT INTO admin_users (email, password_hash, is_active, created_at) "
+            "VALUES ('a@x', 'h', 1, CURRENT_TIMESTAMP)"
+        ))
+        conn.execute(text(
+            "INSERT INTO editions (slug, name, status, created_at, updated_at) "
+            "VALUES ('e', 'E', 'rascunho', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+        ))
+        conn.execute(text(
+            "INSERT INTO exhibitor_spaces (public_id, edition_id, display_name, status, "
+            "created_at, updated_at) VALUES ('p', 1, 'S', 'ativo', CURRENT_TIMESTAMP, "
+            "CURRENT_TIMESTAMP)"
+        ))
+        conn.execute(text(
+            "INSERT INTO exhibitor_space_events (space_id, kind, admin_id, created_at) "
+            "VALUES (1, 'criado', 1, CURRENT_TIMESTAMP)"
+        ))
+    command.upgrade(config, "0012_canal_do_convite")
+    colunas = {c["name"]: c for c in inspect(engine).get_columns("exhibitor_space_events")}
+    assert colunas["delivery"]["nullable"] is True
+    with engine.connect() as conn:
+        assert conn.execute(text(
+            "SELECT kind, delivery FROM exhibitor_space_events")).one() == ("criado", None)
+    command.downgrade(config, "0011_historico_espacos")
+    colunas = {c["name"] for c in inspect(engine).get_columns("exhibitor_space_events")}
+    assert "delivery" not in colunas
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM exhibitor_space_events")).scalar_one() == 1
+    engine.dispose()

@@ -324,3 +324,114 @@ trava só a edição; o aceite e a gestão da equipe travam a edição
   confere a identidade do administrador registrado no histórico.
 - **Auditoria retroativa do Codex:** a E1 (incluindo esta revisão) está
   pendente de auditoria retroativa do Codex.
+
+## 3. E2: entrega manual segura do convite de acesso principal
+
+> **Situação de auditoria:** a E1 (com a revisão da §2.12) e a E2 estão
+> **pendentes de auditoria retroativa independente do Codex**.
+
+### 3.1 Decisões aprovadas
+
+| | Decisão |
+|---|---|
+| D-A | SMTP real antes de disponibilizar o fluxo aos expositores. Nesta E2, só contas verificadas em ambiente de teste. Nenhum comando de verificação manual de usuários. |
+| D-B | Canal de entrega (`manual` ou `email`) no histórico, migração `0012`. |
+| D-C | Sempre o código do convite; o link (token no fragmento) só com a URL base configurada. Não se presume que a página de aceite exista. |
+| D-D | Sem entrega manual de convites de funcionário. |
+| D-E | Fluxo manual só na linha de comando; a interface fica para a E4. |
+
+### 3.2 O que foi implementado
+
+- **`ManualDelivery`** (`app/mailer.py`): segue o protocolo `Mailer` e
+  serve a **uma** operação.
+  - Não envia nada: guarda a mensagem só em memória.
+  - Aceita uma única mensagem, e só o convite de **acesso principal**.
+    Convite de funcionário, verificação, recuperação e qualquer outra
+    mensagem falham, como sem provedor.
+  - `take()` entrega a mensagem uma vez.
+  - Cada carteiro declara o seu canal (`DeliveryChannel`: `email` ou
+    `manual`).
+- **`space-invite-owner --manual`** (`app/cli.py`): exige a senha do
+  administrador (M2). Mostra **uma vez** que o convite foi **gerado** e
+  **não enviado**, a validade, a regra de uso único (só a conta verificada
+  com aquele e-mail aceita), o código e, com a URL base, o link
+  `<base>/convite#t=<token>`. Avisa que o código não será mostrado de novo
+  e que, se ele se perder, é preciso emitir outro.
+- **Mensagens verdadeiras:**
+  - sem `--manual` e sem provedor: o comando falha, sem gerar convite;
+  - com provedor: "gerado e enviado por e-mail" (o "enviado" só quando há
+    envio);
+  - em todos os comandos, a saída só é impressa **depois** da confirmação
+    da transação. Uma operação desfeita não mostra código nem anuncia
+    sucesso.
+- **Histórico:** `exhibitor_space_events.delivery` (migração
+  `0012_canal_do_convite`, que só acrescenta a coluna) guarda o canal nos
+  eventos de emissão e reemissão. O token nunca entra no histórico.
+- **URL base opcional:** `EXPOGO_INVITE_BASE_URL` (`app/config.py`).
+  - Precisa ser `https`, ou `http` só em `localhost`, sem consulta nem
+    fragmento; senão, a configuração é recusada.
+  - O token vai no **fragmento**, que o navegador não envia ao servidor:
+    não aparece em logs de acesso nem no `Referer`.
+
+### 3.3 Onde o token aparece (e onde não)
+
+| Lugar | Token |
+|---|---|
+| Saída da linha de comando, na execução que emitiu | Sim, uma vez |
+| Banco (`exhibitor_invitations`) | Não, só o SHA-256 |
+| Histórico, `space-show`, `space-list`, consultas | Não |
+| Logs do backend | Não (o backend não registra tokens) |
+| Cookies, mensagens flash, URLs de consulta | Não (nada disso é usado na E2) |
+| Respostas posteriores | Não; para outro código, reemite-se (o anterior deixa de valer) |
+
+Regras mantidas da F6.1 e da E1:
+
+- validade de 7 dias e uso único;
+- aceite só pela conta **verificada** com o e-mail do convite;
+- um convite pendente por espaço (D3), com a reemissão revogando o
+  anterior;
+- revogação pelo administrador;
+- travas e concorrência.
+
+**Para a E4 (não implementado):** quando o painel ganhar esta ação, o
+código só pode aparecer na resposta do próprio `POST`, com
+`Cache-Control: no-store`. Nunca em mensagem flash: o cookie de sessão do
+painel é assinado, mas não cifrado.
+
+### 3.4 Testes e resultados
+
+- **`tests/test_invite_manual.py`** (17):
+  - `ManualDelivery` entrega uma vez e só aceita o convite de acesso
+    principal;
+  - a linha de comando mostra o código uma vez e não diz "enviado";
+  - o banco guarda só o hash, e o canal fica no histórico;
+  - o token não aparece no histórico nem nas consultas;
+  - link com URL base e token no fragmento; URL base inválida recusada, e
+    `localhost` por `http` aceito;
+  - sem canal, nada é gerado;
+  - senha errada: nada é gerado nem mostrado;
+  - o código não aparece se a confirmação falhar;
+  - aceite pela conta certa e recusa da errada, com uso único;
+  - reemissão, revogação e expiração;
+  - canal `email` quando há provedor;
+  - entrega manual recusada para convite de funcionário.
+- **`tests/test_identity_migration.py`** (+1): `0012` com `upgrade` e
+  `downgrade`, preservando os eventos.
+- **Suítes completas:**
+  - PostgreSQL descartável: **419 aprovados, 21 pulados, 0 falhas**,
+    nenhum deadlock. Os testes da E2 pela linha de comando usam um banco
+    SQLite próprio e ficam pulados no PostgreSQL; o aceite e a concorrência
+    no PostgreSQL seguem cobertos pelos testes da E1;
+  - SQLite: **414 aprovados, 26 pulados, 0 falhas**.
+
+### 3.5 Limitações
+
+- **Fluxo incompleto sem SMTP (D-A):** o responsável não consegue criar nem
+  verificar a conta em produção (cadastro e verificação respondem 503). A
+  entrega manual serve a ambientes de teste, com contas já verificadas.
+- **O administrador vê o token.** Mitigação: o convite é preso ao e-mail
+  verificado do destinatário, é de uso único e tem validade de 7 dias.
+- **Saída da linha de comando:** o código aparece no terminal de quem
+  emitiu. Ele não vai para o histórico do shell (que guarda comandos, não
+  saídas), mas pode ficar no rolamento do terminal ou num arquivo, se a
+  saída for redirecionada.

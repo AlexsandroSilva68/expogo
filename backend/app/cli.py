@@ -13,6 +13,7 @@ administrador ativo (``--admin``), que fica registrado::
     python -m app.cli space-link --space <id> --exhibitor 42 --admin a@x
     python -m app.cli space-enable --space <id> --admin a@x
     python -m app.cli space-invite-owner --space <id> --email e@empresa --admin a@x
+    python -m app.cli space-invite-owner --space <id> --email e@empresa --admin a@x --manual
     python -m app.cli space-revoke-owner --space <id> --admin a@x
     python -m app.cli space-suspend --space <id> --admin a@x
     python -m app.cli space-unlink --space <id> --revision 1 --admin a@x
@@ -23,6 +24,15 @@ administrador ativo (``--admin``), que fica registrado::
 
 Não há tela no painel para isso nesta fase. O convite depende de um
 provedor de e-mail: sem ele, o comando falha (não simula o envio).
+
+**Entrega manual (F6.2 / E2):** com ``--manual``, o convite de acesso
+principal é **gerado e mostrado uma única vez** nesta saída, ao
+administrador autenticado, que o repassa por um canal seguro; nada é
+enviado. A saída traz o código do convite e, se ``EXPOGO_INVITE_BASE_URL``
+estiver definida, o link com o token no fragmento (``#t=``). O token não
+fica no banco (só o hash), no histórico (que registra o canal ``manual``)
+nem em logs; se o código se perder, emite-se outro (o anterior deixa de
+valer). Só para o convite de acesso principal.
 
 Os comandos usam os mesmos serviços que o painel usará (F6.2): as mesmas
 regras, travas e o mesmo histórico administrativo, sempre com o
@@ -54,7 +64,7 @@ from .access_errors import AccessError
 from .admins import authenticate, create_admin, normalize_email
 from .config import Settings
 from .db import make_engine, make_session_factory, session_scope
-from .mailer import Mailer, UnconfiguredMailer
+from .mailer import ManualDelivery, Mailer, OutgoingEmail, UnconfiguredMailer
 from .models import AdminUser, Edition, EditionRevision, Exhibitor, ExhibitorSpace
 
 def _parser() -> argparse.ArgumentParser:
@@ -83,6 +93,10 @@ def _parser() -> argparse.ArgumentParser:
     c = admin_command("space-invite-owner", "convida o acesso principal da empresa")
     c.add_argument("--space", required=True)
     c.add_argument("--email", required=True)
+    c.add_argument(
+        "--manual", action="store_true",
+        help="gera o convite e o mostra uma única vez, sem enviar (entrega manual)",
+    )
     c = admin_command("space-unlink", "desfaz a associação numa revisão editável")
     c.add_argument("--space", required=True)
     c.add_argument("--revision", required=True, type=int,
@@ -151,7 +165,37 @@ def _space(session: Session, public_id: str) -> ExhibitorSpace:
     return space
 
 
-def _run(session: Session, args: argparse.Namespace, mailer: Mailer) -> str:
+def _manual_invitation_text(
+    invitation, message: OutgoingEmail, base_url: str
+) -> str:
+    """A saída da entrega manual: diz o que aconteceu (gerado, não
+    enviado), a validade e o código; o link só com a URL base."""
+    from .identity import as_utc
+
+    lines = [
+        f"Convite de acesso principal GERADO para {invitation.email}.",
+        "Não foi enviado: entrega manual. Repasse-o por um canal seguro.",
+        f"Validade: até {as_utc(invitation.expires_at):%Y-%m-%d %H:%M} UTC. "
+        "Uso único; só a conta verificada com este e-mail pode aceitar.",
+        f"Código do convite: {message.token}",
+    ]
+    if base_url:
+        lines.append(f"Link: {base_url.rstrip('/')}/convite#t={message.token}")
+    else:
+        lines.append("Link: não disponível (EXPOGO_INVITE_BASE_URL não definida).")
+    lines.append(
+        "Este código não será mostrado de novo. Se ele se perder, emita outro "
+        "convite: o anterior deixa de valer."
+    )
+    return "\n".join(lines)
+
+
+def _run(
+    session: Session,
+    args: argparse.Namespace,
+    mailer: Mailer,
+    settings: Settings | None = None,
+) -> str:
     if args.command == "space-list":
         edition = _edition(session, args.edition)
         return "\n".join(
@@ -219,8 +263,15 @@ def _run(session: Session, args: argparse.Namespace, mailer: Mailer) -> str:
         return (f"Espaço suspenso: {space.display_name}" if changed
                 else f"O espaço já estava suspenso: {space.display_name}")
     if args.command == "space-invite-owner":
+        if args.manual:
+            delivery = ManualDelivery()
+            invitation = access.invite_owner(session, delivery, space, args.email, admin)
+            return _manual_invitation_text(
+                invitation, delivery.take(),
+                settings.invite_base_url if settings else "",
+            )
         invitation = access.invite_owner(session, mailer, space, args.email, admin)
-        return f"Convite enviado para {invitation.email}"
+        return f"Convite gerado e enviado por e-mail para {invitation.email}."
     if args.command == "space-revoke-owner":
         owner = access.revoke_owner(session, space, admin)
         return "Acesso principal revogado." if owner else "Não havia acesso principal ativo."
@@ -257,8 +308,12 @@ def main(
     try:
         if args.command not in _READ_ONLY:
             _authenticate_admin(factory, args.admin, read_password)
+        output = None
         for session in session_scope(factory):
-            print(_run(session, args, mailer or UnconfiguredMailer()))
+            output = _run(session, args, mailer or UnconfiguredMailer(), settings)
+        # Só depois da confirmação: nada é anunciado (nem um código de
+        # convite é mostrado) para uma operação desfeita.
+        print(output)
     except (ValueError, AccessError) as e:
         message = e.message if isinstance(e, AccessError) else str(e)
         print(f"Não foi possível concluir: {message}", file=sys.stderr)

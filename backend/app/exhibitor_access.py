@@ -302,6 +302,7 @@ def _space_event(
     invitation_id: int | None = None,
     membership_id: int | None = None,
     email: str | None = None,
+    delivery: str | None = None,
 ) -> None:
     """Registra a ação no histórico do espaço (mesma transação). Nunca
     recebe tokens nem segredos."""
@@ -317,6 +318,7 @@ def _space_event(
             invitation_id=invitation_id,
             membership_id=membership_id,
             email=email,
+            delivery=delivery,
         )
     )
     session.flush()
@@ -661,6 +663,7 @@ def invite_owner(
         session, space,
         SpaceEventKind.CONVITE_REEMITIDO if reissued else SpaceEventKind.CONVITE_EMITIDO,
         admin, invitation_id=invitation.id, email=email,
+        delivery=str(getattr(mailer, "channel", "email")),
     )
     return invitation
 

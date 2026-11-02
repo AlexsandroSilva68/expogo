@@ -883,6 +883,13 @@ class ExhibitorSpaceEvent(Base):
     #: E-mail do convite ou do acesso principal (visível ao administrador
     #: global, decisão D7 da F6.2).
     email: Mapped[str | None] = mapped_column(String(254), default=None)
+    #: Canal de entrega do convite (`manual` ou `email`), nos eventos de
+    #: emissão (F6.2 / E2, decisão D-B).
+    delivery: Mapped[str | None] = mapped_column(
+        Enum("manual", "email", name="deliverychannel", native_enum=False,
+             length=20),
+        default=None,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )

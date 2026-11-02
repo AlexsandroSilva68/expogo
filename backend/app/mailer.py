@@ -10,6 +10,16 @@ Ainda não há provedor de e-mail. Por isso:
 
 O provedor real (pendência obrigatória antes da disponibilização pública)
 implementará o mesmo protocolo.
+
+**Entrega manual (F6.2 / E2):** [ManualDelivery] é um "carteiro" de uma
+operação só, usado pela linha de comando (`space-invite-owner --manual`):
+não envia nada; guarda em memória o convite de acesso principal daquela
+operação e o entrega **uma vez** a quem a executou (o administrador
+autenticado), para que ele o repasse por um canal seguro. Nada vai para o
+banco (que guarda só o hash do token), para o histórico ou para logs.
+
+Cada carteiro declara o seu canal ([DeliveryChannel]), registrado no
+histórico administrativo.
 """
 
 from __future__ import annotations
@@ -43,9 +53,21 @@ class MailerUnavailable(RuntimeError):
     """Não há provedor de e-mail configurado."""
 
 
+class DeliveryChannel(enum.StrEnum):
+    """Como a mensagem chega ao destinatário."""
+
+    #: Enviada por e-mail (provedor real; nos testes, [MemoryMailer]).
+    EMAIL = "email"
+    #: Gerada e mostrada ao administrador, que a repassa ([ManualDelivery]).
+    MANUAL = "manual"
+
+
 class Mailer(Protocol):
     @property
     def available(self) -> bool: ...
+
+    @property
+    def channel(self) -> DeliveryChannel: ...
 
     def send(self, message: OutgoingEmail) -> None: ...
 
@@ -54,15 +76,18 @@ class UnconfiguredMailer:
     """Sem provedor: nunca finge que enviou."""
 
     available = False
+    channel = DeliveryChannel.EMAIL
 
     def send(self, message: OutgoingEmail) -> None:
         raise MailerUnavailable("nenhum provedor de e-mail configurado")
 
 
 class MemoryMailer:
-    """Somente para testes: guarda as mensagens em [outbox]."""
+    """Somente para testes: guarda as mensagens em [outbox] (simula o
+    e-mail)."""
 
     available = True
+    channel = DeliveryChannel.EMAIL
 
     def __init__(self) -> None:
         self.outbox: list[OutgoingEmail] = []
@@ -75,3 +100,41 @@ class MemoryMailer:
             if message.kind == kind and (to is None or message.to == to):
                 return message
         raise LookupError(f"nenhuma mensagem {kind} para {to}")
+
+
+class ManualDelivery:
+    """Entrega manual de **um** convite de acesso principal (F6.2 / E2).
+
+    - Não envia nada: guarda a mensagem só em memória.
+    - Aceita uma única mensagem, e só do tipo convite de **acesso
+      principal**. Convites de funcionário, verificação de e-mail,
+      recuperação de senha e qualquer outra coisa continuam sem canal
+      (falham), como sem provedor.
+    - [take] entrega a mensagem uma vez; depois disso, nada mais sai daqui.
+
+    Um objeto por operação, criado por quem a executa (a linha de comando,
+    já com o administrador autenticado). Nunca é o carteiro da aplicação.
+    """
+
+    available = True
+    channel = DeliveryChannel.MANUAL
+
+    def __init__(self) -> None:
+        self._message: OutgoingEmail | None = None
+        self._used = False
+
+    def send(self, message: OutgoingEmail) -> None:
+        if message.kind != MailKind.INVITATION or message.data.get("role") != "responsavel":
+            raise MailerUnavailable(
+                "entrega manual só para o convite de acesso principal"
+            )
+        if self._message is not None or self._used:
+            raise MailerUnavailable("entrega manual de uma única mensagem")
+        self._message = message
+
+    def take(self) -> OutgoingEmail:
+        """A mensagem gerada, uma única vez."""
+        if self._message is None:
+            raise LookupError("nenhuma mensagem para entregar")
+        message, self._message, self._used = self._message, None, True
+        return message
