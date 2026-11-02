@@ -503,3 +503,6 @@ label.check input { margin-top: 3px; }
 /* Código do convite (F6.2 / E4.3): mostrado uma vez, para entrega manual. */
 .secret { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .secret code { font-size: 15px; padding: 8px 10px; background: #f6f8fc; border-radius: 8px; word-break: break-all; }
+
+/* Mensagem de erro (F6.2 / E5): mesma caixa da mensagem, nas cores de erro. */
+.flash.flash-error { background: var(--error-soft); color: var(--error); border-color: #f2c4c4; }

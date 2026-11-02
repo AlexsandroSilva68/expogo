@@ -15725,3 +15725,76 @@ encontrados, sem funcionalidades novas. Detalhes em
   - mensagens de erro com estilo próprio no painel (padrão anterior).
 - **SMTP:** continua pendente antes da produção.
 - **E5:** não iniciada.
+
+## [F6.2 / E5] Validação final do acesso dos expositores — 2026-11-02
+
+### O que foi implementado
+Antes, a E4.4 foi aprovada pelo Codex e versionada (`b10c486`). A E5 é a
+verificação final do módulo, com duas correções pequenas. Matriz,
+segurança, validação visual e conclusão em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §6. **Sem commit**; pendente de
+auditoria independente do Codex.
+
+- **Mensagens de erro distinguíveis:**
+  - `web._redirect(..., error=True)` marca a mensagem como erro (chave de
+    sessão `flash_error`);
+  - `_render` a passa ao template;
+  - `base.html` aplica `flash-error` e `role="alert"`;
+  - `admin.css`: `.flash.flash-error`, nas cores da classe `.error`
+    existente;
+  - `web_spaces._transact` usa a marca nos três caminhos de erro;
+  - teste de regressão em `tests/test_web_spaces.py`.
+- **Nenhuma mudança de regra, contrato ou concorrência.**
+
+### Decisões técnicas e por quê
+- **Marca de erro opcional no `_redirect`:** as demais telas do painel
+  continuam iguais. Só as ações de acesso, escopo da F6.2, passam a
+  mostrar o erro em vermelho. Não houve redesenho.
+- **Rolagem das tabelas sem mudança:** a medição mostrou que o CSS
+  existente já torna cada tabela rolável em telas estreitas. A regra
+  `min-width` testada piorava o comportamento e foi revertida.
+- **Cópia verificada com a permissão concedida:** a comparação foi feita
+  dentro da página, e só o resultado saiu dela. O código nunca foi
+  impresso nem gravado, e a área de transferência foi sobrescrita depois.
+
+### Como testar
+- **SQLite e PostgreSQL descartável:** como nas entradas anteriores. O
+  teste novo é
+  `tests/test_web_spaces.py::test_mensagem_de_erro_distinta_da_de_sucesso`.
+
+### Resultados dos testes
+- **Suítes completas:**
+  - PostgreSQL descartável: **556 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **515 aprovados, 62 pulados, 0 falhas**.
+- **Direcionados da F6.2 (PostgreSQL):** 132 aprovados, 9 pulados (a
+  linha de comando da E2 usa um SQLite próprio e roda na suíte SQLite), 0
+  falhas.
+- **Concorrência (PostgreSQL):** 69 aprovados.
+- **Validação visual:**
+  - cópia exata do código e do link;
+  - 7 tabelas roláveis até a última coluna em 390 px;
+  - mensagens de erro em vermelho;
+  - navegação; edição arquivada e espaço suspenso sem formulários;
+  - código ausente das páginas seguintes.
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes e o servidor local foram encerrados, e o banco e os perfis do
+  navegador foram apagados.
+
+### Problemas encontrados e como foram resolvidos
+- **Diagnóstico errado na E4.4:** as tabelas em 390 px foram dadas como
+  inacessíveis por uma captura estática. A medição da E5 mostrou que a
+  própria tabela já rolava (`.list { display: block; overflow-x: auto }`
+  em até 860 px). O envoltório `.table-wrap` da E4.4 ficou redundante e
+  inofensivo, e foi registrado.
+- **Primeira medição das tabelas:** conferia só o envoltório e acusou
+  falha. Foi corrigida para medir o elemento que de fato rola.
+- **Execução repetida no mesmo banco:** a segunda rodada da validação
+  visual falhou porque o estado já tinha mudado. O servidor descartável
+  passou a ser recriado a cada rodada.
+
+### Pendências / próximos passos
+- **Commit da E5:** aguarda autorização.
+- **Auditoria do Codex:** a E5.
+- **Antes da produção:** SMTP, `cookie_secure` em HTTPS e URL base dos
+  convites em HTTPS.
+- **Conclusão técnica da F6.2:** **APTA COM RESSALVAS** (§6.7).

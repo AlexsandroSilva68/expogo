@@ -1238,3 +1238,155 @@ HTTP reais, sem mocks, com o estado gravado conferido.
 - PostgreSQL descartável: **555 aprovados, 21 pulados, 0 falhas**;
 - SQLite: **514 aprovados, 62 pulados, 0 falhas**;
 - os oito arquivos de concorrência passaram (69 aprovados).
+
+## 6. E5: validação final da F6.2
+
+> **Situação de auditoria:** a E4.4 foi aprovada pelo Codex e versionada
+> (`b10c486`). A E5 (validação e duas correções pequenas) está **pendente
+> de auditoria independente** e **sem commit**.
+
+### 6.1 Matriz de funcionalidades
+
+| Funcionalidade prevista | Implementação | Evidência de teste | Situação | Limitação conhecida |
+|---|---|---|---|---|
+| Espaço por expositor e edição; associação explícita ao cadastro, copiada entre revisões (E1) | `exhibitor_access.create_space`, `link_exhibitor`, `unlink_exhibitor`, `copy_space_links` | `test_space_admin.py`, `test_space_admin_concurrency.py` | Concluída | — |
+| Habilitar, suspender e reabilitar (E1, E4.2) | `enable_space`, `suspend_space`; rotas `/habilitar` e `/suspender` | `test_space_admin.py`, `test_web_space_status.py`, `test_owner_spaces_race.py` | Concluída | — |
+| Convite do acesso principal de uso único, 7 dias, só pela conta verificada do e-mail (E1) | `invite_owner`, `accept_invitation` | `test_space_admin.py`, `test_accept_suspend_race.py`, `test_f62_fluxo_integrado.py` | Concluída | — |
+| Entrega manual segura (E2), pela linha de comando e pelo painel | `ManualDelivery`, `space-invite-owner --manual`, página do código | `test_invite_manual.py`, `test_web_space_invites.py` | Concluída | Sem envio automático por e-mail |
+| Telas de consulta (E3) | `web_spaces.py`, `space_overview.py`, templates | `test_web_spaces.py`, `test_web_space_detail_queries.py` | Concluída | Sem paginação (adequado a centenas de espaços) |
+| Criar e associar pelo painel (E4.1) | rotas `POST /acessos`, `/associar`, `/desassociar`; `_attempt` | `test_web_space_actions.py`, `test_web_space_actions_concurrency.py` | Concluída | Seletor de cadastros sem busca |
+| Convites pelo painel: gerar, reemitir, revogar e revogar o acesso principal (E4.3) | rotas `/convite`, `/convites/{id}/revogar`, `/revogar-acesso`; versão dos convites; concessão | `test_web_space_invites*.py`, `test_web_space_revoke_form_race.py` | Concluída | — |
+| Fluxo integrado (E4.4) | — | `test_f62_fluxo_integrado.py` | Concluída | — |
+| Coordenação das sessões de portal (correções F6.1) | `open_portal_session`, trava da conta, trava do espaço no aceite | `test_portal_login_race.py`, `test_owner_spaces_race.py`, `test_accept_suspend_race.py` | Concluída | Depende de `READ COMMITTED` (protegida por teste) |
+| **Futuras (fora do escopo atual)** | — | — | Não iniciadas | Envio automático por SMTP; gestão de funcionários pelo administrador global; paginação |
+
+### 6.2 Revisão de segurança
+
+Conferida no código atual e nos testes, sem reabrir decisões aprovadas:
+
+- **Autenticação e sessões:**
+  - Argon2id e geração das credenciais (`authentication_expired`);
+  - sessões confirmadas antes da resposta;
+  - **app e portal separados** pela finalidade da sessão
+    (`test_finalidade_da_sessao`);
+  - uma sessão de portal ativa por conta.
+- **Rotas do painel:** uma conferência estática das 8 rotas `POST` de
+  acesso mostrou que todas exigem administrador, CSRF, a edição e o espaço
+  (404 fora deles) e passam por `_attempt`/`_transact`.
+- **Permissões do portal:**
+  - conferidas espaço a espaço (`authz.py`);
+  - espaço sem vínculo: 404; espaço suspenso: `space_unavailable`.
+- **Espaço, edição e cadastro:**
+  - associação só na revisão atual e editável (D7);
+  - um cadastro por espaço; isolamento entre edições.
+- **Convites:**
+  - só o hash é gravado;
+  - uso único (consumo condicional), expiração e aceite só pela conta
+    verificada do e-mail;
+  - reemissão revoga o anterior;
+  - o código não aparece no histórico, na sessão, no cookie, na URL ou
+    nos logs (`test_codigo_nao_vaza`).
+- **Formulários obsoletos:**
+  - emissão protegida pela versão dos convites (sob a trava do espaço);
+  - revogação protegida pela concessão (vínculo + convite), conferida sob
+    a trava e lida numa só consulta no GET.
+- **Concorrência:** cobertura de 8 arquivos determinísticos ou de
+  disputa:
+  - login × suspensão e revogação;
+  - aceite × suspensão;
+  - suspensões e revogações simultâneas da mesma conta;
+  - criação × arquivamento;
+  - envio duplo; reemissão × aceite;
+  - troca do responsável durante o GET.
+- **Rollback:** desfeito antes de qualquer resposta de erro; falhas de
+  commit testadas em todas as ações.
+- **Histórico:** uma linha por ação efetiva, com o administrador e o canal
+  (`email` ou `manual`); nenhuma para tentativas recusadas.
+- **Resultado:** nenhum defeito de segurança encontrado na revisão final.
+
+### 6.3 Validação visual final
+
+- **Como foi feita:**
+  - Chrome sem interface, controlado pelo protocolo DevTools (CDP), com o
+    cliente websocket mínimo do scratchpad;
+  - painel real em `127.0.0.1`, banco SQLite descartável e dados
+    fictícios (inclusive uma edição arquivada);
+  - o código do convite ficou só na memória do roteiro e foi mascarado
+    antes das capturas;
+  - o banco e os perfis do navegador foram apagados no fim.
+- **Cópia (pendência da E4.4):**
+  - com a permissão de área de transferência concedida
+    (`Browser.grantPermissions`), os botões copiam **exatamente** o
+    código e o link exibidos, e os dois mostram "Copiado";
+  - o link termina com `#t=<código>`;
+  - a comparação foi feita dentro da página, e só o resultado
+    (verdadeiro ou falso) saiu dela;
+  - depois, a área de transferência foi sobrescrita com um texto neutro.
+- **Tabelas em 390 px (pendência da E4.4):**
+  - as 7 tabelas medidas (lista e detalhes ativo e suspenso) rolam na
+    horizontal até a última coluna, que fica visível;
+  - a página não rola na horizontal.
+  - **Correção de diagnóstico da E4.4:** em até 860 px, o CSS do painel
+    já torna a própria tabela rolável (`.list { display: block;
+    overflow-x: auto }`). As tabelas da E4.4 não estavam inacessíveis; a
+    captura estática só mostrava a borda.
+  - O envoltório `.table-wrap` acrescentado na E4.4 é redundante, mas
+    inofensivo, e segue o padrão de `edition_detail.html`.
+  - Uma regra `min-width` testada nesta etapa piorava o comportamento
+    (duas áreas de rolagem) e foi revertida antes da entrega.
+- **Mensagens:** as de erro e as de sucesso usavam o mesmo estilo verde.
+  - **Correção pequena:** `_redirect(..., error=True)` marca a mensagem;
+    o template base aplica `flash-error` (as cores da classe `.error`
+    existente) e `role="alert"`.
+  - Só os erros das ações de acesso usam a marca; o restante do painel
+    não mudou.
+  - Há teste de regressão, e a marca não passa para a mensagem seguinte.
+- **Também conferidos:**
+  - navegação (link de volta e item do menu);
+  - edição arquivada sem formulários;
+  - espaço suspenso sem formulário de convite;
+  - o código ausente do detalhe, da lista e da página aberta de novo.
+- **Limitação:** a validação foi automatizada (Chrome sem interface), não
+  feita por uma pessoa num navegador comum.
+
+### 6.4 Testes finais
+
+- **PostgreSQL descartável, completa:** **556 aprovados, 21 pulados, 0
+  falhas**.
+- **SQLite, completa:** **515 aprovados, 62 pulados, 0 falhas**.
+- **Direcionados da F6.2 (PostgreSQL):** 132 aprovados, 9 pulados (os
+  testes da linha de comando da E2, que usam um banco SQLite próprio e
+  rodam na suíte SQLite), 0 falhas.
+- **Concorrência (PostgreSQL):** 69 aprovados, 0 falhas.
+- `git diff --check` sem problemas.
+
+### 6.5 Histórico de commits da F6.2
+
+`60725c9` E1 · `bc94582` E2 · `6682a5b` E3 · `a85385f` correção F5.4
+(N+1) · `ead3f21` E4.1 · `f36a5b6` E4.2 · `1eaf71a` login no portal ×
+suspensão/revogação · `73d87dd` trava do espaço no aceite · `7bffd10`
+encerramento do portal serializado por conta · `04f1a49` E4.3 ·
+`b10c486` E4.4.
+
+### 6.6 Limitações e pendências futuras (fora do escopo atual)
+
+- **Antes da produção:**
+  - provedor de e-mail (SMTP), hoje só entrega manual;
+  - cookie de sessão com `cookie_secure` em HTTPS;
+  - URL base dos convites em HTTPS.
+- **Melhorias:**
+  - paginação para milhares de espaços;
+  - busca no seletor de cadastros;
+  - estilo de erro também nas demais telas do painel (fora das de
+    acesso).
+- **Premissa:** isolamento `READ COMMITTED`, protegido por teste.
+- **Auditoria:** a E5 está pendente de auditoria independente do Codex.
+
+### 6.7 Conclusão técnica
+
+**APTA COM RESSALVAS.**
+- Todas as funcionalidades previstas da F6.2 estão implementadas e
+  testadas, as suítes passam e não há defeito bloqueante.
+- As ressalvas são as limitações documentadas em §6.6 e a auditoria
+  pendente da E5. A conclusão técnica e acadêmica do módulo não equivale a
+  prontidão para produção.

@@ -306,3 +306,20 @@ def test_menu_mostra_a_situacao_da_edicao_nas_paginas_de_acesso(logged, db):
         pagina = logged.get(path).text
         assert re.search(r"revisão 1 · rascunho</span>", pagina), path
         assert 'class="badge sp-ativo">Ativo</span>' in pagina, path
+
+
+def test_mensagem_de_erro_distinta_da_de_sucesso(logged, db):
+    """E5: o erro das ações de acesso aparece com o estilo de erro (e
+    `role="alert"`); o sucesso, com o estilo normal. A marca de erro não
+    passa para a mensagem seguinte."""
+    from .test_web_space_actions import post
+
+    w = world(db)
+    detalhe = url(w.edition, w.space_a.public_id)
+    r = post(logged, f"{detalhe}/suspender", confirmar="")
+    pagina = logged.get(r.headers["location"]).text
+    assert '<p class="flash flash-error" role="alert">Confirme a operação' in pagina
+    r = post(logged, f"{detalhe}/suspender", confirmar="sim")
+    pagina = logged.get(r.headers["location"]).text
+    assert '<p class="flash" role="status">Espaço suspenso.' in pagina
+    assert "flash-error" not in pagina

@@ -40,7 +40,7 @@
     </form>
   </aside>
   <main class="main{% block container_class %}{% endblock %}">
-    {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+    {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>
@@ -50,7 +50,7 @@
     <span class="logo"><svg><use href="#i-logo"/></svg></span>
     <span><b>ExpoGo</b><small>Painel administrativo</small></span>
   </a>
-  {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+  {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
   {{ self.content() }}
 </main>
 {% endif %}

@@ -26,6 +26,8 @@ templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 SESSION_ADMIN_KEY = "admin_id"
 SESSION_FLASH_KEY = "flash"
+#: A mensagem pendente é de erro (mostrada com o estilo de erro).
+SESSION_FLASH_ERROR_KEY = "flash_error"
 
 
 def get_db(request: Request) -> Iterator[Session]:
@@ -78,6 +80,7 @@ def _render(
     admin: AdminUser | None = None,
 ) -> HTMLResponse:
     flash = request.session.pop(SESSION_FLASH_KEY, None)
+    flash_error = bool(request.session.pop(SESSION_FLASH_ERROR_KEY, False))
     context = context or {}
     # Menu lateral só para quem está logado.
     sidebar = build_sidebar(request.url.path, context) if admin else None
@@ -88,6 +91,7 @@ def _render(
             "csrf": csrf_token(request.session),
             "admin": admin,
             "flash": flash,
+            "flash_error": flash_error,
             "status_labels": svc.STATUS_LABELS,
             "revision_label": svc.revision_status_label,
             "sidebar": sidebar,
@@ -97,10 +101,16 @@ def _render(
     )
 
 
-def _redirect(url: str, flash: str | None = None, request: Request | None = None
-              ) -> RedirectResponse:
+def _redirect(url: str, flash: str | None = None, request: Request | None = None,
+              *, error: bool = False) -> RedirectResponse:
+    """Redireciona (303) com uma mensagem opcional; [error] a mostra com o
+    estilo de erro."""
     if flash and request is not None:
         request.session[SESSION_FLASH_KEY] = flash
+        if error:
+            request.session[SESSION_FLASH_ERROR_KEY] = True
+        else:
+            request.session.pop(SESSION_FLASH_ERROR_KEY, None)
     return RedirectResponse(url, status_code=303)
 
 

@@ -287,17 +287,17 @@ def _transact(request: Request, db: Session, operation: Callable, *, error_url: 
         db.commit()
     except AccessError as error:
         db.rollback()
-        return None, _redirect(error_url, error.message, request)
+        return None, _redirect(error_url, error.message, request, error=True)
     except IntegrityError as error:
         db.rollback()
         if not _is_data_conflict(error):
             raise
-        return None, _redirect(error_url, CONFLICT_MESSAGE, request)
+        return None, _redirect(error_url, CONFLICT_MESSAGE, request, error=True)
     except DBAPIError as error:
         db.rollback()
         if not _is_retryable(error):
             raise
-        return None, _redirect(error_url, CONFLICT_MESSAGE, request)
+        return None, _redirect(error_url, CONFLICT_MESSAGE, request, error=True)
     except BaseException:
         db.rollback()
         raise
