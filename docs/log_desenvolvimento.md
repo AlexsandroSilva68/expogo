@@ -15260,3 +15260,74 @@ Codex.
 - **E4.3 e E4.4:** não iniciadas.
 - **Auditoria do Codex:** E1, E2, E3, a correção F5.4, a E4.1, a E4.2 e
   estas correções.
+
+## [F6.1 / F6.2] Aceite de convite trava o espaço (aceite × suspensão × login) — 2026-11-02
+
+### O que foi implementado
+Correção do risco residual registrado na correção anterior (commit
+`1eaf71a`). **Sem commit**; pendente de auditoria independente do Codex.
+
+- **`backend/app/exhibitor_access.py`:** `accept_invitation` trava o
+  espaço com `FOR SHARE` antes de tudo e relê a situação dele
+  (`populate_existing`). Antes, a situação vinha de
+  `invitation.space.status`, sem trava.
+- **`backend/tests/test_accept_suspend_race.py`** (novo).
+- **Documentação:**
+  - `docs/ExpoGo_F61_Identidade.md` §15;
+  - `docs/ExpoGo_F62_Acesso_Expositores.md` §5.9.
+
+### Decisões técnicas e por quê
+- **Por que a trava do espaço resolve:** a suspensão trava o espaço com
+  `FOR NO KEY UPDATE`, e o aceite agora com `FOR SHARE`, que conflita com
+  ela.
+  - Suspensão antes: o aceite espera, relê o espaço suspenso e é recusado.
+  - Aceite antes: a suspensão espera, encontra o acesso principal novo e
+    trava a conta para encerrar as sessões de portal dele. Essa trava já
+    coordena o login, pela correção anterior.
+- **`FOR SHARE`, e não uma trava exclusiva:** dois aceites no mesmo espaço
+  (de pessoas diferentes) continuam sem se bloquear. Só as ações do
+  administrador, que gravam o espaço, ficam em série com o aceite.
+- **Ordem das travas:**
+  - aceite: espaço → edição → vínculo → convite → eventos → (fim da
+    requisição) conta → sessões;
+  - é a ordem global das ações do administrador;
+  - nenhum caminho trava algo depois do espaço e então o espaço, e a
+    resolução da sessão do pedido só lê; logo, não há ciclo.
+- **Escopo:** só a trava do espaço. Não foi preciso nenhuma alteração mais
+  ampla.
+
+### Como testar
+- **PostgreSQL descartável** (como nas entradas anteriores):
+  `tests/test_accept_suspend_race.py`.
+- **SQLite:** o mesmo arquivo (os testes de concorrência são pulados).
+
+### Resultados dos testes
+- **`test_accept_suspend_race.py`:**
+  - 9 casos aprovados no PostgreSQL;
+  - 3 no SQLite: convite revogado ou expirado e falha de commit (`XX000`
+    e `40P01`).
+- **Verificação inversa:**
+  - sem a trava, 5 testes falham; no teste das três operações, o
+    resultado é `{'aceite': 'ok', 'login': 'ok'}`, a sessão que escaparia
+    à suspensão;
+  - o código foi restaurado e conferido por hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **503 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **480 aprovados, 44 pulados, 0 falhas**.
+  - Os cinco arquivos de concorrência passaram em 3 execuções seguidas
+    (50 aprovados em cada).
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim.
+
+### Problemas encontrados e como foram resolvidos
+- **Reprodução da janela de três operações:** para tornar a janela
+  observável sem depender de tempo, a suspensão fica aberta e outra thread
+  tenta aceitar e entrar no portal. O teste confere em `pg_locks` se essa
+  thread ficou esperando ou se (sem a correção) terminou antes de a
+  suspensão confirmar.
+
+### Pendências / próximos passos
+- **Commit desta correção:** aguarda autorização, separado.
+- **E4.3 e E4.4:** não iniciadas.
+- **Auditoria do Codex:** E1, E2, E3, a correção F5.4, a E4.1, a E4.2, a
+  correção do login no portal (`1eaf71a`) e esta.

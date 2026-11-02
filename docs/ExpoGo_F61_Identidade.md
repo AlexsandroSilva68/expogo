@@ -644,3 +644,42 @@ UPDATE`, explícitas ou implícitas no `UPDATE`):
   como o login do app; a suspensão e a revogação seguem espaço → edição →
   … → conta → sessões. Não há ciclo. O login do app não usa `require` e
   não mudou.
+
+## 15. Correção posterior (F6.2): o aceite de convite trava o espaço
+
+> **Situação de auditoria:** correção **pendente de auditoria
+> independente do Codex**.
+
+- **Causa:** `accept_invitation` lia a situação do espaço **sem trava**
+  (`invitation.space.status`). A suspensão trava o espaço, grava a
+  situação e procura o acesso principal ativo para encerrar as sessões de
+  portal dele. Se o aceite confirmasse depois dessa busca e antes de a
+  suspensão confirmar, ela não via o acesso principal novo e não travava
+  a conta. Um login no portal nesse intervalo (que ainda lia o espaço
+  ativo) criava uma sessão que sobrevivia à suspensão do último espaço
+  ativo. Isso foi reproduzido no PostgreSQL: sem a trava, o aceite e o
+  login terminam com sucesso durante a suspensão.
+- **Correção:**
+  - o aceite trava o espaço com `FOR SHARE` antes de tudo e relê a
+    situação dele (`populate_existing`);
+  - a suspensão, e toda ação do administrador sobre o espaço, trava a
+    mesma linha com `FOR NO KEY UPDATE`, que conflita com `FOR SHARE`;
+  - ou a suspensão termina antes (e o aceite a vê e recusa com
+    `space_suspended`, sem consumir o convite), ou espera o aceite
+    confirmar e então encontra o acesso principal novo e encerra as
+    sessões de portal dele;
+  - dois aceites no mesmo espaço não se bloqueiam (`FOR SHARE` é
+    compatível consigo mesmo).
+- **Ordem das travas do aceite:** espaço (`FOR SHARE`) → edição
+  (`FOR SHARE`) → vínculo → convite → eventos e, no fim da requisição,
+  conta → sessões (`touch_sessions`).
+  - É a mesma ordem global das ações do administrador (espaço → edição →
+    … → conta → sessões).
+  - Nenhum caminho trava vínculo, convite ou conta e depois o espaço. A
+    resolução da sessão do pedido só lê.
+  - Logo, não há ciclo.
+- **Sem mudança:**
+  - contrato da API;
+  - regras de e-mail verificado, de e-mail do convite e de uso único;
+  - isolamento por espaço e por edição;
+  - login do app.

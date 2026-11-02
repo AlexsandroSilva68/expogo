@@ -874,7 +874,24 @@ def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMem
             403, "invitation_for_other_account",
             "Este convite foi enviado para outro e-mail.",
         )
-    space = invitation.space
+    # 0. Trava o espaço em modo compartilhado (`FOR SHARE`) e relê a
+    #    situação dele: a suspensão (e toda ação do administrador) trava o
+    #    espaço primeiro, com `FOR NO KEY UPDATE`, que conflita com esta
+    #    trava. Ou a suspensão termina antes (e o aceite a vê, recusando),
+    #    ou espera o aceite confirmar e então encontra o acesso principal
+    #    novo e encerra as sessões de portal dele. Sem esta trava, um aceite
+    #    confirmado depois de a suspensão procurar o acesso principal, e
+    #    antes de ela confirmar, deixava o login no portal escapar. Dois
+    #    aceites no mesmo espaço não se bloqueiam (`FOR SHARE` é
+    #    compatível). Ordem: espaço → edição → vínculo → convite.
+    space = session.scalar(
+        select(ExhibitorSpace)
+        .where(ExhibitorSpace.id == invitation.space_id)
+        .with_for_update(read=True)
+        .execution_options(populate_existing=True)
+    )
+    if space is None:
+        raise _invalid_invitation()
     if space.status == SpaceStatus.SUSPENSO:
         raise AccessError(409, "space_suspended", "O expositor está suspenso.")
     # Edição arquivada: só leitura também para o expositor (M1). Trava a

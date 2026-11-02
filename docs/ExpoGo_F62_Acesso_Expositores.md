@@ -843,3 +843,40 @@ qualquer erro, conflitos como mensagem):
   (`space_unavailable`).
 - **Correção proposta:** o aceite travar o espaço (`FOR SHARE`, ordem
   espaço → edição → vínculo). Precisa de autorização.
+
+### 5.9 Correção do risco residual: aceite × suspensão × login (sem commit)
+
+> **Situação de auditoria:** **pendente de auditoria independente do
+> Codex**.
+
+O risco residual registrado em §5.8 foi corrigido: o aceite do convite
+trava o espaço (`FOR SHARE`) e relê a situação dele. Detalhes em
+`docs/ExpoGo_F61_Identidade.md` §15.
+
+**Testes** (`tests/test_accept_suspend_race.py`):
+- **Só no PostgreSQL, determinísticos** (espera conferida em `pg_locks`):
+  - aceite antes da suspensão: a suspensão espera, o vínculo vale e o
+    portal fica encerrado;
+  - suspensão antes do aceite: o aceite espera e é recusado
+    (`space_suspended`), sem consumir o convite, que volta a valer se o
+    espaço for reabilitado;
+  - aceite e login durante a suspensão (a janela original): os dois são
+    recusados, e não sobra sessão nem vínculo;
+  - com outro espaço ativo, nas duas ordens: a sessão de portal continua,
+    só para o outro espaço;
+  - reemissão aberta × aceite do código antigo: recusado
+    (`invalid_invitation`), e o código novo vale.
+- **Também no SQLite:**
+  - convite revogado e expirado;
+  - falha de commit no aceite (`XX000` → 500, `40P01` → 409): nada
+    confirmado, e o convite continua utilizável;
+  - nenhum token na resposta.
+- **Verificação inversa:**
+  - sem a trava, 5 testes falham; no das três operações, o aceite e o
+    login terminam com sucesso durante a suspensão (a janela);
+  - o código foi restaurado e conferido por hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **503 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **480 aprovados, 44 pulados, 0 falhas**.
+  - Os cinco arquivos de concorrência passaram em 3 execuções seguidas,
+    50 aprovados em cada.
