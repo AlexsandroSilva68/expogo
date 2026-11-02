@@ -13672,3 +13672,728 @@ PDFs, uma última rodada de ajustes pontuais, antes do commit.
   - visual;
   - ausência de travamentos.
 - **Sem commit:** aguarda autorização.
+
+## [F6.1] Identidade, autenticação e permissões das contas externas — 2026-11-02
+
+### O que foi implementado
+Fundação de backend (FastAPI, SQLAlchemy, Alembic) para as contas externas:
+compradores, o acesso principal de cada expositor e os funcionários
+autorizados. Sem telas: o Flutter, o painel e o futuro Portal do
+Expositor não mudaram.
+
+- **Contas e sessões** (`backend/app/identity.py`):
+  - cadastro com e-mail normalizado e único;
+  - verificação de e-mail por token de uso único (24 h);
+  - login com sessão `mobile` (30 dias) ou `portal` (8 h);
+  - renovação, revogação individual e global;
+  - recuperação de senha (token de 1 h), que revoga todas as sessões;
+  - desativação de conta.
+- **Expositores** (`backend/app/exhibitor_access.py`):
+  - espaço estável por expositor em cada edição (`exhibitor_spaces`);
+  - associação explícita com o cadastro de cada revisão
+    (`exhibitor_space_links`), copiada junto com a revisão dentro da mesma
+    edição;
+  - vínculos com papel e permissões;
+  - convites de uso único (7 dias);
+  - gestão da equipe pelo acesso principal.
+- **Autorização centralizada** (`backend/app/authz.py`): a cada requisição
+  confere a sessão, a conta ativa, o espaço ativo, o vínculo ativo, o papel
+  e a permissão.
+- **API JSON** `/api/v1` (`api_auth.py`, `api_exhibitors.py`,
+  `api_common.py`) e erros padronizados (`access_errors.py`).
+- **Limite de tentativas próprio** (`account_throttle.py`) e **entrega de
+  e-mails** (`mailer.py`): em memória só nos testes; em produção, sem
+  provedor, a operação falha.
+- **Migração** `0010_identidade`: 10 tabelas novas, só acréscimos.
+- **Comandos do administrador** em `app/cli.py`: criar, associar,
+  habilitar e suspender espaços; convidar e revogar o acesso principal;
+  listar espaços; desativar contas.
+- **Proteção do banco de testes** (`tests/db_guard.py`) e o container
+  descartável `backend/docker-compose.test.yml`.
+- **Documentação:** `docs/ExpoGo_F61_Identidade.md` e o README do backend.
+
+### Decisões técnicas e por quê
+- **Tokens opacos com SHA-256 no banco, sem JWT.** A sessão precisa ser
+  revogável a qualquer momento, e cada requisição já consulta o banco.
+  Um JWT exigiria uma lista de revogação e não traria ganho.
+  `secrets.token_urlsafe(32)` tem entropia suficiente para um hash rápido
+  (SHA-256); o Argon2 fica para as senhas.
+- **Uso único por `UPDATE` condicional.** Tokens, convites e renovação só
+  valem se a linha ainda estiver "livre", e o número de linhas afetadas
+  decide quem venceu. No PostgreSQL, a segunda transação espera a primeira
+  e falha. É mais simples e portável que travas explícitas.
+- **Sessão única no portal:** a linha da conta é travada (`FOR UPDATE`) e
+  um índice único parcial (`uq_portal_session_ativa`) dá a garantia final
+  no banco. Da mesma forma, `uq_space_responsavel_ativo` garante um
+  acesso principal ativo por expositor.
+- **Espaço estável por edição, separado de `Exhibitor`.** O cadastro muda
+  de id a cada cópia de revisão. A associação é explícita e copiada pela
+  correspondência que a própria cópia produz (`copy_exhibitors` passou a
+  devolver origem → cópia), nunca por nome ou código. Hoje o painel só
+  copia revisões ao duplicar edições, e aí nada é levado (sem identidade
+  entre edições, como aprovado). A cópia dentro da mesma edição está
+  pronta e testada para quando houver "nova revisão".
+- **Funcionário só pode receber `publicacoes.publicar`.** Gerir a equipe,
+  gerir publicações e ver estatísticas são funções do portal, que o
+  funcionário não acessa (decisão aprovada). O modelo de permissões
+  continua extensível.
+- **Sem enumeração:**
+  - cadastro, reenvio e recuperação respondem igual, exista a conta ou
+    não; um cadastro repetido avisa o dono por e-mail;
+  - o login só informa "e-mail não verificado" ou "conta inativa" depois
+    da senha certa;
+  - um expositor sem vínculo responde 404, como um inexistente.
+- **Corpos com campos extras recusados (422):** o cliente não consegue
+  "mandar" papel ou permissão.
+- **Sem simulação de e-mail em produção:** sem provedor, a resposta é 503,
+  antes de olhar a conta.
+- **Banco de testes:** a proteção não confia só no sufixo `_test`. Exige
+  ambiente declarado, servidor local, confirmação do nome, banco diferente
+  do painel e uma tabela-marcador que só o container descartável cria.
+- **`api_common.py` sem `from __future__ import annotations`:** com ela, o
+  FastAPI não resolvia a dependência criada dentro de uma função e passava
+  a tratá-la como parâmetro de consulta (ver problemas abaixo).
+
+### Como testar
+- `cd backend` e `.venv\Scripts\python -m pytest` (SQLite em memória).
+- **PostgreSQL descartável** (concorrência e migração): ver "Testes" no
+  README do backend
+  (`docker compose -p expogo_f61_test -f docker-compose.test.yml up -d`
+  e as variáveis `EXPOGO_TEST_ENV`, `EXPOGO_TEST_DB_CONFIRM` e
+  `EXPOGO_ADMIN_TEST_DATABASE_URL`).
+
+### Resultados dos testes
+- **Backend:** **318 passando e 5 pulados.** Eram 249: são 69 testes
+  novos, e os 249 anteriores continuam passando, o que mostra que o painel
+  não foi afetado.
+- **Novos testes:**
+  - `test_identity.py` (25): cadastro, duplicidade sem enumeração,
+    normalização, senha e e-mail inválidos, campos extras, 503 sem
+    provedor, verificação (uso único, expiração, reenvio), login e logout,
+    conta inativa (inclusive com sessão antiga), e-mail não verificado,
+    limite de tentativas, token inválido ou malformado, expiração,
+    revogação individual (só da própria conta) e global, renovação,
+    recuperação de senha (revoga sessões, uso único, expiração, senha
+    curta não gasta o link, sem enumeração, limite), isolamento do painel;
+  - `test_exhibitor_access.py` (30): associação copiada para o expositor
+    correspondente (com homônimo e sem código), falha da correspondência
+    desfaz a cópia, duplicar edição não leva vínculos, associação só pelo
+    administrador e na mesma edição, unicidade no banco, convites (válido,
+    expirado, revogado, já usado, conta errada, convite novo invalida o
+    anterior), acesso principal único e a troca dele, privilégios
+    indevidos no convite, vínculo adicional e seleção do contexto, portal
+    só para o acesso principal, sessão única no portal sem afetar o app,
+    finalidade da sessão, comprador sem vínculo, funcionário sem gestão e
+    sem permissão de publicar, troca de identificadores entre empresas,
+    suspensão de vínculo isolada, revogação com histórico, suspensão do
+    expositor, espaço pendente, autoelevação, concessão e retirada da
+    publicação, listas da equipe e dos convites;
+  - `test_identity_migration.py` (2): a 0010 preserva os dados do painel,
+    o `downgrade` desfaz só o que ela criou, e os índices parciais
+    funcionam;
+  - `test_db_guard.py` (10) e `test_identity_cli.py` (2).
+- **Não executados (5):** `test_identity_concurrency.py` (convite aceito
+  uma vez, dois acessos principais simultâneos, link de recuperação usado
+  uma vez, logins simultâneos no portal, renovações simultâneas). Eles só
+  rodam no PostgreSQL descartável, e o Docker não estava disponível. Pelo
+  mesmo motivo, a migração não foi testada no PostgreSQL.
+- `git diff --check` sem problemas. O Flutter não foi alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Dependência virando parâmetro de consulta:** as rotas do portal
+  respondiam 422 ("query principal required"). A anotação adiada
+  (`from __future__ import annotations`) impedia o FastAPI de ver a
+  dependência criada dentro de `require_exhibitor`. Resolvido removendo a
+  anotação adiada só em `api_common.py`.
+- **Troca de permissões:** substituir a lista inteira de permissões de um
+  vínculo recriaria linhas com a mesma chave (vínculo + permissão). Agora a
+  troca é incremental: remove o que saiu e acrescenta o que entrou.
+- **Ordem da equipe:** ordenar pelo texto do papel punha o funcionário
+  antes do responsável. Agora o acesso principal vem primeiro.
+- **Erro levantado vs. registro de falha:** uma falha de login precisa ser
+  gravada (limite de tentativas) mesmo com a resposta de erro. O erro
+  carrega `persist`, e a sessão do banco da API confirma a transação nesse
+  caso.
+
+### Pendências / próximos passos
+- **Testes de concorrência e migração no PostgreSQL descartável**, quando
+  o Docker estiver disponível.
+- **Provedor real de e-mail:** pendência obrigatória antes da
+  disponibilização pública.
+- **F6.2:**
+  - cookie seguro com CSRF no Portal do Expositor;
+  - telas do portal e do painel;
+  - login e armazenamento seguro do token no Flutter, sem misturar a
+    validade da sessão com o acesso offline;
+  - publicações exigindo `publicacoes.publicar` e registrando a autoria.
+- **Sem commit:** aguarda a auditoria do Codex e a autorização.
+
+## [F6.1] Correções de segurança após a auditoria do Codex — 2026-11-02
+
+### O que foi implementado
+A auditoria independente do Codex reprovou a F6.1 por duas falhas de
+criticidade alta. As duas foram corrigidas, com testes de regressão.
+
+- **Convite antigo reativava um acesso revogado**
+  (`backend/app/exhibitor_access.py`):
+  - suspender ou revogar um vínculo (funcionário ou acesso principal) trava
+    a linha do vínculo e fecha, na mesma transação, os convites pendentes
+    daquele e-mail naquele espaço;
+  - o aceite trava o vínculo **antes** de consumir o convite (mesma ordem
+    da revogação);
+  - um convite emitido até a última suspensão ou revogação é recusado
+    (defesa adicional);
+  - as datas de suspensão e revogação não são mais apagadas;
+  - tabela nova de histórico: `exhibitor_membership_events` (concedido,
+    permissões alteradas, suspenso, reativado, revogado).
+- **Login anterior à troca de senha criava sessão válida**
+  (`backend/app/identity.py`):
+  - "geração das credenciais" (`app_users.auth_generation`), lida junto com
+    o hash no login;
+  - `create_session` trava a conta e só emite se a geração não mudou;
+  - `invalidate_credentials` (redefinição de senha, revogação global,
+    desativação) sobe a geração e revoga as sessões sob a mesma trava;
+  - a sessão grava a geração, e `resolve_session` recusa a de geração
+    antiga;
+  - conflito no banco ao gravar a sessão: 409 `concurrent_change`.
+- **API** (`api_auth.py`, `api_exhibitors.py`): o login e o login do portal
+  passam a autenticação (com a geração) para a emissão; a revogação global
+  passa a usar `invalidate_credentials`.
+- **Migração** `0010_identidade` ajustada no lugar (nunca aplicada em banco
+  real nem versionada): colunas `auth_generation` e a tabela de histórico.
+  Agora são 11 tabelas novas.
+- **Documentação:** seção 11 de `docs/ExpoGo_F61_Identidade.md` (causas,
+  correções, garantias, testes) e as tabelas de entidades e revogação.
+
+### Decisões técnicas e por quê
+- **Uma causa só:** nas duas falhas, uma decisão tomada com um estado lido
+  antes era aplicada depois, sem conferir de novo com a linha travada. A
+  correção é a mesma nos dois casos: travar a linha que representa o
+  direito (o vínculo; a conta) e conferir o estado dentro da mesma
+  transação em que se age.
+- **Ordem única das travas, contra deadlock:** vínculo → convite (aceite,
+  suspensão, revogação); token → conta (redefinição); só a conta
+  (emissão). Nenhum caminho trava na ordem inversa.
+- **Geração em vez de comparar datas:** a geração é um contador conferido
+  com a linha travada, sem depender de relógio. A comparação de datas no
+  aceite do convite é só uma defesa adicional, não o mecanismo principal
+  (como pedido).
+- **Geração também na sessão:** uma sessão só vale com a geração atual da
+  conta. Isso protege mesmo que a revogação de uma sessão falhasse por
+  outro caminho.
+- **Histórico em tabela própria:** o vínculo é uma linha só por usuário e
+  espaço (reaproveitada a cada novo convite). Guardar só "a última data"
+  perderia os ciclos anteriores; os eventos guardam todos.
+- **Migração ajustada no lugar:** a `0010` não tinha sido aplicada em
+  nenhum banco real nem versionada. Uma `0011` só deixaria o histórico de
+  migrações mais confuso sem proteger nada.
+
+### Como testar
+- `cd backend` e `.venv\Scripts\python -m pytest` (SQLite em memória).
+- **PostgreSQL descartável** (concorrência e migração): README do backend,
+  "Testes" (`docker compose -p expogo_f61_test -f docker-compose.test.yml
+  up -d` e as variáveis `EXPOGO_TEST_ENV`, `EXPOGO_TEST_DB_CONFIRM` e
+  `EXPOGO_ADMIN_TEST_DATABASE_URL`).
+
+### Resultados dos testes
+- **Backend:** **335 passando e 7 pulados.** Eram 318: são 17 testes novos
+  de regressão. Os 249 anteriores à F6.1 continuam passando, inclusive a
+  autenticação administrativa.
+- **`tests/test_security_fixes.py`** (17, SQLite):
+  - suspender ou revogar fecha os convites pendentes (2 casos);
+  - convite antigo recusado depois da revogação e da suspensão (2 casos),
+    com o vínculo e as permissões preservados;
+  - convite antigo reaberto à força continua recusado;
+  - nova autorização depois da revogação, só com as permissões novas;
+  - reativação deliberada;
+  - histórico completo (concedido → suspenso → reativado → revogado →
+    concedido);
+  - isolamento do vínculo do mesmo usuário em outro expositor;
+  - convite do acesso principal fechado na revogação;
+  - autenticação antiga recusada depois da redefinição, da revogação global
+    e da desativação (3 casos);
+  - login com a senha nova;
+  - redefinição revoga as sessões do app e do portal, com a sessão única do
+    portal preservada e o app sem derrubar o portal;
+  - sessão de geração antiga recusada mesmo com a revogação desfeita;
+  - conflito na emissão: 409, nada emitido, transação utilizável;
+  - renovação depois da redefinição recusada.
+- **Atualizados:** os testes de migração (tabela e coluna novas) e as
+  chamadas de `create_session` nos testes.
+- **Não executados (7):** `tests/test_identity_concurrency.py`, os 5
+  anteriores e os 2 novos (aceite do convite antigo concorrente com a
+  revogação; login concorrente com a redefinição de senha, 10 rodadas
+  cada). Também não foram executados o `upgrade`/`downgrade` da `0010` no
+  PostgreSQL nem a verificação dos índices parciais nele. O Docker Desktop
+  não estava em execução, e nada foi rodado contra outro banco. As
+  garantias de concorrência continuam **não comprovadas em PostgreSQL**; o
+  SQLite não substitui essa validação.
+- `git diff --check` sem problemas. O Flutter não foi alterado.
+- **Ressalva:** os testes de regressão reproduzem as sequências da
+  auditoria, mas não foram rodados contra o código anterior à correção.
+
+### Problemas encontrados e como foram resolvidos
+- **Objeto em memória desatualizado:** o hash e a geração precisavam vir da
+  mesma leitura do banco, e não de um objeto já carregado na sessão. O
+  login relê a conta (`populate_existing`), e as travas leem os valores
+  confirmados direto da linha.
+- **Mensagem de conflito no aceite:** o erro de integridade virava sempre
+  "já tem acesso principal". Agora ele é distinguido pelo índice violado, e
+  outros conflitos respondem `concurrent_change`.
+
+### Pendências / próximos passos
+- **Rodar os 7 testes de concorrência e a migração no PostgreSQL
+  descartável**, com o Docker Desktop aberto.
+- **Nova auditoria do Codex** (somente leitura).
+- **Sem commit:** aguarda autorização.
+
+## [F6.1] Validação no PostgreSQL descartável — 2026-11-02
+
+### O que foi implementado
+Nenhuma mudança de código. Validação da F6.1 (com as correções de
+segurança) em PostgreSQL 17 real, num container descartável.
+
+- **Ambiente:** projeto `expogo_f61_test`, serviço `db_test`
+  (`backend/docker-compose.test.yml`).
+  - porta 127.0.0.1:55433;
+  - banco `expogo_f61_test`, usuário `expogo_test`;
+  - dados em `tmpfs` e nenhum volume (a única montagem é o arquivo do
+    marcador, somente leitura).
+- **Separado do painel:** porta, banco, usuário, credencial e
+  armazenamento são outros. O container `backend-db-1` e o volume
+  `backend_expogo_admin_pg` não foram usados (o container do painel ficou
+  parado o tempo todo).
+- **Proteção conferida antes:** `tests/db_guard.py` recusou três
+  configurações erradas antes de qualquer teste:
+  - sem a confirmação do nome;
+  - apontando para `expogo_admin`;
+  - um banco `_test` sem a tabela-marcador.
+- **Ao final:** o container foi removido (`down`).
+
+### Decisões técnicas e por quê
+- **Intercalação forçada além dos testes de corrida:** um teste de corrida
+  que passa não prova que as travas esperaram. Por isso, um script avulso
+  (fora do repositório) segurou cada trava sem confirmar e mediu a outra
+  transação esperando.
+- **Docker Desktop iniciado para a validação.** Efeito colateral: ele
+  religou automaticamente os containers de outro projeto do usuário
+  (`vulnai-main`, que têm política de reinício). Eles não foram tocados.
+
+### Como testar
+```
+docker compose -p expogo_f61_test -f docker-compose.test.yml up -d
+EXPOGO_TEST_ENV=1 EXPOGO_TEST_DB_CONFIRM=expogo_f61_test
+EXPOGO_ADMIN_TEST_DATABASE_URL=postgresql+psycopg://expogo_test@127.0.0.1:55433/expogo_f61_test
+.venv\Scripts\python -m pytest tests/test_identity_concurrency.py -v
+.venv\Scripts\python -m pytest
+docker compose -p expogo_f61_test -f docker-compose.test.yml down
+```
+
+### Resultados dos testes
+- **Concorrência, 7/7 aprovados** (`tests/test_identity_concurrency.py`):
+  - mesmo convite aceito uma vez;
+  - dois acessos principais simultâneos (só um vence);
+  - mesmo link de recuperação usado uma vez;
+  - logins simultâneos no portal (uma sessão ativa);
+  - renovações simultâneas;
+  - aceite de convite antigo concorrente com revogação (10 rodadas,
+    sempre revogado);
+  - login concorrente com redefinição de senha (10 rodadas; nenhuma
+    sessão da senha antiga válida).
+
+  Nenhum deadlock, nenhum erro fora dos esperados.
+- **Intercalação forçada** (a trava fica 1,5 s sem confirmar):
+  - revogação primeiro: o aceite espera e é recusado
+    (`invalid_invitation`); o vínculo termina revogado;
+  - aceite primeiro: a revogação espera e prevalece; o vínculo termina
+    revogado;
+  - redefinição primeiro: a emissão com a senha antiga espera e é recusada
+    (`authentication_expired`);
+  - emissão primeiro: a redefinição espera, e a sessão emitida fica
+    inválida.
+- **Migração `0010_identidade`:**
+  - `upgrade` 0009 → 0010: as 11 tabelas novas, com colunas, nulidade,
+    únicos, índices e 26 chaves estrangeiras iguais aos modelos;
+  - `auth_generation` com padrão 0;
+  - índices parciais criados com o `WHERE` correto, e recusando na prática
+    a 2ª sessão de portal ativa e o 2º responsável ativo (`UniqueViolation`);
+  - aceitos: várias sessões do app, sessão de portal revogada e
+    responsável revogado;
+  - FK inválida recusada (`ForeignKeyViolation`);
+  - `downgrade` → 0009: as mesmas tabelas de antes, dados do painel
+    preservados, índices parciais removidos;
+  - novo `upgrade` até `head`: igual aos modelos;
+  - `downgrade base`: nenhuma tabela restante, e o marcador intacto.
+- **Suíte completa no PostgreSQL:** 336 aprovados, **1 falha**, 5 pulados
+  (testes que usam um SQLite próprio).
+  - A falha é `tests/test_migrations.py::test_upgrade_cria_o_esquema_dos_modelos_e_downgrade_desfaz`.
+  - Ele compara todas as tabelas do banco com os modelos, e o banco
+    descartável tem, de propósito, a tabela-marcador
+    `expogo_disposable_test_marker`, que não é um modelo.
+  - É uma incompatibilidade do teste com a proteção criada na F6.1, não um
+    defeito da migração (a mesma comparação, sem o marcador, passou na
+    validação acima).
+  - A correção (excluir o marcador da comparação, só no teste) aguarda
+    autorização.
+- **Suíte completa no SQLite:** 335 aprovados, 7 pulados (os de
+  concorrência). Inclui a autenticação de compradores, a sessão única do
+  portal, a revogação de vínculos, o isolamento entre expositores e a
+  autenticação administrativa.
+
+### Problemas encontrados e como foram resolvidos
+- **Docker Desktop parado:** iniciado para a validação.
+- **Falha do `test_migrations` no PostgreSQL:** diagnosticada acima. **Não
+  corrigida**, aguardando autorização.
+
+### Pendências / próximos passos
+- **Autorizar o ajuste do `test_migrations`** (excluir a tabela-marcador da
+  comparação) e repetir a suíte no PostgreSQL.
+- **Nova auditoria do Codex.**
+- **Sem commit:** aguarda autorização.
+
+## [F6.1] Ajuste do teste de migração para o PostgreSQL descartável — 2026-11-02
+
+### O que foi implementado
+Correção pontual, autorizada, em
+`backend/tests/test_migrations.py::test_upgrade_cria_o_esquema_dos_modelos_e_downgrade_desfaz`.
+Nenhum código de produção, modelo ou migração foi alterado.
+
+- **Conjunto `_FORA_DO_ESQUEMA`** = `{"alembic_version", MARKER_TABLE}`:
+  - o `alembic_version` já era desconsiderado;
+  - `MARKER_TABLE` é importado de `tests/db_guard.py`, a mesma constante
+    que a proteção usa.
+- **As duas comparações do teste** passam a desconsiderar esse conjunto:
+  as tabelas depois do `upgrade` e as que restam depois do
+  `downgrade base`.
+- **No PostgreSQL**, o teste agora também confere que a tabela-marcador
+  sobrevive à migração.
+
+### Decisões técnicas e por quê
+- **Por que a falha acontecia:** a tabela-marcador
+  (`expogo_disposable_test_marker`), criada pela proteção da F6.1, existe
+  de propósito no banco descartável e não é um modelo. As duas comparações
+  do teste falhavam por causa dela: a do `upgrade`, observada, e a do
+  `downgrade`, porque o marcador continua lá depois do `downgrade base`.
+- **Sem esconder outras tabelas:** só o marcador foi acrescentado à
+  exclusão. Uma tabela inesperada qualquer continua fazendo o teste
+  falhar, o que foi comprovado (ver abaixo).
+- **Mesma constante da proteção:** se o nome do marcador mudar, teste e
+  proteção mudam juntos.
+
+### Como testar
+- **SQLite:** `.venv\Scripts\python -m pytest tests/test_migrations.py`.
+- **PostgreSQL descartável:** a mesma, com as variáveis do README do
+  backend ("Testes").
+
+### Resultados dos testes
+- **Teste de migração isolado:** aprovado no PostgreSQL e no SQLite.
+- **Prova de que não enfraqueceu:** com uma tabela `tabela_inesperada`
+  criada no banco descartável, o teste **falhou** ("Extra items:
+  'tabela_inesperada'"). A tabela foi removida em seguida.
+- **Suíte completa no PostgreSQL descartável:** **337 aprovados, 0 falhas,
+  5 pulados** (testes que usam um SQLite próprio).
+- **Concorrência:** os 7 testes aprovados.
+- **Suíte completa no SQLite:** 335 aprovados, 7 pulados (os de
+  concorrência).
+- `git diff --check` sem problemas.
+- **Banco do painel:** o container `backend-db-1` ficou parado do início ao
+  fim, e o volume `backend_expogo_admin_pg` não foi usado. O container
+  descartável foi removido ao final.
+
+### Problemas encontrados e como foram resolvidos
+- **Segunda comparação:** só a primeira tinha falhado, mas a segunda
+  (depois do `downgrade base`) falharia pelo mesmo motivo. As duas foram
+  ajustadas da mesma forma.
+
+### Pendências / próximos passos
+- **Auditoria final do Codex** (somente leitura).
+- **Sem commit:** aguarda autorização.
+
+## [F6.1] Correções da segunda auditoria: permissão retirada e ordem das travas — 2026-11-02
+
+### O que foi implementado
+A segunda auditoria do Codex confirmou as correções da primeira e
+encontrou dois problemas novos. Os dois foram corrigidos, e um terceiro,
+ligado ao segundo, foi encontrado e corrigido durante o trabalho.
+
+- **ALTO: convite antigo devolvia uma permissão retirada**
+  (`backend/app/exhibitor_access.py`):
+  - toda decisão de gestão sobre um vínculo fecha os convites pendentes
+    daquele e-mail naquele espaço, com o vínculo travado: alterar
+    permissões, suspender, reativar, revogar, revogar o acesso principal;
+  - a emissão de convite trava o vínculo do destinatário antes de criar o
+    convite;
+  - a defesa adicional por data passou a usar a última decisão registrada
+    no histórico (`exhibitor_membership_events`), no lugar das datas de
+    suspensão e revogação.
+- **MÉDIO: espera circular entre renovação e invalidação**
+  (`backend/app/identity.py`, `backend/app/api_common.py`):
+  - regra única de ordem: nenhuma escrita em `user_sessions` sem a conta
+    travada antes;
+  - `resolve_session` só lê; o último uso é gravado no fim da requisição
+    (`touch_sessions`), depois da trava da conta;
+  - renovação e revogação (uma ou todas) travam a conta primeiro;
+  - deadlock, falha de serialização ou trava indisponível no PostgreSQL
+    viram 409 `concurrent_change`, com a transação desfeita; os outros
+    erros do banco não são mascarados.
+- **Encontrado na correção** (`identity.py` e `exhibitor_access.py`): as
+  travas da conta e do vínculo passaram de `FOR UPDATE` para
+  `FOR NO KEY UPDATE`.
+- **Documentação:** §11.4 de `docs/ExpoGo_F61_Identidade.md`, a
+  documentação do módulo e as limitações.
+- **Modelos e migração:** nenhuma mudança.
+
+### Decisões técnicas e por quê
+- **"A decisão mais recente prevalece", e não só para restrições.** Fechar
+  os convites em toda decisão (inclusive em concessões e na reativação) é
+  uma regra simples de auditar: um convite pendente reflete uma intenção
+  anterior, e a decisão posterior do responsável a substitui. O
+  fechamento é só daquele destinatário naquele espaço.
+- **Trava do vínculo também na emissão do convite:** sem ela, um convite
+  emitido ao mesmo tempo que a retirada da permissão podia ser criado
+  depois do fechamento, sem ser fechado. Com a trava, um espera o outro.
+- **Último uso no fim da requisição:** gravar `last_used_at` ao resolver a
+  sessão travava a sessão antes da conta. Movê-lo para o fim (e travar a
+  conta antes) fecha o ciclo, e o registro passou a ser no máximo uma vez
+  por minuto por sessão, para não travar a conta em toda requisição.
+- **`FOR NO KEY UPDATE`:** gravar uma linha com chave estrangeira para a
+  conta faz o PostgreSQL tomar `FOR KEY SHARE` nela, o que conflita com
+  `FOR UPDATE`. Duas requisições do mesmo responsável que gravam um evento
+  e depois registram o último uso entravam em deadlock (comprovado:
+  "deadlock detected" no log do PostgreSQL ao forçar `FOR UPDATE` só no
+  teste). `FOR NO KEY UPDATE` serializa os mesmos caminhos entre si sem
+  conflitar com as chaves estrangeiras.
+- **409 só para conflitos transacionais conhecidos** (`40P01`, `40001`,
+  `55P03`): pedem nova tentativa. Mapear qualquer erro do banco esconderia
+  falhas reais.
+- **Correção de afirmações anteriores:**
+  - a entrada "Correções de segurança após a auditoria do Codex" dizia que
+    nenhum caminho travava na ordem inversa. **Isso estava errado:**
+    `resolve_session` gravava na sessão antes de a renovação travar a
+    conta;
+  - a entrada da validação no PostgreSQL dizia "nenhum deadlock". Isso
+    valia só para os cenários testados, não como garantia geral;
+  - a documentação foi corrigida, e as limitações agora dizem
+    explicitamente que os testes não provam ausência de deadlock em todos
+    os caminhos.
+
+### Como testar
+- **SQLite:** `cd backend` e `.venv\Scripts\python -m pytest`.
+- **PostgreSQL descartável:**
+  `docker compose -p expogo_f61_test -f docker-compose.test.yml up -d`,
+  com as variáveis `EXPOGO_TEST_ENV=1`,
+  `EXPOGO_TEST_DB_CONFIRM=expogo_f61_test` e
+  `EXPOGO_ADMIN_TEST_DATABASE_URL=postgresql+psycopg://expogo_test@127.0.0.1:55433/expogo_f61_test`;
+  depois `pytest` e `docker compose ... down`.
+
+### Resultados dos testes
+- **Novos em `tests/test_security_fixes.py`** (10, SQLite, todos
+  aprovados):
+  - retirar a permissão fecha o convite pendente;
+  - o convite antigo é recusado depois da retirada, inclusive reaberto à
+    força;
+  - nova concessão depois da retirada (por convite novo e pela alteração
+    direta);
+  - a reativação fecha os convites pendentes;
+  - a retirada num expositor preserva o outro e os convites de outro
+    destinatário;
+  - histórico das permissões;
+  - sem autoelevação (convite antigo, convite de outra pessoa, rota do
+    portal);
+  - resolver a sessão não grava nada, e o último uso é registrado no fim;
+  - conflito transacional vira 409, e outro erro do banco não é mascarado.
+- **Novos em `tests/test_identity_concurrency.py`** (9, PostgreSQL, todos
+  aprovados):
+  - aceite do convite antigo × retirada da permissão (10 rodadas: a
+    permissão termina sempre retirada);
+  - renovação × redefinição de senha, × revogação global e × desativação
+    (10 rodadas cada; nenhuma sessão da conta válida no fim);
+  - resolver a sessão não segura trava (a redefinição conclui sem esperar,
+    e a renovação seguinte é recusada);
+  - ordem determinística das travas em três ordens (renovação, redefinição
+    e último uso primeiro): a segunda transação espera exatamente no
+    `SELECT ... FROM app_users ... FOR NO KEY UPDATE`, conferido em
+    `pg_stat_activity`, e o estado final é conferido;
+  - duas requisições simultâneas do responsável com evento e último uso
+    (10 rodadas, as duas concluem).
+- **PostgreSQL 17 descartável** (projeto `expogo_f61_test`, porta 55433,
+  `tmpfs`, sem volume; o container `backend-db-1` ficou parado e o volume
+  `backend_expogo_admin_pg` não foi usado):
+  - os 16 testes de concorrência aprovados;
+  - **suíte completa: 356 aprovados, 5 pulados, 0 falhas**;
+  - testes de migração aprovados;
+  - log do PostgreSQL: um único "deadlock detected", o da prova com
+    `FOR UPDATE` forçado; a suíte não gerou nenhum.
+- **SQLite:** **345 aprovados, 16 pulados** (os de concorrência), 0 falhas;
+  testes de migração aprovados.
+- `git diff --check` sem problemas. O Flutter não foi alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Deadlock com `FOR UPDATE`:** encontrado durante a correção, comprovado
+  e resolvido com `FOR NO KEY UPDATE` (ver decisões).
+- **Erro no teste novo:** um teste usou como token o retorno da
+  redefinição de senha (a conta). Corrigido no teste; não era defeito do
+  código.
+
+### Pendências / próximos passos
+- **Terceira auditoria do Codex** (somente leitura).
+- **Regra para código futuro:** toda gravação em sessões precisa travar a
+  conta antes, e toda gravação em vínculos ou convites precisa travar o
+  vínculo antes.
+- **Sem commit:** aguarda autorização.
+
+## [F6.1] Correções da quarta auditoria: confirmação antes da resposta e travas dos tokens — 2026-11-02
+
+### O que foi implementado
+A quarta auditoria do Codex considerou corrigidos os cinco problemas
+anteriores e apontou dois novos. Os dois foram corrigidos.
+
+- **ALTO: HTTP 2xx antes da confirmação** (`backend/app/api_common.py`):
+  - a dependência de banco da API passou a ser
+    `Depends(get_api_db, scope="function")`: o registro de último uso e o
+    `commit` acontecem antes de a resposta ser enviada;
+  - falhas nesses passos viram a resposta: 409 `concurrent_change` para
+    conflitos transacionais reconhecidos, e erro (500) para o resto, sempre
+    com rollback;
+  - o mapeamento de conflitos vale também para falhas dentro do endpoint.
+- **MÉDIO: espera circular entre redefinições** (`backend/app/identity.py`):
+  - a ordem passou a ser **conta → tokens → sessões**;
+  - o consumo de token descobre a conta só lendo, trava a conta e só então
+    consome;
+  - a emissão de token trava a conta antes de revogar os anteriores e criar
+    o novo.
+- **Uniformização** (`backend/app/exhibitor_access.py`): a trava do vínculo
+  do destinatário na emissão de convite passou para `_create_invitation`.
+  Agora vale também para o convite de acesso principal, e não só para o de
+  funcionário.
+- **Documentação:** §11.5 de `docs/ExpoGo_F61_Identidade.md`, com o mapa
+  completo de travas, as exceções justificadas, o comportamento de
+  confirmação e desfazimento, e as limitações.
+- **Modelos e migração:** nenhuma mudança.
+
+### Decisões técnicas e por quê
+- **`scope="function"` em vez de confirmar dentro de cada endpoint:**
+  corrige todas as rotas de uma vez, no único lugar onde a transação é
+  aberta e fechada, sem repetir `commit` nos endpoints e sem risco de
+  confirmar duas vezes.
+  - Conferido no código do FastAPI 0.162 (`fastapi/routing.py`): a pilha
+    `function` fecha depois do endpoint e antes de `await response(...)`;
+    a `request`, depois.
+  - As subdependências que usam a sessão não são geradoras, então a regra
+    de escopo do FastAPI não as impede.
+  - Os endpoints montam a resposta (dicionários) antes de a sessão fechar.
+- **A conta como ponto único de sincronização dos tokens:** as transações
+  passam a se encontrar primeiro na mesma linha (a conta), em vez de cada
+  uma pegar um token diferente e depois disputar a conta. Isso vale para
+  qualquer número de tokens e para emissão, consumo e invalidação, não só
+  para o caso de dois tokens.
+- **Painel administrativo não alterado:** `app/web.py` (F5.4) tem o mesmo
+  padrão de confirmar depois da resposta. Fica fora do escopo autorizado e
+  foi registrado nas limitações para correção própria.
+
+### Como testar
+- **SQLite:** `cd backend` e `.venv\Scripts\python -m pytest`.
+- **PostgreSQL descartável:**
+  `docker compose -p expogo_f61_test -f docker-compose.test.yml up -d`,
+  com as variáveis `EXPOGO_TEST_ENV=1`,
+  `EXPOGO_TEST_DB_CONFIRM=expogo_f61_test` e
+  `EXPOGO_ADMIN_TEST_DATABASE_URL=postgresql+psycopg://expogo_test@127.0.0.1:55433/expogo_f61_test`;
+  depois `pytest` e `docker compose ... down`.
+
+### Resultados dos testes
+- **Novos em `tests/test_security_fixes.py`** (8, ciclo real do FastAPI via
+  `TestClient`, todos aprovados):
+  - revogação global com `commit` falho responde 409, e não 204; geração
+    inalterada e token válido; sem a falha, 204 e o token deixa de valer;
+  - falha inesperada no `commit`: HTTP 500 e estado inalterado;
+  - falha no registro de último uso vira a resposta (409);
+  - alteração de permissões com `commit` falho: permissões, histórico e
+    convite pendente intactos;
+  - aceite de convite com `commit` falho: convite não consumido, nenhum
+    vínculo criado, convite segue utilizável;
+  - operações bem-sucedidas continuam gravando;
+  - dois links válidos da mesma conta: um redefine, o outro é invalidado;
+  - a emissão em série deixa um só link válido.
+- **Novos em `tests/test_identity_concurrency.py`** (4, PostgreSQL, todos
+  aprovados):
+  - redefinições simultâneas com quatro links diferentes (10 rodadas): uma
+    vence, as outras recebem `invalid_token`; geração +1, senha do
+    vencedor, nenhum link restante, nenhuma sessão antiga;
+  - emissão concorrente com redefinição (10 rodadas), com o estado final
+    coerente;
+  - ordem determinística das travas dos tokens (redefinição e emissão
+    primeiro): a segunda transação espera na trava da conta
+    (`pg_stat_activity`).
+- **Prova da causa:** com o consumo de token na ordem antiga restaurado só
+  no teste (plugin fora do repositório), o PostgreSQL registrou 3
+  "deadlock detected" e o teste falhou; com a ordem nova, passa.
+- **PostgreSQL 17 descartável** (porta 55433, `tmpfs`, sem volume; o
+  container `backend-db-1` ficou parado e o volume `backend_expogo_admin_pg`
+  não foi usado; o container de testes foi removido no fim):
+  - os 20 testes de concorrência aprovados;
+  - **suíte completa: 368 aprovados, 5 pulados, 0 falhas**, nenhum deadlock
+    no log durante a suíte;
+  - migrações aprovadas.
+- **SQLite:** **353 aprovados, 20 pulados** (os de concorrência), 0 falhas;
+  migrações aprovadas.
+- `git diff --check` sem problemas. O Flutter não foi alterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Regressão pega pelo teste:** ao mover o `commit` para a finalização,
+  uma falha transacional lançada **dentro** do endpoint deixou de virar 409.
+  O mapeamento foi restaurado também no ponto do `yield`.
+- **Achado no mapeamento ampliado:** o convite de acesso principal não
+  travava o vínculo do destinatário. Uniformizado em `_create_invitation`.
+- **Achado fora do escopo:** o painel administrativo confirma depois da
+  resposta. Registrado, não alterado.
+
+### Pendências / próximos passos
+- **Quinta auditoria do Codex** (somente leitura).
+- **Painel administrativo:** corrigir o momento da confirmação, em tarefa
+  própria, se autorizado.
+- **Sem commit:** aguarda autorização.
+
+## [F6.1] Encerramento da fase e pendência do painel (F5.4) — 2026-11-02
+
+### O que foi implementado
+- **Encerramento:** a quinta auditoria independente do Codex aprovou a F6.1
+  com ressalvas, sem bloqueadores. O commit isolado da fase foi
+  autorizado.
+- **Conteúdo do commit:**
+  - identidade, autenticação, sessões e permissões das contas externas;
+  - a migração `0010_identidade`;
+  - os testes e a proteção do PostgreSQL descartável;
+  - as correções das quatro auditorias;
+  - a documentação (`docs/ExpoGo_F61_Identidade.md`);
+  - as entradas deste log.
+- **Ressalvas** (já registradas em `docs/ExpoGo_F61_Identidade.md`, §12):
+  - provedor de e-mail real ainda inexistente;
+  - portal com `Bearer`, sem cookie e CSRF;
+  - a garantia contra deadlock depende da regra de ordem das travas.
+
+### Decisões técnicas e por quê
+- **Pendência separada, registrada como F5.4:** o painel administrativo
+  (`backend/app/web.py`, `get_db`) confirma a transação depois de enviar a
+  resposta, o mesmo defeito corrigido na API da F6.1. O Codex reproduziu um
+  HTTP 303 de sucesso para a criação de uma edição cujo `commit` falhou.
+  - A correção não entra neste commit: é de outra fase e não foi
+    autorizada aqui.
+  - Deve acontecer **antes** das funcionalidades administrativas da F6.2.
+
+### Como testar
+- Ver as entradas anteriores da F6.1 (SQLite e PostgreSQL descartável).
+
+### Resultados dos testes
+- **Última validação** (entrada anterior):
+  - PostgreSQL descartável: 368 aprovados, 5 pulados, 0 falhas;
+  - SQLite: 353 aprovados, 20 pulados, 0 falhas.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum nesta etapa.
+
+### Pendências / próximos passos
+- **F5.4: corrigir a confirmação transacional tardia no painel
+  administrativo.** O 303 de sucesso não pode sair antes do `commit`.
+  Obrigatória antes das funcionalidades administrativas da F6.2.
+- **Provedor real de e-mail:** antes da disponibilização pública.
+- **F6.2:** só depois da pendência acima.

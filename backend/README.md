@@ -331,11 +331,51 @@ Dentro de `backend/`:
 Os testes usam SQLite em memória (e um arquivo temporário para as
 migrações), sem precisar do PostgreSQL.
 
-Para rodá-los no PostgreSQL, use um banco **descartável**, separado do de
-desenvolvimento, porque o esquema é apagado a cada teste:
+Para rodá-los no PostgreSQL, use **só** o container descartável dos testes
+(`docker-compose.test.yml`): projeto, porta (55433) e armazenamento em
+memória próprios, sem tocar no banco do painel. A fixture apaga e recria o
+esquema, por isso `tests/db_guard.py` interrompe tudo antes do primeiro
+teste se o banco não for comprovadamente descartável. É exigido:
+
+- `EXPOGO_TEST_ENV=1`;
+- servidor local;
+- nome terminado em `_test`, confirmado em `EXPOGO_TEST_DB_CONFIRM`;
+- banco diferente do painel;
+- a tabela-marcador que só esse container cria.
 
 ```powershell
-docker compose exec -T db psql -U expogo_admin -d expogo_admin -c "CREATE DATABASE expogo_admin_test"
-$env:EXPOGO_ADMIN_TEST_DATABASE_URL = "postgresql+psycopg://expogo_admin:<senha>@127.0.0.1:55432/expogo_admin_test"
+docker compose -p expogo_f61_test -f docker-compose.test.yml up -d
+$env:EXPOGO_TEST_ENV = "1"
+$env:EXPOGO_TEST_DB_CONFIRM = "expogo_f61_test"
+$env:EXPOGO_ADMIN_TEST_DATABASE_URL = "postgresql+psycopg://expogo_test@127.0.0.1:55433/expogo_f61_test"
 .venv\Scripts\python -m pytest
+docker compose -p expogo_f61_test -f docker-compose.test.yml down
 ```
+
+Os testes de concorrência das contas externas
+(`tests/test_identity_concurrency.py`) só rodam assim; no SQLite eles são
+pulados.
+
+## Contas externas (F6.1)
+
+Compradores, o acesso principal de cada expositor e os funcionários
+autorizados têm contas próprias (`app_users`), separadas dos
+administradores. A API JSON fica em `/api/v1`; o painel não muda.
+
+O que existe:
+
+- **Contas:** cadastro, verificação de e-mail, login com token `Bearer`,
+  renovação e revogação de sessões, recuperação de senha.
+- **Expositores:**
+  - espaços estáveis por edição, associados explicitamente aos cadastros
+    das revisões;
+  - vínculos e permissões;
+  - convites;
+  - sessão única no Portal do Expositor.
+- **Comandos do administrador:** `python -m app.cli space-create`,
+  `space-link`, `space-enable`, `space-suspend`, `space-invite-owner`,
+  `space-revoke-owner`, `space-list` e `user-deactivate`.
+
+Sem provedor de e-mail configurado, cadastro, recuperação e convites
+respondem 503: nada é simulado. Entidades, permissões, contratos da API,
+fluxos e limitações estão em `docs/ExpoGo_F61_Identidade.md`.

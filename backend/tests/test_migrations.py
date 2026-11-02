@@ -11,8 +11,14 @@ from sqlalchemy import create_engine, inspect, text
 from app.models import Base
 
 from .conftest import TEST_DATABASE_URL
+from .db_guard import MARKER_TABLE
 
 BACKEND = Path(__file__).resolve().parents[1]
+
+#: Tabelas fora do esquema do ExpoGo: o controle do Alembic e a
+#: tabela-marcador do PostgreSQL descartável (tests/db_guard.py), que existe
+#: de propósito e não pode ser apagada. Qualquer outra tabela a mais falha.
+_FORA_DO_ESQUEMA = {"alembic_version", MARKER_TABLE}
 
 
 def _config(url: str) -> Config:
@@ -40,15 +46,18 @@ def test_upgrade_cria_o_esquema_dos_modelos_e_downgrade_desfaz(tmp_path):
 
     engine = create_engine(url)
     inspector = inspect(engine)
-    tabelas = set(inspector.get_table_names()) - {"alembic_version"}
+    tabelas = set(inspector.get_table_names()) - _FORA_DO_ESQUEMA
     assert tabelas == set(Base.metadata.tables)
     for nome, tabela in Base.metadata.tables.items():
         colunas = {c["name"] for c in inspector.get_columns(nome)}
         assert colunas == {c.name for c in tabela.columns}, nome
 
     command.downgrade(config, "base")
-    restantes = set(inspect(engine).get_table_names()) - {"alembic_version"}
-    assert restantes == set()
+    restantes = set(inspect(engine).get_table_names())
+    assert restantes - _FORA_DO_ESQUEMA == set()
+    if not TEST_DATABASE_URL.startswith("sqlite"):
+        # O marcador do banco descartável sobrevive à migração.
+        assert MARKER_TABLE in restantes
     engine.dispose()
 
 

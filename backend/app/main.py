@@ -12,17 +12,34 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import web, web_graph, web_import, web_positions, web_revision, web_routes
+from . import (
+    api_auth,
+    api_exhibitors,
+    web,
+    web_graph,
+    web_import,
+    web_positions,
+    web_revision,
+    web_routes,
+)
+from .api_common import install_error_handler
 from .config import Settings
 from .db import make_engine, make_session_factory
+from .mailer import Mailer, UnconfiguredMailer
 from .storage import PlanStorage
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, mailer: Mailer | None = None
+) -> FastAPI:
+    """[mailer]: entrega dos e-mails das contas externas. Sem ele, nenhum
+    provedor está configurado e as operações que enviam e-mail respondem
+    503 (nunca simulam o envio). Os testes passam um `MemoryMailer`."""
     settings = settings or Settings.from_env()
     engine = make_engine(settings.database_url)
 
-    # Sem documentação automática: o painel não expõe API pública.
+    # Sem documentação automática; os contratos da API das contas externas
+    # (F6.1) estão em docs/ExpoGo_F61_Identidade.md.
     app = FastAPI(
         title="ExpoGo — Painel administrativo",
         docs_url=None,
@@ -35,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     storage_root = Path(settings.storage_dir)
     storage_root.mkdir(parents=True, exist_ok=True)
     app.state.plan_storage = PlanStorage(storage_root)
+    app.state.mailer = mailer or UnconfiguredMailer()
 
     app.add_middleware(
         SessionMiddleware,
@@ -55,6 +73,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(web_positions.router)
     app.include_router(web_graph.router)
     app.include_router(web_routes.router)
+    # API JSON das contas externas (F6.1), separada do painel.
+    app.include_router(api_auth.router)
+    app.include_router(api_exhibitors.router)
+    install_error_handler(app)
 
     @app.get("/health", include_in_schema=False)
     def health() -> dict[str, str]:

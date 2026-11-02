@@ -1,0 +1,788 @@
+"""Espaços dos expositores, vínculos, permissões e convites (F6.1).
+
+**Identidade estável.** Um `ExhibitorSpace` por expositor em cada edição.
+O cadastro `Exhibitor` pertence a uma revisão e muda de id quando ela é
+copiada; a autorização nunca usa `Exhibitor.id`, só o espaço. A
+associação espaço ↔ `Exhibitor` de uma revisão é explícita (feita pelo
+administrador), nunca inferida por nome ou código, e é copiada junto com a
+revisão para o expositor copiado correspondente, só dentro da mesma edição.
+
+**Papéis.**
+
+- `responsavel`: o acesso administrativo principal da empresa, no Portal do
+  Expositor. Um só ativo por espaço. Recebe todas as permissões pelo papel.
+  O administrador do ExpoGo habilita o espaço e convida esse acesso; a
+  empresa decide quem o usa.
+- `funcionario`: a conta **pessoal** de um funcionário autorizado pelo
+  responsável. Não acessa o portal; publica pelo app quando tem a
+  permissão `publicacoes.publicar`.
+
+**Convites e decisões sobre o vínculo.** Toda decisão de gestão sobre um
+vínculo (alterar permissões, suspender, reativar, revogar, revogar o
+acesso principal) fecha, na mesma transação e com a linha do vínculo
+travada, os convites pendentes daquele e-mail naquele espaço. A decisão
+mais recente prevalece sobre qualquer convite anterior. O aceite trava a
+mesma linha antes de consumir o convite, e a emissão de um convite trava
+o vínculo do destinatário (se existir) antes de criá-lo. Ordem das
+travas, em todos os caminhos: **vínculo → convite** (sem ciclos). Assim,
+um convite antigo nunca devolve uma permissão retirada nem um acesso
+suspenso ou revogado: ou o aceite vem antes (e a decisão, depois,
+prevalece), ou vem depois e encontra o convite fechado. Uma nova concessão
+exige um convite emitido depois da decisão. Como defesa adicional (não
+como mecanismo principal), um convite emitido antes da última decisão de
+gestão registrada no histórico é recusado. O histórico fica em
+`exhibitor_membership_events`; as datas do vínculo não são apagadas.
+
+Fora do alcance desta regra, de propósito: suspender o **espaço** (ação do
+administrador) não fecha convites; enquanto o espaço estiver suspenso
+nenhum convite é aceito, e ao ser reabilitado os convites ainda válidos
+voltam a valer, porque nenhuma decisão sobre o vínculo os contradiz.
+
+**Regras.** Ninguém altera o próprio vínculo nem concede o que não tem; o
+funcionário só pode receber as permissões de [STAFF_GRANTABLE]; o espaço só
+é habilitado ou suspenso pelo administrador (não há rota para isso).
+"""
+
+from __future__ import annotations
+
+import enum
+import secrets
+from collections.abc import Iterable
+from datetime import timedelta
+
+from sqlalchemy import case, func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .access_errors import AccessError
+from .identity import as_utc, clean_email, new_secret, require_mailer, secret_hash
+from .mailer import Mailer, MailKind, OutgoingEmail
+from .models import (
+    AdminUser,
+    AppUser,
+    Edition,
+    EditionRevision,
+    Exhibitor,
+    ExhibitorInvitation,
+    ExhibitorMembership,
+    ExhibitorSpace,
+    ExhibitorSpaceLink,
+    InvitationPermission,
+    MembershipEvent,
+    MembershipEventKind,
+    MembershipPermission,
+    MembershipRole,
+    MembershipStatus,
+    SpaceStatus,
+    utcnow,
+)
+
+INVITATION_TTL = timedelta(days=7)
+
+
+class Permission(enum.StrEnum):
+    EQUIPE_GERIR = "equipe.gerir"
+    PUBLICACOES_PUBLICAR = "publicacoes.publicar"
+    PUBLICACOES_GERIR = "publicacoes.gerir"
+    ESTATISTICAS_VER = "estatisticas.ver"
+
+
+#: Permissões que vêm do papel. O funcionário só tem as concedidas.
+ROLE_PERMISSIONS: dict[MembershipRole, frozenset[str]] = {
+    MembershipRole.RESPONSAVEL: frozenset(p.value for p in Permission),
+    MembershipRole.FUNCIONARIO: frozenset(),
+}
+
+#: O que o responsável pode conceder a um funcionário nesta fase.
+#: Gerir a equipe, gerir publicações e ver estatísticas são do portal, que
+#: o funcionário não acessa.
+STAFF_GRANTABLE: frozenset[str] = frozenset({Permission.PUBLICACOES_PUBLICAR.value})
+
+
+def effective_permissions(membership: ExhibitorMembership) -> frozenset[str]:
+    """Permissões em vigor do vínculo (sem olhar o estado dele nem o do
+    espaço: isso é com `app/authz.py`)."""
+    if membership.role == MembershipRole.RESPONSAVEL:
+        return ROLE_PERMISSIONS[MembershipRole.RESPONSAVEL]
+    granted = {row.permission for row in membership.permission_rows}
+    return frozenset(granted & STAFF_GRANTABLE)
+
+
+def parse_permissions(values: Iterable[str]) -> frozenset[str]:
+    known = {p.value for p in Permission}
+    result = set()
+    for value in values:
+        if value not in known:
+            raise AccessError(
+                422, "unknown_permission", f"Permissão desconhecida: {value}."
+            )
+        result.add(value)
+    return frozenset(result)
+
+
+def _not_found() -> AccessError:
+    return AccessError(404, "not_found", "Registro não encontrado.")
+
+
+def _invalid_invitation() -> AccessError:
+    return AccessError(400, "invalid_invitation", "Convite inválido ou expirado.")
+
+
+def _lock_membership(session: Session, *conditions) -> ExhibitorMembership | None:
+    """O vínculo, com a linha travada e os valores relidos do banco.
+
+    `FOR NO KEY UPDATE` (PostgreSQL), como a trava da conta: serializa as
+    decisões e os aceites sobre o vínculo sem conflitar com o `FOR KEY
+    SHARE` das chaves estrangeiras que apontam para ele (eventos e
+    permissões)."""
+    return session.scalar(
+        select(ExhibitorMembership)
+        .where(*conditions)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+
+
+def _close_pending_invitations(session: Session, space_id: int, email: str) -> int:
+    """Revoga os convites pendentes de [email] no espaço. Chamado com o
+    vínculo já travado, na mesma transação da suspensão ou revogação."""
+    result = session.execute(
+        update(ExhibitorInvitation)
+        .where(
+            ExhibitorInvitation.space_id == space_id,
+            ExhibitorInvitation.email == email,
+            ExhibitorInvitation.accepted_at.is_(None),
+            ExhibitorInvitation.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount
+
+
+#: Decisões de gestão: um convite emitido antes da última delas não vale.
+_MANAGEMENT_EVENTS = (
+    MembershipEventKind.PERMISSOES,
+    MembershipEventKind.SUSPENSO,
+    MembershipEventKind.REATIVADO,
+    MembershipEventKind.REVOGADO,
+)
+
+
+def _last_decision_at(session: Session, membership: ExhibitorMembership):
+    return session.scalar(
+        select(func.max(MembershipEvent.created_at)).where(
+            MembershipEvent.membership_id == membership.id,
+            MembershipEvent.kind.in_(_MANAGEMENT_EVENTS),
+        )
+    )
+
+
+def _record(
+    session: Session,
+    membership: ExhibitorMembership,
+    kind: MembershipEventKind,
+    *,
+    actor_user_id: int | None = None,
+    actor_admin_id: int | None = None,
+    invitation_id: int | None = None,
+) -> None:
+    session.add(
+        MembershipEvent(
+            membership_id=membership.id,
+            kind=kind,
+            permissions=",".join(sorted(effective_permissions(membership))),
+            actor_user_id=actor_user_id,
+            actor_admin_id=actor_admin_id,
+            invitation_id=invitation_id,
+        )
+    )
+
+
+# ============================================================ administrador
+
+
+def create_space(
+    session: Session, edition: Edition, display_name: str, admin: AdminUser
+) -> ExhibitorSpace:
+    """Espaço novo, pendente: só opera depois de habilitado."""
+    name = " ".join((display_name or "").split())
+    if not name or len(name) > 150:
+        raise AccessError(422, "invalid_name", "Informe o nome do expositor.")
+    space = ExhibitorSpace(
+        public_id=secrets.token_hex(16),
+        edition_id=edition.id,
+        display_name=name,
+        status=SpaceStatus.PENDENTE,
+        created_by_admin_id=admin.id,
+    )
+    session.add(space)
+    session.flush()
+    return space
+
+
+def enable_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> None:
+    space.status = SpaceStatus.ATIVO
+    space.enabled_by_admin_id = admin.id
+    space.enabled_at = utcnow()
+    space.suspended_at = None
+    session.flush()
+
+
+def suspend_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> None:
+    """Bloqueia todas as operações protegidas do espaço; os vínculos ficam
+    como estão e voltam a valer se o espaço for habilitado de novo."""
+    space.status = SpaceStatus.SUSPENSO
+    space.suspended_at = utcnow()
+    session.flush()
+
+
+def link_exhibitor(
+    session: Session,
+    space: ExhibitorSpace,
+    exhibitor: Exhibitor,
+    admin: AdminUser,
+) -> ExhibitorSpaceLink:
+    """Associa o espaço ao cadastro do expositor numa revisão da mesma
+    edição. Uma associação por espaço em cada revisão, e um espaço por
+    cadastro."""
+    revision = session.get(EditionRevision, exhibitor.revision_id)
+    if revision is None or revision.edition_id != space.edition_id:
+        raise AccessError(
+            422, "edition_mismatch",
+            "O expositor pertence a outra edição.",
+        )
+    if session.scalar(
+        select(ExhibitorSpaceLink.id).where(
+            ExhibitorSpaceLink.exhibitor_id == exhibitor.id
+        )
+    ):
+        raise AccessError(
+            409, "exhibitor_already_linked",
+            "Este cadastro já está associado a um espaço.",
+        )
+    if session.scalar(
+        select(ExhibitorSpaceLink.id).where(
+            ExhibitorSpaceLink.space_id == space.id,
+            ExhibitorSpaceLink.revision_id == revision.id,
+        )
+    ):
+        raise AccessError(
+            409, "space_already_linked",
+            "O espaço já tem um cadastro associado nesta revisão.",
+        )
+    link = ExhibitorSpaceLink(
+        space_id=space.id,
+        revision_id=revision.id,
+        exhibitor_id=exhibitor.id,
+        created_by_admin_id=admin.id,
+    )
+    session.add(link)
+    session.flush()
+    return link
+
+
+def copy_space_links(
+    session: Session,
+    source: EditionRevision,
+    target: EditionRevision,
+    exhibitor_ids: dict[int, int],
+) -> int:
+    """Copia as associações de [source] para [target] pela correspondência
+    **explícita** da cópia ([exhibitor_ids]: expositor de origem → cópia),
+    na mesma transação. Nada é procurado por nome ou código.
+
+    Só dentro da mesma edição: o espaço é de uma edição, e não há
+    identidade entre edições diferentes. Uma associação sem cópia
+    correspondente interrompe a cópia inteira (o chamador desfaz tudo).
+    """
+    if source.edition_id != target.edition_id:
+        return 0
+    links = session.scalars(
+        select(ExhibitorSpaceLink)
+        .where(ExhibitorSpaceLink.revision_id == source.id)
+        .order_by(ExhibitorSpaceLink.id)
+    ).all()
+    for link in links:
+        copied = exhibitor_ids.get(link.exhibitor_id)
+        if copied is None:
+            raise RuntimeError(
+                f"associação {link.id}: expositor {link.exhibitor_id} sem cópia"
+            )
+        session.add(
+            ExhibitorSpaceLink(
+                space_id=link.space_id,
+                revision_id=target.id,
+                exhibitor_id=copied,
+                copied_from_id=link.id,
+            )
+        )
+    session.flush()
+    return len(links)
+
+
+def linked_exhibitor(
+    session: Session, space: ExhibitorSpace, revision: EditionRevision
+) -> Exhibitor | None:
+    """O cadastro do espaço naquela revisão, se houver associação."""
+    return session.scalar(
+        select(Exhibitor)
+        .join(ExhibitorSpaceLink, ExhibitorSpaceLink.exhibitor_id == Exhibitor.id)
+        .where(
+            ExhibitorSpaceLink.space_id == space.id,
+            ExhibitorSpaceLink.revision_id == revision.id,
+        )
+    )
+
+
+def active_owner(session: Session, space: ExhibitorSpace) -> ExhibitorMembership | None:
+    return session.scalar(
+        select(ExhibitorMembership).where(
+            ExhibitorMembership.space_id == space.id,
+            ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
+            ExhibitorMembership.status == MembershipStatus.ATIVO,
+        )
+    )
+
+
+def invite_owner(
+    session: Session,
+    mailer: Mailer,
+    space: ExhibitorSpace,
+    email: str,
+    admin: AdminUser,
+) -> ExhibitorInvitation:
+    """Convite do acesso administrativo principal da empresa, para o
+    e-mail indicado por ela. Só o administrador do ExpoGo emite."""
+    email = clean_email(email)
+    require_mailer(mailer)
+    if space.status == SpaceStatus.SUSPENSO:
+        raise AccessError(409, "space_suspended", "O expositor está suspenso.")
+    if active_owner(session, space) is not None:
+        raise AccessError(
+            409, "owner_exists",
+            "O expositor já tem um acesso principal ativo. Revogue-o antes.",
+        )
+    return _create_invitation(
+        session, mailer, space, email, MembershipRole.RESPONSAVEL, frozenset(),
+        issued_by_admin=admin,
+    )
+
+
+def revoke_owner(
+    session: Session, space: ExhibitorSpace, admin: AdminUser
+) -> ExhibitorMembership | None:
+    """Revoga o acesso principal ativo (para entregá-lo a outro e-mail).
+
+    Encerra também as sessões de portal da conta, se ela não for
+    responsável por nenhum outro espaço."""
+    from .identity import revoke_all_sessions
+    from .models import SessionPurpose
+
+    owner = _lock_membership(
+        session,
+        ExhibitorMembership.space_id == space.id,
+        ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
+        ExhibitorMembership.status == MembershipStatus.ATIVO,
+    )
+    if owner is None:
+        return None
+    owner.status = MembershipStatus.REVOGADO
+    owner.revoked_at = utcnow()
+    _close_pending_invitations(session, space.id, owner.user.email)
+    session.flush()
+    _record(session, owner, MembershipEventKind.REVOGADO, actor_admin_id=admin.id)
+    session.flush()
+    still_owner = session.scalar(
+        select(ExhibitorMembership.id).where(
+            ExhibitorMembership.user_id == owner.user_id,
+            ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
+            ExhibitorMembership.status == MembershipStatus.ATIVO,
+        )
+    )
+    if still_owner is None:
+        revoke_all_sessions(
+            session, owner.user_id, "acesso_principal_revogado",
+            SessionPurpose.PORTAL,
+        )
+    return owner
+
+
+# ============================================================== convites
+
+
+def _create_invitation(
+    session: Session,
+    mailer: Mailer,
+    space: ExhibitorSpace,
+    email: str,
+    role: MembershipRole,
+    permissions: frozenset[str],
+    *,
+    issued_by_admin: AdminUser | None = None,
+    issued_by_user: AppUser | None = None,
+) -> ExhibitorInvitation:
+    # Trava o vínculo do destinatário, se existir: a emissão (de funcionário
+    # ou de acesso principal) fica em série com as decisões sobre ele
+    # (vínculo → convite, a mesma ordem de todos os caminhos).
+    recipient = session.scalar(select(AppUser.id).where(AppUser.email == email))
+    if recipient is not None:
+        _lock_membership(
+            session,
+            ExhibitorMembership.user_id == recipient,
+            ExhibitorMembership.space_id == space.id,
+        )
+    now = utcnow()
+    # Um convite pendente por destinatário no espaço: o novo substitui.
+    session.execute(
+        update(ExhibitorInvitation)
+        .where(
+            ExhibitorInvitation.space_id == space.id,
+            ExhibitorInvitation.email == email,
+            ExhibitorInvitation.accepted_at.is_(None),
+            ExhibitorInvitation.revoked_at.is_(None),
+        )
+        .values(revoked_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    raw, digest = new_secret()
+    invitation = ExhibitorInvitation(
+        space_id=space.id,
+        email=email,
+        role=role,
+        token_hash=digest,
+        created_at=now,
+        expires_at=now + INVITATION_TTL,
+        issued_by_admin_id=issued_by_admin.id if issued_by_admin else None,
+        issued_by_user_id=issued_by_user.id if issued_by_user else None,
+    )
+    invitation.permission_rows = [
+        InvitationPermission(permission=p) for p in sorted(permissions)
+    ]
+    session.add(invitation)
+    session.flush()
+    mailer.send(
+        OutgoingEmail(
+            MailKind.INVITATION,
+            email,
+            raw,
+            {"exhibitor": space.display_name, "role": role.value},
+        )
+    )
+    return invitation
+
+
+def invite_staff(
+    session: Session,
+    mailer: Mailer,
+    actor: ExhibitorMembership,
+    email: str,
+    permissions: Iterable[str],
+) -> ExhibitorInvitation:
+    """O responsável autoriza o e-mail de um funcionário. O vínculo só
+    existe quando a conta pessoal verificada desse e-mail aceitar."""
+    _require_team_manager(actor)
+    email = clean_email(email)
+    granted = _grantable(actor, parse_permissions(permissions))
+    if email == actor.user.email:
+        raise AccessError(
+            422, "self_invitation", "Não é possível convidar o próprio acesso."
+        )
+    require_mailer(mailer)
+    return _create_invitation(
+        session, mailer, actor.space, email, MembershipRole.FUNCIONARIO, granted,
+        issued_by_user=actor.user,
+    )
+
+
+def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMembership:
+    """Aceita o convite com a conta logada.
+
+    Só a conta **verificada** com o e-mail do convite aceita. O consumo é
+    atômico: dois aceites simultâneos do mesmo convite, só um vence. Um
+    vínculo anterior do mesmo usuário no espaço é reaproveitado (a linha é
+    única por usuário e espaço), com o papel e as permissões do convite.
+    """
+    digest = secret_hash(raw or "")
+    invitation = session.scalar(
+        select(ExhibitorInvitation).where(ExhibitorInvitation.token_hash == digest)
+    )
+    now = utcnow()
+    if (
+        invitation is None
+        or invitation.accepted_at is not None
+        or invitation.revoked_at is not None
+        or as_utc(invitation.expires_at) <= now
+    ):
+        raise AccessError(400, "invalid_invitation", "Convite inválido ou expirado.")
+    if user.email_verified_at is None:
+        raise AccessError(403, "email_not_verified", "Confirme o seu e-mail antes.")
+    if invitation.email != user.email:
+        raise AccessError(
+            403, "invitation_for_other_account",
+            "Este convite foi enviado para outro e-mail.",
+        )
+    space = invitation.space
+    if space.status == SpaceStatus.SUSPENSO:
+        raise AccessError(409, "space_suspended", "O expositor está suspenso.")
+
+    # 1. Trava o vínculo existente (a mesma ordem da suspensão/revogação:
+    #    vínculo → convite). Uma revogação em andamento termina antes.
+    membership = _lock_membership(
+        session,
+        ExhibitorMembership.user_id == user.id,
+        ExhibitorMembership.space_id == space.id,
+    )
+    # 2. Consome o convite de forma atômica: se a revogação já fechou os
+    #    convites pendentes, nada é consumido.
+    result = session.execute(
+        update(ExhibitorInvitation)
+        .where(
+            ExhibitorInvitation.id == invitation.id,
+            ExhibitorInvitation.accepted_at.is_(None),
+            ExhibitorInvitation.revoked_at.is_(None),
+            ExhibitorInvitation.expires_at > now,
+        )
+        .values(accepted_at=now, accepted_by_user_id=user.id)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        raise _invalid_invitation()
+    session.refresh(invitation)
+
+    if membership is not None:
+        if (
+            membership.role == MembershipRole.RESPONSAVEL
+            and membership.status == MembershipStatus.ATIVO
+            and invitation.role == MembershipRole.FUNCIONARIO
+        ):
+            raise AccessError(
+                409, "already_owner",
+                "Esta conta já é o acesso principal deste expositor.",
+            )
+        # 3. Defesa adicional: um convite emitido antes da última decisão de
+        #    gestão (permissões, suspensão, reativação, revogação) não vale;
+        #    só uma autorização posterior. O mecanismo principal é o
+        #    fechamento dos convites sob a trava do vínculo.
+        decided_at = _last_decision_at(session, membership)
+        if decided_at is not None and as_utc(invitation.created_at) <= as_utc(decided_at):
+            raise _invalid_invitation()
+    else:
+        membership = ExhibitorMembership(user_id=user.id, space_id=space.id)
+        session.add(membership)
+    membership.role = invitation.role
+    membership.status = MembershipStatus.ATIVO
+    membership.granted_by_user_id = invitation.issued_by_user_id
+    membership.granted_by_admin_id = invitation.issued_by_admin_id
+    membership.invitation_id = invitation.id
+    _set_permissions(
+        membership,
+        {row.permission for row in invitation.permission_rows}
+        if invitation.role == MembershipRole.FUNCIONARIO
+        else set(),
+    )
+    try:
+        with session.begin_nested():
+            session.flush()
+            _record(
+                session, membership, MembershipEventKind.CONCEDIDO,
+                actor_user_id=invitation.issued_by_user_id,
+                actor_admin_id=invitation.issued_by_admin_id,
+                invitation_id=invitation.id,
+            )
+            session.flush()
+    except IntegrityError as error:
+        if "uq_space_responsavel_ativo" in str(error.orig):
+            raise AccessError(
+                409, "owner_exists", "O expositor já tem um acesso principal ativo."
+            ) from None
+        raise AccessError(
+            409, "concurrent_change",
+            "Outra operação alterou este vínculo ao mesmo tempo. Tente novamente.",
+        ) from None
+    return membership
+
+
+def revoke_invitation(
+    session: Session, actor: ExhibitorMembership, invitation_id: int
+) -> None:
+    _require_team_manager(actor)
+    invitation = session.get(ExhibitorInvitation, invitation_id)
+    if invitation is None or invitation.space_id != actor.space_id:
+        raise _not_found()
+    if invitation.role != MembershipRole.FUNCIONARIO:
+        raise _not_found()
+    if invitation.accepted_at is not None or invitation.revoked_at is not None:
+        raise AccessError(409, "invitation_closed", "O convite já foi encerrado.")
+    invitation.revoked_at = utcnow()
+    session.flush()
+
+
+def list_invitations(
+    session: Session, space: ExhibitorSpace
+) -> list[ExhibitorInvitation]:
+    return list(
+        session.scalars(
+            select(ExhibitorInvitation)
+            .where(
+                ExhibitorInvitation.space_id == space.id,
+                ExhibitorInvitation.role == MembershipRole.FUNCIONARIO,
+            )
+            .order_by(ExhibitorInvitation.created_at.desc(), ExhibitorInvitation.id.desc())
+        )
+    )
+
+
+def invitation_state(invitation: ExhibitorInvitation) -> str:
+    if invitation.accepted_at is not None:
+        return "aceito"
+    if invitation.revoked_at is not None:
+        return "revogado"
+    if as_utc(invitation.expires_at) <= utcnow():
+        return "expirado"
+    return "pendente"
+
+
+# ========================================================= gestão da equipe
+
+
+def _require_team_manager(actor: ExhibitorMembership) -> None:
+    """Defesa em profundidade: a rota já passou por `app/authz.py`."""
+    if (
+        actor.status != MembershipStatus.ATIVO
+        or actor.space.status != SpaceStatus.ATIVO
+        or Permission.EQUIPE_GERIR not in effective_permissions(actor)
+    ):
+        raise AccessError(403, "forbidden", "Sem permissão para esta operação.")
+
+
+def _grantable(actor: ExhibitorMembership, requested: frozenset[str]) -> frozenset[str]:
+    """Só o que o funcionário pode receber **e** o próprio responsável tem."""
+    if not requested <= STAFF_GRANTABLE or not requested <= effective_permissions(actor):
+        raise AccessError(
+            403, "permission_not_grantable",
+            "Esta permissão não pode ser concedida a um funcionário.",
+        )
+    return requested
+
+
+def _set_permissions(membership: ExhibitorMembership, permissions: set[str] | frozenset[str]) -> None:
+    """Troca as permissões guardadas do vínculo, linha a linha (a chave é
+    vínculo + permissão: remover e recriar a mesma linha conflitaria)."""
+    keep = set(permissions)
+    for row in list(membership.permission_rows):
+        if row.permission not in keep:
+            membership.permission_rows.remove(row)
+    present = {row.permission for row in membership.permission_rows}
+    for permission in sorted(keep - present):
+        membership.permission_rows.append(MembershipPermission(permission=permission))
+
+
+def _staff_target(
+    session: Session, actor: ExhibitorMembership, membership_id: int
+) -> ExhibitorMembership:
+    _require_team_manager(actor)
+    target = _lock_membership(session, ExhibitorMembership.id == membership_id)
+    # Vínculo de outro espaço: "não encontrado", como se não existisse.
+    if target is None or target.space_id != actor.space_id:
+        raise _not_found()
+    if target.id == actor.id or target.user_id == actor.user_id:
+        raise AccessError(
+            403, "self_change", "Não é possível alterar o próprio vínculo."
+        )
+    if target.role != MembershipRole.FUNCIONARIO:
+        raise AccessError(403, "forbidden", "Sem permissão para esta operação.")
+    if target.status == MembershipStatus.REVOGADO:
+        raise AccessError(
+            409, "membership_revoked",
+            "O vínculo foi revogado; envie um novo convite.",
+        )
+    return target
+
+
+def set_staff_permissions(
+    session: Session,
+    actor: ExhibitorMembership,
+    membership_id: int,
+    permissions: Iterable[str],
+) -> ExhibitorMembership:
+    """Troca as permissões do funcionário. Com o vínculo travado, fecha os
+    convites pendentes dele no espaço: a decisão mais recente prevalece, e
+    um convite anterior não devolve uma permissão retirada."""
+    target = _staff_target(session, actor, membership_id)
+    granted = _grantable(actor, parse_permissions(permissions))
+    _set_permissions(target, granted)
+    target.granted_by_user_id = actor.user_id
+    _close_pending_invitations(session, target.space_id, target.user.email)
+    session.flush()
+    _record(session, target, MembershipEventKind.PERMISSOES,
+            actor_user_id=actor.user_id)
+    session.flush()
+    return target
+
+
+def set_staff_status(
+    session: Session,
+    actor: ExhibitorMembership,
+    membership_id: int,
+    status: MembershipStatus,
+) -> ExhibitorMembership:
+    """Suspende, reativa ou revoga o vínculo de um funcionário.
+
+    Com a linha do vínculo travada: a decisão também fecha os convites
+    pendentes desse funcionário no espaço, na mesma transação. O
+    vínculo revogado continua no banco, e cada mudança fica no histórico.
+    """
+    target = _staff_target(session, actor, membership_id)
+    now = utcnow()
+    target.status = status
+    if status == MembershipStatus.SUSPENSO:
+        target.suspended_at = now
+        kind = MembershipEventKind.SUSPENSO
+    elif status == MembershipStatus.REVOGADO:
+        target.revoked_at = now
+        kind = MembershipEventKind.REVOGADO
+    else:
+        kind = MembershipEventKind.REATIVADO
+    # Toda decisão (inclusive a reativação) fecha os convites pendentes.
+    _close_pending_invitations(session, target.space_id, target.user.email)
+    session.flush()
+    _record(session, target, kind, actor_user_id=actor.user_id)
+    session.flush()
+    return target
+
+
+def membership_history(
+    session: Session, membership: ExhibitorMembership
+) -> list[MembershipEvent]:
+    return list(
+        session.scalars(
+            select(MembershipEvent)
+            .where(MembershipEvent.membership_id == membership.id)
+            .order_by(MembershipEvent.id)
+        )
+    )
+
+
+def list_team(session: Session, space: ExhibitorSpace) -> list[ExhibitorMembership]:
+    return list(
+        session.scalars(
+            select(ExhibitorMembership)
+            .where(ExhibitorMembership.space_id == space.id)
+            # O acesso principal primeiro; depois a equipe, por ordem de entrada.
+            .order_by(
+                case((ExhibitorMembership.role == MembershipRole.RESPONSAVEL, 0), else_=1),
+                ExhibitorMembership.id,
+            )
+        )
+    )
+
+
+def memberships_of(session: Session, user: AppUser) -> list[ExhibitorMembership]:
+    return list(
+        session.scalars(
+            select(ExhibitorMembership)
+            .where(ExhibitorMembership.user_id == user.id)
+            .order_by(ExhibitorMembership.id)
+        )
+    )

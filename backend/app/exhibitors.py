@@ -205,10 +205,14 @@ def copy_exhibitors(
     source: EditionRevision,
     target: EditionRevision,
     stand_ids: dict[int, int],
-) -> None:
+) -> dict[int, int]:
     """Copia os expositores de [source] para [target] como linhas novas,
     com os vínculos remapeados para os estandes copiados ([stand_ids]:
-    estande de origem → estande novo)."""
+    estande de origem → estande novo).
+
+    Devolve a correspondência explícita expositor de origem → cópia, usada
+    para copiar as associações com os espaços dos expositores (F6.1)."""
+    copies: list[tuple[int, Exhibitor]] = []
     for exhibitor in source.exhibitors:
         copy = Exhibitor(
             revision_id=target.id,
@@ -221,4 +225,6 @@ def copy_exhibitors(
             session.get(Stand, stand_ids[s.id]) for s in exhibitor.stands
         ]
         session.add(copy)
+        copies.append((exhibitor.id, copy))
     session.flush()
+    return {origin: copy.id for origin, copy in copies}

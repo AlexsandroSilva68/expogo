@@ -1,0 +1,24 @@
+# PostgreSQL DESCARTÁVEL dos testes (F6.1). Nunca o banco do painel.
+#
+# Projeto, porta e armazenamento próprios: os dados ficam em memória
+# (tmpfs) e somem quando o container para. O volume `expogo_admin_pg` do
+# docker-compose.yml não é tocado.
+#
+#   docker compose -p expogo_f61_test -f docker-compose.test.yml up -d
+#   (testes: ver "Testes com PostgreSQL" no README)
+#   docker compose -p expogo_f61_test -f docker-compose.test.yml down
+#
+# Sem senha (trust) porque só escuta em 127.0.0.1 e não guarda nada.
+services:
+  db_test:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: expogo_f61_test
+      POSTGRES_USER: expogo_test
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports:
+      - "127.0.0.1:${EXPOGO_PG_TEST_PORT:-55433}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./tests/pg_test_marker.sql:/docker-entrypoint-initdb.d/01_marker.sql:ro

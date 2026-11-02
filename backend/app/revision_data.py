@@ -345,6 +345,7 @@ def copy_revision_data(
     **linhas novas**. A origem não é alterada; as imagens são compartilhadas
     pelo hash (imutáveis), sem copiar bytes; os vínculos expositor ↔
     estande apontam para os estandes copiados."""
+    from .exhibitor_access import copy_space_links
     from .exhibitors import copy_exhibitors  # evita import circular
     from .graph_copy import copy_graph
 
@@ -380,5 +381,8 @@ def copy_revision_data(
         session.add(copy)
         session.flush()
         stand_ids[stand.id] = copy.id
-    copy_exhibitors(session, source, target, stand_ids)
+    exhibitor_ids = copy_exhibitors(session, source, target, stand_ids)
+    # Associações com os espaços estáveis dos expositores (F6.1): pela
+    # correspondência explícita da cópia, só dentro da mesma edição.
+    copy_space_links(session, source, target, exhibitor_ids)
     copy_graph(session, source, target, plan_ids)

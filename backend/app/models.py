@@ -26,12 +26,14 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     Integer,
     JSON,
     String,
     Table,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -419,4 +421,411 @@ class AlignmentPoint(Base):
     plan_y: Mapped[float] = mapped_column(Float)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
+    )
+
+
+# =========================================================== identidade (F6.1)
+#
+# Usuários externos (compradores, responsáveis e funcionários dos
+# expositores), separados de `admin_users`: o administrador do ExpoGo
+# continua só com a autenticação do painel. Ver `app/identity.py`,
+# `app/exhibitor_access.py`, `app/authz.py` e docs/ExpoGo_F61_Identidade.md.
+
+
+def _enum(cls: type[enum.StrEnum]) -> Enum:
+    return Enum(cls, native_enum=False, length=20,
+                values_callable=lambda e: [m.value for m in e])
+
+
+class AppUser(Base):
+    """Conta pessoal no ExpoGo. Todo usuário é comprador; os vínculos com
+    expositores ficam em `exhibitor_memberships`."""
+
+    __tablename__ = "app_users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Normalizado (minúsculas, sem espaços nas pontas) e único.
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    name: Mapped[str] = mapped_column(String(120))
+    #: Nome exibido publicamente (opcional).
+    public_name: Mapped[str | None] = mapped_column(String(60), default=None)
+    #: Hash Argon2id (`app/security.py`). A senha em texto nunca é guardada.
+    password_hash: Mapped[str] = mapped_column(String(255))
+    #: `None` enquanto o e-mail não foi verificado.
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    is_active: Mapped[bool] = mapped_column(default=True)
+    #: Geração das credenciais. Sobe a cada redefinição de senha,
+    #: revogação global ou desativação. Uma sessão só é emitida se a
+    #: geração lida junto com a senha ainda for a atual (conferida com a
+    #: linha travada), e só vale enquanto a geração dela for a da conta.
+    auth_generation: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    password_changed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+
+class SessionPurpose(enum.StrEnum):
+    """Finalidade da sessão: o app (pessoal) ou o Portal do Expositor."""
+
+    MOBILE = "mobile"
+    PORTAL = "portal"
+
+
+#: Condição dos índices parciais (mesmo texto no SQLite e no PostgreSQL).
+_PORTAL_ATIVA = "purpose = 'portal' AND revoked_at IS NULL"
+_RESPONSAVEL_ATIVO = "role = 'responsavel' AND status = 'ativo'"
+
+
+class UserSession(Base):
+    """Sessão revogável. O token é opaco e só o SHA-256 dele fica no banco.
+
+    No Portal do Expositor, no máximo **uma** sessão ativa por conta
+    (índice parcial `uq_portal_session_ativa`); as sessões do app não têm
+    esse limite.
+    """
+
+    __tablename__ = "user_sessions"
+    __table_args__ = (
+        Index(
+            "uq_portal_session_ativa",
+            "user_id",
+            unique=True,
+            sqlite_where=text(_PORTAL_ATIVA),
+            postgresql_where=text(_PORTAL_ATIVA),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id"), index=True)
+    purpose: Mapped[SessionPurpose] = mapped_column(_enum(SessionPurpose))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    #: `AppUser.auth_generation` no momento da emissão.
+    auth_generation: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    #: Motivo da revogação (logout, renovada, nova_sessao_portal, ...).
+    revoked_reason: Mapped[str | None] = mapped_column(String(40), default=None)
+    #: Sessão que esta substituiu numa renovação.
+    rotated_from_id: Mapped[int | None] = mapped_column(
+        ForeignKey("user_sessions.id"), default=None
+    )
+
+    user: Mapped[AppUser] = relationship()
+
+
+class TokenPurpose(enum.StrEnum):
+    VERIFY_EMAIL = "verificar_email"
+    RESET_PASSWORD = "redefinir_senha"
+
+
+class UserToken(Base):
+    """Token de uso único (verificação de e-mail, recuperação de senha).
+    Só o SHA-256 fica no banco; o consumo é atômico."""
+
+    __tablename__ = "user_tokens"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id"), index=True)
+    purpose: Mapped[TokenPurpose] = mapped_column(_enum(TokenPurpose))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consumed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    #: Invalidado sem uso (um token novo da mesma finalidade foi emitido,
+    #: ou a senha foi redefinida).
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+
+class SpaceStatus(enum.StrEnum):
+    PENDENTE = "pendente"
+    ATIVO = "ativo"
+    SUSPENSO = "suspenso"
+
+
+class ExhibitorSpace(Base):
+    """Identidade **estável** de um expositor dentro de uma edição.
+
+    `exhibitors` pertence a uma revisão e muda de id quando ela é copiada;
+    o espaço não. A autorização usa sempre o espaço, nunca `Exhibitor.id`.
+    Só o administrador cria, habilita ou suspende um espaço.
+    """
+
+    __tablename__ = "exhibitor_spaces"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Identificador público, aleatório (não enumerável), usado na API.
+    public_id: Mapped[str] = mapped_column(String(32), unique=True)
+    edition_id: Mapped[int] = mapped_column(
+        ForeignKey("editions.id"), index=True
+    )
+    display_name: Mapped[str] = mapped_column(String(150))
+    status: Mapped[SpaceStatus] = mapped_column(
+        _enum(SpaceStatus), default=SpaceStatus.PENDENTE
+    )
+    created_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    enabled_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    enabled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    suspended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+
+    edition: Mapped[Edition] = relationship()
+
+
+class ExhibitorSpaceLink(Base):
+    """Associação explícita, feita pelo administrador, entre o espaço e o
+    cadastro do expositor numa revisão. Nunca inferida por nome ou código.
+    Copiada junto com a revisão, para o expositor copiado correspondente,
+    só dentro da mesma edição (`app/exhibitor_access.copy_space_links`)."""
+
+    __tablename__ = "exhibitor_space_links"
+    __table_args__ = (
+        UniqueConstraint("space_id", "revision_id", name="uq_space_link_revision"),
+        UniqueConstraint("exhibitor_id", name="uq_space_link_exhibitor"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_spaces.id"), index=True
+    )
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    exhibitor_id: Mapped[int] = mapped_column(ForeignKey("exhibitors.id"))
+    created_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    #: Associação da revisão de origem, quando esta veio de uma cópia.
+    copied_from_id: Mapped[int | None] = mapped_column(
+        ForeignKey("exhibitor_space_links.id"), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class MembershipRole(enum.StrEnum):
+    #: Acesso administrativo principal da empresa (Portal do Expositor).
+    RESPONSAVEL = "responsavel"
+    #: Conta pessoal de um funcionário autorizado (publica pelo app).
+    FUNCIONARIO = "funcionario"
+
+
+class MembershipStatus(enum.StrEnum):
+    ATIVO = "ativo"
+    SUSPENSO = "suspenso"
+    #: Definitivo: voltar exige um convite novo. A linha é mantida
+    #: (histórico).
+    REVOGADO = "revogado"
+
+
+class ExhibitorMembership(Base):
+    """Vínculo de uma conta com um espaço de expositor.
+
+    Um usuário pode ter vínculos com vários espaços, independentes entre
+    si. Cada espaço tem no máximo **um** responsável ativo
+    (`uq_space_responsavel_ativo`).
+    """
+
+    __tablename__ = "exhibitor_memberships"
+    __table_args__ = (
+        UniqueConstraint("user_id", "space_id", name="uq_membership_user_space"),
+        Index(
+            "uq_space_responsavel_ativo",
+            "space_id",
+            unique=True,
+            sqlite_where=text(_RESPONSAVEL_ATIVO),
+            postgresql_where=text(_RESPONSAVEL_ATIVO),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id"), index=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_spaces.id"), index=True
+    )
+    role: Mapped[MembershipRole] = mapped_column(_enum(MembershipRole))
+    status: Mapped[MembershipStatus] = mapped_column(
+        _enum(MembershipStatus), default=MembershipStatus.ATIVO
+    )
+    granted_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id"), default=None
+    )
+    granted_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    #: Convite que criou ou reativou este vínculo.
+    invitation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("exhibitor_invitations.id"), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow
+    )
+    #: Última suspensão e última revogação. Não são apagadas quando o
+    #: vínculo volta (o histórico completo está em
+    #: `exhibitor_membership_events`).
+    suspended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+    user: Mapped[AppUser] = relationship(foreign_keys=[user_id])
+    space: Mapped[ExhibitorSpace] = relationship()
+    permission_rows: Mapped[list[MembershipPermission]] = relationship(
+        cascade="all, delete-orphan", order_by="MembershipPermission.permission"
+    )
+
+
+class MembershipPermission(Base):
+    """Permissão concedida a um funcionário (o responsável tem todas pelo
+    papel; ver `app/exhibitor_access.py`)."""
+
+    __tablename__ = "exhibitor_membership_permissions"
+
+    membership_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_memberships.id"), primary_key=True
+    )
+    permission: Mapped[str] = mapped_column(String(40), primary_key=True)
+
+
+class MembershipEventKind(enum.StrEnum):
+    CONCEDIDO = "concedido"
+    PERMISSOES = "permissoes_alteradas"
+    SUSPENSO = "suspenso"
+    REATIVADO = "reativado"
+    REVOGADO = "revogado"
+
+
+class MembershipEvent(Base):
+    """Histórico de um vínculo: concessão (com o convite), mudanças de
+    permissão, suspensões, reativações e revogações. Só acrescenta."""
+
+    __tablename__ = "exhibitor_membership_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    membership_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_memberships.id"), index=True
+    )
+    kind: Mapped[MembershipEventKind] = mapped_column(_enum(MembershipEventKind))
+    #: Permissões em vigor depois do evento, separadas por vírgula.
+    permissions: Mapped[str] = mapped_column(String(200), default="")
+    actor_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id"), default=None
+    )
+    actor_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    invitation_id: Mapped[int | None] = mapped_column(
+        ForeignKey("exhibitor_invitations.id"), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class ExhibitorInvitation(Base):
+    """Convite de uso único para um e-mail definido. Só o SHA-256 do token
+    fica no banco; a aceitação é atômica."""
+
+    __tablename__ = "exhibitor_invitations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_spaces.id"), index=True
+    )
+    #: Destinatário, normalizado. Só a conta verificada com este e-mail
+    #: pode aceitar.
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    role: Mapped[MembershipRole] = mapped_column(_enum(MembershipRole))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    issued_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id"), default=None
+    )
+    issued_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    accepted_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("app_users.id"), default=None
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+    space: Mapped[ExhibitorSpace] = relationship()
+    permission_rows: Mapped[list[InvitationPermission]] = relationship(
+        cascade="all, delete-orphan", order_by="InvitationPermission.permission"
+    )
+
+
+class InvitationPermission(Base):
+    __tablename__ = "exhibitor_invitation_permissions"
+
+    invitation_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_invitations.id"), primary_key=True
+    )
+    permission: Mapped[str] = mapped_column(String(40), primary_key=True)
+
+
+class AuthAttempt(Base):
+    """Tentativa recente de login, recuperação, reenvio ou cadastro de
+    usuários externos (ver `app/account_throttle.py`). Separada de
+    `login_attempts`, que é só do painel."""
+
+    __tablename__ = "account_auth_attempts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Tipo (ex.: ``login_email``, ``login_ip``, ``reset_email``).
+    kind: Mapped[str] = mapped_column(String(20), index=True)
+    #: E-mail normalizado ou IP, conforme o tipo.
+    key: Mapped[str] = mapped_column(String(254), index=True)
+    attempted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True
     )

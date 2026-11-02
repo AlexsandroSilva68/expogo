@@ -11,8 +11,11 @@ from sqlalchemy.orm import Session
 
 from app.admins import create_admin
 from app.config import Settings
+from app.mailer import MemoryMailer
 from app.main import create_app
 from app.models import Base
+
+from .db_guard import ensure_disposable
 
 ADMIN_EMAIL = "admin@expogo.test"
 ADMIN_PASSWORD = "senha-de-teste-forte"
@@ -31,20 +34,30 @@ def csrf_from(html: str) -> str:
 TEST_DATABASE_URL = os.environ.get(
     "EXPOGO_ADMIN_TEST_DATABASE_URL", "sqlite:///:memory:"
 )
+# Antes de qualquer teste: um banco que não seja comprovadamente descartável
+# interrompe a sessão inteira (ver tests/db_guard.py).
+ensure_disposable(TEST_DATABASE_URL, os.environ)
 #: Tabelas com nomes antigos, que um banco de testes reaproveitado ainda pode
 #: ter e que impediriam o `drop_all` (dependem de tabelas atuais).
 _OLD_TABLES = ("exhibitor_imports",)
 
 
 @pytest.fixture
-def app(tmp_path):
+def mailer() -> MemoryMailer:
+    """Entrega de e-mails dos testes: guarda as mensagens em memória."""
+    return MemoryMailer()
+
+
+@pytest.fixture
+def app(tmp_path, mailer):
+    ensure_disposable(TEST_DATABASE_URL, os.environ)
     settings = Settings(
         database_url=TEST_DATABASE_URL,
         secret_key="x" * 40,
         storage_dir=str(tmp_path / "plantas"),
         cookie_secure=False,
     )
-    application = create_app(settings)
+    application = create_app(settings, mailer=mailer)
     with application.state.engine.begin() as conn:
         for name in _OLD_TABLES:
             conn.execute(text(f"DROP TABLE IF EXISTS {name}"))
