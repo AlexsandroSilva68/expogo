@@ -15654,3 +15654,74 @@ inteira aguarda autorização).
 - **Reauditoria do Codex:** esta correção.
 - **N+1 do histórico de convites:** aguarda autorização.
 - **E4.4:** não iniciada.
+
+## [F6.2 / E4.4] Integração, regressão e validação do painel de acessos — 2026-11-02
+
+### O que foi implementado
+Antes, a E4.3 foi aprovada pelo Codex e versionada (`04f1a49`). A E4.4
+valida o fluxo administrativo completo e corrige os defeitos concretos
+encontrados, sem funcionalidades novas. Detalhes em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §5.14. **Sem commit**.
+
+- **`backend/tests/test_f62_fluxo_integrado.py`** (novo): o fluxo de
+  ponta a ponta e os caminhos de erro, só por HTTP.
+- **`backend/tests/test_web_space_detail_queries.py`** (novo): o custo do
+  detalhe não cresce com os convites.
+- **`backend/app/space_overview.py`:** `invitation_history` com
+  `selectinload` das permissões (N+1 da E3).
+- **`backend/app/web_spaces.py`:** a chave de rótulos passou a
+  `space_status_labels`, que não sobrescreve mais a do menu.
+- **Telas:**
+  - `spaces_list.html` e `space_detail.html`: tabelas em `.table-wrap` e
+    a chave renomeada;
+  - `space_invite_code.html`: o aviso da cópia junto dos botões.
+- **`backend/tests/test_web_spaces.py`:** teste de regressão do menu.
+
+### Decisões técnicas e por quê
+- **Testes integrados só por HTTP:** as regras já têm testes próprios
+  (E1 a E4.3). Aqui o objetivo é provar que as peças funcionam juntas, e
+  por isso nada é chamado direto nos serviços.
+- **Validação visual sem instalar nada:**
+  - o Chrome do sistema foi controlado por CDP, com um cliente websocket
+    mínimo escrito no scratchpad;
+  - o código do convite foi mascarado antes de cada captura, e o banco e
+    o perfil do navegador foram apagados.
+- **Só defeitos concretos:** as três correções de interface saíram das
+  capturas, e nenhuma muda regra ou contrato.
+
+### Como testar
+- **SQLite:** `cd backend` e
+  `.venv\Scripts\python -m pytest tests/test_f62_fluxo_integrado.py tests/test_web_space_detail_queries.py tests/test_web_spaces.py`.
+- **PostgreSQL descartável:** como nas entradas anteriores.
+
+### Resultados dos testes
+- **Fluxo integrado:** 2 testes aprovados (o caminho completo e os
+  caminhos de erro, com a edição arquivada).
+- **Custo do detalhe:** com 3 e com 43 convites, de (16, 27) → (56, 67)
+  consultas para (15, 26) nos dois casos.
+- **Suítes completas:**
+  - PostgreSQL descartável: **555 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **514 aprovados, 62 pulados, 0 falhas**.
+  - Os oito arquivos de concorrência passaram (69 aprovados).
+- **Validação visual:** 12 capturas (1366 px e 390 px). Limitações em
+  §5.14.
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes e o servidor local de validação foram encerrados.
+
+### Problemas encontrados e como foram resolvidos
+- **Menu sem a situação da edição** nas páginas de acesso (defeito da
+  E3, colisão de nomes): corrigido, com teste.
+- **Tabelas cortadas em largura reduzida:** envolvidas em `.table-wrap`.
+- **Aviso da cópia longe dos botões:** movido.
+- **Expectativa errada no teste integrado:** o teste esperava 403 para o
+  espaço sem vínculo, mas a autorização responde 404 por desenho (não
+  revela que o espaço existe). A expectativa foi corrigida.
+
+### Pendências / próximos passos
+- **Commit da E4.4:** aguarda autorização.
+- **Auditoria do Codex:** a E4.4.
+- **A verificar ou decidir:**
+  - cópia bem-sucedida num navegador com interface;
+  - mensagens de erro com estilo próprio no painel (padrão anterior).
+- **SMTP:** continua pendente antes da produção.
+- **E5:** não iniciada.

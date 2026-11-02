@@ -61,7 +61,7 @@
   <input type="text" name="q" value="{{ query }}" placeholder="Pesquisar por nome, código ou e-mail" aria-label="Pesquisar expositores">
   <select name="situacao" aria-label="Situação">
     <option value="">Todas as situações</option>
-    {% for s in statuses %}<option value="{{ s.value }}"{% if situacao == s.value %} selected{% endif %}>{{ status_labels[s] }}</option>{% endfor %}
+    {% for s in statuses %}<option value="{{ s.value }}"{% if situacao == s.value %} selected{% endif %}>{{ space_status_labels[s] }}</option>{% endfor %}
   </select>
   <button type="submit">Filtrar</button>
   {% if query or situacao %}<a class="button" href="/admin/edicoes/{{ edition.id }}/acessos">Limpar</a>{% endif %}
@@ -79,13 +79,13 @@
   {% else %}{{ c.total }} espaço(s) nesta edição.{% endif %}
 </p>
 {% if data.spaces %}
-<table class="list">
+<div class="table-wrap"><table class="list">
   <thead><tr><th>Expositor</th><th>Situação</th><th>Cadastro na revisão atual</th><th>Acesso principal</th><th>Convite pendente</th><th>Equipe</th></tr></thead>
   <tbody>
   {% for s in data.spaces %}
     <tr>
       <td><a href="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}">{{ s.name }}</a></td>
-      <td><span class="badge sp-{{ s.status.value }}">{{ status_labels[s.status] }}</span></td>
+      <td><span class="badge sp-{{ s.status.value }}">{{ space_status_labels[s.status] }}</span></td>
       <td>{% if s.current_link %}{{ s.current_link.exhibitor_name }}{% if s.current_link.exhibitor_code %} <code>{{ s.current_link.exhibitor_code }}</code>{% endif %}{% else %}<span class="warn">Sem associação</span>{% endif %}</td>
       <td>{% if s.owner_email %}{{ s.owner_email }}{% else %}<span class="warn">Sem acesso principal</span>{% endif %}</td>
       <td>{% if s.pending_invitation %}{{ s.pending_invitation.email }}
@@ -96,7 +96,7 @@
     </tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% else %}
 <p class="empty">Nenhum expositor encontrado para o filtro.</p>
 {% endif %}

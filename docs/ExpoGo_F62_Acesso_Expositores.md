@@ -1151,3 +1151,90 @@ da E2:
 - **Suítes completas:**
   - PostgreSQL descartável: **551 aprovados, 21 pulados, 0 falhas**;
   - SQLite: **510 aprovados, 62 pulados, 0 falhas**.
+
+### 5.14 E4.4: integração, regressão e validação (sem commit)
+
+> **Situação de auditoria:** a E4.3 foi aprovada pelo Codex e versionada
+> (`04f1a49`). A E4.4 está **pendente de auditoria independente**.
+
+**Fluxo integrado** (`tests/test_f62_fluxo_integrado.py`): só pelas rotas
+HTTP reais, sem mocks, com o estado gravado conferido.
+- **O caminho principal, de ponta a ponta:**
+  1. edição e cadastros pelo painel;
+  2. espaço criado já associado e outro associado depois;
+  3. habilitação, inclusive repetida;
+  4. convite gerado, entregue à mão e aceito pela conta verificada, com
+     uso único;
+  5. login no portal e espaços permitidos (`/me/exhibitors`; espaço sem
+     vínculo: 404);
+  6. emissão, reemissão e revogação do convite de outro espaço, com os
+     códigos antigos recusados;
+  7. suspensão e reabilitação, com o portal mantido pelo outro espaço;
+  8. revogação do acesso principal no primeiro espaço (o portal continua)
+     e no último (o portal é encerrado e o app continua; reabilitar não
+     devolve nada);
+  9. histórico de cada espaço, na ordem, e a página sem nenhum código.
+- **Caminhos de erro:**
+  - convite expirado;
+  - conta de outro e-mail;
+  - convite com acesso principal ativo;
+  - formulário com versão errada;
+  - edição arquivada pela rota do painel: sem formulários e com as ações
+    recusadas sem mudar nada;
+  - sem login.
+
+**Custo do detalhe (N+1 da E3, corrigido):**
+- `invitation_history` passou a carregar as permissões dos convites com
+  `selectinload`, e não uma consulta por convite.
+- Teste (`tests/test_web_space_detail_queries.py`), com 3 e com 43
+  convites:
+  - antes: serviço 16 → 56 e página 27 → 67 consultas;
+  - depois: 15 e 26 nos dois casos;
+  - a ordem, as permissões e a situação dos convites foram conferidas.
+
+**Validação visual:**
+- **Como foi feita:**
+  - Chrome sem interface, controlado pelo protocolo DevTools (CDP) com
+    um cliente websocket mínimo da biblioteca padrão (sem dependências
+    novas);
+  - painel real em `127.0.0.1`, banco SQLite descartável e dados
+    fictícios;
+  - 12 capturas em 1366 px e 390 px;
+  - na página do código, o código e o link foram **mascarados antes** de
+    cada captura;
+  - o banco e o perfil do navegador foram apagados no fim;
+  - as capturas ficaram fora do repositório.
+- **Conferido:**
+  - lista, inclusive a vazia;
+  - detalhe pendente, ativo e suspenso;
+  - criação com associação pelo formulário;
+  - habilitação;
+  - suspensão sem confirmação (recusada pelo servidor);
+  - geração de convite e página do código;
+  - volta ao detalhe sem o código;
+  - histórico;
+  - largura reduzida, sem rolagem horizontal da página.
+- **Defeitos encontrados e corrigidos:**
+  1. **Menu sem a situação da edição** nas páginas de acesso ("revisão 1
+     ·" sem nada depois). As páginas da E3 passavam `status_labels` (da
+     situação do espaço), que sobrescrevia os rótulos da edição usados
+     pelo menu. A chave foi renomeada para `space_status_labels`, e há
+     teste de regressão.
+  2. **Tabelas cortadas em 390 px** (colunas inacessíveis): elas não
+     estavam em `.table-wrap`, o envoltório com rolagem horizontal que as
+     outras telas usam. As 6 tabelas foram envolvidas.
+  3. **Aviso de falha da cópia longe dos botões** (no fim da página): foi
+     movido para logo abaixo dos botões de copiar.
+- **Limitações:**
+  - no Chrome sem interface a área de transferência é negada, então só o
+    caminho de falha da cópia (aviso para copiar manualmente) foi
+    observado; a cópia bem-sucedida não foi verificada;
+  - as mensagens do painel usam o mesmo estilo (verde) para sucesso e
+    erro, um padrão anterior ao painel de acessos que não foi alterado;
+  - a rolagem dentro do envoltório das tabelas não foi exercitada (a
+    captura só mostra a tabela cortada na borda do envoltório).
+
+**Suítes completas:**
+- PostgreSQL descartável: **555 aprovados, 21 pulados, 0 falhas**;
+- SQLite: **514 aprovados, 62 pulados, 0 falhas**;
+- os oito arquivos de concorrência passaram (69 aprovados).

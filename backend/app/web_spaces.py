@@ -117,7 +117,7 @@ EVENT_LABELS = {
 DELIVERY_LABELS = {"manual": "entrega manual", "email": "e-mail"}
 
 _LABELS = {
-    "status_labels": STATUS_LABELS,
+    "space_status_labels": STATUS_LABELS,
     "invitation_labels": INVITATION_LABELS,
     "role_labels": ROLE_LABELS,
     "member_labels": MEMBER_LABELS,

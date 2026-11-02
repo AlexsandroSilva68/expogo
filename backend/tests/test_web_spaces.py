@@ -295,3 +295,14 @@ def test_lista_agrupada_igual_ao_resumo_por_espaco(client, db, mailer):
         for s in agrupada
     ]
     assert agrupada == um_a_um
+
+
+def test_menu_mostra_a_situacao_da_edicao_nas_paginas_de_acesso(logged, db):
+    """As páginas de acesso não podem esconder a situação da edição no menu
+    (E4.4: os rótulos da situação do espaço sobrescreviam os da edição, e o
+    menu mostrava "revisão 1 ·" sem a situação)."""
+    w = world(db)
+    for path in (url(w.edition), url(w.edition, w.space_a.public_id)):
+        pagina = logged.get(path).text
+        assert re.search(r"revisão 1 · rascunho</span>", pagina), path
+        assert 'class="badge sp-ativo">Ativo</span>' in pagina, path

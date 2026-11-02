@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import and_, case, exists, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from .access_errors import AccessError
 from .exhibitor_access import effective_permissions, grant_of, invitation_state
@@ -388,7 +388,9 @@ def invitation_history(
     session: Session, space: ExhibitorSpace, role: MembershipRole
 ) -> list[InvitationRecord]:
     """Todos os convites do espaço com o papel [role], do mais recente ao
-    mais antigo, com a situação calculada agora (sem gravar nada)."""
+    mais antigo, com a situação calculada agora (sem gravar nada). As
+    permissões de todos vêm numa consulta só (`selectinload`), e não uma
+    por convite."""
     invitations = session.scalars(
         select(ExhibitorInvitation)
         .where(
@@ -396,6 +398,7 @@ def invitation_history(
             ExhibitorInvitation.role == role,
         )
         .order_by(ExhibitorInvitation.created_at.desc(), ExhibitorInvitation.id.desc())
+        .options(selectinload(ExhibitorInvitation.permission_rows))
     ).all()
     return [
         InvitationRecord(

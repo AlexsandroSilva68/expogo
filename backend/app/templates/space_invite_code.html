@@ -26,6 +26,7 @@
   {% else %}
   <p class="hint">Link não disponível (EXPOGO_INVITE_BASE_URL não definida): repasse o código.</p>
   {% endif %}
+  <p class="hint" id="copy-status" role="status"></p>
 
   <h2 class="spaced">Como usar</h2>
   <ol>
@@ -36,7 +37,6 @@
   <p class="hint"><b>Este código não será mostrado de novo.</b> Se ele se perder, gere um novo convite no detalhe do expositor: o anterior deixa de valer.</p>
 </section>
 <p><a class="button" href="{{ detail_url }}">Voltar ao expositor</a></p>
-<p class="hint" id="copy-status" role="status"></p>
 <script>
   (function () {
     var status = document.getElementById("copy-status");
