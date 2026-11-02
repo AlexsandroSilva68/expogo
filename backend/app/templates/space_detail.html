@@ -7,7 +7,7 @@
   <h1>{{ s.name }} <span class="badge sp-{{ s.status.value }}">{{ status_labels[s.status] }}</span></h1>
 </div>
 {% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
-<p class="hint">Somente consulta. As ações sobre este espaço ainda são feitas pela linha de comando.</p>
+<p class="hint">Habilitar, suspender e convidar ainda são feitos pela linha de comando.</p>
 
 <section class="card pad">
   <h2>Situação</h2>
@@ -34,6 +34,34 @@
     </tbody>
   </table>
   {% else %}<p class="empty">Nenhum cadastro associado a este espaço.</p>{% endif %}
+
+  {% if editable %}
+    {% if current_link %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}/desassociar" class="spaced space-action">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="revision_id" value="{{ revision.id }}">
+      <label class="check"><input type="checkbox" name="confirmar" value="sim" required>
+        Confirmo desfazer a associação com {{ current_link.exhibitor_name }} na revisão {{ revision.package_version }}.</label>
+      <button type="submit">Desfazer associação</button>
+    </form>
+    {% elif candidates %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}/associar" class="spaced space-action">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Associar a um cadastro da revisão {{ revision.package_version }}
+        <select name="exhibitor_id" required>
+          <option value="">Escolha o cadastro</option>
+          {% for e in candidates %}<option value="{{ e.id }}">{{ e.name }}{% if e.external_code %} ({{ e.external_code }}){% endif %}</option>{% endfor %}
+        </select>
+        <small>Só cadastros ainda sem espaço. A escolha é sempre explícita.</small>
+      </label>
+      <button type="submit" class="primary">Associar</button>
+    </form>
+    {% else %}
+    <p class="hint spaced">Nenhum cadastro sem espaço na revisão atual.</p>
+    {% endif %}
+  {% elif not archived %}
+  <p class="hint spaced">A revisão atual não está em edição: as associações não podem ser alteradas.</p>
+  {% endif %}
 </section>
 
 <section class="card pad spaced">

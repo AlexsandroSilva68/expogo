@@ -6,7 +6,32 @@
   <h1>Acesso dos expositores <span class="sub">{{ edition.name }}</span></h1>
 </div>
 {% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
-<p class="hint">Consulta dos espaços de acesso dos expositores desta edição. As ações (habilitar, suspender, convidar) ainda são feitas pela linha de comando.</p>
+<p class="hint">Espaços de acesso dos expositores desta edição. Habilitar, suspender e convidar ainda são feitos pela linha de comando.</p>
+
+{% if not archived %}
+<details class="card pad new-space"{% if data.counts.total == 0 %} open{% endif %}>
+  <summary><b>Novo espaço</b></summary>
+  <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Nome do expositor
+      <input type="text" name="display_name" maxlength="150" required>
+      <small>O espaço nasce pendente: só opera depois de habilitado.</small>
+    </label>
+    {% if editable %}
+    <label>Cadastro na revisão atual (opcional)
+      <select name="exhibitor_id">
+        <option value="">Sem associação por enquanto</option>
+        {% for e in candidates %}<option value="{{ e.id }}">{{ e.name }}{% if e.external_code %} ({{ e.external_code }}){% endif %}</option>{% endfor %}
+      </select>
+      <small>Só cadastros ainda sem espaço. Se a associação falhar, o espaço também não é criado.</small>
+    </label>
+    {% else %}
+    <p class="hint">A revisão atual não está em edição: o espaço é criado sem associação.</p>
+    {% endif %}
+    <button type="submit" class="primary">Criar espaço</button>
+  </form>
+</details>
+{% endif %}
 
 {% set c = data.counts %}
 <section class="kpis">
@@ -46,7 +71,7 @@
 <div class="card empty-state">
   <svg><use href="#i-key"/></svg>
   <b>Nenhum expositor com espaço de acesso nesta edição</b>
-  <p>Os espaços são criados e associados aos cadastros pela linha de comando do painel (<code>space-create</code>, <code>space-link</code>).</p>
+  <p>{% if archived %}Esta edição está arquivada.{% else %}Crie o primeiro espaço em "Novo espaço", acima.{% endif %}</p>
 </div>
 {% else %}
 <p class="hint">

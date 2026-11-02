@@ -244,9 +244,15 @@ def _require_open_edition(session: Session, space: ExhibitorSpace) -> None:
     depois do espaço (ações do administrador) e antes de vínculos e
     convites (ações do expositor); o arquivamento só trava a edição.
     """
+    _lock_open_edition(session, space.edition_id)
+
+
+def _lock_open_edition(session: Session, edition_id: int) -> None:
+    """Trava a edição com `FOR SHARE` e recusa a edição arquivada (ver
+    [_require_open_edition])."""
     status = session.scalar(
         select(Edition.status)
-        .where(Edition.id == space.edition_id)
+        .where(Edition.id == edition_id)
         .with_for_update(read=True)
     )
     if status is None or status == EditionStatus.ARQUIVADA:
@@ -327,12 +333,18 @@ def _space_event(
 def create_space(
     session: Session, edition: Edition, display_name: str, admin: AdminUser
 ) -> ExhibitorSpace:
-    """Espaço novo, pendente: só opera depois de habilitado."""
-    if edition.status == EditionStatus.ARQUIVADA:
-        raise AccessError(
-            409, "edition_archived",
-            "A edição está arquivada: os expositores dela são só para consulta.",
-        )
+    """Espaço novo, pendente: só opera depois de habilitado.
+
+    Trava a edição (`FOR SHARE`) antes de criar, com o estado relido do
+    banco: um arquivamento simultâneo espera esta criação terminar, ou esta
+    espera o arquivamento e então a recusa. Só a chave estrangeira do
+    espaço não bastaria: ela leva `FOR KEY SHARE`, que não conflita com a
+    gravação do estado da edição. Ainda não há espaço para travar; a ordem
+    global (espaço → edição → cadastro) continua valendo para quem associa
+    um cadastro ao espaço novo na mesma transação, porque ninguém mais vê
+    esse espaço antes do commit.
+    """
+    _lock_open_edition(session, edition.id)
     name = " ".join((display_name or "").split())
     if not name or len(name) > 150:
         raise AccessError(422, "invalid_name", "Informe o nome do expositor.")

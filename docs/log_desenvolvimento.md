@@ -14975,3 +14975,108 @@ F6.2/E3. Feita depois do commit da E3 (`6682a5b`) e **ainda sem commit**.
 - **Auditoria retroativa do Codex** continua pendente para a E1, a E2 e a
   E3. Esta correção também entra na lista.
 - **E4 não iniciada.**
+
+## [F6.2 / E4.1] Criação de espaços e associações pelo painel — 2026-11-02
+
+### O que foi implementado
+Primeira subetapa das ações administrativas no painel. Detalhes em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §5. **Sem commit**; pendente de
+auditoria retroativa independente do Codex.
+
+- **`backend/app/web_spaces.py`:**
+  - três rotas `POST`: criar espaço (com associação opcional na mesma
+    transação), associar e desfazer associação (com confirmação);
+  - tratamento comum `_attempt`: confirma antes de responder; em qualquer
+    erro, desfaz tudo antes de responder;
+  - auxiliares `_current_exhibitor` (cadastro da revisão atual),
+    `_space_or_404` e `_current_revision` (revisão atual editável, D7).
+- **`backend/app/exhibitor_access.py`:** `create_space` trava a edição
+  (`FOR SHARE`, `_lock_open_edition`) antes de criar (D4).
+  `_require_open_edition` passou a usar o mesmo auxiliar, sem mudança de
+  comportamento.
+- **Telas:**
+  - `spaces_list.html`: card "Novo espaço";
+  - `space_detail.html`: associar e desfazer associação;
+  - `admin.css`: estilo dos formulários e da caixa de confirmação.
+- **Testes:**
+  - `tests/test_web_space_actions.py` (novo);
+  - `tests/test_web_space_actions_concurrency.py` (novo, PostgreSQL);
+  - ajuste de um teste da E3 em `tests/test_web_spaces.py`.
+
+### Decisões técnicas e por quê
+- **Rollback explícito em todo erro:** a dependência `Db` do painel
+  confirma quando a rota termina sem exceção. As rotas da F5.4 capturam o
+  erro e redirecionam, o que é seguro porque aqueles serviços validam
+  antes de gravar. Os serviços da E1 podem ter gravado algo antes de
+  recusar (ex.: o espaço criado antes de a associação falhar). Por isso
+  `_attempt` desfaz antes de qualquer resposta de erro.
+- **Só conflitos reconhecidos viram mensagem:**
+  - viram mensagem: deadlock, serialização, trava indisponível
+    (reaproveitando `api_common._is_retryable`), unicidade e chave
+    estrangeira;
+  - continuam sendo 500, já desfeitos: outras violações de integridade,
+    erros inesperados do banco e erros de programação.
+- **Trava da edição na criação (D4):** a chave estrangeira leva só
+  `FOR KEY SHARE`, que não espera a gravação do estado da edição. O
+  `FOR SHARE` espera, e o estado é relido do banco, não do objeto em
+  memória.
+- **Teste de concorrência determinístico:** em vez de sortear a ordem,
+  cada teste segura a primeira transação e confirma em `pg_locks` que a
+  segunda está esperando. Assim as duas ordens ficam provadas.
+- **Confirmação no servidor (D6)** e **revisão atual (D7):** conferidas
+  na rota antes de chamar o serviço. As regras da E1 continuam só nos
+  serviços.
+
+### Como testar
+- **SQLite:** `cd backend` e
+  `.venv\Scripts\python -m pytest tests/test_web_space_actions.py tests/test_web_spaces.py`.
+- **PostgreSQL descartável:** como nas entradas anteriores
+  (`docker-compose.test.yml`, projeto `expogo_f61_test`), incluindo
+  `tests/test_web_space_actions_concurrency.py`.
+
+### Resultados dos testes
+- **`test_web_space_actions.py`:** 28 casos, aprovados no SQLite e no
+  PostgreSQL. Cobrem:
+  - login obrigatório e CSRF (ausente e inválido);
+  - isolamento entre edições;
+  - revisão não editável e cadastro de revisão incorreta;
+  - associação duplicada e associação copiada;
+  - confirmação ausente;
+  - falha de commit;
+  - rollback de operações parcialmente executadas;
+  - deadlock e serialização;
+  - edição arquivada.
+- **`test_web_space_actions_concurrency.py`:** 3 testes, aprovados no
+  PostgreSQL:
+  - criação × arquivamento, nas duas ordens;
+  - duas criações simultâneas com o mesmo cadastro (5 rodadas, nenhum
+    espaço órfão).
+- **Verificação inversa:**
+  - sem o `rollback` do erro de domínio, 6 testes falham;
+  - com a `create_space` anterior, os 2 testes da D4 falham (nenhuma
+    transação esperava a outra);
+  - o código foi restaurado e conferido por hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **466 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **458 aprovados, 29 pulados, 0 falhas**.
+- **Regressão:** E1, E2, E3 (incluindo o custo constante de consultas) e
+  a correção N+1 da F5.4 continuam aprovadas.
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim; `backend-db-1` não foi tocado.
+
+### Problemas encontrados e como foram resolvidos
+- **Template da lista:** o card novo usava `c` antes do
+  `{% set c = data.counts %}`. Corrigido para `data.counts.total`.
+- **Teste de falha de commit:** o auxiliar de POST buscava o token CSRF
+  com `setdefault`, que avalia o GET mesmo quando o token já foi passado.
+  Esse GET consumia a falha armada. Trocado por uma verificação explícita.
+- **Teste de concorrência pelo painel:** as threads liam `w.edition.id` de
+  um objeto expirado e recarregavam o objeto pela mesma sessão do teste ao
+  mesmo tempo. Os ids passaram a ser calculados antes das threads.
+
+### Pendências / próximos passos
+- **Commit da E4.1:** aguarda autorização.
+- **E4.2** (habilitar e suspender), **E4.3** (convites, nonce com
+  proteção contra repetição concorrente, revogação do acesso principal,
+  formatação compartilhada) e **E4.4:** não iniciadas.
+- **Auditoria retroativa do Codex:** E1, E2, E3, a correção F5.4 e a E4.1.

@@ -492,3 +492,10 @@ button.link-dark { background: none; border: none; color: var(--primary); text-d
 .badge.sp-pendente, .badge.inv-pendente { background: var(--warning-soft); color: var(--warning); }
 .badge.sp-suspenso, .badge.inv-revogado, .badge.mb-revogado { background: var(--error-soft); color: var(--error); }
 .badge.inv-expirado, .badge.mb-suspenso { background: #eceff3; color: var(--text-secondary); }
+
+/* Ações do acesso dos expositores (F6.2 / E4.1). */
+.new-space summary { cursor: pointer; }
+.new-space form { margin-top: 14px; max-width: 560px; }
+.space-action { max-width: 560px; }
+label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; }
+label.check input { margin-top: 3px; }

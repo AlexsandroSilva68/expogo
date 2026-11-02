@@ -555,3 +555,156 @@ painel é assinado, mas não cifrado.
   ver a atualização em §4.4).
 - Sem paginação: se uma edição chegar a milhares de espaços, a tabela
   inteira é renderizada (as consultas continuam constantes).
+
+## 5. E4: ações administrativas no painel
+
+> **Situação de auditoria:** a E4.1, como a E1, a E2, a E3 e a correção de
+> desempenho da F5.4, está **pendente de auditoria retroativa
+> independente do Codex**.
+
+### 5.1 Decisões aprovadas (análise da E4)
+
+| | Decisão |
+|---|---|
+| D1 | Convite: nonce de uso único contra o reenvio do POST, com proteção contra repetição concorrente (não só no cookie). **E4.3.** |
+| D2 | No painel, só entrega manual, até existir SMTP. |
+| D3 | Revogar o acesso principal pelo painel. **E4.3.** |
+| D4 | Corrigir a concorrência entre a criação de espaço e o arquivamento da edição. |
+| D5 | Criar o espaço com associação opcional, numa única transação. |
+| D6 | Confirmação das ações sensíveis conferida no servidor. |
+| D7 | Associações só na revisão mais recente, quando editável. |
+| D8 | Formatação do convite manual compartilhada com a linha de comando, com a mesma saída. **E4.3.** |
+| D9 | Um commit por subetapa, depois de revisão e autorização. |
+
+Divisão: **E4.1** criação e associações; **E4.2** habilitar e suspender;
+**E4.3** convites e revogação do acesso principal; **E4.4** concorrência,
+regressão e documentação final.
+
+### 5.2 E4.1: criação de espaços e associações
+
+**Rotas** (`app/web_spaces.py`), todas `POST`, com administrador logado e
+CSRF, pelos serviços da E1:
+
+| Rota | Campos | Efeito |
+|---|---|---|
+| `/admin/edicoes/{edition_id}/acessos` | `display_name`, `exhibitor_id` (opcional) | cria o espaço (pendente) e, se escolhido, associa o cadastro na **mesma transação** |
+| `.../acessos/{public_id}/associar` | `exhibitor_id` | associa um cadastro da revisão atual |
+| `.../acessos/{public_id}/desassociar` | `revision_id`, `confirmar=sim` | desfaz a associação da revisão atual |
+
+- **Isolamento:**
+  - um espaço de outra edição dá 404;
+  - o cadastro tem de ser da revisão mais recente desta edição; de outra
+    revisão ou de outra edição, é recusado com mensagem;
+  - na desassociação, a revisão informada tem de ser a mais recente (D7).
+- **Regras da E1** (revisão editável, um cadastro por espaço, uma
+  associação por revisão, associação já copiada): ficam nos serviços. O
+  painel só traduz os erros em mensagens.
+- **Confirmação (D6):** desfazer a associação exige `confirmar=sim`,
+  conferido no servidor. Sem a confirmação, nada é gravado.
+- **Telas:**
+  - lista: card "Novo espaço", com nome e cadastro opcional (só cadastros
+    sem espaço; o seletor só aparece se a revisão atual for editável);
+  - detalhe: seletor "Associar" quando não há associação na revisão atual,
+    e "Desfazer associação", com caixa de confirmação, quando há;
+  - edição arquivada: aviso de somente leitura, sem nenhum formulário;
+  - revisão não editável: aviso de que as associações não podem mudar.
+
+### 5.3 Transação, rollback e conflitos (`_attempt`)
+
+Toda ação passa por `_attempt(request, db, operation, error_url=...)`:
+
+1. Executa a operação e **confirma a transação** (`db.commit()`) **antes**
+   de responder com o redirecionamento de sucesso.
+2. Em **qualquer** erro, executa `db.rollback()` **antes** de responder.
+   Nada feito pela metade é confirmado. Exemplo: criar o espaço e falhar
+   ao associá-lo desfaz também a criação e o registro dela no histórico.
+3. Voltam para a página com uma mensagem, sem gravar nada:
+   - erro de domínio (`AccessError` da E1, com o texto dela);
+   - violação de unicidade ou de chave estrangeira (conflito com outra
+     operação);
+   - conflito transacional do PostgreSQL: deadlock (`40P01`), serialização
+     (`40001`) e trava indisponível (`55P03`), pela mesma função da API
+     (`api_common._is_retryable`).
+4. Continuam sendo erro (500), já desfeitos: outras violações de
+   integridade (como `NOT NULL`), outros erros do banco e erros de
+   programação. Nenhum erro inesperado é escondido.
+
+**Por que é preciso:** a dependência `Db` do painel confirma a transação
+quando a rota termina sem exceção. Se uma rota capturasse o erro e
+redirecionasse sem desfazer, o que o serviço já tivesse feito seria
+confirmado. Exemplo: o espaço criado antes de a associação falhar.
+
+### 5.4 Criação × arquivamento (D4)
+
+- **Problema:** `create_space` conferia o estado da edição no objeto em
+  memória, sem trava. A chave estrangeira do espaço leva só `FOR KEY
+  SHARE`, que não conflita com a gravação do estado da edição. Um
+  arquivamento simultâneo podia deixar um espaço nascer numa edição já
+  arquivada.
+- **Correção** (`app/exhibitor_access.py`):
+  - `create_space` agora trava a edição com `FOR SHARE` e relê o estado
+    (`_lock_open_edition`), a mesma trava que `_require_open_edition` já
+    usava nas demais ações;
+  - o arquivamento grava a edição e por isso espera a criação; ou a
+    criação espera o arquivamento e então relê a edição arquivada e é
+    recusada.
+- **Ordem das travas:**
+  - criação: edição → espaço novo → cadastro;
+  - as outras ações seguem a ordem global (espaço → edição → cadastro);
+  - não há ciclo: ninguém mais vê o espaço novo antes do commit.
+- **Testes determinísticos, nas duas ordens** (PostgreSQL): a primeira
+  transação fica aberta, e o teste confirma em `pg_locks` que a segunda
+  está esperando antes de liberar a primeira.
+  - Criação antes: o arquivamento espera, e o espaço existe.
+  - Arquivamento antes: a criação espera e é recusada
+    (`edition_archived`), e nenhum espaço é criado.
+  - Com o código anterior, os dois testes falham: nenhuma transação espera
+    a outra.
+
+### 5.5 Testes e resultados
+
+- **`tests/test_web_space_actions.py`** (28 casos, SQLite e PostgreSQL):
+  - login obrigatório;
+  - CSRF ausente (422) e inválido (403), sem gravar;
+  - criação pendente; nome obrigatório e limite de 150;
+  - criação com associação e histórico (`criado` e `associado`);
+  - falha na associação desfaz a criação: cadastro já associado, de outra
+    edição, id inválido ou inexistente;
+  - associação duplicada (espaço e cadastro);
+  - cadastro de revisão anterior ou de outra edição;
+  - revisão não editável;
+  - desassociação: exige confirmação, só na revisão atual, associação
+    copiada (pelo serviço);
+  - isolamento entre edições;
+  - edição arquivada: sem formulários, e as três rotas recusadas;
+  - falha no commit: 500, nada gravado;
+  - `40P01`, `40001` e `55P03` no commit: mensagem, nada gravado;
+  - erro no meio da operação: deadlock, serialização e unicidade viram
+    mensagem; `NOT NULL`, erro inesperado do banco e erro de programação
+    dão 500; nos dois casos a criação é desfeita.
+- **`tests/test_web_space_actions_concurrency.py`** (3, só PostgreSQL):
+  - criação × arquivamento, nas duas ordens;
+  - duas criações simultâneas pelo painel com o mesmo cadastro (5
+    rodadas): um espaço criado, o outro pedido desfeito por inteiro, sem
+    espaço órfão.
+- **Verificação inversa:**
+  - sem o `rollback` do erro de domínio, 6 testes de rollback falham;
+  - com a `create_space` anterior, os 2 testes da D4 falham;
+  - o código foi restaurado e conferido por hash.
+- **E3:** o teste "sem rotas de alteração" virou "sem rotas de habilitar,
+  suspender ou convidar" (E4.2 e E4.3).
+- **Suítes completas:**
+  - PostgreSQL descartável: **466 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **458 aprovados, 29 pulados, 0 falhas**.
+- **Regressão:** as consultas da E3 (custo constante) e da F5.4 (N+1)
+  continuam valendo.
+
+### 5.6 Limitações e pendências
+
+- Habilitar, suspender e convidar continuam na linha de comando até a E4.2
+  e a E4.3.
+- A lista de cadastros sem espaço vai inteira para o seletor. Para
+  centenas de cadastros é adequado; não há busca no seletor.
+- Sem a confirmação, a desassociação volta com mensagem. A caixa é
+  obrigatória também no navegador (`required`), mas quem vale é o
+  servidor.
