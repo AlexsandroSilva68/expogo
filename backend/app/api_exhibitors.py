@@ -17,6 +17,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from . import exhibitor_access as access
 from . import identity
@@ -93,25 +94,45 @@ def portal_login(body: LoginBody, request: Request, db: ApiDb):
     portal (decisão da F6.1). Cada operação continua conferida em
     `app/authz.py`, espaço a espaço."""
     auth = identity.authenticate(db, body.email, body.password, client_ip(request))
-    user = auth.user
-    is_owner = db.scalar(
-        select(ExhibitorMembership.id)
-        .join(ExhibitorSpace, ExhibitorSpace.id == ExhibitorMembership.space_id)
-        .where(
-            ExhibitorMembership.user_id == user.id,
-            ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
-            ExhibitorMembership.status == MembershipStatus.ATIVO,
-            ExhibitorSpace.status == SpaceStatus.ATIVO,
-        )
-        .limit(1)
-    )
-    if is_owner is None:
-        raise AccessError(
-            403, "portal_not_allowed",
-            "Esta conta não é o acesso principal de nenhum expositor ativo.",
-        )
-    raw, record = identity.create_session(db, auth, SessionPurpose.PORTAL)
+    raw, record = open_portal_session(db, auth)
     return session_payload(raw, record)
+
+
+def open_portal_session(db: Session, auth: identity.Authentication):
+    """Abre a sessão de portal se a conta for o acesso principal ativo de
+    algum espaço **ativo**.
+
+    A conferência é feita dentro de `create_session`, **com a conta já
+    travada** (`require`). A suspensão do espaço e a revogação do acesso
+    principal travam a mesma conta antes de confirmar e encerram as
+    sessões de portal de quem ficou sem espaço ativo. Assim, uma delas
+    concorrente com este login ou termina antes (e a conferência aqui a
+    vê, recusando o login), ou espera este login e encerra a sessão criada
+    aqui. Ordem das travas: só a conta, como no login do app.
+    """
+    user_id = auth.user.id
+
+    def require_active_owner() -> None:
+        is_owner = db.scalar(
+            select(ExhibitorMembership.id)
+            .join(ExhibitorSpace, ExhibitorSpace.id == ExhibitorMembership.space_id)
+            .where(
+                ExhibitorMembership.user_id == user_id,
+                ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
+                ExhibitorMembership.status == MembershipStatus.ATIVO,
+                ExhibitorSpace.status == SpaceStatus.ATIVO,
+            )
+            .limit(1)
+        )
+        if is_owner is None:
+            raise AccessError(
+                403, "portal_not_allowed",
+                "Esta conta não é o acesso principal de nenhum expositor ativo.",
+            )
+
+    return identity.create_session(
+        db, auth, SessionPurpose.PORTAL, require=require_active_owner
+    )
 
 
 @router.post("/portal/auth/logout", status_code=204)

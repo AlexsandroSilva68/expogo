@@ -41,6 +41,7 @@ from __future__ import annotations
 import hashlib
 import re
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -382,6 +383,7 @@ def create_session(
     purpose: SessionPurpose,
     *,
     rotated_from: UserSession | None = None,
+    require: Callable[[], None] | None = None,
 ) -> tuple[str, UserSession]:
     """Abre uma sessão e devolve o token (em texto, só desta vez).
 
@@ -391,6 +393,12 @@ def create_session(
     acontece antes (e esta emissão falha) ou depois (e revoga a sessão
     criada aqui).
 
+    [require], se informado, é uma condição de acesso conferida **com a
+    conta já travada**, antes de emitir (levanta `AccessError` para
+    recusar). Quem retira essa condição trava a mesma conta antes de
+    confirmar e encerra as sessões; assim, ou a retirada vem antes (e a
+    condição falha aqui), ou vem depois (e encerra a sessão criada aqui).
+
     No portal, revoga antes a sessão de portal anterior da conta; a trava
     impede dois logins simultâneos de deixarem duas sessões ativas, e o
     índice parcial `uq_portal_session_ativa` garante o mesmo no banco.
@@ -398,6 +406,8 @@ def create_session(
     current = _lock_account(session, auth.user.id)
     if current is None or not current[1] or current[0] != auth.generation:
         raise _authentication_expired()
+    if require is not None:
+        require()
     now = utcnow()
     if purpose == SessionPurpose.PORTAL:
         session.execute(

@@ -613,3 +613,34 @@ UPDATE`, explícitas ou implícitas no `UPDATE`):
 4. **Publicações:** a rota de publicar deve exigir `require_exhibitor(SessionPurpose.MOBILE, permission="publicacoes.publicar")` e guardar a autoria (vínculo e conta), para que a revogação impeça novas publicações e preserve o histórico.
 5. **Tela do painel** para espaços, associações e convite do acesso principal (hoje só pela linha de comando).
 6. **Testes de concorrência e migração no PostgreSQL descartável.**
+
+## 14. Correção posterior (F6.2): login no portal com a conta travada
+
+> **Situação de auditoria:** correção **pendente de auditoria
+> independente do Codex**.
+
+- **Problema** (achado na F6.2/E4.2): `POST /portal/auth/login`
+  conferia se a conta era acesso principal de um espaço **ativo** antes
+  de travar a conta, e só depois criava a sessão (`create_session`, que
+  trava a conta). Se a suspensão do último espaço ativo (ou a revogação do
+  acesso principal) rodasse inteira entre os dois passos, ficava uma
+  sessão de portal ativa sem espaço ativo. Isso foi reproduzido de forma
+  determinística no PostgreSQL.
+- **Correção:**
+  - `identity.create_session` aceita `require`, uma condição de acesso
+    conferida **com a conta já travada**, antes de emitir a sessão;
+  - o login do portal (`api_exhibitors.open_portal_session`) passa nela
+    a conferência do espaço ativo. Não há mais conferência sem trava.
+  - O contrato da rota não mudou: mesma resposta, e `403
+    portal_not_allowed` quando não há espaço ativo.
+- **Por que basta:** só dois caminhos tiram o último espaço ativo de um
+  acesso principal, `suspend_space` e `revoke_owner`. Os dois travam a
+  mesma conta antes de confirmar e encerram as sessões de portal.
+  - Se a retirada trava a conta primeiro, o login espera e então vê a
+    retirada (recusa).
+  - Se o login trava primeiro, a retirada espera e então encerra a sessão
+    criada.
+- **Ordem das travas:** o login trava só a conta (e depois as sessões),
+  como o login do app; a suspensão e a revogação seguem espaço → edição →
+  … → conta → sessões. Não há ciclo. O login do app não usa `require` e
+  não mudou.

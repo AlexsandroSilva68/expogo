@@ -15169,3 +15169,94 @@ versionada (commit `ead3f21`).
 - **E4.3 e E4.4:** não iniciadas.
 - **Auditoria retroativa do Codex:** E1, E2, E3, a correção F5.4, a E4.1 e
   a E4.2.
+
+## [F6.1 / F6.2] Correções de concorrência: login no portal e teste instável da E1 — 2026-11-02
+
+### O que foi implementado
+Correções dos dois achados da E4.2, feitas depois do commit da E4.2
+(`f36a5b6`). **Sem commit**; pendentes de auditoria independente do
+Codex.
+
+- **`backend/app/identity.py`:** `create_session` ganhou o parâmetro
+  opcional `require`, uma condição de acesso conferida com a conta já
+  travada.
+- **`backend/app/api_exhibitors.py`:**
+  - nova `open_portal_session`, com a conferência do espaço ativo dentro
+    da trava;
+  - `portal_login` passou a usá-la (sem mudança de contrato).
+- **`backend/tests/test_space_admin_concurrency.py`:**
+  - `test_b1_remocao_concorrente_com_associacao` reescrito: cada lado
+    carrega o cadastro antes da largada, e só os dois desfechos válidos
+    são aceitos, com o estado final conferido;
+  - dois testes determinísticos novos, um para cada desfecho.
+- **`backend/tests/test_portal_login_race.py`** (novo).
+- **Documentação:**
+  - `docs/ExpoGo_F61_Identidade.md` §14;
+  - `docs/ExpoGo_F62_Acesso_Expositores.md` §5.8.
+
+### Decisões técnicas e por quê
+- **Conferir dentro da trava da conta, e não repetir a consulta:** uma
+  segunda consulta sem trava continuaria com janela. A trava da conta já
+  é tomada pela suspensão e pela revogação do acesso principal antes de
+  confirmarem (para encerrar as sessões), e são os dois únicos caminhos
+  que tiram o último espaço ativo de um acesso principal. Assim, o login
+  e a retirada ficam em série.
+- **Ordem das travas sem mudança:**
+  - o login trava só a conta (e depois as sessões);
+  - a suspensão e a revogação seguem espaço → edição → … → conta →
+    sessões;
+  - não há ciclo possível.
+- **`require` em `create_session`, em vez de expor `_lock_account`:** a
+  trava continua num único lugar, junto da conferência da geração das
+  credenciais. O login do app não passa `require` e não mudou.
+- **Teste instável corrigido no teste, não no serviço:** o serviço já
+  cumpria o contrato (`exhibitor_missing` quando o cadastro some depois de
+  carregado). O defeito era o teste carregar o cadastro depois da largada
+  e passar `None` ao serviço.
+
+### Como testar
+- **PostgreSQL descartável** (como nas entradas anteriores):
+  `tests/test_portal_login_race.py` e
+  `tests/test_space_admin_concurrency.py`.
+- **SQLite:** `tests/test_portal_login_race.py` (falha de commit e login
+  do app).
+
+### Resultados dos testes
+- **`test_portal_login_race.py`:** 8 casos no PostgreSQL. Cobrem login ×
+  suspensão e login × revogação do acesso principal, nas duas ordens e
+  com a espera conferida em `pg_locks`; vários espaços; falha de commit
+  (`XX000` → 500, `40P01` → 409 `concurrent_change`, sem sessão nova e
+  com a anterior preservada); e o login do app.
+- **Verificação inversa:**
+  - com a conferência antes da trava (código antigo), os 3 testes da
+    janela falham;
+  - o código foi restaurado e conferido por hash.
+- **`test_b1_remocao_concorrente_com_associacao`:**
+  - 15 execuções seguidas aprovadas (os dois desfechos observados);
+  - os 2 testes determinísticos novos aprovados.
+- **Arquivos de concorrência** (`test_space_admin_concurrency`,
+  `test_identity_concurrency`, `test_portal_login_race`,
+  `test_web_space_actions_concurrency`): 3 execuções seguidas, 41
+  aprovados em cada.
+- **Suítes completas:**
+  - PostgreSQL descartável: **494 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **477 aprovados, 38 pulados, 0 falhas**.
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim.
+
+### Problemas encontrados e como foram resolvidos
+- **Os dois desfechos do teste da E1 não apareciam com a mesma
+  frequência:** a associação raramente vencia. Foram acrescentados testes
+  determinísticos com ordem forçada, para cobrir os dois sempre.
+- **Risco residual, não corrigido:** o aceite do convite de acesso
+  principal não trava o espaço. Um aceite seguido de login dentro da
+  janela de uma suspensão em andamento ainda deixaria uma sessão de
+  portal. Correção proposta (o aceite travar o espaço) aguarda
+  autorização.
+
+### Pendências / próximos passos
+- **Commit das correções:** aguarda autorização, separado.
+- **Aceite × suspensão:** decidir sobre a trava do espaço no aceite.
+- **E4.3 e E4.4:** não iniciadas.
+- **Auditoria do Codex:** E1, E2, E3, a correção F5.4, a E4.1, a E4.2 e
+  estas correções.

@@ -179,37 +179,96 @@ def test_b1_mesmo_cadastro_associado_a_dois_espacos_ao_mesmo_tempo(app, db, mail
             ExhibitorSpaceLink.exhibitor_id == cadastro.id)) == 1
 
 
+def _race_preloaded(app, load, act) -> dict[int, str]:
+    """Duas transações simultâneas. Cada uma carrega os seus objetos
+    **antes** da largada (como o chamador real, que carrega o cadastro e
+    depois chama o serviço) e então age. Devolve, por transação, `"ok"` ou
+    o código do erro (o nome da exceção, se não for de domínio)."""
+    import threading
+
+    from app.revision_data import RevisionDataError
+
+    barrier = threading.Barrier(2)
+    results: dict[int, str] = {}
+
+    def run(i: int) -> None:
+        session = app.state.session_factory()
+        try:
+            objects = load(session, i)
+            barrier.wait()
+            act(session, i, objects)
+            session.commit()
+            results[i] = "ok"
+        except AccessError as e:
+            session.rollback()
+            results[i] = e.code
+        except RevisionDataError:
+            session.rollback()
+            results[i] = "RevisionDataError"
+        except Exception as e:  # noqa: BLE001 — aparece na asserção
+            session.rollback()
+            results[i] = type(e).__name__
+        finally:
+            session.close()
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    return results
+
+
 def test_b1_remocao_concorrente_com_associacao(app, db, mailer):
-    """Remover o cadastro × associá-lo: nunca sobra associação para cadastro
-    removido, nem erro de banco."""
+    """Remover o cadastro × associá-lo, com o cadastro já carregado pelos
+    dois lados: só há dois desfechos válidos, cada um com o seu estado.
+
+    - A associação vence: a remoção é recusada (`RevisionDataError`, o
+      cadastro está associado); o cadastro existe e está associado.
+    - A remoção vence: a associação encontra o cadastro removido ao
+      travá-lo (`exhibitor_missing`, contrato de `link_exhibitor`); o
+      cadastro não existe e não há associação.
+    """
     from app import exhibitors as exhibitor_svc
 
     w = world(db)
-    rev = w.edition.revisions[0]
+    rev_id, admin_id = w.edition.revisions[0].id, w.admin.id
+    desfechos = set()
     for rodada in range(RODADAS):
-        cadastro = Exhibitor(revision_id=rev.id, name=f"ALVO {rodada}")
+        cadastro = Exhibitor(revision_id=rev_id, name=f"ALVO {rodada}")
         db.add(cadastro)
         db.flush()
         espaco = access.create_space(db, w.edition, f"T{rodada}", w.admin)
         db.commit()
-        cadastro_id = cadastro.id  # o registro pode ser removido na disputa
+        cadastro_id, espaco_id = cadastro.id, espaco.id
 
-        def work(session, i, cid=cadastro_id, sid=espaco.id):
+        def load(session, i, cid=cadastro_id, sid=espaco_id):
             exhibitor = session.get(Exhibitor, cid)
+            assert exhibitor is not None  # carregado antes da largada
             if i == 0:
-                access.link_exhibitor(session, session.get(ExhibitorSpace, sid),
-                                      exhibitor, session.get(AdminUser, w.admin.id))
-            else:
-                exhibitor_svc.remove_exhibitor(
-                    session, session.get(EditionRevision, rev.id), exhibitor)
+                return (session.get(ExhibitorSpace, sid), exhibitor,
+                        session.get(AdminUser, admin_id))
+            return session.get(EditionRevision, rev_id), exhibitor
 
-        ok, errors = race(app, work, 2)
-        assert ok == 1 and errors in (["RevisionDataError"], ["exhibitor_missing"]), errors
+        def act(session, i, objects):
+            if i == 0:
+                access.link_exhibitor(session, *objects)
+            else:
+                exhibitor_svc.remove_exhibitor(session, *objects)
+
+        resultado = _race_preloaded(app, load, act)
         db.expire_all()
         existe = db.get(Exhibitor, cadastro_id) is not None
         associado = db.scalar(select(func.count(ExhibitorSpaceLink.id)).where(
-            ExhibitorSpaceLink.exhibitor_id == cadastro_id)) == 1
-        assert existe == associado, rodada
+            ExhibitorSpaceLink.exhibitor_id == cadastro_id))
+        if resultado == {0: "ok", 1: "RevisionDataError"}:
+            assert (existe, associado) == (True, 1), rodada
+        elif resultado == {0: "exhibitor_missing", 1: "ok"}:
+            assert (existe, associado) == (False, 0), rodada
+        else:
+            raise AssertionError(f"rodada {rodada}: desfecho inválido {resultado}")
+        desfechos.add(resultado[0])
+    print(f"\ndesfechos da associação em {RODADAS} rodadas: {sorted(desfechos)}")
 
 
 def test_m1_arquivamento_concorrente_com_aceite(app, db, mailer):
@@ -244,3 +303,63 @@ def test_m1_arquivamento_concorrente_com_aceite(app, db, mailer):
         vinculos = db.scalar(select(func.count(ExhibitorMembership.id)).where(
             ExhibitorMembership.space_id == espaco.id))
         assert vinculos == (0 if errors else 1)
+
+
+def _b1_cenario(db, w, nome):
+    cadastro = Exhibitor(revision_id=w.edition.revisions[0].id, name=nome)
+    db.add(cadastro)
+    db.flush()
+    espaco = access.create_space(db, w.edition, nome, w.admin)
+    db.commit()
+    return cadastro.id, espaco.id
+
+
+def _b1_associar(cid, sid, aid):
+    def f(session):
+        access.link_exhibitor(session, session.get(ExhibitorSpace, sid),
+                              session.get(Exhibitor, cid), session.get(AdminUser, aid))
+    return f
+
+
+def _b1_remover(cid, rid):
+    def f(session):
+        from app import exhibitors as exhibitor_svc
+
+        exhibitor_svc.remove_exhibitor(session, session.get(EditionRevision, rid),
+                                       session.get(Exhibitor, cid))
+    return f
+
+
+def test_b1_associacao_antes_da_remocao_em_ordem(app, db, mailer):
+    """Determinístico: a associação trava o cadastro e fica aberta; a
+    remoção espera (conferido em `pg_locks`) e, depois, é recusada."""
+    from .test_web_space_actions_concurrency import _em_ordem
+
+    w = world(db)
+    cid, sid = _b1_cenario(db, w, "ORDEM A")
+    esperou, resultado = _em_ordem(
+        app, _b1_associar(cid, sid, w.admin.id),
+        _b1_remover(cid, w.edition.revisions[0].id))
+    assert esperou and resultado == {"erro": "RevisionDataError"}
+    db.expire_all()
+    assert db.get(Exhibitor, cid) is not None
+    assert db.scalar(select(func.count(ExhibitorSpaceLink.id)).where(
+        ExhibitorSpaceLink.exhibitor_id == cid)) == 1
+
+
+def test_b1_remocao_antes_da_associacao_em_ordem(app, db, mailer):
+    """Determinístico: a remoção trava o cadastro e fica aberta; a
+    associação (com o cadastro já carregado) espera e encontra o cadastro
+    removido: `exhibitor_missing`."""
+    from .test_web_space_actions_concurrency import _em_ordem
+
+    w = world(db)
+    cid, sid = _b1_cenario(db, w, "ORDEM B")
+    esperou, resultado = _em_ordem(
+        app, _b1_remover(cid, w.edition.revisions[0].id),
+        _b1_associar(cid, sid, w.admin.id))
+    assert esperou and resultado == {"erro": "exhibitor_missing"}
+    db.expire_all()
+    assert db.get(Exhibitor, cid) is None
+    assert db.scalar(select(func.count(ExhibitorSpaceLink.id)).where(
+        ExhibitorSpaceLink.exhibitor_id == cid)) == 0

@@ -798,3 +798,48 @@ qualquer erro, conflitos como mensagem):
    - **Correção proposta:** refazer a conferência depois de travar a
      conta, na mesma transação. É mudança na API e precisa de
      autorização.
+
+### 5.8 Correções dos achados da E4.2 (sem commit)
+
+> **Situação de auditoria:** as duas correções estão **pendentes de
+> auditoria independente do Codex**.
+
+1. **Login no portal × suspensão:** corrigido. A conferência do espaço
+   ativo é feita com a conta travada (`create_session(require=...)`).
+   Detalhes em `docs/ExpoGo_F61_Identidade.md` §14.
+   - **Testes determinísticos no PostgreSQL**
+     (`tests/test_portal_login_race.py`):
+     - login × suspensão, nas duas ordens;
+     - login × revogação do acesso principal, nas duas ordens;
+     - vários espaços: com outro espaço ativo, a suspensão não encerra nem
+       bloqueia o login; suspender o último espaço ativo volta a
+       coordenar pela trava, nas duas ordens.
+   - **Também no SQLite:**
+     - falha de commit no login: nenhuma sessão criada, e a anterior
+       preservada;
+     - o login do app sem mudança.
+   - **Verificação inversa:** com a conferência antes da trava, os 3
+     testes da janela falham.
+2. **Teste instável da E1** (`test_b1_remocao_concorrente_com_associacao`):
+   corrigido só no teste.
+   - Cada transação carrega o cadastro **antes** da largada, como o
+     chamador real. Assim o serviço sempre recebe um objeto, e quando a
+     remoção vence, quem detecta é o próprio serviço (`exhibitor_missing`).
+   - Só dois desfechos são aceitos, cada um com o estado final conferido:
+     - associação vence: remoção recusada, cadastro existe e associado;
+     - remoção vence: `exhibitor_missing`, sem cadastro e sem associação.
+   - Dois testes determinísticos novos cobrem cada desfecho com ordem
+     forçada (`pg_locks`).
+   - Resultado: 15 execuções seguidas aprovadas.
+
+**Risco residual, não corrigido** (três operações simultâneas):
+- **Causa:** o aceite do convite de acesso principal
+  (`accept_invitation`) não trava o espaço.
+- **Janela:** se o aceite e um login completo acontecerem dentro da
+  janela de uma suspensão em andamento (depois de ela conferir que não há
+  acesso principal e antes de confirmar), a sessão de portal pode
+  sobreviver à suspensão.
+- **Impacto limitado:** as operações do portal conferem cada espaço
+  (`space_unavailable`).
+- **Correção proposta:** o aceite travar o espaço (`FOR SHARE`, ordem
+  espaço → edição → vínculo). Precisa de autorização.
