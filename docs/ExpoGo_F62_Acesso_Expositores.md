@@ -708,3 +708,93 @@ confirmado. Exemplo: o espaço criado antes de a associação falhar.
 - Sem a confirmação, a desassociação volta com mensagem. A caixa é
   obrigatória também no navegador (`required`), mas quem vale é o
   servidor.
+
+### 5.7 E4.2: habilitar, reabilitar e suspender
+
+> **Situação de auditoria:** a E4.2 está **pendente de auditoria
+> retroativa independente do Codex**, como as etapas anteriores.
+
+**Rotas** (`app/web_spaces.py`), `POST`, com administrador logado, CSRF e
+isolamento por edição, pelos serviços `enable_space` e `suspend_space` da
+E1 e pelo mesmo `_attempt` da E4.1 (commit antes do sucesso, rollback em
+qualquer erro, conflitos como mensagem):
+
+| Rota | Campos | Efeito |
+|---|---|---|
+| `.../acessos/{public_id}/habilitar` | — | pendente → ativo ("Espaço habilitado."); suspenso → ativo ("Espaço reabilitado."); já ativo: nada muda ("O espaço já estava ativo") |
+| `.../acessos/{public_id}/suspender` | `confirmar=sim` | ativo ou pendente → suspenso; já suspenso: nada muda ("O espaço já estava suspenso") |
+
+- **Mensagem de habilitar ou reabilitar:** vem do evento que o serviço
+  registrou com o espaço já travado (`habilitado` ou `reabilitado`), e não
+  do estado lido antes da trava.
+- **Confirmação (D6):** a suspensão exige `confirmar=sim`, conferido no
+  servidor. Sem ela, nada é gravado.
+- **Tela:** no card "Situação" do detalhe:
+  - "Suspender" para espaço ativo, com a caixa de confirmação;
+  - "Habilitar" para espaço pendente;
+  - "Reabilitar" para espaço suspenso;
+  - edição arquivada: nenhum formulário.
+- **Sessões (regra da E1, sem mudança):**
+  - a suspensão encerra as sessões de **portal** do acesso principal que
+    não tiver outro espaço ativo;
+  - a sessão pessoal do app continua;
+  - reabilitar não devolve as sessões encerradas, mas permite um novo
+    login no portal;
+  - se a confirmação da transação falhar, o encerramento das sessões
+    também é desfeito.
+
+**Testes:**
+- **`tests/test_web_space_status.py`** (16 casos, SQLite e PostgreSQL):
+  - habilitar pendente; reabilitar suspenso; suspender ativo;
+  - operações repetidas, sem novo evento;
+  - confirmação ausente ou diferente de `sim`;
+  - CSRF ausente (422) e inválido (403);
+  - sem login;
+  - outra edição (404);
+  - edição arquivada;
+  - falha de commit: suspensão e encerramento de sessões desfeitos;
+  - deadlock no commit vira mensagem;
+  - sessões com um espaço (portal encerrado, app mantido) e com vários
+    (portal mantido até o último espaço ativo ser suspenso).
+- **Concorrência** (`tests/test_web_space_actions_concurrency.py`, só
+  PostgreSQL):
+  - suspensão × habilitação simultâneas, 10 rodadas: estado final sempre
+    igual ao do último evento, sem erro;
+  - suspensão × emissão de convite, 10 rodadas: ou o convite sai antes da
+    suspensão, ou é recusado (`space_suspended`); nunca um convite emitido
+    depois da suspensão.
+- **Teste da E3** ajustado: agora só convidar e revogar o acesso principal
+  continuam sem rota (E4.3).
+- **Suítes completas:**
+  - SQLite: **474 aprovados, 31 pulados, 0 falhas**;
+  - PostgreSQL descartável: **483 aprovados, 21 pulados, 1 falha**. A
+    falha é instável e preexistente, explicada abaixo.
+
+**Achados preexistentes (fora da E4.2, não corrigidos):**
+
+1. **Teste instável da E1**
+   (`test_b1_remocao_concorrente_com_associacao`):
+   - **Causa:** quando a remoção do cadastro confirma antes, o
+     `session.get(Exhibitor, ...)` do próprio teste devolve `None`. O teste
+     passa esse `None` para `link_exhibitor` (`AttributeError`), em vez de
+     tratar como o resultado esperado (`exhibitor_missing`).
+   - **Diagnóstico:** confirmado por traceback.
+   - **Não é regressão:** reproduzido também no código anterior à E4.1
+     (1 em 10 execuções). O produto não é afetado: no painel,
+     `_current_exhibitor` recusa um cadastro inexistente antes de chamar o
+     serviço.
+   - **Correção proposta:** ajustar só o teste. Precisa de autorização.
+2. **Janela entre suspensão e login no portal (F6.1/E1):**
+   - **Causa:** `portal_login` (API) confere se há espaço ativo **antes**
+     de travar a conta e só depois cria a sessão (`create_session`, que
+     trava a conta). Se a suspensão rodar inteira entre esses dois passos,
+     fica uma sessão de portal ativa com o único espaço suspenso.
+   - **Diagnóstico:** reproduzido de forma determinística no PostgreSQL
+     com uma sondagem temporária (removida).
+   - **Impacto limitado:** toda operação do portal confere o espaço
+     (`space_unavailable`), e nada do espaço suspenso fica acessível. Mas a
+     regra "sem espaço ativo, sem sessão de portal" deixa de valer nessa
+     janela.
+   - **Correção proposta:** refazer a conferência depois de travar a
+     conta, na mesma transação. É mudança na API e precisa de
+     autorização.

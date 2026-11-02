@@ -15080,3 +15080,92 @@ auditoria retroativa independente do Codex.
   proteção contra repetição concorrente, revogação do acesso principal,
   formatação compartilhada) e **E4.4:** não iniciadas.
 - **Auditoria retroativa do Codex:** E1, E2, E3, a correção F5.4 e a E4.1.
+
+## [F6.2 / E4.2] Habilitar, reabilitar e suspender espaços pelo painel — 2026-11-02
+
+### O que foi implementado
+Segunda subetapa das ações administrativas no painel. Detalhes em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §5.7. **Sem commit**; pendente de
+auditoria retroativa independente do Codex. Antes dela, a E4.1 foi
+versionada (commit `ead3f21`).
+
+- **`backend/app/web_spaces.py`:**
+  - `POST .../acessos/{public_id}/habilitar` (`enable_space`);
+  - `POST .../acessos/{public_id}/suspender` (`suspend_space`, com
+    confirmação);
+  - ambas pelo `_attempt` da E4.1.
+- **Telas:**
+  - `space_detail.html`: no card "Situação", "Habilitar", "Reabilitar" ou
+    "Suspender" com confirmação;
+  - `spaces_list.html` e o detalhe: texto de ajuda atualizado.
+- **Testes:**
+  - `tests/test_web_space_status.py` (novo);
+  - dois testes de concorrência novos em
+    `tests/test_web_space_actions_concurrency.py`;
+  - ajuste do teste da E3 que lista as ações ainda sem rota.
+
+### Decisões técnicas e por quê
+- **Nenhuma regra nova:** habilitar, suspender e encerrar sessões de
+  portal continuam só nos serviços da E1. O painel só traduz o resultado
+  ("já estava ativo" ou "já estava suspenso" quando o serviço devolve
+  `False`).
+- **Mensagem de reabilitação pelo evento registrado:** o estado lido antes
+  da trava poderia mudar por uma ação simultânea. O evento (`habilitado` ou
+  `reabilitado`) foi decidido pelo serviço com o espaço travado.
+- **Confirmação só na suspensão:** é a ação que bloqueia o espaço e pode
+  encerrar sessões. Habilitar não tem efeito destrutivo.
+
+### Como testar
+- **SQLite:** `cd backend` e
+  `.venv\Scripts\python -m pytest tests/test_web_space_status.py tests/test_web_spaces.py`.
+- **PostgreSQL descartável:** como nas entradas anteriores, incluindo
+  `tests/test_web_space_actions_concurrency.py`.
+
+### Resultados dos testes
+- **`test_web_space_status.py`:** 16 casos, aprovados no SQLite e no
+  PostgreSQL. Cobrem:
+  - estados e mensagens; repetição;
+  - confirmação ausente; CSRF; login; outra edição; edição arquivada;
+  - falha de commit, com a suspensão e o encerramento das sessões
+    desfeitos;
+  - conflito no commit;
+  - sessões com um e com vários espaços.
+- **Concorrência (PostgreSQL):** aprovada, 10 rodadas cada:
+  - suspensão × habilitação;
+  - suspensão × emissão de convite.
+- **Suítes completas:**
+  - SQLite: **474 aprovados, 31 pulados, 0 falhas**;
+  - PostgreSQL descartável: **483 aprovados, 21 pulados, 1 falha
+    instável preexistente** (`test_b1_remocao_concorrente_com_associacao`,
+    da E1, ver abaixo).
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim. Dois worktrees temporários, usados para
+  rodar o teste instável no código anterior, foram criados no scratchpad e
+  removidos.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste instável da E1:**
+  - **Causa, confirmada por traceback:** quando a remoção do cadastro
+    vence, o `session.get` do próprio teste devolve `None`, e o teste o
+    passa para `link_exhibitor` (`AttributeError`).
+  - **Não é regressão:** reproduzido no código anterior à E4.1 (1 em 10
+    execuções); a frequência varia com o tempo de execução.
+  - **Encaminhamento:** não corrigido, por estar fora do escopo. Proposta:
+    ajustar só o teste.
+- **Janela entre suspensão e login no portal (preexistente, F6.1/E1):**
+  - **Causa, reproduzida de forma determinística no PostgreSQL:**
+    `portal_login` confere o espaço ativo antes de travar a conta e só
+    depois cria a sessão. Uma suspensão completa nesse intervalo deixa uma
+    sessão de portal ativa.
+  - **Impacto limitado:** as operações do portal conferem cada espaço.
+  - **Encaminhamento:** não corrigido, porque a correção é na API.
+    Proposta: refazer a conferência depois de travar a conta.
+
+### Pendências / próximos passos
+- **Commit da E4.2:** aguarda autorização.
+- **Autorização pedida para:**
+  - corrigir o teste instável da E1;
+  - corrigir a janela do login no portal.
+- **E4.3 e E4.4:** não iniciadas.
+- **Auditoria retroativa do Codex:** E1, E2, E3, a correção F5.4, a E4.1 e
+  a E4.2.

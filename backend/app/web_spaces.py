@@ -1,4 +1,4 @@
-"""Acesso dos expositores no painel (F6.2 / E3 e E4.1).
+"""Acesso dos expositores no painel (F6.2 / E3, E4.1 e E4.2).
 
 Duas páginas no nível da edição (os espaços pertencem à edição, não à
 revisão):
@@ -17,6 +17,14 @@ Ações (E4.1), todas pelos serviços da E1 (`app/exhibitor_access.py`):
 - ``POST .../acessos/{public_id}/desassociar``: desfaz a associação da
   revisão atual, com confirmação.
 
+Ações (E4.2):
+
+- ``POST .../acessos/{public_id}/habilitar``: habilita (pendente) ou
+  reabilita (suspenso);
+- ``POST .../acessos/{public_id}/suspender``: suspende, com confirmação.
+  O serviço encerra as sessões de portal do acesso principal que não tiver
+  outro espaço ativo (regra da E1).
+
 Só para o administrador global logado (`Admin`), com CSRF. Um espaço de
 outra edição dá 404; o cadastro e a revisão têm de ser os da revisão mais
 recente desta edição (D7). Cada ação passa por [_attempt]: confirma antes
@@ -33,6 +41,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
@@ -41,7 +50,15 @@ from . import space_overview as overview
 from .access_errors import AccessError
 from .api_common import _is_retryable
 from .editions import latest_revision
-from .models import Edition, EditionRevision, EditionStatus, Exhibitor, SpaceStatus
+from .models import (
+    Edition,
+    EditionRevision,
+    EditionStatus,
+    Exhibitor,
+    ExhibitorSpaceEvent,
+    SpaceEventKind,
+    SpaceStatus,
+)
 from .revision_data import is_editable
 from .web import Admin, CsrfField, Db, _check_csrf, _edition_or_404, _redirect, _render
 
@@ -362,5 +379,68 @@ def space_unlink(
             )
         exhibitor = access.unlink_exhibitor(db, space, revision, admin)
         return url, f"Associação desfeita: {exhibitor.name}."
+
+    return _attempt(request, db, operation, error_url=url)
+
+
+@router.post("/{public_id}/habilitar", response_class=HTMLResponse)
+def space_enable(
+    request: Request,
+    edition_id: int,
+    public_id: str,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+) -> Response:
+    """Habilita (pendente) ou reabilita (suspenso). Já ativo: nada muda."""
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    space = _space_or_404(db, edition, public_id)
+    url = f"{_base(edition)}/{space.public_id}"
+
+    def operation() -> tuple[str, str]:
+        if not access.enable_space(db, space, admin):
+            return url, "O espaço já estava ativo: nada foi alterado."
+        # O tipo registrado pelo serviço, decidido com o espaço já travado.
+        kind = db.scalar(
+            select(ExhibitorSpaceEvent.kind)
+            .where(ExhibitorSpaceEvent.space_id == space.id)
+            .order_by(ExhibitorSpaceEvent.id.desc())
+            .limit(1)
+        )
+        return url, (
+            "Espaço reabilitado." if kind == SpaceEventKind.REABILITADO
+            else "Espaço habilitado."
+        )
+
+    return _attempt(request, db, operation, error_url=url)
+
+
+@router.post("/{public_id}/suspender", response_class=HTMLResponse)
+def space_suspend(
+    request: Request,
+    edition_id: int,
+    public_id: str,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    confirmar: Annotated[str, Form()] = "",
+) -> Response:
+    """Suspende, com confirmação conferida aqui (D6). Já suspenso: nada
+    muda."""
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    space = _space_or_404(db, edition, public_id)
+    url = f"{_base(edition)}/{space.public_id}"
+
+    def operation() -> tuple[str, str]:
+        if confirmar != "sim":
+            raise AccessError(422, "confirmation_required", CONFIRM_MESSAGE)
+        if not access.suspend_space(db, space, admin):
+            return url, "O espaço já estava suspenso: nada foi alterado."
+        return url, (
+            "Espaço suspenso. O acesso principal perde o portal se não tiver "
+            "outro espaço ativo."
+        )
 
     return _attempt(request, db, operation, error_url=url)

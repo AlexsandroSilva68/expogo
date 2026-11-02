@@ -1,5 +1,5 @@
-"""F6.2 / E4.1: concorrência da criação de espaços (D4) e das ações do
-painel.
+"""F6.2 / E4.1 e E4.2: concorrência da criação de espaços (D4) e das
+ações do painel.
 
 Só no PostgreSQL descartável: o SQLite serializa as escritas e não
 reproduz a disputa real. O que se confere é o **estado final**.
@@ -31,7 +31,10 @@ from app.models import (
     EditionStatus,
     Exhibitor,
     ExhibitorSpace,
+    ExhibitorSpaceEvent,
     ExhibitorSpaceLink,
+    SpaceEventKind,
+    SpaceStatus,
 )
 
 from .conftest import ADMIN_EMAIL, ADMIN_PASSWORD, TEST_DATABASE_URL, csrf_from, csrf_of
@@ -191,3 +194,78 @@ def test_duas_criacoes_com_o_mesmo_cadastro_pelo_painel(app, db, admin):
             assert len(criados) == 1, criados
             assert db.scalar(select(func.count(ExhibitorSpaceLink.id)).where(
                 ExhibitorSpaceLink.exhibitor_id == cadastro.id)) == 1
+
+
+# ================================================== E4.2: suspensão
+
+
+def test_e42_suspensao_e_habilitacao_simultaneas(app, db, mailer):
+    """Um administrador suspende e outro habilita ao mesmo tempo: as duas
+    ações ficam em série (trava do espaço). O estado final é sempre o da
+    última ação registrada no histórico, sem erro."""
+    from .test_identity_concurrency import RODADAS, race
+
+    w = world(db)
+    aid = w.admin.id
+    for rodada in range(RODADAS):
+        espaco = access.create_space(db, w.edition, f"E42-{rodada}", w.admin)
+        access.enable_space(db, espaco, w.admin)
+        db.commit()
+        sid = espaco.id
+
+        def work(session, i, sid=sid):
+            space = session.get(ExhibitorSpace, sid)
+            admin_ = session.get(AdminUser, aid)
+            if i == 0:
+                access.suspend_space(session, space, admin_)
+            else:
+                access.enable_space(session, space, admin_)
+
+        ok, errors = race(app, work, 2)
+        assert (ok, errors) == (2, []), errors
+        db.expire_all()
+        status = db.get(ExhibitorSpace, sid).status
+        ultimo = db.scalar(select(ExhibitorSpaceEvent.kind).where(
+            ExhibitorSpaceEvent.space_id == sid).order_by(ExhibitorSpaceEvent.id.desc()).limit(1))
+        # Habilitar antes: nada muda (já ativo) e a suspensão vale.
+        # Suspender antes: a habilitação reabilita.
+        assert (status, ultimo) in {
+            (SpaceStatus.SUSPENSO, SpaceEventKind.SUSPENSO),
+            (SpaceStatus.ATIVO, SpaceEventKind.REABILITADO),
+        }, (status, ultimo)
+
+
+def test_e42_suspensao_e_convite_simultaneos(app, db, mailer):
+    """Suspender × emitir o convite de acesso principal: ou o convite sai
+    antes (e o espaço é suspenso depois, com o convite pendente, que só
+    volta a valer se o espaço for reabilitado), ou a emissão encontra o
+    espaço suspenso e é recusada. Nunca um convite emitido depois da
+    suspensão."""
+    from .test_identity_concurrency import RODADAS, race
+
+    w = world(db)
+    aid = w.admin.id
+    for rodada in range(RODADAS):
+        espaco = access.create_space(db, w.edition, f"C42-{rodada}", w.admin)
+        access.enable_space(db, espaco, w.admin)
+        db.commit()
+        sid = espaco.id
+
+        def work(session, i, sid=sid, rodada=rodada):
+            space = session.get(ExhibitorSpace, sid)
+            admin_ = session.get(AdminUser, aid)
+            if i == 0:
+                access.suspend_space(session, space, admin_)
+            else:
+                access.invite_owner(session, mailer, space, f"c{rodada}@x.com", admin_)
+
+        ok, errors = race(app, work, 2)
+        assert set(errors) <= {"space_suspended"}, errors
+        db.expire_all()
+        kinds = list(db.scalars(select(ExhibitorSpaceEvent.kind).where(
+            ExhibitorSpaceEvent.space_id == sid).order_by(ExhibitorSpaceEvent.id)))
+        assert db.get(ExhibitorSpace, sid).status == SpaceStatus.SUSPENSO
+        if errors:
+            assert SpaceEventKind.CONVITE_EMITIDO not in kinds
+        else:
+            assert kinds.index(SpaceEventKind.CONVITE_EMITIDO) < kinds.index(SpaceEventKind.SUSPENSO)

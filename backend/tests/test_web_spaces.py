@@ -80,17 +80,16 @@ def test_isolamento_entre_edicoes(logged, db):
     assert "Empresa A" not in pagina and "Nenhum expositor com espaço" in pagina
 
 
-def test_sem_rotas_de_habilitar_suspender_ou_convidar(logged, db):
-    """A E4.1 só cria espaços e altera associações. Habilitar, suspender e
-    convidar continuam sem rota no painel (E4.2 e E4.3); a página de
+def test_sem_rotas_de_convite(logged, db):
+    """Até a E4.2, o painel cria, associa, habilita e suspende. Convidar e
+    revogar o acesso principal continuam sem rota (E4.3); a página de
     detalhe não aceita POST."""
     w = world(db)
     detalhe = url(w.edition, w.space_a.public_id)
-    for path in (detalhe, f"{detalhe}/habilitar", f"{detalhe}/suspender",
-                 f"{detalhe}/convite", f"{detalhe}/revogar-acesso"):
+    for path in (detalhe, f"{detalhe}/convite", f"{detalhe}/revogar-acesso"):
         assert logged.post(path, data={}).status_code in (404, 405), path
     corpo = logged.get(detalhe).text.split("<h1>", 1)[1]
-    for acao in ("/habilitar", "/suspender", "/convite"):
+    for acao in ("/convite", "/revogar-acesso"):
         assert acao not in corpo
 
 

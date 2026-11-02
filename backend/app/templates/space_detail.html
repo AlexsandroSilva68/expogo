@@ -7,7 +7,7 @@
   <h1>{{ s.name }} <span class="badge sp-{{ s.status.value }}">{{ status_labels[s.status] }}</span></h1>
 </div>
 {% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
-<p class="hint">Habilitar, suspender e convidar ainda são feitos pela linha de comando.</p>
+<p class="hint">Os convites de acesso principal ainda são feitos pela linha de comando.</p>
 
 <section class="card pad">
   <h2>Situação</h2>
@@ -18,6 +18,22 @@
     <dt>Última suspensão</dt><dd>{% if detail.suspended_at %}{{ detail.suspended_at.strftime('%d/%m/%Y %H:%M') }} (UTC){% else %}—{% endif %}</dd>
     <dt>Acesso principal</dt><dd>{% if s.owner_email %}{{ s.owner_email }}{% else %}<span class="warn">Sem acesso principal</span>{% endif %}</dd>
   </dl>
+  {% if not archived %}
+    {% if s.status.value == "ativo" %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}/suspender" class="spaced space-action">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="check"><input type="checkbox" name="confirmar" value="sim" required>
+        Confirmo suspender {{ s.name }}. Todas as operações do espaço ficam bloqueadas, e o acesso principal perde o portal se não tiver outro espaço ativo.</label>
+      <button type="submit">Suspender</button>
+    </form>
+    {% else %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}/habilitar" class="spaced">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="primary">{% if s.status.value == "suspenso" %}Reabilitar{% else %}Habilitar{% endif %}</button>
+      {% if s.status.value == "suspenso" %}<span class="hint">Os vínculos e os convites ainda válidos voltam a valer.</span>{% endif %}
+    </form>
+    {% endif %}
+  {% endif %}
 </section>
 
 <section class="card pad spaced">
