@@ -485,3 +485,10 @@ button.link-dark { background: none; border: none; color: var(--primary); text-d
 .route-result .facts { font-size: 14px; margin-bottom: 10px; }
 .path-list { margin: 8px 0 0; padding-left: 22px; font-size: 13px; max-height: 240px; overflow: auto; }
 .route-result summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+
+/* Acesso dos expositores (F6.2 / E3): situação do espaço, dos convites e
+   dos vínculos. */
+.badge.sp-ativo, .badge.inv-aceito, .badge.mb-ativo { background: var(--success-soft); color: var(--success); }
+.badge.sp-pendente, .badge.inv-pendente { background: var(--warning-soft); color: var(--warning); }
+.badge.sp-suspenso, .badge.inv-revogado, .badge.mb-revogado { background: var(--error-soft); color: var(--error); }
+.badge.inv-expirado, .badge.mb-suspenso { background: #eceff3; color: var(--text-secondary); }

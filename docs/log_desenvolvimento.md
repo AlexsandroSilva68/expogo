@@ -14797,3 +14797,91 @@ SMTP, só pela linha de comando. Detalhes em
   com `no-store` e nunca em flash).
 - **Auditoria retroativa do Codex:** a E1 (com a revisão) e a E2.
 - **Sem commit:** aguarda autorização.
+
+## [F6.2 / E3] Telas de consulta do acesso dos expositores no painel — 2026-11-02
+
+### O que foi implementado
+Telas **só de consulta** do painel global para os espaços de acesso dos
+expositores da ABCasa. Detalhes em `docs/ExpoGo_F62_Acesso_Expositores.md`
+§4.
+
+- **`backend/app/space_overview.py`:**
+  - `list_spaces` reescrita com consultas agrupadas pela edição (mesmo
+    contrato e semântica);
+  - novas: `access_overview` (contadores, busca e filtro), `menu_counts`
+    (consulta agregada) e `invitation_history` (situação calculada na
+    hora);
+  - `EventView.delivery` e as datas do espaço em `SpaceDetail`.
+- **`backend/app/web_spaces.py`** (novo): `GET /admin/edicoes/{id}/acessos`
+  e `GET /admin/edicoes/{id}/acessos/{public_id}`, só para o administrador
+  logado, com 404 fora da edição e `Cache-Control: no-store`.
+- **Telas:** `templates/spaces_list.html` e `templates/space_detail.html`
+  (novos).
+- **Menu:** item "Acesso dos expositores" no grupo "Feira"
+  (`navigation.py`), com a contagem e um alerta.
+- **Ligação e estilo:** `main.py` inclui o roteador; ícone `i-key`
+  (`_icons.html`); selos de situação (`admin.css`).
+
+### Decisões técnicas e por quê
+- **Agrupar pela edição** (em vez de espaço a espaço): o número de
+  consultas não depende do número de espaços. Os resumos usam joins pela
+  edição, e não listas enormes de ids (`IN`).
+- **Contadores e filtro sobre o mesmo resultado:** os números do topo
+  (edição inteira) e o "x de y" da tabela não divergem.
+- **"Convite pendente" nos contadores** conta só os ainda válidos. O
+  expirado aparece na tabela como "Expirado". A situação é calculada na
+  hora, sem gravar nada.
+- **Campos novos com valor padrão nas classes de resultado:** o contrato
+  da E1 continua valendo (a linha de comando e os testes anteriores não
+  mudaram).
+- **Teste de custo pela diferença para a visão geral da edição:** o menu
+  da F5.4 tem um N+1 preexistente por cadastro. Comparar a página de
+  acessos com uma página da F5.4 isola o custo próprio da E3.
+
+### Como testar
+- **SQLite:** `cd backend` e `.venv\Scripts\python -m pytest tests/test_web_spaces.py -s`
+  (mostra a medição de consultas).
+- **PostgreSQL descartável:** como nas entradas anteriores.
+
+### Resultados dos testes
+- **`tests/test_web_spaces.py`** (12 novos, aprovados no SQLite e no
+  PostgreSQL):
+  - autenticação e isolamento;
+  - sem rotas de alteração;
+  - contadores e estados; busca e filtro;
+  - convite expirado; detalhe completo;
+  - nenhum token ou hash no HTML;
+  - edição arquivada;
+  - menu;
+  - custo constante;
+  - equivalência com o resumo espaço a espaço.
+- **Medição:** o serviço da lista faz **8 consultas com 3 e com 52
+  espaços**; a página de acessos custa **3 consultas a mais** que a visão
+  geral da edição, nos dois casos.
+- **Suítes completas:**
+  - PostgreSQL descartável: **431 aprovados, 21 pulados, 0 falhas**,
+    nenhum deadlock;
+  - SQLite: **426 aprovados, 26 pulados, 0 falhas**.
+- **Banco do painel:** o container `backend-db-1` ficou parado. O Docker
+  Desktop já estava aberto; o container de testes foi removido no fim.
+- `git diff --check` sem problemas. O Flutter, o portal e as APIs externas
+  não foram alterados.
+
+### Problemas encontrados e como foram resolvidos
+- **N+1 preexistente no menu lateral (F5.4):**
+  `editions.publication_issues` (`editions.py:155`) carrega os estandes
+  cadastro a cadastro. A visão geral da edição vai de 13 para 62 consultas
+  com 1 e com 50 cadastros. Fica registrado com uma solução proporcional
+  proposta (`selectinload`), **não implementada**: é código da F5.4 e
+  precisa de autorização.
+- **Template:** o Jinja não tem o filtro `extract` (corrigido com um laço),
+  e o `set` fora dos blocos foi movido para dentro do bloco.
+- **Testes:** a primeira medição de custo comparava estados diferentes da
+  sessão (recarga da edição) e depois incluía o N+1 preexistente.
+  Corrigida para comparar o mesmo estado e isolar o custo da E3.
+
+### Pendências / próximos passos
+- **E4:** ações no painel.
+- **N+1 do menu da F5.4:** correção com autorização própria.
+- **Auditoria retroativa do Codex:** a E1 (com a revisão), a E2 e a E3.
+- **Sem commit:** aguarda autorização.

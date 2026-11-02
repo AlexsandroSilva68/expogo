@@ -435,3 +435,119 @@ painel é assinado, mas não cifrado.
   emitiu. Ele não vai para o histórico do shell (que guarda comandos, não
   saídas), mas pode ficar no rolamento do terminal ou num arquivo, se a
   saída for redirecionada.
+
+## 4. E3: telas administrativas de consulta
+
+> **Situação de auditoria:** a E3, como a E1 e a E2, está **pendente de
+> auditoria retroativa independente do Codex**.
+
+### 4.1 Decisões aprovadas
+
+| | Decisão |
+|---|---|
+| D1 | Item "Acesso dos expositores" no grupo "Feira" do menu; `GET /admin/edicoes/{edition_id}/acessos` e `GET /admin/edicoes/{edition_id}/acessos/{public_id}`. |
+| D2 | Convites de acesso principal **e** de funcionários, só para consulta, sem tokens nem hashes. |
+| D3 | `Cache-Control: no-store` nas duas páginas. |
+| D4 | Sem paginação nesta etapa; volume e custo avaliados (§4.4). |
+| D5 | Contador de cadastros da revisão atual ainda sem espaço, sem ação. |
+| D6 | `list_spaces` reescrita com consultas agrupadas, com o mesmo contrato e a mesma semântica. |
+
+### 4.2 O que foi implementado
+
+- **Consultas** (`app/space_overview.py`):
+  - **`list_spaces`** agrupada pela edição: espaços, associações da
+    revisão atual, acessos principais, convites pendentes e tamanho das
+    equipes, sem nada espaço a espaço. Um teste compara o resultado com o
+    resumo feito espaço a espaço (a semântica da E1): idêntico;
+  - **`access_overview`:** contadores da edição inteira (total, ativos,
+    pendentes, suspensos, sem acesso principal, convites pendentes ainda
+    válidos, cadastros sem espaço), mais a busca (nome do espaço ou do
+    cadastro, código, e-mail do acesso principal ou do convite) e o filtro
+    por situação, aplicados sobre o mesmo resultado;
+  - **`menu_counts`:** total e ativos sem acesso principal, numa consulta
+    agregada;
+  - **`invitation_history`:** todos os convites do espaço por papel, com a
+    situação (pendente, expirado, revogado, aceito) calculada na hora, sem
+    gravar nada;
+  - **`EventView.delivery`** (o canal da E2) e as datas do espaço em
+    `SpaceDetail`, todos com valor padrão (o contrato anterior continua
+    válido).
+- **Rotas** (`app/web_spaces.py`): só `GET`, só administrador logado, 404
+  para espaço de outra edição ou inexistente, `Cache-Control: no-store`.
+- **Telas:**
+  - `spaces_list.html`: indicadores; busca e filtro; tabela com situação,
+    cadastro atual, acesso principal ("Sem acesso principal" em
+    destaque), convite pendente com validade ou "Expirado", e equipe;
+    estado vazio; aviso de edição arquivada;
+  - `space_detail.html`: situação e datas; associações por revisão (com a
+    origem: direta ou copiada); convites de acesso principal; equipe e
+    convites de funcionários; histórico com data, ação, administrador e
+    canal.
+  - Nenhum formulário, nenhum botão de ação.
+- **Menu:** item com a contagem de espaços e alerta quando há espaço ativo
+  sem acesso principal. Ícone novo (`i-key`) e selos de situação no
+  `admin.css`.
+
+### 4.3 Segurança
+
+- Só o administrador global logado (`Admin`); sem login, vai para o login.
+- Isolamento: o espaço é buscado pelo `public_id` **e** pela edição da URL.
+  De outra edição ou inexistente: 404.
+- Nenhuma rota altera dados (`POST` responde 405).
+- As consultas não carregam tokens nem hashes. O teste confere a ausência
+  de todos os tokens, hashes e hashes recalculados no HTML.
+- Nenhuma regra de autenticação, autorização, convite ou concorrência da E1
+  e da E2 mudou.
+
+### 4.4 Volume e custo (D4)
+
+- **Consultas da lista** (medido no SQLite e no PostgreSQL): o serviço faz
+  **8 consultas com 3 e com 52 espaços** (custo constante). A página de
+  acessos custa **3 consultas a mais** que a visão geral da edição, nos
+  dois casos.
+- **Renderização:** uma linha de tabela por espaço, sem consultas por
+  linha. Para a escala de centenas de expositores, o HTML continua da ordem
+  de dezenas de kB. Não há risco concreto que exija paginação agora.
+- **Achado preexistente, fora da E3:** o menu lateral do painel (F5.4)
+  calcula as pendências de publicação em `editions.publication_issues`
+  (`editions.py:155`, `[e for e in revision.exhibitors if not e.stands]`),
+  que carrega os estandes **cadastro a cadastro**.
+  - Medido: a visão geral da edição passa de 13 para 62 consultas com 1 e
+    com 50 cadastros, e toda página com edição no contexto (inclusive a de
+    acessos) carrega esse custo.
+  - Com centenas de cadastros, são centenas de consultas por página.
+  - **Solução proporcional proposta** (não implementada; precisa de
+    autorização, por ser código da F5.4): carregar os estandes dos
+    cadastros de uma vez (`selectinload`) nessa função, sem mudar o
+    resultado.
+
+### 4.5 Testes e resultados
+
+- **`tests/test_web_spaces.py`** (12, ciclo HTTP real do painel):
+  - autenticação exigida e isolamento entre edições;
+  - nenhuma rota de alteração nem formulário;
+  - lista com contadores e estados;
+  - busca e filtro, com contadores da edição inteira;
+  - convite expirado (na lista e no contador);
+  - detalhe com convites aceito, pendente, revogado e expirado, equipe e
+    permissões, convites de funcionário, histórico com autor e canal
+    (e-mail e entrega manual);
+  - nenhum token ou hash no HTML;
+  - edição arquivada visível só para leitura;
+  - item do menu, com contagem e consulta única;
+  - custo constante em consultas (3 e 52 espaços);
+  - lista agrupada igual ao resumo espaço a espaço.
+- **Suítes completas:**
+  - PostgreSQL descartável: **431 aprovados, 21 pulados, 0 falhas**,
+    nenhum deadlock;
+  - SQLite: **426 aprovados, 26 pulados, 0 falhas**.
+- **Regressão:** os testes existentes das telas do painel passaram.
+
+### 4.6 Limitações
+
+- As ações (criar, associar, habilitar, suspender, convidar) continuam só
+  na linha de comando até a E4.
+- O N+1 preexistente do menu (§4.4) afeta todas as páginas do painel com
+  edição no contexto.
+- Sem paginação: se uma edição chegar a milhares de espaços, a tabela
+  inteira é renderizada (as consultas continuam constantes).

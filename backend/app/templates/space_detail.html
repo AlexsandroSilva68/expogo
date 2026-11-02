@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}{{ detail.summary.name }} · Acesso dos expositores{% endblock %}
+{% block content %}
+{% set s = detail.summary %}
+<p><a href="/admin/edicoes/{{ edition.id }}/acessos">← Acesso dos expositores</a></p>
+<div class="heading">
+  <h1>{{ s.name }} <span class="badge sp-{{ s.status.value }}">{{ status_labels[s.status] }}</span></h1>
+</div>
+{% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
+<p class="hint">Somente consulta. As ações sobre este espaço ainda são feitas pela linha de comando.</p>
+
+<section class="card pad">
+  <h2>Situação</h2>
+  <dl class="facts">
+    <dt>Situação</dt><dd>{{ status_labels[s.status] }}</dd>
+    <dt>Criado em</dt><dd>{{ detail.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
+    <dt>Habilitado em</dt><dd>{% if detail.enabled_at %}{{ detail.enabled_at.strftime('%d/%m/%Y %H:%M') }} (UTC){% else %}—{% endif %}</dd>
+    <dt>Última suspensão</dt><dd>{% if detail.suspended_at %}{{ detail.suspended_at.strftime('%d/%m/%Y %H:%M') }} (UTC){% else %}—{% endif %}</dd>
+    <dt>Acesso principal</dt><dd>{% if s.owner_email %}{{ s.owner_email }}{% else %}<span class="warn">Sem acesso principal</span>{% endif %}</dd>
+  </dl>
+</section>
+
+<section class="card pad spaced">
+  <h2>Associações por revisão</h2>
+  {% if detail.links %}
+  <table class="list">
+    <thead><tr><th>Revisão</th><th>Cadastro</th><th>Código</th><th>Origem</th></tr></thead>
+    <tbody>
+    {% for l in detail.links %}
+      <tr><td>{{ l.package_version }}</td><td>{{ l.exhibitor_name }}</td>
+        <td>{% if l.exhibitor_code %}<code>{{ l.exhibitor_code }}</code>{% else %}—{% endif %}</td>
+        <td>{% if l.copied %}copiada da revisão anterior{% else %}associação direta{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">Nenhum cadastro associado a este espaço.</p>{% endif %}
+</section>
+
+<section class="card pad spaced">
+  <h2>Convites de acesso principal</h2>
+  {% if detail.owner_invitations %}
+  <table class="list">
+    <thead><tr><th>E-mail</th><th>Situação</th><th>Emitido em</th><th>Validade</th></tr></thead>
+    <tbody>
+    {% for i in detail.owner_invitations %}
+      <tr><td>{{ i.email }}</td>
+        <td><span class="badge inv-{{ i.state }}">{{ invitation_labels[i.state] }}</span></td>
+        <td>{{ i.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td>{{ i.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">Nenhum convite de acesso principal emitido.</p>{% endif %}
+</section>
+
+<section class="card pad spaced">
+  <h2>Equipe</h2>
+  <p class="hint">Somente consulta: a equipe é gerida pelo acesso principal da empresa.</p>
+  {% if detail.team %}
+  <table class="list">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Situação</th><th>Permissões</th></tr></thead>
+    <tbody>
+    {% for m in detail.team %}
+      <tr><td>{{ m.name }}</td><td>{{ m.email }}</td><td>{{ role_labels[m.role] }}</td>
+        <td><span class="badge mb-{{ m.status }}">{{ member_labels[m.status] }}</span></td>
+        <td>{% for p in m.permissions %}{{ permission_labels.get(p, p) }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">Nenhum vínculo neste espaço.</p>{% endif %}
+
+  <h3 class="spaced">Convites de funcionários</h3>
+  {% if detail.staff_invitations %}
+  <table class="list">
+    <thead><tr><th>E-mail</th><th>Situação</th><th>Permissões</th><th>Validade</th></tr></thead>
+    <tbody>
+    {% for i in detail.staff_invitations %}
+      <tr><td>{{ i.email }}</td>
+        <td><span class="badge inv-{{ i.state }}">{{ invitation_labels[i.state] }}</span></td>
+        <td>{% for p in i.permissions %}{{ permission_labels.get(p, p) }}{% if not loop.last %}, {% endif %}{% else %}—{% endfor %}</td>
+        <td>{{ i.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="empty">Nenhum convite de funcionário.</p>{% endif %}
+</section>
+
+<section class="card pad spaced">
+  <h2>Histórico administrativo</h2>
+  {% if detail.events %}
+  <table class="list">
+    <thead><tr><th>Data</th><th>Ação</th><th>Administrador</th><th>Detalhe</th></tr></thead>
+    <tbody>
+    {% for e in detail.events|reverse %}
+      <tr><td>{{ e.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
+        <td>{{ event_labels[e.kind.value] }}</td>
+        <td>{{ e.admin_email }}</td>
+        <td>{% if e.email %}{{ e.email }}{% endif %}
+          {% if e.exhibitor_name %}{{ e.exhibitor_name }}{% if e.exhibitor_code %} <code>{{ e.exhibitor_code }}</code>{% endif %}{% endif %}
+          {% if e.delivery %}<span class="hint">({{ delivery_labels[e.delivery] }})</span>{% endif %}
+          {% if not (e.email or e.exhibitor_name) %}—{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">Datas em UTC, da mais recente para a mais antiga.</p>
+  {% else %}<p class="empty">Nenhuma ação registrada.</p>{% endif %}
+</section>
+{% endblock %}

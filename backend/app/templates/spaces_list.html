@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Acesso dos expositores · {{ edition.name }}{% endblock %}
+{% block content %}
+<p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
+<div class="heading">
+  <h1>Acesso dos expositores <span class="sub">{{ edition.name }}</span></h1>
+</div>
+{% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
+<p class="hint">Consulta dos espaços de acesso dos expositores desta edição. As ações (habilitar, suspender, convidar) ainda são feitas pela linha de comando.</p>
+
+{% set c = data.counts %}
+<section class="kpis">
+  <div class="card kpi">
+    <div class="label"><svg><use href="#i-key"/></svg>Espaços</div>
+    <div class="num">{{ c.total }}</div>
+    <div class="hint">{{ c.active }} ativo(s) · {{ c.pending }} pendente(s) · {{ c.suspended }} suspenso(s)</div>
+  </div>
+  <div class="card kpi">
+    <div class="label"><svg><use href="#i-alert"/></svg>Sem acesso principal</div>
+    <div class="num">{{ c.without_owner }}</div>
+    <div class="hint">Espaços sem responsável ativo.</div>
+  </div>
+  <div class="card kpi">
+    <div class="label"><svg><use href="#i-flag"/></svg>Convites pendentes</div>
+    <div class="num">{{ c.pending_invitations }}</div>
+    <div class="hint">Convites de acesso principal ainda válidos.</div>
+  </div>
+  <div class="card kpi">
+    <div class="label"><svg><use href="#i-store"/></svg>Cadastros sem espaço</div>
+    <div class="num">{{ c.unlinked_exhibitors }}</div>
+    <div class="hint">Na revisão atual.</div>
+  </div>
+</section>
+
+<form method="get" action="/admin/edicoes/{{ edition.id }}/acessos" class="inline search" role="search">
+  <input type="text" name="q" value="{{ query }}" placeholder="Pesquisar por nome, código ou e-mail" aria-label="Pesquisar expositores">
+  <select name="situacao" aria-label="Situação">
+    <option value="">Todas as situações</option>
+    {% for s in statuses %}<option value="{{ s.value }}"{% if situacao == s.value %} selected{% endif %}>{{ status_labels[s] }}</option>{% endfor %}
+  </select>
+  <button type="submit">Filtrar</button>
+  {% if query or situacao %}<a class="button" href="/admin/edicoes/{{ edition.id }}/acessos">Limpar</a>{% endif %}
+</form>
+
+{% if c.total == 0 %}
+<div class="card empty-state">
+  <svg><use href="#i-key"/></svg>
+  <b>Nenhum expositor com espaço de acesso nesta edição</b>
+  <p>Os espaços são criados e associados aos cadastros pela linha de comando do painel (<code>space-create</code>, <code>space-link</code>).</p>
+</div>
+{% else %}
+<p class="hint">
+  {% if query or situacao %}{{ data.spaces|length }} de {{ c.total }} espaço(s) para o filtro.
+  {% else %}{{ c.total }} espaço(s) nesta edição.{% endif %}
+</p>
+{% if data.spaces %}
+<table class="list">
+  <thead><tr><th>Expositor</th><th>Situação</th><th>Cadastro na revisão atual</th><th>Acesso principal</th><th>Convite pendente</th><th>Equipe</th></tr></thead>
+  <tbody>
+  {% for s in data.spaces %}
+    <tr>
+      <td><a href="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}">{{ s.name }}</a></td>
+      <td><span class="badge sp-{{ s.status.value }}">{{ status_labels[s.status] }}</span></td>
+      <td>{% if s.current_link %}{{ s.current_link.exhibitor_name }}{% if s.current_link.exhibitor_code %} <code>{{ s.current_link.exhibitor_code }}</code>{% endif %}{% else %}<span class="warn">Sem associação</span>{% endif %}</td>
+      <td>{% if s.owner_email %}{{ s.owner_email }}{% else %}<span class="warn">Sem acesso principal</span>{% endif %}</td>
+      <td>{% if s.pending_invitation %}{{ s.pending_invitation.email }}
+        {% if s.pending_invitation.expired %}<span class="badge inv-expirado">Expirado</span>
+        {% else %}<span class="hint">até {{ s.pending_invitation.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</span>{% endif %}
+        {% else %}—{% endif %}</td>
+      <td>{{ s.team_size }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">Nenhum expositor encontrado para o filtro.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

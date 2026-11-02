@@ -14,6 +14,7 @@ from .issues import revision_base
 from .models import Edition, EditionRevision
 from .revision_data import is_positioned
 from .route_validation import validate_routes
+from .space_overview import menu_counts
 
 
 @dataclass
@@ -92,6 +93,8 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
         f"{base}/plantas/{main_plan.id}/posicionar" if main_plan else f"{base}/plantas"
     )
     edition_url = f"/admin/edicoes/{edition.id}"
+    # Acesso dos expositores (F6.2 / E3): uma consulta agregada.
+    spaces_total, spaces_without_owner = menu_counts(session, edition)
 
     def item(label, icon, url, note="", alert=False, prefix=None):
         return NavItem(label, icon, url, note, alert,
@@ -115,6 +118,9 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
             item("Expositores", "store", f"{base}/expositores",
                  _int(len(revision.exhibitors)), prefix=f"{base}/expositores"),
             item("Posições e chegadas", "pin", places_url, alert=pending_places),
+            item("Acesso dos expositores", "key", f"{edition_url}/acessos",
+                 _int(spaces_total), spaces_without_owner > 0,
+                 prefix=f"{edition_url}/acessos"),
         ]),
         NavGroup("Edição", [
             item("Publicação", "flag", f"{edition_url}#publicacao", alert=bool(issues)),
