@@ -644,12 +644,26 @@ def _close_pending_owner_invitations(session: Session, space_id: int) -> int:
     return result.rowcount
 
 
+def last_owner_invitation_id(session: Session, space_id: int) -> int:
+    """Id do convite de acesso principal mais recente do espaço, em
+    qualquer situação (0 se nunca houve). Os ids só crescem e só uma
+    emissão nova muda este valor: é a "versão" dos convites do espaço."""
+    return session.scalar(
+        select(func.max(ExhibitorInvitation.id)).where(
+            ExhibitorInvitation.space_id == space_id,
+            ExhibitorInvitation.role == MembershipRole.RESPONSAVEL,
+        )
+    ) or 0
+
+
 def invite_owner(
     session: Session,
     mailer: Mailer,
     space: ExhibitorSpace,
     email: str,
     admin: AdminUser,
+    *,
+    expected_last: int | None = None,
 ) -> ExhibitorInvitation:
     """Convite do acesso administrativo principal da empresa, para o
     e-mail indicado por ela. Só o administrador do ExpoGo emite.
@@ -660,6 +674,14 @@ def invite_owner(
     principal ativo é feita **depois** das travas e do fechamento dos
     pendentes, com o estado confirmado: um aceite concorrente ou termina
     antes (e esta emissão é recusada) ou encontra o convite já revogado.
+
+    [expected_last] (painel, F6.2/E4.3): a versão dos convites
+    ([last_owner_invitation_id]) que o formulário mostrava. Conferida com o
+    espaço **já travado**: duas requisições com o mesmo formulário (envio
+    duplo, atualização da página, dois administradores) ficam em série
+    na trava, e a segunda encontra a versão mudada pela primeira e é
+    recusada (409 `stale_form`), sem revogar o convite que a primeira
+    gerou. A linha de comando não usa (`None`).
     """
     email = clean_email(email)
     require_mailer(mailer)
@@ -667,6 +689,15 @@ def invite_owner(
     _require_open_edition(session, space)
     if space.status == SpaceStatus.SUSPENSO:
         raise AccessError(409, "space_suspended", "O expositor está suspenso.")
+    if (
+        expected_last is not None
+        and last_owner_invitation_id(session, space.id) != expected_last
+    ):
+        raise AccessError(
+            409, "stale_form",
+            "Este formulário já foi usado ou os convites deste expositor "
+            "mudaram. Nenhum convite foi gerado; confira a situação abaixo.",
+        )
     recipient = session.scalar(select(AppUser.id).where(AppUser.email == email))
     if recipient is not None:
         _lock_membership(
@@ -742,14 +773,44 @@ def revoke_owner_invitation(
     return True
 
 
+def owner_grant(membership: ExhibitorMembership) -> str:
+    """Identifica **uma concessão** de acesso principal: o vínculo e o
+    convite cujo aceite a concedeu (`"<vínculo>:<convite>"`).
+
+    O papel de acesso principal só é concedido pelo aceite de um convite
+    (`accept_invitation`, que grava `invitation_id`), e cada convite é de
+    uso único. Assim, duas concessões sucessivas têm convites diferentes,
+    mesmo quando a mesma conta reaproveita a mesma linha de vínculo; só o
+    id do vínculo, ou só a conta, não as distinguiria."""
+    return grant_of(membership.id, membership.invitation_id)
+
+
+def grant_of(membership_id: int, invitation_id: int | None) -> str:
+    """[owner_grant] a partir dos ids (para quem os leu numa consulta)."""
+    return f"{membership_id}:{invitation_id or 0}"
+
+
 def revoke_owner(
-    session: Session, space: ExhibitorSpace, admin: AdminUser
+    session: Session,
+    space: ExhibitorSpace,
+    admin: AdminUser,
+    *,
+    expected_grant: str | None = None,
 ) -> ExhibitorMembership | None:
     """Revoga o acesso principal ativo (para entregá-lo a outro e-mail).
 
     Ordem: espaço → vínculo → convites → histórico → conta → sessões.
     Encerra também as sessões de portal da conta, se ela não for
-    responsável por nenhum outro espaço **ativo** (regra D6)."""
+    responsável por nenhum outro espaço **ativo** (regra D6).
+
+    [expected_grant] (painel, F6.2/E4.3): a concessão ([owner_grant]) que
+    o formulário mostrava. Conferida com o espaço e o vínculo **já
+    travados** e antes de qualquer alteração: se o acesso principal ativo
+    não for mais essa concessão (revogado, substituído por outra pessoa ou
+    reconcedido à mesma conta), a operação é recusada (409 `stale_form`)
+    sem revogar nada, sem histórico e sem tocar em sessões. A linha de
+    comando não usa (`None`): revoga o acesso ativo no momento.
+    """
     space = _lock_space(session, space.id)
     _require_open_edition(session, space)
     owner = _lock_membership(
@@ -758,6 +819,15 @@ def revoke_owner(
         ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
         ExhibitorMembership.status == MembershipStatus.ATIVO,
     )
+    if expected_grant is not None and (
+        owner is None or owner_grant(owner) != expected_grant
+    ):
+        raise AccessError(
+            409, "stale_form",
+            "Este formulário está desatualizado: o acesso principal mudou "
+            "desde que a página foi aberta. Nada foi revogado; confira a "
+            "situação abaixo.",
+        )
     if owner is None:
         return None
     owner.status = MembershipStatus.REVOGADO

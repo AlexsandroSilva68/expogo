@@ -1,4 +1,4 @@
-"""Acesso dos expositores no painel (F6.2 / E3, E4.1 e E4.2).
+"""Acesso dos expositores no painel (F6.2 / E3, E4.1, E4.2 e E4.3).
 
 Duas páginas no nível da edição (os espaços pertencem à edição, não à
 revisão):
@@ -25,6 +25,22 @@ Ações (E4.2):
   O serviço encerra as sessões de portal do acesso principal que não tiver
   outro espaço ativo (regra da E1).
 
+Ações (E4.3), com entrega **manual** (E2; sem e-mail até existir SMTP):
+
+- ``POST .../acessos/{public_id}/convite``: gera (ou reemite, com
+  confirmação) o convite de acesso principal e mostra o código **uma
+  vez**, na própria resposta, depois do commit (`Cache-Control:
+  no-store`). Contra envio duplicado, o formulário leva a versão dos
+  convites do espaço, conferida pelo serviço com o espaço travado
+  (`expected_last`).
+- ``POST .../acessos/{public_id}/convites/{invitation_id}/revogar``:
+  revoga o convite pendente, com confirmação;
+- ``POST .../acessos/{public_id}/revogar-acesso``: revoga o acesso
+  principal ativo, com confirmação.
+
+O código do convite nunca vai para o banco (só o hash), o histórico, a
+sessão, o cookie, a mensagem (flash), a URL ou um redirecionamento.
+
 Só para o administrador global logado (`Admin`), com CSRF. Um espaço de
 outra edição dá 404; o cadastro e a revisão têm de ser os da revisão mais
 recente desta edição (D7). Cada ação passa por [_attempt]: confirma antes
@@ -50,12 +66,15 @@ from . import space_overview as overview
 from .access_errors import AccessError
 from .api_common import _is_retryable
 from .editions import latest_revision
+from .mailer import ManualDelivery, manual_invitation_link
 from .models import (
     Edition,
     EditionRevision,
     EditionStatus,
     Exhibitor,
+    ExhibitorInvitation,
     ExhibitorSpaceEvent,
+    MembershipRole,
     SpaceEventKind,
     SpaceStatus,
 )
@@ -177,6 +196,7 @@ def space_detail(
             status_code=404, detail="Expositor não encontrado nesta edição."
         ) from None
     revision, editable = _current_revision(edition)
+    space = overview.space_in_edition(db, edition, public_id[:64])
     current_link = next(
         (link for link in detail.links if revision and link.revision_id == revision.id),
         None,
@@ -194,6 +214,11 @@ def space_detail(
             "candidates": (
                 overview.unlinked_exhibitors(db, revision)
                 if editable and current_link is None else []
+            ),
+            # Convites (E4.3): a versão vai no formulário de emissão.
+            "invite_version": access.last_owner_invitation_id(db, space.id),
+            "has_pending_invitation": any(
+                i.state in ("pendente", "expirado") for i in detail.owner_invitations
             ),
             **_LABELS,
         },
@@ -245,26 +270,38 @@ def _attempt(
     indisponível). Qualquer outro erro, inclusive de programação, continua
     sendo erro (500), já desfeito.
     """
+    result, failure = _transact(request, db, operation, error_url=error_url)
+    if failure is not None:
+        return failure
+    url, message = result
+    return _redirect(url, message, request)
+
+
+def _transact(request: Request, db: Session, operation: Callable, *, error_url: str):
+    """O núcleo de [_attempt]: devolve `(resultado, None)` depois do commit,
+    ou `(None, redirecionamento com a mensagem)` depois do rollback. Usado
+    direto pela emissão de convite, que responde com a página do código (e
+    não com um redirecionamento) só depois de confirmar."""
     try:
-        url, message = operation()
+        result = operation()
         db.commit()
     except AccessError as error:
         db.rollback()
-        return _redirect(error_url, error.message, request)
+        return None, _redirect(error_url, error.message, request)
     except IntegrityError as error:
         db.rollback()
         if not _is_data_conflict(error):
             raise
-        return _redirect(error_url, CONFLICT_MESSAGE, request)
+        return None, _redirect(error_url, CONFLICT_MESSAGE, request)
     except DBAPIError as error:
         db.rollback()
         if not _is_retryable(error):
             raise
-        return _redirect(error_url, CONFLICT_MESSAGE, request)
+        return None, _redirect(error_url, CONFLICT_MESSAGE, request)
     except BaseException:
         db.rollback()
         raise
-    return _redirect(url, message, request)
+    return result, None
 
 
 def _parse_id(raw: str, what: str) -> int:
@@ -441,6 +478,152 @@ def space_suspend(
         return url, (
             "Espaço suspenso. O acesso principal perde o portal se não tiver "
             "outro espaço ativo."
+        )
+
+    return _attempt(request, db, operation, error_url=url)
+
+
+# =============================================================== convites
+
+
+def _secret_page(response: Response) -> Response:
+    """Cabeçalhos da página que mostra o código do convite: nada em cache
+    (nem no histórico do navegador) e nenhum `Referer` a partir dela."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
+@router.post("/{public_id}/convite", response_class=HTMLResponse)
+def space_invite(
+    request: Request,
+    edition_id: int,
+    public_id: str,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    email: Annotated[str, Form()] = "",
+    versao: Annotated[str, Form()] = "",
+    confirmar: Annotated[str, Form()] = "",
+) -> Response:
+    """Gera o convite de acesso principal com entrega manual (E2) e mostra
+    o código **uma vez**, nesta resposta, só depois do commit.
+
+    - Reemissão (já há convite pendente): exige confirmação. A conferência
+      é segura sem trava porque uma pendência só surge com um convite novo,
+      que muda a versão e faz o serviço recusar o formulário.
+    - Envio duplicado: a versão (`versao`) é conferida pelo serviço com o
+      espaço travado; só a primeira de duas requisições iguais gera
+      convite.
+    - O carteiro (`ManualDelivery`) é desta requisição: o código só sai
+      dele depois do commit. Com qualquer erro, nenhum código é mostrado.
+    """
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    space = _space_or_404(db, edition, public_id)
+    url = f"{_base(edition)}/{space.public_id}"
+    delivery = ManualDelivery()
+
+    def operation():
+        expected = _parse_id(versao, "o formulário de convite")
+        pending = overview.pending_owner_invitation(db, space)
+        if pending is not None and confirmar != "sim":
+            raise AccessError(422, "confirmation_required", CONFIRM_MESSAGE)
+        return access.invite_owner(
+            db, delivery, space, email, admin, expected_last=expected
+        )
+
+    invitation, failure = _transact(request, db, operation, error_url=url)
+    if failure is not None:
+        return failure
+    message = delivery.take()  # depois do commit, uma única vez
+    settings = request.app.state.settings
+    return _secret_page(_render(
+        request,
+        "space_invite_code.html",
+        {
+            "edition": edition,
+            "space_name": space.display_name,
+            "detail_url": url,
+            "email": invitation.email,
+            "expires_at": invitation.expires_at,
+            "code": message.token,
+            "link": manual_invitation_link(settings.invite_base_url, message.token),
+        },
+        admin=admin,
+    ))
+
+
+@router.post(
+    "/{public_id}/convites/{invitation_id}/revogar", response_class=HTMLResponse
+)
+def space_invite_revoke(
+    request: Request,
+    edition_id: int,
+    public_id: str,
+    invitation_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    confirmar: Annotated[str, Form()] = "",
+) -> Response:
+    """Revoga o convite de acesso principal pendente deste espaço. Convite
+    de outro espaço, de funcionário ou inexistente: 404."""
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    space = _space_or_404(db, edition, public_id)
+    invitation = db.get(ExhibitorInvitation, invitation_id)
+    if (
+        invitation is None
+        or invitation.space_id != space.id
+        or invitation.role != MembershipRole.RESPONSAVEL
+    ):
+        raise HTTPException(status_code=404, detail="Convite não encontrado.")
+    url = f"{_base(edition)}/{space.public_id}"
+
+    def operation() -> tuple[str, str]:
+        if confirmar != "sim":
+            raise AccessError(422, "confirmation_required", CONFIRM_MESSAGE)
+        if not access.revoke_owner_invitation(db, space, invitation_id, admin):
+            return url, "O convite já estava revogado: nada foi alterado."
+        return url, "Convite revogado: o código dele deixou de valer."
+
+    return _attempt(request, db, operation, error_url=url)
+
+
+@router.post("/{public_id}/revogar-acesso", response_class=HTMLResponse)
+def space_owner_revoke(
+    request: Request,
+    edition_id: int,
+    public_id: str,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    concessao: Annotated[str, Form()] = "",
+    confirmar: Annotated[str, Form()] = "",
+) -> Response:
+    """Revoga o acesso principal ativo (`revoke_owner`, E1): o vínculo fica
+    revogado e o portal da conta é encerrado se ela não tiver outro espaço
+    ativo; as sessões do app continuam.
+
+    O formulário leva a concessão mostrada (`concessao`), conferida pelo
+    serviço com o espaço e o vínculo travados: um formulário aberto antes
+    de o acesso principal mudar (revogado, substituído ou reconcedido) é
+    recusado e não revoga a concessão atual."""
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    space = _space_or_404(db, edition, public_id)
+    url = f"{_base(edition)}/{space.public_id}"
+
+    def operation() -> tuple[str, str]:
+        if confirmar != "sim":
+            raise AccessError(422, "confirmation_required", CONFIRM_MESSAGE)
+        if access.revoke_owner(db, space, admin, expected_grant=concessao[:64]) is None:
+            return url, "Não havia acesso principal ativo: nada foi alterado."
+        return url, (
+            "Acesso principal revogado. O portal da conta é encerrado se ela "
+            "não tiver outro espaço ativo."
         )
 
     return _attempt(request, db, operation, error_url=url)

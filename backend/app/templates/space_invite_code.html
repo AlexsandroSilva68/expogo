@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Convite gerado · {{ space_name }}{% endblock %}
+{% block content %}
+<p><a href="{{ detail_url }}">← {{ space_name }}</a></p>
+<div class="heading">
+  <h1>Convite de acesso principal gerado</h1>
+</div>
+<p class="error" role="alert"><b>Não foi enviado.</b> Entrega manual: copie o código (ou o link) e repasse-o ao destinatário por um canal seguro.</p>
+
+<section class="card pad">
+  <dl class="facts">
+    <dt>Expositor</dt><dd>{{ space_name }}</dd>
+    <dt>Destinatário</dt><dd>{{ email }}</dd>
+    <dt>Validade</dt><dd>até {{ expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
+    <dt>Uso</dt><dd>Uma única vez, só pela conta <b>verificada</b> com este e-mail.</dd>
+  </dl>
+
+  <h2 class="spaced">Código do convite</h2>
+  <p class="secret"><code id="invite-code">{{ code }}</code>
+    <button type="button" data-copy="invite-code">Copiar código</button></p>
+  {% if link %}
+  <h2 class="spaced">Link</h2>
+  <p class="secret"><code id="invite-link">{{ link }}</code>
+    <button type="button" data-copy="invite-link">Copiar link</button></p>
+  <p class="hint">O código vai no fragmento do link (depois de <code>#</code>), que o navegador não envia ao servidor.</p>
+  {% else %}
+  <p class="hint">Link não disponível (EXPOGO_INVITE_BASE_URL não definida): repasse o código.</p>
+  {% endif %}
+
+  <h2 class="spaced">Como usar</h2>
+  <ol>
+    <li>O destinatário cria (ou usa) a conta do ExpoGo com o e-mail {{ email }} e confirma o e-mail.</li>
+    <li>Com a conta logada, informa o código (ou abre o link) para aceitar o convite.</li>
+    <li>Depois disso, entra no Portal do Expositor com essa conta.</li>
+  </ol>
+  <p class="hint"><b>Este código não será mostrado de novo.</b> Se ele se perder, gere um novo convite no detalhe do expositor: o anterior deixa de valer.</p>
+</section>
+<p><a class="button" href="{{ detail_url }}">Voltar ao expositor</a></p>
+<p class="hint" id="copy-status" role="status"></p>
+<script>
+  (function () {
+    var status = document.getElementById("copy-status");
+    var manual = "Não foi possível copiar automaticamente: selecione o texto e copie manualmente.";
+    document.querySelectorAll("button[data-copy]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var text = document.getElementById(button.dataset.copy).textContent;
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          status.textContent = manual;
+          return;
+        }
+        navigator.clipboard.writeText(text).then(function () {
+          button.textContent = "Copiado";
+          status.textContent = "";
+        }, function () {
+          status.textContent = manual;
+        });
+      });
+    });
+  })();
+</script>
+{% endblock %}

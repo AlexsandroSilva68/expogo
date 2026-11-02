@@ -7,7 +7,6 @@
   <h1>{{ s.name }} <span class="badge sp-{{ s.status.value }}">{{ status_labels[s.status] }}</span></h1>
 </div>
 {% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
-<p class="hint">Os convites de acesso principal ainda são feitos pela linha de comando.</p>
 
 <section class="card pad">
   <h2>Situação</h2>
@@ -82,19 +81,58 @@
 
 <section class="card pad spaced">
   <h2>Convites de acesso principal</h2>
+  {% set base_url = "/admin/edicoes/" ~ edition.id ~ "/acessos/" ~ s.public_id %}
   {% if detail.owner_invitations %}
   <table class="list">
-    <thead><tr><th>E-mail</th><th>Situação</th><th>Emitido em</th><th>Validade</th></tr></thead>
+    <thead><tr><th>E-mail</th><th>Situação</th><th>Emitido em</th><th>Validade</th>{% if not archived %}<th></th>{% endif %}</tr></thead>
     <tbody>
     {% for i in detail.owner_invitations %}
       <tr><td>{{ i.email }}</td>
         <td><span class="badge inv-{{ i.state }}">{{ invitation_labels[i.state] }}</span></td>
         <td>{{ i.created_at.strftime('%d/%m/%Y %H:%M') }}</td>
-        <td>{{ i.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td></tr>
+        <td>{{ i.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td>
+        {% if not archived %}<td>{% if i.state in ("pendente", "expirado") %}
+          <form method="post" action="{{ base_url }}/convites/{{ i.invitation_id }}/revogar" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <label class="check"><input type="checkbox" name="confirmar" value="sim" required> Confirmo</label>
+            <button type="submit">Revogar</button>
+          </form>{% endif %}</td>{% endif %}</tr>
     {% endfor %}
     </tbody>
   </table>
   {% else %}<p class="empty">Nenhum convite de acesso principal emitido.</p>{% endif %}
+
+  {% if not archived %}
+    {% if detail.owner %}
+    {# E-mail e concessão da mesma leitura (detail.owner). #}
+    <form method="post" action="{{ base_url }}/revogar-acesso" class="spaced space-action">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="concessao" value="{{ detail.owner.grant }}">
+      <label class="check"><input type="checkbox" name="confirmar" value="sim" required>
+        Confirmo revogar o acesso principal de {{ detail.owner.email }}. A conta perde o portal se não tiver outro espaço ativo; o app continua.</label>
+      <button type="submit">Revogar acesso principal</button>
+    </form>
+    <p class="hint">Para entregar o acesso principal a outro e-mail, revogue o atual e gere um convite novo.</p>
+    {% elif s.status.value == "suspenso" %}
+    <p class="hint spaced">O espaço está suspenso: reabilite-o para gerar um convite.</p>
+    {% else %}
+    <form method="post" action="{{ base_url }}/convite" class="spaced space-action">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="versao" value="{{ invite_version }}">
+      <label>E-mail do acesso principal
+        <input type="email" name="email" maxlength="254" required>
+        <small>O convite é gerado e mostrado <b>uma vez</b>, para entrega manual (não é enviado por e-mail). Vale por 7 dias, para uma única conta verificada com este e-mail.</small>
+      </label>
+      {% if has_pending_invitation %}
+      <label class="check"><input type="checkbox" name="confirmar" value="sim" required>
+        Confirmo gerar um novo código: o convite pendente deixa de valer.</label>
+      <button type="submit" class="primary">Gerar novo código</button>
+      {% else %}
+      <button type="submit" class="primary">Gerar convite</button>
+      {% endif %}
+    </form>
+    {% endif %}
+  {% endif %}
 </section>
 
 <section class="card pad spaced">

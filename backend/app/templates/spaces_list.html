@@ -6,7 +6,7 @@
   <h1>Acesso dos expositores <span class="sub">{{ edition.name }}</span></h1>
 </div>
 {% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
-<p class="hint">Espaços de acesso dos expositores desta edição. Os convites de acesso principal ainda são feitos pela linha de comando.</p>
+<p class="hint">Espaços de acesso dos expositores desta edição.</p>
 
 {% if not archived %}
 <details class="card pad new-space"{% if data.counts.total == 0 %} open{% endif %}>

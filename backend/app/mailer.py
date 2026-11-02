@@ -102,6 +102,15 @@ class MemoryMailer:
         raise LookupError(f"nenhuma mensagem {kind} para {to}")
 
 
+def manual_invitation_link(base_url: str, token: str) -> str:
+    """O link da entrega manual, com o token no **fragmento** (o navegador
+    não o envia ao servidor): ``<base>/convite#t=<token>``. Vazio sem a URL
+    base. O mesmo formato na linha de comando e no painel."""
+    if not base_url:
+        return ""
+    return f"{base_url.rstrip('/')}/convite#t={token}"
+
+
 class ManualDelivery:
     """Entrega manual de **um** convite de acesso principal (F6.2 / E2).
 

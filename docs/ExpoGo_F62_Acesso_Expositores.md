@@ -929,3 +929,225 @@ com `pg_locks`, conferindo o estado persistido):
 - SQLite: **481 aprovados, 53 pulados, 0 falhas**;
 - os seis arquivos de concorrência passaram em 3 execuções seguidas, 60
   aprovados em cada.
+
+### 5.11 E4.3: convites e revogação do acesso principal (sem commit)
+
+> **Situação de auditoria:** a E4.3 está **pendente de auditoria
+> independente do Codex**. A correção das suspensões e revogações
+> simultâneas (§5.10) foi aprovada pelo Codex e versionada (`7bffd10`).
+
+**Rotas** (`app/web_spaces.py`), `POST`, com administrador logado, CSRF,
+isolamento por edição e espaço e os serviços da E1 com a entrega manual
+da E2:
+
+| Rota | Campos | Efeito |
+|---|---|---|
+| `.../acessos/{public_id}/convite` | `email`, `versao`, `confirmar` (na reemissão) | gera o convite (`invite_owner` com `ManualDelivery`) e responde **200 com o código**, depois do commit |
+| `.../acessos/{public_id}/convites/{invitation_id}/revogar` | `confirmar=sim` | revoga o convite pendente (`revoke_owner_invitation`); convite de outro espaço, de funcionário ou inexistente: 404 |
+| `.../acessos/{public_id}/revogar-acesso` | `confirmar=sim` | revoga o acesso principal ativo (`revoke_owner`) |
+
+**Proteção contra envio duplicado:**
+- **Versão no formulário:** o formulário de emissão leva a "versão" dos
+  convites do espaço, que é o id do convite de acesso principal mais
+  recente (`last_owner_invitation_id`, 0 se nunca houve).
+- **Conferência sob a trava:** `invite_owner(expected_last=...)` confere a
+  versão **depois de travar o espaço** (`FOR NO KEY UPDATE`), que toda
+  emissão já toma.
+  - Duas requisições com o mesmo formulário ficam em série nessa trava.
+  - A segunda encontra a versão mudada pela primeira e é recusada (409
+    `stale_form`), sem gerar código e sem revogar o convite da primeira.
+  - Vale para o envio duplo, a atualização da página que reenvia o POST e
+    o formulário antigo de outro administrador.
+- **Sem o problema ABA:** os ids só crescem e só uma emissão nova muda a
+  versão. Revogar o convite não devolve a versão anterior, então o
+  formulário antigo continua recusado.
+- **Por que versão, e não nonce em tabela:**
+  - a garantia é a mesma, um consumo único e atômico no servidor;
+  - não exige migração nem gravar no banco a cada abertura da página;
+  - também recusa formulários que mostravam um estado já superado.
+- **Confirmação da reemissão:** é conferida antes da trava. Isso é seguro
+  porque uma pendência só surge com um convite novo, que muda a versão e
+  faz o serviço recusar o formulário.
+
+**Entrega manual segura:**
+- O carteiro (`ManualDelivery`) é desta requisição.
+- A rota confirma a transação (`_transact`, o núcleo do `_attempt` da
+  E4.1) e **só então** retira o código do carteiro e monta a página. Com
+  qualquer erro, a transação é desfeita e nenhum código é mostrado.
+- **A página do código:**
+  - avisa "Não foi enviado", com entrega manual;
+  - mostra o destinatário, a validade (7 dias), o uso único pela conta
+    verificada com o e-mail e o código;
+  - mostra o link `<base>/convite#t=<código>`, no mesmo formato da linha
+    de comando (`mailer.manual_invitation_link`, agora usado pelas duas),
+    e "Link não disponível" sem `EXPOGO_INVITE_BASE_URL`;
+  - tem botões de copiar e instruções;
+  - cabeçalhos: `Cache-Control: no-store`, `Pragma: no-cache` e
+    `Referrer-Policy: no-referrer`; sem redirecionamento.
+- **Onde o código não aparece:** banco (só o hash), histórico, sessão,
+  cookie, mensagem, URL, logs e páginas seguintes. Atualizar a página
+  reenvia o POST, que é recusado pela versão. Não há como recuperar o
+  código.
+
+**Telas:** no card "Convites de acesso principal" do detalhe:
+- formulário "Gerar convite" ou, se já houver pendente, "Gerar novo
+  código" com confirmação;
+- "Revogar" em cada convite pendente (ou expirado), com confirmação;
+- "Revogar acesso principal" quando há acesso ativo, com confirmação;
+- espaço suspenso: aviso, sem formulário;
+- edição arquivada: nenhum formulário.
+
+**Testes:**
+- **`tests/test_web_space_invites.py`** (21 casos, SQLite e PostgreSQL):
+  - geração; link no formato da linha de comando;
+  - reemissão com confirmação, que invalida o anterior;
+  - mesmo formulário duas vezes; formulário antigo depois de revogar;
+  - e-mail inválido; espaço suspenso ou com acesso principal;
+  - revogar convite; convite de outro espaço ou de funcionário (404);
+  - revogar o acesso principal: sessões, histórico, nenhuma sessão
+    reativada;
+  - outro espaço preservado;
+  - login obrigatório; CSRF; outra edição; edição arquivada;
+  - o código não vaza (banco, cookie decodificado, cabeçalhos, logs,
+    páginas);
+  - falha de commit (`XX000` e `40P01`): nenhum código, nada gravado e o
+    formulário continua utilizável.
+- **`tests/test_web_space_invites_concurrency.py`** (3, PostgreSQL):
+  - mesmo formulário em duas requisições HTTP simultâneas, 6 rodadas: uma
+    responde 200 com o código, a outra 303; um único convite, pendente, o
+    do código mostrado;
+  - reemissão × aceite, nas duas ordens (`pg_locks`).
+- **Revogação × login:** coberta nas duas ordens por
+  `test_portal_login_race.py`, com o mesmo `revoke_owner`.
+- **Verificação inversa:** sem a conferência da versão, as duas
+  requisições simultâneas respondem 200 (dois códigos, o segundo revoga o
+  primeiro) e 3 testes falham; o código foi restaurado e conferido por
+  hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **537 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **502 aprovados, 56 pulados, 0 falhas**;
+  - os sete arquivos de concorrência passaram em 2 execuções seguidas.
+- **Regressão:** a saída da linha de comando (`space-invite-owner
+  --manual`) não mudou; os testes da E2 passaram.
+
+### 5.12 E4.3: correção do bloqueador da auditoria (revogação por formulário antigo)
+
+> **Situação de auditoria:** a auditoria independente do Codex reprovou a
+> E4.3 por este único bloqueador e aprovou a proteção da emissão por
+> versão (mantida sem mudança). A correção está **pendente de
+> reauditoria**.
+
+- **Causa:** o formulário "Revogar acesso principal" mostrava o
+  responsável, mas enviava só o CSRF e a confirmação. `revoke_owner`
+  revogava o acesso principal ativo **no momento do POST**. Cenário
+  concreto:
+  1. o administrador A abre o formulário para revogar João;
+  2. o administrador B revoga João;
+  3. Maria aceita um convite novo;
+  4. o formulário antigo de A revogava Maria.
+
+  O mesmo acontecia com uma nova concessão para o próprio João.
+- **Identificador da concessão:** `"<id do vínculo>:<id do convite que a
+  concedeu>"` (`exhibitor_access.owner_grant`).
+  - O papel de acesso principal só é concedido pelo aceite de um convite
+    (`accept_invitation`, que grava `membership.invitation_id`), e cada
+    convite é de uso único.
+  - Por isso, duas concessões sucessivas sempre têm convites diferentes,
+    mesmo para a mesma conta e a mesma linha de vínculo (que é
+    reaproveitada).
+  - Só o id do vínculo, ou só a conta, não bastaria.
+  - Sem migração: usa dados existentes.
+- **Verificação:**
+  - o detalhe põe a concessão mostrada no formulário (`concessao`);
+  - `revoke_owner(expected_grant=...)` a confere **depois** de travar o
+    espaço e o vínculo (a ordem já auditada) e **antes** de qualquer
+    alteração;
+  - se o acesso principal ativo não for mais essa concessão (revogado,
+    substituído, reconcedido; ou concessão ausente ou forjada), a
+    operação é recusada (409 `stale_form`);
+  - na recusa: nada é revogado, nenhum histórico é criado e nenhuma
+    sessão é tocada;
+  - a linha de comando não usa o parâmetro e não mudou.
+- **Botões de copiar:** passam a detectar a ausência de
+  `navigator.clipboard` e a rejeição de `writeText`, e avisam que é
+  possível copiar manualmente. O código não muda.
+
+**Testes:**
+- **`tests/test_web_space_invites.py`** (+8 casos, SQLite e PostgreSQL):
+  - João substituído por Maria: o formulário antigo é recusado, e Maria
+    continua com as sessões, sem histórico novo;
+  - nova concessão da mesma conta (mesma linha de vínculo, outro
+    convite): o formulário antigo é recusado e o atual funciona;
+  - a mesma revogação duas vezes: só a primeira vale;
+  - concessão ausente ou forjada;
+  - falha de commit (`XX000` e `40P01`): nada revogado e sessões intactas;
+  - o teste da revogação válida confere que foi revogada exatamente a
+    concessão mostrada.
+- **`tests/test_web_space_invites_concurrency.py`** (+5, PostgreSQL):
+  - a mesma revogação em duas requisições HTTP simultâneas, 3 rodadas:
+    uma revoga, a outra é recusada, e há um só histórico;
+  - revogação desatualizada × aceite de Maria: o aceite trava o espaço, a
+    revogação espera e é recusada, e Maria continua;
+  - revogação com concessão × login, nas duas ordens;
+  - duas reemissões simultâneas com a mesma versão, 4 rodadas: só uma
+    prevalece, e o convite pendente é o do código mostrado.
+- **Correção de teste:** as asserções da mensagem de sucesso passaram a
+  usar o texto exclusivo da mensagem. O rótulo do histórico ("Acesso
+  principal revogado") também aparece na página e mascarava a
+  diferença.
+- **Verificação inversa:**
+  - sem a conferência da concessão, 8 testes falham;
+  - as duas revogações simultâneas não dependem da correção, porque a
+    segunda já não tinha efeito;
+  - o código foi restaurado e conferido por hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **550 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **510 aprovados, 61 pulados, 0 falhas**.
+
+### 5.13 E4.3: formulário de revogação montado com uma leitura só
+
+> **Situação de auditoria:** bloqueador da reauditoria do Codex,
+> corrigido e **pendente de nova auditoria**. A conferência no POST e a
+> identidade da concessão (§5.12) foram aprovadas e não mudaram.
+
+- **Causa:** o GET do detalhe lia o e-mail do responsável numa consulta
+  (`_summary`) e a concessão em outra (`active_owner` na rota). Em `READ
+  COMMITTED`, uma troca de responsável entre as duas consultas fazia o
+  formulário mostrar João com a concessão de Maria. O POST, então,
+  revogava Maria, embora o administrador tivesse confirmado João. Isso
+  foi reproduzido em execução pelo teste abaixo, no código anterior.
+- **Correção:**
+  - `space_overview._owner` lê o e-mail, o id do vínculo e o id do
+    convite **na mesma consulta** (`OwnerView(email, grant)`);
+  - `space_detail` faz essa leitura uma vez só e a usa no card "Situação"
+    (`_summary(..., owner_known=True)`), no formulário de revogação
+    (texto, campo `concessao` e a condição de mostrá-lo) e no formulário
+    de convite;
+  - a segunda consulta da rota foi removida;
+  - sem responsável ativo, não aparece formulário de revogação;
+  - nenhuma trava nova no GET e nenhuma migração;
+  - a conferência `expected_grant` do POST segue igual: se o responsável
+    mudar depois da montagem, o formulário continua sendo recusado.
+- **Teste determinístico**
+  (`tests/test_web_space_revoke_form_race.py`, PostgreSQL):
+  - **Como intercala:** um gancho `before_cursor_execute` troca o
+    responsável (João ⇄ Maria, numa conexão separada e confirmada) antes
+    de **cada** consulta do GET, um ponto por vez, cobrindo todos os
+    pontos do GET.
+  - **O que confere em cada ponto:**
+    - o e-mail mostrado e a concessão enviada são do mesmo responsável,
+      e o card "Situação" mostra o mesmo;
+    - se o formulário é do anterior, o POST é recusado, sem histórico de
+      revogação, e o atual continua;
+    - se é do novo, a concessão é a do novo.
+  - **Sem `sleep`:** a troca é síncrona, no ponto exato.
+  - **No código anterior**, o teste falha: no ponto 10, a página mostra
+    `joao@a.com` com a concessão de Maria.
+- **Achado preexistente (E3), não corrigido:** `invitation_history` lê
+  as permissões de cada convite com uma consulta por convite
+  (`i.permission_rows`): é um N+1 no detalhe do espaço, que cresce com o
+  histórico de convites. A correção proposta é carregar as permissões de
+  uma vez (`selectinload`), e precisa de autorização.
+- **Suítes completas:**
+  - PostgreSQL descartável: **551 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **510 aprovados, 62 pulados, 0 falhas**.

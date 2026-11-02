@@ -24,7 +24,7 @@ from sqlalchemy import and_, case, exists, func, select
 from sqlalchemy.orm import Session
 
 from .access_errors import AccessError
-from .exhibitor_access import effective_permissions, invitation_state
+from .exhibitor_access import effective_permissions, grant_of, invitation_state
 from .identity import as_utc
 from .models import (
     AdminUser,
@@ -107,6 +107,16 @@ class EventView:
 
 
 @dataclass(frozen=True)
+class OwnerView:
+    """O acesso principal ativo, lido **numa só consulta**: o e-mail
+    mostrado e a concessão (`exhibitor_access.owner_grant`) que o
+    formulário de revogação envia são sempre do mesmo responsável."""
+
+    email: str
+    grant: str
+
+
+@dataclass(frozen=True)
 class SpaceSummary:
     public_id: str
     name: str
@@ -129,6 +139,8 @@ class SpaceDetail:
     created_at: datetime | None = None
     enabled_at: datetime | None = None
     suspended_at: datetime | None = None
+    #: O acesso principal ativo (e-mail e concessão juntos); `None` sem.
+    owner: OwnerView | None = None
 
 
 @dataclass(frozen=True)
@@ -411,21 +423,41 @@ def _team(session: Session, space: ExhibitorSpace) -> list[ExhibitorMembership]:
     )
 
 
-def _summary(session: Session, edition: Edition, space: ExhibitorSpace) -> SpaceSummary:
-    latest = _latest_revision(edition)
-    links = _links(session, space)
-    current = next(
-        (link for link in links if latest and link.revision_id == latest.id), None
-    )
-    owner_email = session.scalar(
-        select(AppUser.email)
+def _owner(session: Session, space: ExhibitorSpace) -> OwnerView | None:
+    """O acesso principal ativo: e-mail e concessão da **mesma** linha,
+    numa única consulta (não há como misturar dois responsáveis)."""
+    row = session.execute(
+        select(AppUser.email, ExhibitorMembership.id, ExhibitorMembership.invitation_id)
         .join(ExhibitorMembership, ExhibitorMembership.user_id == AppUser.id)
         .where(
             ExhibitorMembership.space_id == space.id,
             ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
             ExhibitorMembership.status == MembershipStatus.ATIVO,
         )
+    ).one_or_none()
+    if row is None:
+        return None
+    return OwnerView(email=row.email, grant=grant_of(row.id, row.invitation_id))
+
+
+def _summary(
+    session: Session,
+    edition: Edition,
+    space: ExhibitorSpace,
+    owner: OwnerView | None = None,
+    *,
+    owner_known: bool = False,
+) -> SpaceSummary:
+    """Resumo de um espaço. Com [owner_known], usa o [owner] já lido (o
+    detalhe lê o acesso principal uma vez só, para a página inteira)."""
+    latest = _latest_revision(edition)
+    links = _links(session, space)
+    current = next(
+        (link for link in links if latest and link.revision_id == latest.id), None
     )
+    if not owner_known:
+        owner = _owner(session, space)
+    owner_email = owner.email if owner else None
     return SpaceSummary(
         public_id=space.public_id,
         name=space.display_name,
@@ -483,8 +515,13 @@ def space_detail(session: Session, edition: Edition, public_id: str) -> SpaceDet
             .order_by(ExhibitorSpaceEvent.id)
         ).all()
     ]
+    # Uma leitura só do acesso principal para a página inteira: o card
+    # "Situação" e o formulário de revogação mostram o mesmo responsável, e
+    # a concessão enviada é a dele.
+    owner = _owner(session, space)
     return SpaceDetail(
-        summary=_summary(session, edition, space),
+        summary=_summary(session, edition, space, owner, owner_known=True),
+        owner=owner,
         links=tuple(_links(session, space)),
         team=tuple(team),
         events=tuple(events),

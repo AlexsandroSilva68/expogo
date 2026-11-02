@@ -64,7 +64,13 @@ from .access_errors import AccessError
 from .admins import authenticate, create_admin, normalize_email
 from .config import Settings
 from .db import make_engine, make_session_factory, session_scope
-from .mailer import ManualDelivery, Mailer, OutgoingEmail, UnconfiguredMailer
+from .mailer import (
+    ManualDelivery,
+    Mailer,
+    OutgoingEmail,
+    UnconfiguredMailer,
+    manual_invitation_link,
+)
 from .models import AdminUser, Edition, EditionRevision, Exhibitor, ExhibitorSpace
 
 def _parser() -> argparse.ArgumentParser:
@@ -180,7 +186,7 @@ def _manual_invitation_text(
         f"Código do convite: {message.token}",
     ]
     if base_url:
-        lines.append(f"Link: {base_url.rstrip('/')}/convite#t={message.token}")
+        lines.append(f"Link: {manual_invitation_link(base_url, message.token)}")
     else:
         lines.append("Link: não disponível (EXPOGO_INVITE_BASE_URL não definida).")
     lines.append(

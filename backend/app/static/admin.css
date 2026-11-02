@@ -499,3 +499,7 @@ button.link-dark { background: none; border: none; color: var(--primary); text-d
 .space-action { max-width: 560px; }
 label.check { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; }
 label.check input { margin-top: 3px; }
+
+/* Código do convite (F6.2 / E4.3): mostrado uma vez, para entrega manual. */
+.secret { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.secret code { font-size: 15px; padding: 8px 10px; background: #f6f8fc; border-radius: 8px; word-break: break-all; }

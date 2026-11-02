@@ -15419,3 +15419,238 @@ auditoria.
 - **E4.3 e E4.4:** não iniciadas.
 - **Auditoria do Codex:** esta correção. As anteriores seguem como
   registradas.
+
+## [F6.2 / E4.3] Convites e revogação do acesso principal pelo painel — 2026-11-02
+
+### O que foi implementado
+Antes, a correção das suspensões e revogações simultâneas foi aprovada
+pelo Codex e versionada (`7bffd10`). Esta entrada é a terceira subetapa
+das ações no painel. Detalhes em `docs/ExpoGo_F62_Acesso_Expositores.md`
+§5.11. **Sem commit**; pendente de auditoria independente do Codex.
+
+- **`backend/app/web_spaces.py`:**
+  - `POST .../convite`: gera ou reemite, mostrando o código uma vez,
+    depois do commit;
+  - `POST .../convites/{id}/revogar`;
+  - `POST .../revogar-acesso`;
+  - `_transact`: o núcleo do `_attempt` da E4.1, reaproveitado;
+  - a versão dos convites no detalhe.
+- **`backend/app/exhibitor_access.py`:** `last_owner_invitation_id` e o
+  parâmetro `expected_last` de `invite_owner`, conferido com o espaço
+  travado.
+- **`backend/app/mailer.py`:** `manual_invitation_link`, o formato do link
+  compartilhado entre a linha de comando e o painel.
+- **`backend/app/cli.py`:** usa `manual_invitation_link`; a saída é
+  idêntica.
+- **Telas e estilo:**
+  - `space_detail.html`: card de convites com as ações;
+  - `space_invite_code.html` (nova): página do código;
+  - `spaces_list.html`: texto de ajuda;
+  - `admin.css`.
+- **Testes:**
+  - `tests/test_web_space_invites.py` (novo);
+  - `tests/test_web_space_invites_concurrency.py` (novo);
+  - ajuste em `tests/test_web_spaces.py`.
+
+### Decisões técnicas e por quê
+- **Versão dos convites em vez de nonce em tabela:** os dois dão consumo
+  único e atômico no servidor. A versão (id do convite mais recente,
+  conferido com o espaço travado) não exige migração nem gravação a cada
+  abertura de página, e não sofre do problema ABA, porque os ids só
+  crescem e revogar não devolve a versão anterior. Também recusa
+  formulários que mostravam um estado já superado, como o de outro
+  administrador.
+- **Código só depois do commit:**
+  - o carteiro manual é desta requisição;
+  - `_transact` confirma e só então a rota retira o código e monta a
+    página;
+  - com qualquer erro, nada é mostrado.
+- **Página do código, e não redirecionamento:** o código não pode passar
+  por URL, sessão ou mensagem. A resposta 200 com `no-store` é o único
+  lugar.
+- **Convite de outro espaço ou de funcionário: 404 na rota**, antes do
+  serviço, para isolar. O serviço confere de novo sob a trava.
+
+### Como testar
+- **SQLite:** `cd backend` e
+  `.venv\Scripts\python -m pytest tests/test_web_space_invites.py`.
+- **PostgreSQL descartável:** como nas entradas anteriores, incluindo
+  `tests/test_web_space_invites_concurrency.py`.
+
+### Resultados dos testes
+- **`test_web_space_invites.py`:** 21 casos aprovados no SQLite e no
+  PostgreSQL, cobrindo os itens 1 a 14 e 18 do pedido.
+- **`test_web_space_invites_concurrency.py`:** 3 aprovados no PostgreSQL:
+  - mesmo formulário em duas requisições HTTP simultâneas, 6 rodadas;
+  - reemissão × aceite, nas duas ordens.
+- **Revogação × login:** já coberta nas duas ordens
+  (`test_portal_login_race.py`).
+- **Verificação inversa:**
+  - sem a conferência da versão, as duas requisições simultâneas
+    respondem 200, com dois códigos, e o segundo revoga o primeiro; 3
+    testes falham;
+  - o código foi restaurado e conferido por hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **537 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **502 aprovados, 56 pulados, 0 falhas**.
+  - Os sete arquivos de concorrência passaram em 2 execuções seguidas (63
+    aprovados em cada).
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim.
+
+### Problemas encontrados e como foram resolvidos
+- **Script de alteração:** os escapes da parte final ficaram literais
+  (`"\\n"` e aspas triplas escapadas). Foram corrigidos antes de executar,
+  e a alteração foi conferida pela importação do módulo.
+- **Teste da E3** que exigia ausência das rotas de convite: substituído
+  por "o detalhe não aceita POST".
+
+### Pendências / próximos passos
+- **Commit da E4.3:** aguarda autorização.
+- **E4.4** (concorrência, regressão e documentação final) e **E5:** não
+  iniciadas.
+- **SMTP:** continua pendente antes da produção. Até lá, só a entrega
+  manual.
+- **Auditoria do Codex:** a E4.3.
+
+## [F6.2 / E4.3] Correção: revogação do acesso principal por formulário antigo — 2026-11-02
+
+### O que foi implementado
+Correção do único bloqueador da auditoria independente do Codex sobre a
+E4.3. A proteção da emissão por versão foi aprovada e não mudou. Detalhes
+em `docs/ExpoGo_F62_Acesso_Expositores.md` §5.12. **Sem commit** (a E4.3
+inteira aguarda autorização).
+
+- **`backend/app/exhibitor_access.py`:**
+  - `owner_grant(membership)`, que identifica a concessão;
+  - parâmetro `expected_grant` de `revoke_owner`, conferido com o espaço e
+    o vínculo travados.
+- **`backend/app/web_spaces.py`:** a concessão vai no contexto do detalhe
+  e no campo `concessao` da revogação.
+- **Telas:**
+  - `space_detail.html`: campo oculto `concessao`;
+  - `space_invite_code.html`: falhas dos botões de copiar tratadas.
+- **Testes:**
+  - `tests/test_web_space_invites.py`: 8 casos novos e as asserções de
+    mensagem corrigidas;
+  - `tests/test_web_space_invites_concurrency.py`: 5 casos novos.
+
+### Decisões técnicas e por quê
+- **Concessão = vínculo + convite que a concedeu:**
+  - o papel de acesso principal só nasce do aceite de um convite, que
+    grava `invitation_id`, e cada convite é de uso único;
+  - assim, o par distingue concessões sucessivas, inclusive da mesma conta
+    na mesma linha de vínculo;
+  - o e-mail, a conta ou só o vínculo não distinguiriam;
+  - não foi preciso migração.
+- **Conferência no serviço, sob as travas já auditadas** (espaço →
+  edição → vínculo), antes de qualquer alteração: a recusa não deixa
+  histórico nem toca em sessões.
+- **Concessão ausente ou forjada:** recusada como desatualizada. O painel
+  sempre envia a concessão que mostrou; a linha de comando não usa o
+  parâmetro.
+
+### Como testar
+- **SQLite:** `cd backend` e
+  `.venv\Scripts\python -m pytest tests/test_web_space_invites.py`.
+- **PostgreSQL descartável:** como nas entradas anteriores, incluindo
+  `tests/test_web_space_invites_concurrency.py`.
+
+### Resultados dos testes
+- **Testes novos:** os 10 cenários pedidos e as duas reemissões
+  simultâneas, aprovados.
+- **Verificação inversa:**
+  - sem a conferência da concessão, 8 testes falham;
+  - o código foi restaurado e conferido por hash.
+- **Suítes completas:**
+  - PostgreSQL descartável: **550 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **510 aprovados, 61 pulados, 0 falhas**.
+  - Os sete arquivos de concorrência passaram em 2 execuções seguidas (68
+    aprovados em cada).
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim.
+
+### Problemas encontrados e como foram resolvidos
+- **Asserção ambígua:** o teste concorrente das duas revogações acusou
+  "revogado" nas duas respostas. A causa era a asserção, que procurava
+  "Acesso principal revogado", o rótulo que o histórico também mostra.
+  As asserções passaram a usar o texto exclusivo da mensagem de sucesso,
+  também nos testes do SQLite, e o resultado correto (uma revoga, outra é
+  recusada) apareceu.
+- **Teste que não discrimina:** as duas revogações simultâneas passam
+  também sem a correção, porque a segunda já não tinha efeito antes. Os
+  testes que discriminam a correção são os do formulário antigo.
+
+### Pendências / próximos passos
+- **Commit da E4.3:** aguarda autorização.
+- **Reauditoria do Codex:** esta correção.
+- **E4.4:** não iniciada.
+
+## [F6.2 / E4.3] Correção: formulário de revogação montado com uma leitura só — 2026-11-02
+
+### O que foi implementado
+Correção do bloqueador da reauditoria do Codex: o formulário de revogação
+podia mostrar um responsável e enviar a concessão de outro. Detalhes em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §5.13. **Sem commit** (a E4.3
+inteira aguarda autorização).
+
+- **`backend/app/space_overview.py`:**
+  - `OwnerView(email, grant)` e `_owner`, uma única consulta com o
+    e-mail, o vínculo e o convite;
+  - `SpaceDetail.owner`;
+  - `_summary` aceita o responsável já lido.
+- **`backend/app/exhibitor_access.py`:** `grant_of(membership_id,
+  invitation_id)`, a mesma fórmula de `owner_grant`, para quem leu os ids
+  numa consulta.
+- **`backend/app/web_spaces.py`:** removida a segunda consulta
+  (`active_owner`) que preenchia a concessão.
+- **`backend/app/templates/space_detail.html`:** o formulário de
+  revogação usa só `detail.owner` (texto, campo oculto e condição).
+- **`backend/tests/test_web_space_revoke_form_race.py`** (novo).
+
+### Decisões técnicas e por quê
+- **Uma leitura só para a página inteira:** o card "Situação" e o
+  formulário usam o mesmo resultado. Assim, a página não mostra dois
+  responsáveis diferentes, e o e-mail e a concessão nunca se misturam.
+- **Sem trava no GET:** a consistência vem da leitura única, e a
+  segurança contra mudanças posteriores continua na conferência do POST,
+  sob as travas já auditadas.
+- **Teste com intercalação em todos os pontos:**
+  - a troca é feita antes de cada consulta do GET, por um gancho do
+    SQLAlchemy, e não por tempo;
+  - a troca alterna entre as mesmas duas contas, para o número de
+    consultas ficar estável e todos os pontos serem cobertos.
+
+### Como testar
+- **PostgreSQL descartável:**
+  `tests/test_web_space_revoke_form_race.py`, como nas entradas
+  anteriores.
+
+### Resultados dos testes
+- **Teste novo:** aprovado. No código anterior, falha no ponto 10 (João
+  mostrado com a concessão de Maria).
+- **Suítes completas:**
+  - PostgreSQL descartável: **551 aprovados, 21 pulados, 0 falhas**;
+  - SQLite: **510 aprovados, 62 pulados, 0 falhas**.
+  - Os oito arquivos de concorrência passaram (69 aprovados).
+- **Bancos e ambiente:** nenhum banco real acessado. O container de
+  testes foi removido no fim.
+
+### Problemas encontrados e como foram resolvidos
+- **Primeira versão do teste sem a situação esperada:** ela trocava para
+  uma pessoa nova a cada ponto. A equipe crescia, o GET fazia mais
+  consultas, e os pontos medidos no início não alcançavam a leitura do
+  responsável. Nenhum ponto mostrou o responsável anterior.
+- **Segunda versão sem fim:** ela avançava até o fim do GET, mas o GET
+  crescia mais rápido que o ponto, e foi interrompida.
+- **Versão final:** alterna entre João e Maria, reaproveitando os
+  vínculos.
+- **N+1 preexistente encontrado:** o histórico de convites (E3) faz uma
+  consulta por convite. Não foi corrigido (fora do escopo); fica
+  registrado com a correção proposta.
+
+### Pendências / próximos passos
+- **Commit da E4.3:** aguarda autorização.
+- **Reauditoria do Codex:** esta correção.
+- **N+1 do histórico de convites:** aguarda autorização.
+- **E4.4:** não iniciada.
