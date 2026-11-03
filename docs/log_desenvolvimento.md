@@ -15798,3 +15798,648 @@ auditoria independente do Codex.
 - **Antes da produção:** SMTP, `cookie_secure` em HTTPS e URL base dos
   convites em HTTPS.
 - **Conclusão técnica da F6.2:** **APTA COM RESSALVAS** (§6.7).
+
+## [F5.3.2C / Blocos A e B] Migrador v1 isolado do banco do visitante — 2026-11-02
+
+### O que foi implementado
+- **Edição única:** `lib/core/fair_edition.dart` (`FairEdition.currentId =
+  'abcasa-2026'` e `isValidId`). Um teste garante que o literal só exista
+  nesse arquivo.
+- **SQL literal:** `lib/data/user/user_database_v1_sql.dart`. O DDL é o
+  texto das sondas N16/H8, gerado direto do `sql.dart` das sondas
+  (SHA-256 `6a34d740…961d`), sem cópia manual. Contém também o DML da
+  migração (edição sempre por parâmetro), a pré-validação do v0, as
+  conferências de dados do v1 e as consultas de diferença. Nenhuma
+  instrução é montada por interpolação.
+- **Especificação v1** em `user_database_schema.dart` (`v1Tables`,
+  `v1Triggers`), escrita à mão numa formatação diferente do DDL, para que a
+  comparação por tokens seja uma conferência independente. O enum trocou
+  `v1SemContrato` por `v1Completo` e `v1Divergente`.
+- **Inspetor:** com `user_version = 1`, classifica contra a especificação
+  v1 (objetos exatos, SQL por tokens, colunas, índices automáticos,
+  gatilhos, `sqlite_sequence` e dados por consulta). O novo `inspectAsV1`
+  faz a mesma conferência dentro da transação, onde o `user_version` ainda
+  é 0.
+- **Migrador:** `user_database_v1_migrator.dart` (`createNew`, `migrate`).
+  Toda escrita fica no callback de versão do sqflite. Dentro da transação:
+  classificação na própria conexão; hash do S0 comparado com o do selo;
+  pré-validação refeita; passos; conferências por valor e tipo de
+  armazenamento; `DROP`; e validação final do esquema definitivo antes do
+  commit. Depois do commit, uma conexão somente leitura reclassifica o
+  banco. As falhas são classificadas como estrutural, transitória ou
+  incerta.
+- **Marcador:** `user_database_marker.dart`
+  (`expogo_preparacao/instalacao.json`). Decodificação estrita e canônica;
+  gravação por troca condicional (temporário, `flush`, `rename` e
+  releitura). Um marcador inválido nunca é sobrescrito.
+- **Protocolo:** `user_database_v1_protocol.dart`. Reúne a decisão de boot
+  (função pura), a política de tentativas (**proposta**) e a orquestração
+  isolada: classificação somente leitura → pré-validação → backup B2 →
+  `preparando` → migrador → `pronto`.
+- **Documentação:** seção nova no `MIGRATION_CONTRACT.md` ligando cada
+  cenário M/N aos testes, e adendo §8 no ADR-F53-001.
+- **Não alterados:** `MinhaFeiraStore`, `main.dart` e telas. O app continua
+  no fluxo v0; nenhum código fora dos módulos `user_database_*` importa os
+  arquivos novos.
+
+### Decisões técnicas e por quê
+- **Edição por parâmetro no SQL:** é a forma de cumprir ao mesmo tempo
+  "SQL literal" e "edição numa definição única". O DDL não contém a edição.
+- **Validação final depois dos `DROP` e dentro do callback:** uma falha
+  nesse ponto ainda desfaz tudo; validar só depois do commit deixaria um v1
+  ruim gravado.
+- **Pré-validação somente leitura antes do backup:** um v0 que não pode ser
+  migrado não gera backup nem marcador. A recusa é reavaliada a cada boot,
+  sem escrita.
+- **Marcador inválido bloqueia** (decisão do autor, 2026-11-02), em vez da
+  reconstituição prevista no contrato. Marcador ausente com v1 válido
+  continua sendo reconstituído, porque falta evidência, mas nada a
+  contradiz.
+- **Política de tentativas pela natureza da falha**, não por contador:
+  - transitória ou incerta: tenta de novo no boot seguinte;
+  - interrupção: tenta até a terceira seguida; depois, só por ação
+    explícita;
+  - estrutural: não repete com o mesmo migrador.
+
+  Nenhum bloqueio é permanente. **Aguarda aprovação.**
+- **`gastos` nunca é reconstruída.** O banco novo cria o `gastos` v0 e
+  aplica o mesmo `ALTER`, então os dois caminhos chegam ao mesmo esquema.
+
+### Como testar
+```
+flutter test test/data/user/user_database_v1_sql_test.dart
+flutter test test/data/user/user_database_v1_migrator_test.dart
+flutter test test/data/user/user_database_marker_test.dart
+flutter test test/data/user/user_database_v1_protocol_test.dart
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+- **Testes novos:**
+
+  | Arquivo | Aprovados | O que cobre |
+  |---|---|---|
+  | SQL | 6 | DDL igual ao gerador das sondas; SHA-256 `30777e36…6645`, 4.065 bytes; regra Dart da edição igual ao `CHECK` em 18 casos |
+  | Migrador | 77 | Rollback em cada um dos 16 passos da migração e dos 9 da criação; 13 casos de orçamento; 11 dados incompatíveis; 9 divergências v1; caminho alternativo `table_info` |
+  | Marcador | 26 | Formato, troca condicional e marcador inválido intocado |
+  | Protocolo | 36 | 20 linhas da tabela de decisão; política; 12 cenários de ponta a ponta, entre eles interrupção antes e depois do commit, falha transitória, falha estrutural e 3 interrupções |
+
+- **Testes existentes:** `test/data/user/` inteira passou (502 aprovados,
+  1 pulado). O pulado já existia: exige criar link simbólico, sem
+  privilégio no Windows.
+- **Suíte completa:** 1.618 aprovados, 1 pulado (o mesmo). `flutter
+  analyze`: nenhum problema.
+- **P09 do desktop,** reexecutada em pasta exclusiva da sessão
+  (`n16_p09_reexecucao`):
+  - aprovada, SQLite 3.53.4, 0 diferenças entre banco novo e migrado;
+  - comparada com a P09 do Android (H8), o esquema é idêntico, inclusive o
+    texto dos gatilhos e o `table_info`; a única diferença é a
+    `android_metadata`, criada pelo Android.
+
+### Problemas encontrados e como foram resolvidos
+- **Evidências do desktop sobrescritas:** os JSON da P09 e o
+  `relatorio.txt` da pasta `saida` das sondas foram regravados pela execução
+  da mutação M2 (gatilho `WHEN NOT (`). Os arquivos antigos não foram
+  tocados; a P09 foi reexecutada numa cópia isolada, com o mesmo SQL
+  (SHA-256 conferido).
+- **Erros de SQL na primeira versão:** duas consultas de diferença
+  somavam subconsultas com sintaxe inválida, e a detecção de entrada
+  duplicada em `sqlite_sequence` ficou obscura. Ambas foram corrigidas na
+  revisão, antes dos testes.
+- **Caso de teste errado sobre afinidade:** um inteiro gravado numa coluna
+  `TEXT` vira texto pela afinidade do SQLite, então não serve para testar
+  "preferência não texto". O caso passou a usar BLOB e chave `NULL`.
+- **Causa da P01 inconclusiva no Android:** o `sqflite_android` 2.4.3 usa
+  uma única thread nativa para todos os bancos (`THREAD_COUNT = 1`). A
+  escrita da segunda conexão bloqueia a fila, e o COMMIT da transação fica
+  atrás dela. Isso reforça que a abertura do banco do visitante precisa ser
+  única e coordenada.
+
+### Pendências / próximos passos
+- **Aprovação:** a política de tentativas (`V1AttemptPolicy`).
+- **Bloco C:**
+  - integração ao `MinhaFeiraStore` (edição no construtor, filtros,
+    `orcamentos`);
+  - coordenação única da abertura;
+  - liberação do store só com `V1Ready`;
+  - M10 a M12 e M14.
+- **Bloco D (Android):**
+  - P01–P03 com `androidThreadCount = 2`, só no app de sondas;
+  - o migrador real em bancos fictícios no aparelho;
+  - M09 com encerramento real do processo;
+  - o pré-cheque do backup B2 recusa `-journal` com tamanho maior que zero,
+    mas o Android usou `journal_mode = persist`, que deixa esse arquivo no
+    disco (512 bytes no H8), o que precisa de decisão antes da integração;
+  - API 24.
+- **Fora desta entrega:** a migração dos dados reais do celular (T9), que
+  exige autorização específica.
+- **Commit:** aguarda autorização.
+
+## [F5.3.2C / Bloco C] Store por edição, coordenador único e journal PERSIST — 2026-11-03
+
+### O que foi implementado
+- **`MinhaFeiraStore.v1`** (`lib/data/user/minha_feira_store.dart`): novo
+  construtor com `editionId` obrigatório e validado e `openPrepared`.
+  - Favoritos, visitas e gastos são lidos e gravados filtrando pela edição;
+    `MAX(ordem)` e reordenação também.
+  - Um gasto só é removido por `id` + edição.
+  - O orçamento fica em `orcamentos`; a voz continua global, em
+    `preferencias`.
+  - Novo `isPreparing` para o estado de preparação.
+  - O construtor antigo (`MinhaFeiraStore()`) continua sendo o fluxo
+    operacional, com o mesmo SQL de antes.
+- **`UserDatabaseCoordinator`** (`lib/data/user/user_database_coordinator.dart`):
+  uma preparação por processo, com `Future` compartilhado; a conexão de uso
+  só é aberta depois de `V1Ready`; um consumidor por vez. A ação manual só
+  prepara de novo depois de um bloqueio que a admita. O bloqueio chega ao
+  store como `UserDatabaseUnavailable`.
+- **Backup B2 com journal PERSIST** (`user_database_backup.dart`): novo
+  `journalProblem`. Aceita `-journal` vazio ou com o cabeçalho de 28 bytes
+  zerado e recusa qualquer cabeçalho não zerado. A conferência é refeita
+  depois da captura.
+- **Política de tentativas aprovada:** documentação do código atualizada,
+  com as regras do contador de interrupções e os limites da ação manual.
+- **Documentação:** seção nova no `MIGRATION_CONTRACT.md` e adendo §9 no
+  ADR-F53-001.
+- **Não alterados:** `lib/main.dart` e as telas.
+
+### Decisões técnicas e por quê
+- **Dois construtores em vez de uma chave de configuração:** o fluxo v1 só
+  existe se alguém o construir explicitamente, com a edição e um
+  coordenador que não tem caminho padrão. Assim o código v1 não roda por
+  acidente, e um teste garante que nada fora de `lib/data/user/` o usa.
+- **Mesmo store, consultas com prefixo de edição:** uma única
+  implementação das operações. No fluxo legado as funções auxiliares
+  devolvem exatamente o SQL anterior, e a regressão do store legado (24
+  testes) continua igual.
+- **Journal PERSIST: zeragem do cabeçalho, não tamanho do arquivo.**
+  - Pela documentação do SQLite, o modo PERSIST mantém o journal e zera o
+    cabeçalho no fim da transação.
+  - Pelo formato do arquivo, um journal com cabeçalho zerado não é "quente".
+  - O próprio SQLite olha só o primeiro byte; a regra nova exige os 28
+    bytes zerados.
+  - Nada é apagado, e a origem nunca é escrita.
+  - O backup continua sendo uma cópia lógica, feita numa leitura com
+    `BEGIN` e verificada pelo selo, nunca uma cópia do arquivo `.db`.
+  - A leitura é Dart puro (`dart:io`), sem depender da versão do SQLite;
+    ver API 24 nas pendências.
+- **Ação manual:** só desliga a política de tentativas. Marcador inválido,
+  classe do banco, pré-validação, S0 do backup e conferências continuam
+  valendo.
+
+### Como testar
+```
+flutter test test/data/user/minha_feira_store_v1_test.dart
+flutter test test/data/user/user_database_v1_activation_test.dart
+flutter test test/data/user/user_database_v1_protocol_test.dart
+flutter test test/data/user/user_database_backup_test.dart
+flutter test test/data/user/minha_feira_store_test.dart
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+- **Store v1:** 19 aprovados.
+  - M10: dados de 2026 não aparecem em 2027, com os mesmos idLocal.
+  - Orçamento isolado por edição.
+  - M11: remoção e ordem por edição.
+  - M12: voz global.
+  - M14: escrita durante a preparação e fechamento durante ela.
+  - Nenhuma conexão simultânea durante a preparação (máximo de 1 conexão
+    aberta, na criação e na migração).
+  - `Future` compartilhado (uma preparação para duas chamadas).
+  - Um consumidor por vez.
+  - Falha de migração deixa o banco byte a byte igual.
+  - Regressão das operações.
+- **Ativação:** 3 aprovados. O `main.dart` usa só `MinhaFeiraStore()`;
+  nenhum código fora de `lib/data/user/` usa o fluxo v1; o fluxo legado
+  continua criando o v0 sem edição, sem `orcamentos` e sem marcador.
+- **Protocolo:** 44 aprovados (8 novos).
+  - A ação manual não ignora marcador inválido, v1 divergente,
+    pré-validação nem backup divergente.
+  - Regras do contador de interrupções.
+  - Migração com journal PERSIST.
+- **Backup:** 35 aprovados (8 novos).
+  - Um journal PERSIST real, deixado pelo SQLite, publica o backup sem
+    mudar a origem, inclusive no reaproveitamento.
+  - Um hot journal real, copiado de uma transação aberta, é recusado com a
+    origem intacta.
+  - Também são recusados um cabeçalho com um byte não zero, um journal
+    curto e um `-journal` que é diretório.
+- **Store legado:** 24 aprovados, sem alteração.
+- **Suíte completa:** 1.655 aprovados e 1 pulado (o mesmo de antes: link
+  simbólico sem privilégio no Windows). `flutter analyze`: nenhum problema.
+
+### Problemas encontrados e como foram resolvidos
+- **Grupo de testes fora do lugar:** o grupo novo do backup foi fechado no
+  meio do grupo de pré-verificação e, depois, inserido numa classe
+  auxiliar. Foi movido para o fim do `main` do teste.
+- **Matchers dentro de um record:** um teste comparava um record com
+  `isEmpty`, e o matcher não é avaliado assim. As asserções foram separadas.
+- **Heredoc do Bash com crases:** a edição do store passou a ser feita por
+  um script gravado com o Write.
+
+### Pendências / próximos passos
+- **Bloco D (Android), mediante autorização:**
+  - P01–P03 com `androidThreadCount = 2`, só no app de sondas;
+  - o migrador, o backup e o store v1 sobre bancos fictícios no aparelho;
+  - confirmar que a leitura somente leitura com journal persistido funciona
+    e que o destino do backup não fica com `-journal` ao lado;
+  - M09 com encerramento real do processo;
+  - API 24.
+- **Ligar o fluxo v1 no app** (criar o coordenador com o caminho real e
+  usar `MinhaFeiraStore.v1` no `main.dart`), com a interface do estado
+  bloqueado e do "tentar novamente": exige autorização.
+- **T9** (dados reais do celular): exige autorização específica.
+- **Commit:** aguarda autorização.
+
+## [F5.3.2C / Bloco D] Journal do SQLite, recuperação transacional e validação Android — 2026-11-03
+
+### O que foi implementado
+- **`lib/data/user/sqlite_journal.dart`** (novo): classifica o `-journal`
+  pelas regras do pager do SQLite.
+  - `ausente` ou `vazio`: sem pendência.
+  - `residual`: magic de 8 bytes zerado, o que inclui o PERSIST depois do
+    commit e a interrupção antes de qualquer escrita no banco.
+  - `ativo`: o magic do SQLite está presente, ou seja, houve uma
+    interrupção durante a escrita.
+  - `invalido`: qualquer outro conteúdo, ou entrada que não é arquivo
+    regular.
+- **`lib/data/user/user_database_recovery.dart`** (novo): recuperação
+  transacional. Com journal `ativo`, a ordem é:
+  1. grava a evidência numa pasta exclusiva (hashes do banco e do journal,
+     cabeçalho e cópia **só do journal**);
+  2. abre uma conexão com escrita, sem versão, que executa apenas
+     `PRAGMA integrity_check` (a primeira leitura faz o SQLite desfazer a
+     transação) e `PRAGMA user_version`;
+  3. confere que o journal deixou de estar ativo e que a integridade deu
+     `ok`, e grava a evidência posterior.
+  Um journal inválido, ou ativo com `-wal`/`-shm` ou sem o banco, é
+  recusado sem abrir nada.
+- **`user_database_backup.dart`:** `journalProblem` passa a usar o
+  classificador; só `ausente`, `vazio` e `residual` são aceitos.
+- **`user_database_v1_protocol.dart`:** a preparação executa a recuperação
+  antes da classificação somente leitura. Novos bloqueios:
+  `journalNaoReconhecido` e `recuperacaoFalhou`.
+- **Testes:** `user_database_recovery_test.dart` (novo, 17 testes) e testes
+  do backup atualizados para a regra nova.
+- **Android:** app de sondas `com.expogo.sondasv1` com os 22 arquivos de
+  produção copiados e conferidos por SHA-256, executado no Xiaomi
+  2303ERA42L (Android 15, SQLite 3.44.5) e depois removido.
+
+### Decisões técnicas e por quê
+- **Magic, e não o cabeçalho inteiro.** O SQLite grava o magic no journal
+  antes de escrever qualquer página no banco, e só considera "quente" um
+  journal com o primeiro byte diferente de zero. A regra anterior (28 bytes
+  zerados) recusava um journal inerte e travaria a preparação depois de
+  qualquer interrupção.
+- **O magic não basta sozinho.** O journal `ativo` passa pela recuperação
+  do SQLite e pela conferência de integridade. O `residual` é confirmado
+  pela própria leitura somente leitura da captura, que falharia se o SQLite
+  o considerasse quente.
+- **Recuperação não é restauração.** A recuperação é o rollback do próprio
+  SQLite até o último estado confirmado. A restauração a partir do backup
+  (P8) continua fora desta etapa e nunca é automática.
+- **Evidência sem copiar o banco possivelmente inconsistente:** só hashes,
+  tamanhos e a cópia do journal.
+
+### Como testar
+```
+flutter test test/data/user/user_database_recovery_test.dart
+flutter test test/data/user/user_database_backup_test.dart
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+- **Desktop:** recuperação 17/17 e backup 37 aprovados (1 pulado, o mesmo
+  de antes).
+  - Imagens reais de interrupção: antes do commit, o magic fica zerado; com
+    transbordo de cache durante a escrita, o magic é gravado e o banco
+    recebe páginas da transação.
+  - A leitura somente leitura com hot journal falha; a recuperação devolve
+    exatamente o último estado confirmado.
+- **Suíte completa:** 1.674 aprovados e 1 pulado. `flutter analyze` sem
+  problemas.
+- **Android (SQLite 3.44.5):**
+  - **P02 e P03:** aprovadas.
+  - **P01a (concorrência):** aprovada. A escrita da segunda conexão esperou
+    o bloqueio e foi recusada sem efeito, e o COMMIT só se completou depois
+    (eventos aos 12, 521, 2.555 e 2.561 ms). As duas conexões não rodaram
+    em paralelo mesmo com 2 threads, e a tentativa concorrente atrasou o
+    COMMIT em cerca de 2 s.
+  - **P01b:** registro de divergência. No Android, um `BEGIN` executado pelo
+    usuário dentro do callback de versão é **aceito** (no desktop é
+    recusado) e deixa o banco bloqueado até o fim do processo. O migrador
+    nunca faz isso; o contrato proíbe `BEGIN`/`COMMIT` manual.
+  - **Migrador real:** 6/6 (banco novo; migração com ids 7/23 e sequência
+    90 → 91; orçamento; rollback nos 16 passos; recusas; reabertura).
+  - **Backup e journal:** 4/4.
+    - O journal PERSIST real tem 512 bytes, todos zerados no cabeçalho.
+    - O backup sai selado, sem `-journal` ao lado, com a origem byte a byte
+      igual.
+    - O journal ativo é recusado sem alterar a origem, e a leitura somente
+      leitura falha com `SQLITE_READONLY_ROLLBACK` (776).
+    - A recuperação leva 67 ms e devolve o último estado confirmado.
+    - Com falha antes da publicação, nada é publicado e a execução seguinte
+      publica.
+  - **Store e coordenador:** dados por edição isolados, no máximo 1 conexão
+    aberta durante a preparação.
+  - **M09 (encerramento real só do app de sondas):** 5/5, com os resultados
+    registrados antes num arquivo de estados esperados.
+    - Transação e antes do commit: retomados com 2 tentativas.
+    - Depois do commit: o marcador foi finalizado.
+    - Durante o backup: sem marcador, novo backup.
+    - Durante a escrita: o diagnóstico somente leitura deu `ilegivel`, a
+      preparação executou `RecoveryDone` com evidência e terminou em
+      `V1Ready`, com 502 favoritos, nenhum alterado, e 2.002 gastos.
+  - **Tempos:**
+
+    | Base | Total até o store | Backup | Migração | Validação final | Latência máx. de outro banco |
+    |---|---|---|---|---|---|
+    | Pequena | 511 ms | 337 ms | 268 ms | 60 ms | 1 ms |
+    | Com 500 itens extras (192 KB) | 5.687 ms | 4.661 ms | 579 ms | 48 ms | 184 ms |
+
+    Os dois casos ficam dentro dos 15 s.
+
+### Problemas encontrados e como foram resolvidos
+- **Regra de journal restritiva demais:** descoberta numa sonda no desktop
+  antes da instalação e corrigida com a autorização do autor.
+- **`run-as` e redirecionamento:** o redirecionamento rodava no shell
+  externo do `adb`. O comando passou a ir inteiro como uma única string.
+- **Pasta `res` do app de sondas removida** por algo externo à sessão:
+  recriada no mínimo (dois temas, sem ícone), sem nenhuma permissão nova.
+- **P01 com `BEGIN` aninhado contaminava a conferência:** separada em P01a
+  e P01b.
+- **Primeira execução do M09 "escrita" inválida como prova:** o diagnóstico
+  da própria sonda abriu o banco com escrita e o recuperou por fora do
+  protocolo. O diagnóstico passou a ser só leitura e o ponto foi repetido.
+  A primeira execução ficou guardada à parte.
+
+### Pendências / próximos passos
+- **API 24:** não validada; sem aparelho ou emulador.
+- **Backup cresce com a base:** 4,7 s com cerca de 3.000 linhas. A margem
+  dos 15 s diminui com bases maiores; o limite não foi alterado.
+- **Pasta de staging do backup** (`tentativa_*`) fica depois da publicação,
+  por desenho (nada é apagado). Falta definir uma política de limpeza.
+- **Interface do estado bloqueado e ativação no app:** exigem autorização.
+- **Commit:** aguarda autorização.
+
+## [F5.3.2C / Preparação da ativação] Interface de situação, limpeza e ativação preparada — 2026-11-03
+
+### O que foi implementado
+- **Resultado Android documentado** em `docs/F5.3.2C_ativacao_v1.md` §1,
+  junto com a proibição de `BEGIN`/`COMMIT` manual:
+  - P01a aprovada;
+  - **P01b reprovada** por divergência entre Android e desktop;
+  - migrador 6/6; backup e journal 4/4; M09 5/5;
+  - tempos de 0,5 s e 5,7 s;
+  - API 24 não validada.
+- **Store:** `MinhaFeiraStore.v1` recebe `openPrepared({manualRetry})`.
+  Novos `canRetry` e `retry()`: só no fluxo v1, depois de um bloqueio que
+  admite ação manual; não ignora nenhuma verificação.
+- **Interface** (`lib/features/minha_feira/minha_feira_status.dart`):
+  `MinhaFeiraStatus` com as situações preparando, falha temporária,
+  tentativa manual, bloqueio e indisponível (fluxo atual), mais o painel
+  `MinhaFeiraStatusView`.
+  - Ligado na tela principal, em Relatórios e, só no fluxo v1, em
+    Favoritos, Visitas e Gastos.
+  - O fluxo atual continua com o aviso de sempre.
+- **Limpeza** (`lib/data/user/user_database_staging_cleanup.dart`): remove
+  só `tentativa_*` com estrutura conhecida e dispensável. Roda depois de
+  `V1Ready`, com marcador `pronto` e backup oficial verificado; o relatório
+  fica em `lastCleanup`.
+- **Ativação preparada** (`lib/data/user/minha_feira_v1_activation.dart`):
+  `MinhaFeiraV1Activation.createStore()`, não usada. A diferença do
+  `main.dart` e o plano de reversão estão no documento.
+
+### Decisões técnicas e por quê
+- **O painel não muda o fluxo atual.** Uma primeira versão mostrava o
+  painel nas subtelas também no fluxo antigo, e a regressão
+  (`minha_feira_store_failure_test`) apontou. Agora as subtelas só mudam
+  no v1, e o erro do fluxo antigo mostra o aviso de antes.
+- **A interface conhece só o tipo do erro** (`UserDatabaseUnavailable`).
+  O teste de ativação passou a barrar apenas os símbolos que montam ou
+  executam o fluxo v1.
+- **Limpeza na dúvida, preserva:** um `pub` com cópia de outro S0 pode
+  guardar dados de outro momento.
+- **Reversão depois da migração não é voltar o `main.dart`:** o teste
+  "REVERSÃO" mostra que o app antigo lê o v1, mas não grava.
+
+### Como testar
+```
+flutter test test/features/minha_feira/minha_feira_status_test.dart
+flutter test test/data/user/user_database_staging_cleanup_test.dart
+flutter test test/data/user/user_database_v1_activation_test.dart
+flutter test test/features/minha_feira/
+flutter test
+flutter analyze
+```
+
+### Resultados dos testes
+- **Interface:** 10 aprovados.
+- **Limpeza:** 13 aprovados.
+- **Ativação:** 5 aprovados (proibição no `main.dart`, código fora de
+  `lib/data/user`, fluxo legado, demonstração da ativação e reversão).
+- **Store v1:** 19 aprovados.
+- **Suíte completa:** 1.699 aprovados e 1 pulado (o mesmo de antes).
+  `flutter analyze` sem problemas. O `lib/main.dart` não tem diferença.
+
+### Problemas encontrados e como foram resolvidos
+- **Regressão no fluxo atual:** a subtela "Meus gastos" passou a trocar o
+  conteúdo pelo painel depois de um erro de abertura. Corrigido com
+  `blocksSubscreen`, que só atua no v1, e com o aviso antigo para o fluxo
+  legado.
+
+### Pendências / próximos passos
+- **Tempo máximo da preparação:** o coordenador não aplica os 15 s. Pela
+  estimativa, o risco aparece por volta de 10.000 linhas.
+- **API 24:** não validada.
+- **Procedimento P8** (restauração manual a partir do backup).
+- **Ativação no `main.dart` e commit:** aguardam autorização.
+
+## [F5.3.2C / Consolidação técnica] Plano de commits e ensaio P8 — 2026-11-03
+
+### O que foi implementado
+- Criados `docs/F5.3.2C_consolidacao.md` (plano de quatro commits, arquivos,
+  achados e checklist), `docs/F5.3.2C_P8_restauracao_manual.md` (procedimento
+  controlado) e `test/data/user/user_database_p8_rehearsal_test.dart`.
+- Nenhum código de produção alterado nesta tarefa. As mudanças anteriores
+  dos Blocos A/B/C/D e preparação foram preservadas. `main.dart` continua v0.
+
+### Decisões técnicas e por quê
+- P8 permanece manual: confirmação explícita de perda de dados posteriores,
+  exclusividade operacional comprovada, selo físico e S0 lógico validados,
+  evidência integral antes da quarentena, auxiliares antigos separados e
+  marcador `preparando/migracao` vinculado ao S0 restaurado.
+- O auxiliar do ensaio é privado e cria seu próprio diretório temporário;
+  não aceita caminho do banco real. Não é ferramenta de restauração Android.
+- Não corrigir silenciosamente os defeitos encontrados nesta consolidação:
+  registrá-los para implementação e auditoria antes da ativação.
+- Commits propostos por dependência atual, não por recortes cronológicos que
+  deixariam imports quebrados. Staging e commits não foram executados.
+
+### Como testar
+```text
+flutter test --no-pub test/data/user/user_database_p8_rehearsal_test.dart --reporter expanded
+flutter test --no-pub --reporter compact
+flutter analyze --no-pub
+git diff --check
+```
+- Nesta sessão, Flutter não estava no PATH. A execução usou o `dart.exe`
+  do SDK em `C:/Users/Alexsandro/Downloads/flutter_windows_3.47.5-stable/flutter/`
+  com `bin/cache/flutter_tools.snapshot` e os mesmos argumentos. A tentativa
+  inicial restrita não acessava o lockfile; a execução autorizada com acesso
+  ao SDK funcionou. Nenhuma dependência instalada.
+
+### Resultados dos testes
+- P8: **5/5 aprovados**, só bancos fictícios: confirmação obrigatória,
+  conexão aberta recusada, adulteração recusada, restauração fiel com evidência
+  e interrupção após quarentena sem restauração automática.
+- Suíte completa: **1.704 aprovados, 1 pulado**, nenhuma falha.
+- `flutter analyze --no-pub`: **No issues found**.
+- Após a suíte/analyze, o cenário P8 foi fortalecido para migrar a fixture
+  para v1 antes de registrar o gasto posterior ao backup. P8 **5/5 reexecutado
+  e aprovado** nessa versão final. Não houve mudança de produção; a suíte
+  completa e analyze não foram repetidos após esse ajuste exclusivo da fixture.
+- `git diff --check`: limpo (avisos de conversão LF/CRLF, sem erros).
+
+### Problemas encontrados e como foram resolvidos
+- **Retry real bloqueado:** `open()` ativa `_opening` antes de `prepare()`,
+  enquanto este exige `!_opening` para repetir uma preparação recusada.
+  Confirmado por inspeção; não corrigido. Falta teste store → coordenador real.
+- **Limpeza insuficientemente conservadora:** aceita selo igual sem conferir
+  o arquivo `.bak` local nem journal pendente antes de remover o staging.
+  Confirmado por inspeção; não corrigido.
+- **Recuperação Android:** abertura gravável do original com handler padrão
+  de corrupção, preservando só journal e hashes. A perda possível em corrupção
+  não foi reproduzida no aparelho; falta preservação integral anterior ou
+  recusa segura. Registrado como bloqueio de segurança para ativação.
+
+### Pendências / próximos passos
+- Corrigir e testar os três pontos antes de ativar v1; manter a preparação
+  desligada até revisão independente.
+- Decidir comportamento da preparação prolongada (15 s não são aplicados)
+  sem tratar timeout como cancelamento de SQLite.
+- Validar API 24 ou decidir explicitamente o suporte de ativação.
+- P8 no dispositivo exige confirmação e controle real de todos os processos;
+  o ensaio FFI não prova isso nem atomicidade contra queda de energia.
+- Plano de commits aguarda aprovação. Nenhum staging, commit, push, APK,
+  instalação ou acesso a dados reais. Itens locais preservados.
+
+## [F5.3.2C / Auditoria Codex] Correção de 3 bloqueios: nova tentativa, limpeza e preservação antes da recuperação — 2026-11-03
+
+### O que foi implementado
+- **Bloqueio 1 (médio), "tentar novamente" inoperante**
+  (`user_database_coordinator.dart`):
+  - *Causa:* a abertura ativava `_opening`, e a nova preparação exigia
+    `!_opening`, então a tentativa manual devolvia o resultado antigo.
+  - *Correção:* `_preparing` controla a preparação em andamento,
+    separadamente da abertura. Chamadas simultâneas recebem o mesmo
+    `Future`, e `_last` é invalidado enquanto a nova tentativa corre.
+  - *Novo:* contador `preparationsStarted`.
+- **Bloqueio 2 (médio), limpeza sem validar o backup local**
+  (`user_database_staging_cleanup.dart`):
+  - `pub/` precisa estar vazio ou ter exatamente o par `bak` + selo, com
+    selo igual ao oficial **e** `verifySeal()` sobre o `.bak` local.
+  - A cópia de verificação precisa ser só `candidato.db`, com tamanho e
+    SHA-256 iguais aos do oficial.
+  - Qualquer auxiliar SQLite (inclusive `-journal`), arquivo desconhecido
+    ou par incompleto preserva a pasta inteira.
+- **Bloqueio 3 (alto), preservação insuficiente antes da recuperação**
+  (`user_database_recovery.dart`, reescrito, e o novo
+  `user_database_exclusivity.dart`):
+  1. **Exclusividade, garantida à parte:** trava de recuperação por
+     caminho; registro das conexões de uso entregues pelo coordenador;
+     nenhum arquivo `<banco>-*` além do `-journal`. O
+     `SQLITE_READONLY_ROLLBACK` só confirma que a recuperação é
+     necessária.
+  2. **Captura integral:** banco e journal copiados para
+     `banco_anterior.bin` e `journal_anterior.bin`, nomes que o SQLite não
+     associa. Os SHA-256 das cópias são conferidos, e o original é
+     conferido de novo depois da cópia.
+  3. **Necessidade:** a abertura somente leitura precisa falhar com
+     `SQLITE_READONLY_ROLLBACK`.
+  4. **Ensaio:** o par é reconstruído com os nomes corretos em `ensaio/` e
+     aberto com a mesma fábrica e as mesmas opções que o original.
+  5. **Revalidação:** trava, conexões, auxiliares, hashes e necessidade,
+     todos de novo.
+  6. **Original:** só `integrity_check` e `user_version`; depois, confere
+     que o arquivo existe, que o journal não tem pendência e que a
+     integridade deu `ok`.
+- **Preparação:** uma recusa transitória da recuperação vira
+  `recuperacaoAdiada` (com nova tentativa); uma recusa estrutural ou falha
+  no original bloqueia sem botão.
+
+### Decisões técnicas e por quê
+- **O ensaio não é garantia:** é pré-requisito. Por isso o original é
+  revalidado antes da abertura com escrita.
+- **Handler destrutivo do Android:** o `sqflite_android` abre em modo
+  gravável com o tratamento padrão de corrupção, que apaga o arquivo, e
+  não oferece outro (só a abertura somente leitura tem um handler inócuo).
+  Uma abertura nativa com handler próprio exigiria um canal Kotlin, não
+  implementado. A mitigação: o ensaio pelo mesmo caminho absorve a
+  corrupção numa cópia, e a evidência integral sobrevive a uma deleção do
+  original.
+- **Evidência não é backup** e nunca é restaurada automaticamente.
+
+### Como testar
+```
+flutter test test/data/user/user_database_recovery_test.dart
+flutter test test/data/user/user_database_staging_cleanup_test.dart
+flutter test test/data/user/minha_feira_store_v1_test.dart
+flutter test test/data/user/user_database_v1_protocol_test.dart
+flutter test
+flutter analyze
+git diff --check
+```
+
+### Resultados dos testes
+- **Bloqueio 1:** 3 testes novos no store v1 (total 22 aprovados).
+  - Com o coordenador real: o `load` falha, a condição é corrigida e o
+    `retry` prepara de novo e carrega.
+  - Com dois `retry` e um `prepare` manual simultâneos, só uma nova
+    preparação acontece (`preparationsStarted` = 2) e há no máximo 1
+    conexão aberta.
+  - O resultado anterior é anulado durante a nova tentativa.
+  - Um bloqueio sem ação manual não prepara de novo.
+- **Bloqueio 2:** 7 testes novos (total 20 aprovados): `.bak` adulterado
+  com selo intacto, `.bak` ausente, journal no `pub` e na verificação,
+  cópia com bytes diferentes, arquivo desconhecido e preservação física de
+  backup oficial, marcador e evidências.
+- **Bloqueio 3:** 10 testes novos (total 27 aprovados):
+  - evidência integral byte a byte;
+  - falha na cópia, sem nenhuma abertura gravável do original;
+  - original alterado durante a captura;
+  - handler destrutivo no ensaio, com o original intacto e nunca aberto
+    com escrita;
+  - handler destrutivo no original, com a evidência íntegra e nada
+    restaurado;
+  - corrupção, recusada no ensaio com `SQLITE_CORRUPT` (11);
+  - super-journal inesperado;
+  - conexão de uso aberta;
+  - recuperação concorrente;
+  - magic presente sem necessidade real de desfazer.
+- **Ensaios P8:** 2 testes novos (original apagado e original recriado
+  vazio): recusa controlada, sem botão, com backup e marcador intactos e
+  nada restaurado.
+- **Suíte completa:** 1.726 aprovados e 1 pulado (o mesmo de antes).
+  `flutter analyze` sem problemas. `git diff --check` sem problemas.
+  `lib/main.dart` sem diferença.
+
+### Problemas encontrados e como foram resolvidos
+- **Dois testes mal escritos:** um comparava records de mapas (igualdade
+  por identidade); outro simulava o escritor entre as cópias, o que a
+  conferência das cópias já pegava. Corrigidos para provar o que
+  pretendiam.
+- **`pubspec.lock` regravado** pelas ferramentas do Flutter, sem diferença
+  de conteúdo.
+
+### Pendências / próximos passos
+- **Validação Android** desta nova recuperação (ensaio com o handler real):
+  não executada, porque instalar APK não estava autorizado.
+- **Exclusividade entre processos:** não verificável pelo Dart. No Android,
+  vale a pasta privada do app, com processo único.
+- **API 24, tempo máximo da preparação e procedimento P8 manual.**
+- **Commits:** aguardam autorização.
