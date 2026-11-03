@@ -3,8 +3,11 @@
 - `GET /exhibitors/{space_id}/context`: seleção explícita do expositor
   ativo (app ou portal): devolve o papel e as permissões em vigor.
 - `/portal/...`: só com sessão de portal (o acesso administrativo principal
-  da empresa). Login de portal revoga a sessão de portal anterior da conta.
-- Gestão da equipe: só o responsável (`equipe.gerir`), só no portal.
+  da empresa ou um delegado). Login de portal revoga a sessão de portal
+  anterior da conta.
+- Gestão da equipe: quem tem `equipe.gerir` (o responsável ou um delegado,
+  F6.2/E5), só no portal. As regras de quem altera quem ficam em
+  `app/exhibitor_access.py`.
 
 Sem publicações, Feed ou métricas nesta fase. Contratos em
 docs/ExpoGo_F61_Identidade.md.
@@ -16,7 +19,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import exhibitor_access as access
@@ -37,11 +39,8 @@ from .authz import ExhibitorContext
 from .exhibitor_access import Permission
 from .models import (
     ExhibitorMembership,
-    ExhibitorSpace,
-    MembershipRole,
     MembershipStatus,
     SessionPurpose,
-    SpaceStatus,
 )
 
 router = APIRouter(prefix=API_PREFIX)
@@ -53,7 +52,6 @@ TeamManager = Annotated[
         require_exhibitor(
             SessionPurpose.PORTAL,
             permission=Permission.EQUIPE_GERIR,
-            role=MembershipRole.RESPONSAVEL,
         )
     ),
 ]
@@ -64,7 +62,6 @@ TeamWriter = Annotated[
         require_exhibitor(
             SessionPurpose.PORTAL,
             permission=Permission.EQUIPE_GERIR,
-            role=MembershipRole.RESPONSAVEL,
             writable=True,
         )
     ),
@@ -87,20 +84,20 @@ def context(ctx: AnyContext):
 
 @router.post("/portal/auth/login")
 def portal_login(body: LoginBody, request: Request, db: ApiDb):
-    """Sessão de portal (8 h). Só para a conta que é o acesso principal
-    ativo de algum expositor **ativo**: um espaço suspenso ou pendente não
-    conta, mas também não impede o acesso pelos outros espaços ativos da
-    conta. Revoga a sessão de portal anterior. Funcionários não acessam o
-    portal (decisão da F6.1). Cada operação continua conferida em
-    `app/authz.py`, espaço a espaço."""
+    """Sessão de portal (8 h). Só para a conta que administra o painel de
+    algum expositor **ativo**: o acesso principal ativo ou um delegado ativo
+    (F6.2/E5). Um espaço suspenso ou pendente não conta, mas também não
+    impede o acesso pelos outros espaços ativos da conta. Revoga a sessão de
+    portal anterior. Funcionários sem a delegação não acessam o portal. Cada
+    operação continua conferida em `app/authz.py`, espaço a espaço."""
     auth = identity.authenticate(db, body.email, body.password, client_ip(request))
     raw, record = open_portal_session(db, auth)
     return session_payload(raw, record)
 
 
 def open_portal_session(db: Session, auth: identity.Authentication):
-    """Abre a sessão de portal se a conta for o acesso principal ativo de
-    algum espaço **ativo**.
+    """Abre a sessão de portal se a conta administrar o painel de algum
+    espaço **ativo** (`access.portal_eligible`).
 
     A conferência é feita dentro de `create_session`, **com a conta já
     travada** (`require`). A suspensão do espaço e a revogação do acesso
@@ -108,30 +105,21 @@ def open_portal_session(db: Session, auth: identity.Authentication):
     sessões de portal de quem ficou sem espaço ativo. Assim, uma delas
     concorrente com este login ou termina antes (e a conferência aqui a
     vê, recusando o login), ou espera este login e encerra a sessão criada
-    aqui. Ordem das travas: só a conta, como no login do app.
+    aqui. O mesmo vale para a retirada da delegação, a suspensão e a
+    revogação de um delegado. Ordem das travas: só a conta, como no login
+    do app.
     """
     user_id = auth.user.id
 
-    def require_active_owner() -> None:
-        is_owner = db.scalar(
-            select(ExhibitorMembership.id)
-            .join(ExhibitorSpace, ExhibitorSpace.id == ExhibitorMembership.space_id)
-            .where(
-                ExhibitorMembership.user_id == user_id,
-                ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
-                ExhibitorMembership.status == MembershipStatus.ATIVO,
-                ExhibitorSpace.status == SpaceStatus.ATIVO,
-            )
-            .limit(1)
-        )
-        if is_owner is None:
+    def require_portal_access() -> None:
+        if not access.portal_eligible(db, user_id):
             raise AccessError(
                 403, "portal_not_allowed",
-                "Esta conta não é o acesso principal de nenhum expositor ativo.",
+                "Esta conta não administra o painel de nenhum expositor ativo.",
             )
 
     return identity.create_session(
-        db, auth, SessionPurpose.PORTAL, require=require_active_owner
+        db, auth, SessionPurpose.PORTAL, require=require_portal_access
     )
 
 

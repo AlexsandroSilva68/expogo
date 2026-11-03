@@ -9,13 +9,14 @@ ela confirmar) permitia um login no portal que sobrevivia à suspensão do
 último espaço ativo.
 
 Testes determinísticos no PostgreSQL: a primeira transação fica aberta e
-o teste confirma em `pg_locks` que a outra está esperando antes de
-liberá-la. Os testes de falha de commit e de convite inválido rodam também
+o teste confirma (PIDs e `pg_blocking_pids`, tests/pg_sync.py) que a
+outra está bloqueada por ela antes de liberá-la. Os testes de falha de commit e de convite inválido rodam também
 no SQLite.
 """
 
 from __future__ import annotations
 
+import queue
 import threading
 
 import pytest
@@ -45,6 +46,7 @@ from .identity_support import (
     verified_account,
     world,
 )
+from .pg_sync import esperando_por, pid_de
 from .test_panel_transactions import armed  # noqa: F401 (fixture)
 from .test_portal_login_race import EMAIL, _login, _suspender, portal_ativas, so_postgres
 
@@ -134,11 +136,14 @@ def test_aceite_e_login_durante_a_suspensao_nao_deixam_sessao(app, client, db, m
     uid, token = _convidado(client, db, mailer, w, w.space_a)
     resultado: dict = {}
     terminou = threading.Event()
+    pids: queue.Queue[int] = queue.Queue()
 
     def aceite_e_login():
         for nome, passo in (("aceite", _aceitar(uid, token)), ("login", _login())):
             s = app.state.session_factory()
             try:
+                if nome == "aceite":
+                    pids.put(pid_de(s))
                 passo(s)
                 s.commit()
                 resultado[nome] = "ok"
@@ -149,16 +154,19 @@ def test_aceite_e_login_durante_a_suspensao_nao_deixam_sessao(app, client, db, m
                 s.close()
         terminou.set()
 
-    from .test_web_space_actions_concurrency import _esperando_trava
-
     s1 = app.state.session_factory()
     try:
+        p1 = pid_de(s1)
         _suspender(w.space_a.id, w.admin.id)(s1)
         t = threading.Thread(target=aceite_e_login)
         t.start()
-        # Ou a outra thread fica esperando uma trava, ou (sem a correção)
-        # termina antes de a suspensão confirmar.
-        esperou = _esperando_trava(app, prazo=5.0) and not terminou.is_set()
+        # Ou o aceite fica bloqueado pela suspensão (conferido pelos PIDs),
+        # ou (sem a correção) termina antes de a suspensão confirmar.
+        p2 = pids.get(timeout=10)
+        esperou = (
+            esperando_por(app, p2, p1, viva=lambda: not terminou.is_set(), prazo=5.0)
+            and not terminou.is_set()
+        )
         s1.commit()
     finally:
         s1.close()

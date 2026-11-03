@@ -24,6 +24,13 @@ Regras:
   dela; e uma sessão só vale enquanto a geração dela for a da conta.
 - **Ordem das travas (regra única): conta → tokens → sessões.** Emitir,
   consumir e invalidar tokens também exige a conta travada antes.
+- **Várias contas na mesma transação (F6.2/E5):** sempre em ordem
+  crescente de id ([lock_accounts]). [_lock_account] recusa
+  (`AccountLockOrderError`) travar uma conta de id menor que outra já
+  travada na mesma transação: uma inversão que poderia formar um ciclo com
+  outra transação vira um erro imediato, em qualquer caminho, em vez de um
+  deadlock eventual. Quem vai travar mais de uma conta trava todas de uma
+  vez, antes; depois disso, só retrava as que já tem (sem espera).
 - **Conta → sessões:** Nenhuma escrita em
   `user_sessions` acontece sem a linha da conta (`app_users`) travada antes,
   na mesma transação: emissão, renovação, revogação (uma ou todas),
@@ -45,9 +52,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import event, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, SessionTransaction
 
 from . import account_throttle as throttle
 from .access_errors import AccessError
@@ -67,6 +74,21 @@ from .security import MIN_PASSWORD_LENGTH, hash_password, verify_password
 TOUCH_INTERVAL = timedelta(minutes=1)
 #: Chave, em `Session.info`, das sessões a registrar no fim da requisição.
 _TOUCH_KEY = "expogo_touch_sessions"
+#: Chave, em `Session.info`, das contas já travadas na transação atual.
+_LOCKED_KEY = "expogo_contas_travadas"
+
+
+class AccountLockOrderError(RuntimeError):
+    """Trava de conta fora da ordem crescente na mesma transação (defeito
+    de programação: poderia formar um ciclo de espera com outra transação)."""
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _forget_account_locks(session: Session, transaction: SessionTransaction) -> None:
+    """As travas terminam com a transação externa (commit ou rollback); um
+    savepoint não as solta."""
+    if transaction.parent is None:
+        session.info.pop(_LOCKED_KEY, None)
 
 SESSION_TTL = {
     SessionPurpose.MOBILE: timedelta(days=30),
@@ -361,13 +383,34 @@ def _lock_account(session: Session, user_id: int) -> tuple[int, bool] | None:
     para ela (eventos, vínculos, convites, sessões). Com `FOR UPDATE`, duas
     transações que já gravaram uma dessas chaves e depois travassem a conta
     esperariam uma pela outra (deadlock).
+
+    Ordem entre contas: crescente na transação (ver [lock_accounts]).
+    Retravar uma conta já travada não espera e é sempre permitido.
     """
+    held: set[int] = session.info.setdefault(_LOCKED_KEY, set())
+    if user_id not in held and held and user_id < max(held):
+        raise AccountLockOrderError(
+            f"conta {user_id} travada depois da conta {max(held)}: as contas "
+            "de uma transação são travadas juntas, em ordem crescente"
+        )
     row = session.execute(
         select(AppUser.auth_generation, AppUser.is_active)
         .where(AppUser.id == user_id)
         .with_for_update(key_share=True)
     ).one_or_none()
+    held.add(user_id)
     return (row.auth_generation, row.is_active) if row else None
+
+
+def lock_accounts(
+    session: Session, user_ids
+) -> dict[int, tuple[int, bool] | None]:
+    """Trava as contas indicadas **juntas, em ordem crescente de id**, e
+    devolve a geração e o estado atuais de cada uma. Quem vai precisar de
+    mais de uma conta na transação (ator e destinatários de uma escrita da
+    equipe, contas de um espaço suspenso) chama isto uma vez, antes de
+    qualquer outra trava de conta."""
+    return {uid: _lock_account(session, uid) for uid in sorted(set(user_ids))}
 
 
 def lock_account(session: Session, user_id: int) -> None:
@@ -485,7 +528,10 @@ def touch_sessions(session: Session) -> None:
     fim da requisição, antes de confirmar."""
     pending = session.info.pop(_TOUCH_KEY, {})
     now = utcnow()
-    for session_id, user_id in sorted(pending.items()):
+    # Em ordem de conta (e não de sessão): a mesma ordem de todas as travas
+    # de conta. Em geral a conta já está travada pela operação da requisição
+    # e a retrava não espera.
+    for session_id, user_id in sorted(pending.items(), key=lambda kv: (kv[1], kv[0])):
         _lock_account(session, user_id)
         session.execute(
             update(UserSession)

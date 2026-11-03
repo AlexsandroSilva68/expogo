@@ -1390,3 +1390,328 @@ encerramento do portal serializado por conta · `04f1a49` E4.3 ·
 - As ressalvas são as limitações documentadas em §6.6 e a auditoria
   pendente da E5. A conclusão técnica e acadêmica do módulo não equivale a
   prontidão para produção.
+
+## 7. Correções da auditoria E5 (2026-11-03, sem commit)
+
+Parecer da auditoria E5 do Codex: **NÃO APTA**, por três achados de
+concorrência e uma incompatibilidade com a administração delegada. O
+relatório original não estava disponível no repositório; as correções
+seguem o resumo dos achados e a investigação do código.
+
+### 7.1 Causa raiz
+
+| Achado | Causa raiz |
+|---|---|
+| 1. Autorização desatualizada | `_require_team_manager` conferia o vínculo e o espaço do ator **lidos pela rota**, antes de qualquer trava, e só travava a edição (`FOR SHARE`, compatível com a suspensão). Uma suspensão do espaço, a revogação do acesso principal ou uma mudança no vínculo do ator, confirmada enquanto a requisição esperava, não era vista. |
+| 2. Revogação × aceite | `revoke_invitation` lia o convite sem trava e gravava `revoked_at` pela unidade de trabalho do ORM (`UPDATE … WHERE id`), sem condição. Se um aceite confirmava no meio, o convite ficava **aceito e revogado**, e a resposta era 204. |
+| 3. Emissões simultâneas | `_create_invitation` só serializava quando o destinatário já tinha **conta e vínculo** no espaço. Sem isso, nada travava: duas emissões não viam o convite uma da outra, e ficavam dois pendentes com permissões diferentes. |
+| 4. Administração delegada | O modelo só permitia ao funcionário `publicacoes.publicar`, as rotas da equipe exigiam o papel `responsavel`, e o portal aceitava só o acesso principal. |
+
+Os cenários 1 a 3 foram executados contra o código anterior (HEAD
+`eb511ee`, numa worktree temporária, no PostgreSQL descartável) e
+reproduziram os defeitos:
+- a emissão não esperou a suspensão, e o convite foi criado num espaço
+  suspenso;
+- o responsável já revogado conseguiu convidar;
+- o convite ficou aceito e revogado, com resposta de sucesso;
+- duas emissões deixaram 2 convites pendentes para o mesmo e-mail.
+
+### 7.2 Ordem das travas (escritas da equipe)
+
+As escritas da equipe passam a seguir a mesma ordem das ações do
+administrador, por `_lock_team`:
+
+1. **espaço** (`FOR NO KEY UPDATE`);
+2. **edição** (`FOR SHARE`);
+3. **vínculos** do ator e do alvo, juntos e em ordem crescente de id, com
+   valores e permissões relidos;
+4. revalidação do ator: espaço ativo, vínculo ativo, conta ativa e
+   `equipe.gerir`;
+5. convites → histórico → **contas** (em ordem crescente de id) →
+   sessões.
+
+As escritas da equipe são: emitir e revogar convites, alterar permissões
+e o estado de funcionários.
+
+Como o espaço é a primeira trava de todas as mudanças de vínculo
+(administrador e equipe), as escritas de um mesmo espaço ficam em série. O
+aceite trava o espaço em modo compartilhado (`FOR SHARE`) e fica em série
+com todas elas. O login no portal trava só a conta. Não há ciclo.
+
+A suspensão do espaço encerra o portal do acesso principal **e dos
+delegados**, com as contas travadas em ordem crescente.
+
+### 7.3 Convites
+
+- **Revogação:** transição condicional (`UPDATE … WHERE` pendente), sob a
+  trava do espaço. A resposta é o estado gravado:
+  - aceite antes da revogação: 409 `invitation_closed`, e o convite
+    continua só aceito;
+  - revogação antes do aceite: o aceite espera, encontra o convite
+    revogado e é recusado com `invalid_invitation`.
+- **Emissão:** sob a trava do espaço, mesmo sem conta ou vínculo do
+  destinatário. A segunda emissão espera a primeira e a substitui.
+- **Última defesa no banco:** índice único parcial `uq_convite_pendente`
+  (`space_id`, `email`) para os convites nem aceitos nem revogados. Uma
+  violação vira 409 `concurrent_change`.
+- **Convite emitido por quem perdeu o poder:** no aceite, um convite de
+  funcionário só vale se quem o emitiu ainda gerir a equipe do espaço e
+  puder conceder as permissões dele. Isso cobre o delegado que perdeu a
+  delegação e o acesso principal revogado.
+
+### 7.4 Administração delegada (regras implementadas)
+
+| Regra | Implementação |
+|---|---|
+| Responsável principal único | Inalterado (`uq_space_responsavel_ativo`; só o administrador do ExpoGo convida ou revoga) |
+| Delegação | Funcionário com `equipe.gerir`; o papel continua `funcionario` |
+| Quem delega | Só o responsável concede, altera ou retira `equipe.gerir` |
+| O que o delegado concede | Só as permissões que ele tem, **sem** `equipe.gerir` (sem cadeia de delegados) |
+| Quem o delegado altera | Só funcionários cujas permissões ele pode conceder: nunca outro delegado nem o acesso principal (`owner_only` / `forbidden`) |
+| Convites | O delegado convida dentro do que pode conceder; não revoga convites que concedem mais (`owner_only`) |
+| Autoelevação | Recusada: o próprio vínculo (`self_change`), o próprio e-mail (`self_invitation`), conceder `equipe.gerir` ou o que não tem (`permission_not_grantable`) |
+| Portal | Acesso principal ativo **ou delegado ativo**, num espaço ativo (`portal_eligible`) |
+| Revogação da delegação | Retirada de `equipe.gerir`, suspensão ou revogação do delegado: as sessões de portal são encerradas (se ele não administrar outro espaço ativo); a sessão do app continua |
+| Isolamento | O contexto continua por espaço; vínculo ou espaço de outra empresa responde 404 |
+
+**Exclusivo do responsável principal:**
+- conceder, alterar ou retirar a delegação;
+- alterar vínculos de delegados;
+- revogar convites que concedem a delegação.
+
+**Exclusivo do administrador do ExpoGo:**
+- habilitar e suspender o espaço;
+- convidar, revogar ou trocar o acesso principal;
+- associar cadastros.
+
+**Fora desta etapa:** a delegação não abre funções que ainda não existem
+(publicações no feed e estatísticas).
+
+### 7.5 Migração
+
+`0013_convite_pendente_unico`:
+- fecha os pendentes duplicados de um banco existente, mantendo o mais
+  recente de cada espaço e e-mail (nenhum convite é apagado);
+- cria `uq_convite_pendente`.
+
+O `downgrade` remove só o índice.
+
+### 7.6 Testes e resultados
+
+`tests/test_e5_auditoria.py` (24 testes):
+- **Regras, nos dois bancos:**
+  - delegação autorizada sem transferir a titularidade;
+  - funcionário comum recusado;
+  - autoelevação recusada;
+  - delegado contra outro delegado e contra convites que concedem mais;
+  - revogação da delegação e a sessão de portal existente;
+  - suspensão e revogação do delegado;
+  - suspensão do espaço;
+  - isolamento entre empresas;
+  - convite de emissor que perdeu a delegação;
+  - revogação de convite aceito;
+  - índice;
+  - migração com duplicados.
+- **Concorrência determinística (PostgreSQL):** a primeira transação fica
+  aberta e a espera da segunda é conferida em `pg_locks`:
+  - suspensão do espaço, revogação do acesso principal, revogação,
+    suspensão e retirada da delegação do ator, cada uma confirmada
+    enquanto a escrita esperava;
+  - aceite × revogação nas duas ordens;
+  - emissões simultâneas sem vínculo do destinatário, nas duas ordens, com
+    permissões diferentes;
+  - inserção direta que escapa da trava, recusada pelo índice.
+
+Ajustados, por causa da regra nova:
+- `test_convite_de_funcionario_nao_concede_privilegios_indevidos`: o
+  responsável agora pode conceder as quatro permissões; continuam
+  recusados a permissão desconhecida e o campo de papel;
+- `test_sem_autoelevacao`: a concessão de `equipe.gerir` pelo responsável
+  deixou de ser autoelevação; continua a recusa da permissão desconhecida.
+
+| Suíte | Resultado |
+|---|---|
+| SQLite completa | 529 aprovados, 72 pulados, 0 falhas |
+| PostgreSQL descartável completa | 580 aprovados, 21 pulados, 0 falhas |
+| E5 no PostgreSQL | 24 aprovados |
+| Cenários 1 a 3 no código anterior | defeitos reproduzidos (4 de 4) |
+
+O PostgreSQL descartável foi publicado na porta 58433, porque a 55433 está
+numa faixa reservada pelo Windows nesta máquina. O
+`EXPOGO_PG_TEST_PORT` já previa a troca; nada foi configurado no sistema.
+
+### 7.7 Riscos residuais
+
+- **Conta desativada no meio da escrita:** a conta do ator é relida depois
+  das travas, mas não é travada. Uma desativação confirmada entre essa
+  leitura e o commit não é vista. Ela já encerra as sessões, e a
+  requisição seguinte é recusada.
+- **Escritas da equipe em série por espaço:** é um custo pequeno no volume
+  previsto.
+- **Prova dos testes de concorrência:** eles demonstram a ordem nos
+  cenários cobertos, não a ausência de deadlock em todos os caminhos. A
+  garantia é a regra de ordem do §7.2, que precisa valer em todo código
+  novo.
+- **Aceite do convite pelo emissor:** convites de funcionário emitidos por
+  um acesso principal depois revogado deixam de valer, e um novo
+  responsável precisa reemiti-los. É uma decisão desta correção.
+- **Inalterado em relação ao §6.6:** SMTP, cookie seguro em HTTPS e URL dos
+  convites em HTTPS.
+
+## 8. Correções da segunda auditoria da E5 (2026-11-03, sem commit)
+
+A auditoria de confirmação manteve o parecer **NÃO APTA**: três
+problemas restantes e uma fragilidade nos testes. As correções do §7
+continuam valendo; esta seção as complementa.
+
+### 8.1 Causa raiz
+
+| Problema | Causa raiz |
+|---|---|
+| A. Desativação concorrente da conta do ator | `_lock_team` relia `is_active` sem travar a conta. A desativação (`invalidate_credentials` → `_lock_account`) não conflitava com nenhuma trava da escrita, que continuava com a conta já desativada. |
+| B1. Substituição de convite protegido | A emissão revogava o pendente do mesmo e-mail sem conferir se o ator poderia revogá-lo. O delegado não revogava diretamente um convite de delegação do responsável, mas o substituía emitindo outro. |
+| B2. Reconvite de delegado | A emissão não olhava o vínculo existente do destinatário, e o aceite redefinia papel e permissões do vínculo. Um delegado retirava a delegação de outro por reconvite, sem passar pelas regras da alteração direta e sem encerrar o portal. |
+| B3. Mesma brecha pela alteração direta (encontrada na revisão) | `set_staff_permissions`/`set_staff_status` fecham os convites pendentes do funcionário. O delegado podia invalidar assim um convite de delegação emitido pelo responsável. |
+| C. Deadlock entre empresas | As contas eram travadas em **dois momentos** da mesma transação: a do alvo no serviço (encerramento do portal) e a do ator no fim da requisição (`touch_sessions`). Ana em A (alvo Bruno) e Bruno em B (alvo Ana) travavam Bruno→Ana e Ana→Bruno, um ciclo. `touch_sessions` ainda ordenava por id de sessão, não de conta. |
+| Testes | `_esperando_trava` aceitava **qualquer** trava não concedida em `pg_locks`, de qualquer conexão. Isso podia dar falso positivo. |
+
+### 8.2 Ordem das travas
+
+**Antes (§7):**
+- escrita da equipe: espaço → edição → vínculos → convites → histórico →
+  conta do alvo → sessões; e, no fim da requisição, conta do ator →
+  sessões;
+- `touch_sessions`: contas na ordem dos ids de sessão.
+
+**Depois (regra global):**
+
+| Caminho | Ordem |
+|---|---|
+| Escrita da equipe (`_lock_team`) | espaço (`NO KEY UPDATE`) → edição (`SHARE`) → vínculos do ator e do alvo (crescente) → **contas do ator e do alvo, juntas e em ordem crescente, até o commit** → [vínculo do destinatário, na emissão] → convites → histórico → sessões. O portal do alvo e o último uso do ator só **retravam** contas já travadas |
+| Ação do administrador | espaço → edição → vínculo → convites → histórico → contas (crescente) → sessões |
+| Aceite | espaço (`SHARE`) → edição → vínculo → convite → histórico → conta de quem aceita → sessões (o último uso é a mesma conta) |
+| Login, renovação, desativação, recuperação | só a conta → tokens → sessões |
+| `touch_sessions` | contas em ordem crescente de **conta**; em regra, retrava |
+
+A garantia não depende só de cada função. `identity._lock_account`
+registra as contas travadas na transação (`Session.info`, limpo no fim da
+transação externa por `after_transaction_end`). Travar uma conta de id
+**menor** que outra já travada levanta `AccountLockOrderError`: uma
+inversão vira erro imediato e determinístico, em qualquer caminho, inclusive
+nos futuros, em vez de deadlock eventual. Quem precisa de várias contas usa
+`identity.lock_accounts` (juntas, em ordem crescente). A autenticação
+(`resolve_session`) só lê e não trava nada antes do serviço.
+
+**Por que não há ciclo:**
+- espaços e vínculos só são disputados dentro do mesmo espaço, e o espaço
+  é sempre a primeira trava;
+- convites e histórico são por espaço;
+- o único recurso compartilhado entre espaços são as contas (e as sessões,
+  depois delas), sempre em ordem crescente e numa única fase;
+- a segunda trava de vínculo na emissão (a do destinatário) acontece sob
+  a trava exclusiva do espaço, e nenhuma outra transação tem vínculos
+  desse espaço travados nesse momento.
+
+### 8.3 Correção A: conta do ator travada até o commit
+
+`_lock_team` trava a conta do ator (e a do alvo) e revalida `is_active`
+sob a trava. Desativação confirmada antes: a escrita espera e é recusada
+com 401 `not_authenticated`, sem nenhuma alteração. Escrita confirmada
+antes: a desativação espera, depois desativa e revoga as sessões. Não
+depende de `touch_sessions`.
+
+### 8.4 Correção B: reemissão, aceite e alteração direta
+
+| Regra | Onde |
+|---|---|
+| A emissão confere o **vínculo existente** do destinatário (travado e relido). O acesso principal nunca é reconvidado; um vínculo não revogado com permissões que o ator não pode conceder só é reconvidado pelo responsável (`owner_only`) | `_check_issuance` |
+| A emissão e a alteração direta conferem os **convites pendentes** que fechariam. Convite de acesso principal: nunca pela equipe (409 `owner_invitation_pending`). Convite com permissões além das do ator: só o responsável (`owner_only`) | `_check_pending_closable` (em `_check_issuance` e `_staff_target`) |
+| O aceite revalida o **emissor** e também o vínculo existente que vai redefinir: o emissor precisa poder alterá-lo diretamente | `_issuer_still_grants` |
+| Retirada legítima da delegação por reconvite do responsável: encerra o portal (se não houver outro espaço ativo); a sessão do app continua | `accept_invitation` |
+
+Toda recusa deixa o convite protegido e o vínculo exatamente como estavam.
+A concessão e a retirada de `equipe.gerir` continuam exclusivas do
+responsável, agora por qualquer caminho: alteração direta, emissão,
+substituição e aceite.
+
+### 8.5 Sessões
+
+| Evento | Portal | App |
+|---|---|---|
+| Retirada da delegação (alteração, reconvite do responsável), suspensão ou revogação do delegado | encerrado, se não administrar outro espaço ativo | mantida |
+| Suspensão do espaço | encerrado para o acesso principal e os delegados sem outro espaço ativo | mantida |
+| Desativação da conta | encerrado | encerrada |
+| Tentativa recusada (convite ou alteração) | inalterado | inalterada |
+
+### 8.6 Testes de concorrência
+
+`tests/pg_sync.py`:
+- lê o **PID** de cada transação participante antes de ela agir;
+- só considera a espera quando `pg_blocking_pids(<segunda>)` contém a
+  **primeira**;
+- para cedo se a segunda terminou sem esperar;
+- trata o prazo só como proteção contra teste travado.
+
+O `_em_ordem` compartilhado e o teste de aceite e login durante a
+suspensão passaram a usá-lo. Todos os testes de concorrência da F6.1 e da
+F6.2 herdaram a verificação mais forte e continuaram passando.
+
+Novos em `tests/test_e5_auditoria.py`:
+- **Correção A:** desativação × escrita, nas duas ordens, conferindo
+  permissões, histórico, conta e sessões.
+- **Correção B:**
+  - substituição de convite de delegação recusada (o convite é preservado;
+    o responsável substitui legitimamente);
+  - reconvite de outro delegado recusado (permissões e portal
+    preservados);
+  - promoção pendente protegida contra a alteração direta;
+  - convite de acesso principal pendente não substituível pela equipe;
+  - reconvite legítimo do responsável, que retira a delegação e o portal e
+    mantém a sessão do app;
+  - defesa no aceite contra convite forjado.
+- **Correção C:**
+  - delegações cruzadas entre duas empresas, com o último uso pendente,
+    nas duas ordens: a segunda transação fica bloqueada pela primeira, as
+    duas confirmam, sem alterações parciais, e as permissões, os papéis e
+    as sessões ficam corretos;
+  - a mesma sequência por HTTP, com respostas 200 e 403 coerentes;
+  - guarda `AccountLockOrderError`.
+- **Emissões simultâneas, agora em três casos:** substituição legítima nas
+  duas ordens e substituição protegida recusada (`owner_only`).
+- **Migração 0013 no PostgreSQL descartável:**
+  - duplicados com o **mesmo instante** de criação (o id único decide);
+  - o mais recente é preservado e os anteriores, revogados;
+  - um convite aceito não é tocado;
+  - nenhum convite é apagado;
+  - o índice existe e recusa um segundo pendente;
+  - `downgrade` até a base.
+
+### 8.7 Riscos residuais
+
+- **Guarda de ordem:** é uma verificação em tempo de execução, não uma
+  prova estática. Um caminho novo que trave contas fora de ordem falha com
+  `AccountLockOrderError`, o que deve aparecer nos testes desse caminho.
+- **Prova dos testes de concorrência:** eles demonstram os cenários
+  cobertos, não a ausência de deadlock em todos os caminhos. A garantia
+  continua sendo a regra de ordem do §8.2.
+- **Escritas da equipe em série por espaço** e **contas travadas até o
+  commit:** custo pequeno no volume previsto.
+- **Inalterado em relação ao §6.6:** SMTP e HTTPS antes da produção.
+
+## 9. Situação da E5 (2026-11-03)
+
+- As correções do §7 e do §8 foram consolidadas num commit local, que
+  inclui a migração `0013`, os testes e esta documentação. As marcações
+  "sem commit" das seções 7 e 8 descrevem o momento em que elas foram
+  escritas.
+- **A auditoria independente final da E5 está pendente.** O Codex estava
+  indisponível no momento da consolidação. A E5 **não** está encerrada nem
+  aprovada pela auditoria. Os pareceres registrados até aqui são os dois
+  **NÃO APTA** que motivaram o §7 e o §8.
+- **Revalidação antes do commit:** testes direcionados (E5, acesso,
+  identidade, concorrência da F6.1 e da F6.2, fluxo integrado e migrações):
+  - SQLite: 88 aprovados, 77 pulados;
+  - PostgreSQL descartável: 164 aprovados, 1 pulado, 0 falhas.
+
+  As suítes completas da rodada anterior continuam valendo: PostgreSQL com
+  594 aprovados e SQLite com 537 aprovados.

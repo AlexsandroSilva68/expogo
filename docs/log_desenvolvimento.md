@@ -16980,3 +16980,197 @@ Nenhum novo.
     pela evidência;
   - o P8, manual e não atômico entre arquivos;
   - o app antigo, que não serve como reversão.
+
+## [F6.2/E5] — Correções da auditoria E5 (concorrência e administração delegada) — 2026-11-03
+
+### O que foi implementado
+Correções dos quatro achados da auditoria E5 do Codex (parecer **NÃO
+APTA**), detalhadas em `docs/ExpoGo_F62_Acesso_Expositores.md` §7.
+
+- **`backend/app/exhibitor_access.py`:**
+  - `_lock_team`, que trava o espaço, a edição e os vínculos e relê e
+    revalida o ator, no lugar de `_require_team_manager`;
+  - revogação condicional de convite;
+  - emissão sob a trava do espaço;
+  - revalidação de quem emitiu o convite, no aceite;
+  - delegação: `DELEGATION`, `is_delegate`, `grantable_by`, `owner_only`;
+  - portal para o acesso principal e os delegados (`portal_eligible`,
+    `_revoke_portal_if_not_eligible`);
+  - a suspensão do espaço encerra o portal dos delegados.
+- **`backend/app/api_exhibitors.py`:** as rotas da equipe exigem
+  `equipe.gerir`, sem o papel; o login no portal usa `portal_eligible`.
+- **`backend/app/models.py`** e **migração `0013_convite_pendente_unico`:**
+  índice único parcial de um convite pendente por espaço e e-mail.
+- **Testes:**
+  - novo: `backend/tests/test_e5_auditoria.py`, com 24 testes;
+  - ajustados: `test_exhibitor_access.py`, em dois testes, por causa da
+    regra nova;
+  - corrigido o nome de função num comentário de
+    `test_owner_spaces_race.py`.
+
+### Decisões técnicas e por quê
+- **O espaço como primeira trava de toda escrita da equipe** (`FOR NO KEY
+  UPDATE`), a mesma das ações do administrador. Toda mudança de vínculo
+  de um espaço fica em série, e o aceite (`FOR SHARE` no espaço) fica em
+  série com todas. Uma ordem única evita deadlocks. A alternativa de travar
+  só os vínculos não cobria o destinatário sem vínculo nem a suspensão do
+  espaço.
+- **Índice único parcial além da trava:** é a defesa no banco contra
+  qualquer caminho futuro que escape da trava.
+- **A delegação é uma permissão (`equipe.gerir`) de um funcionário, e não
+  um papel novo.** Assim, a titularidade (o único `responsavel` ativo)
+  continua intocada, e nenhuma migração de papéis é necessária.
+- **Só o responsável mexe na delegação; o delegado concede só o que tem,
+  sem a delegação.** Isso impede cadeias e autoelevação.
+- **Convite de quem perdeu o poder de gestão deixa de valer no aceite.**
+  Preferi isso a fechar os convites na revogação: a conferência no aceite
+  cobre também a revogação do acesso principal pelo administrador.
+
+### Como testar
+- SQLite: `cd backend` e `.venv/Scripts/python -m pytest -q`.
+- PostgreSQL descartável:
+  `EXPOGO_PG_TEST_PORT=58433 docker compose -p expogo_f61_test -f docker-compose.test.yml up -d`,
+  com `EXPOGO_TEST_ENV=1`, `EXPOGO_TEST_DB_CONFIRM=expogo_f61_test` e
+  `EXPOGO_ADMIN_TEST_DATABASE_URL=postgresql+psycopg://expogo_test@127.0.0.1:58433/expogo_f61_test`;
+  depois `.venv/Scripts/python -m pytest -q` e `docker compose … down`.
+
+### Resultados dos testes
+- **SQLite:** 529 aprovados, 72 pulados, 0 falhas.
+- **PostgreSQL descartável:** 580 aprovados, 21 pulados, 0 falhas. Inclui a
+  regressão da F6.1 e da F6.2, os testes de concorrência e os de migração
+  (`upgrade`/`downgrade` completos).
+- **E5:** os 24 testes passaram no PostgreSQL.
+- **Código anterior:** os cenários de concorrência, rodados contra o
+  código anterior numa worktree temporária, reproduziram os 4 defeitos:
+  - convite criado num espaço suspenso;
+  - convite emitido por um responsável já revogado;
+  - convite aceito e revogado ao mesmo tempo, com resposta de sucesso;
+  - dois convites pendentes para o mesmo e-mail.
+- **Compilação e diff:** `compileall` ok; `git diff --check` limpo.
+
+### Problemas encontrados e como foram resolvidos
+- **Relatório da auditoria:** não estava disponível. As correções seguiram
+  o resumo dos achados e a investigação do código.
+- **Porta do PostgreSQL:** a 55433 está numa faixa de portas reservada pelo
+  Windows (55367–55466). Usei a 58433 via `EXPOGO_PG_TEST_PORT`, sem
+  alterar o sistema.
+- **Testes antigos com a regra anterior:** dois testes de
+  `test_exhibitor_access.py` exigiam que o responsável não pudesse
+  conceder `equipe.gerir`. Foram atualizados para a regra aprovada,
+  mantendo as demais proteções.
+
+### Pendências / próximos passos
+- Nova verificação técnica independente (Codex).
+- Riscos residuais em `docs/ExpoGo_F62_Acesso_Expositores.md` §7.7.
+- Commit à espera de autorização.
+
+## [F6.2/E5] — Correções da segunda auditoria da E5 — 2026-11-03
+
+### O que foi implementado
+Complemento das correções da E5 (entrada anterior, mantida), depois da
+auditoria de confirmação do Codex (parecer **NÃO APTA**). Detalhes em
+`docs/ExpoGo_F62_Acesso_Expositores.md` §8.
+
+- **`backend/app/identity.py`:**
+  - `lock_accounts`, que trava várias contas juntas e em ordem crescente;
+  - guarda `AccountLockOrderError` em `_lock_account`, com o registro das
+    contas travadas na transação, limpo no fim dela;
+  - `touch_sessions` ordenado por conta.
+- **`backend/app/exhibitor_access.py`:**
+  - `_lock_team` trava as contas do ator e do alvo até o commit e revalida
+    `is_active` sob a trava;
+  - `_check_issuance`: vínculo existente e convites substituídos na
+    emissão;
+  - `_check_pending_closable`, também na alteração direta;
+  - o aceite revalida o emissor contra o vínculo existente e encerra o
+    portal na retirada legítima da delegação.
+- **Testes:**
+  - `backend/tests/pg_sync.py` (novo): sincronização por PID e
+    `pg_blocking_pids`;
+  - `_em_ordem` e `test_accept_suspend_race.py` passaram a usá-la;
+  - 14 testes novos em `test_e5_auditoria.py`, mais o teste de emissões
+    simultâneas reescrito em três casos.
+
+### Decisões técnicas e por quê
+- **Contas numa única fase, em ordem crescente, logo depois dos vínculos.**
+  A inversão vinha de travar contas em dois momentos (serviço e último
+  uso). Ordenar só dentro de `set_staff_permissions` não resolveria, porque
+  `touch_sessions` trava a conta do ator depois. Travando todas antes, o
+  resto da transação só retrava.
+- **Guarda de ordem em tempo de execução.** A garantia não depende de cada
+  função: qualquer caminho, inclusive um futuro, que trave contas fora de
+  ordem falha de imediato, em vez de causar um deadlock eventual. Um retry
+  não foi usado como correção.
+- **Emissão e alteração direta como decisões sobre o convite substituído e
+  o vínculo existente.** Valem as mesmas regras da revogação e da alteração
+  direta. Assim, a delegação só muda pelas mãos do responsável, qualquer
+  que seja o caminho.
+
+### Como testar
+Como na entrada anterior, com o PostgreSQL descartável em
+`EXPOGO_PG_TEST_PORT=58433`.
+
+### Resultados dos testes
+- **Testes da E5:** 38 aprovados no PostgreSQL; no SQLite, 22 aprovados e
+  15 pulados (só no PostgreSQL).
+- **PostgreSQL descartável completa:** 594 aprovados, 21 pulados, 0 falhas.
+  Inclui a regressão da F6.1 e da F6.2, todos os testes de concorrência já
+  com a sincronização por PID, e as migrações.
+- **SQLite completa:** 537 aprovados, 78 pulados, 0 falhas.
+- **Migração 0013 no PostgreSQL:**
+  - duplicados com o mesmo instante;
+  - o mais recente é preservado e os anteriores, revogados;
+  - um convite aceito fica intacto;
+  - nada é apagado;
+  - o índice recusa um segundo pendente;
+  - `downgrade` até a base.
+- **Compilação e diff:** `compileall` ok; `git diff --check` limpo.
+
+### Problemas encontrados e como foram resolvidos
+- **Mesma brecha da Correção B em outro caminho:** na revisão, encontrei a
+  alteração direta (`set_staff_*`), que fechava convites de delegação
+  pendentes. Corrigida com a mesma regra.
+- **Testes com expectativa errada:**
+  - o teste antigo de emissões simultâneas esperava que o delegado
+    substituísse um convite do dono com permissões que ele não tem. É
+    exatamente o que a Correção B proíbe, e o teste foi reescrito com os
+    casos legítimo e protegido;
+  - um teste comparava o histórico com o texto errado do evento
+    (`permissoes_alteradas`).
+- **Heredocs com crases** quebravam no shell: os scripts de edição passaram
+  a ser gravados em arquivo.
+
+### Pendências / próximos passos
+- Auditoria de confirmação do Codex.
+- Riscos residuais em `docs/ExpoGo_F62_Acesso_Expositores.md` §8.7.
+- Commit à espera de autorização.
+
+## [F6.2/E5] — Consolidação das correções (auditoria final pendente) — 2026-11-03
+
+### O que foi implementado
+As correções da E5 (as duas entradas anteriores) foram consolidadas num
+commit local, que inclui o código, a migração `0013`, os testes e a
+documentação. Nenhum código novo foi escrito nesta tarefa.
+
+### Decisões técnicas e por quê
+Optei por consolidar sem a auditoria de confirmação do Codex, que estava
+indisponível, para não bloquear o desenvolvimento. A revisão independente
+continua possível sobre o commit. A E5 **não** foi declarada encerrada nem
+aprovada.
+
+### Como testar
+Os mesmos comandos das entradas anteriores (SQLite e PostgreSQL
+descartável em `EXPOGO_PG_TEST_PORT=58433`).
+
+### Resultados dos testes
+Testes direcionados (E5, acesso, identidade, concorrência da F6.1 e da
+F6.2, fluxo integrado e migrações):
+- SQLite: 88 aprovados, 77 pulados;
+- PostgreSQL descartável: 164 aprovados, 1 pulado, 0 falhas.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum.
+
+### Pendências / próximos passos
+- **Auditoria independente final da E5:** pendente.
+- **Antes de produção (§6.6):** SMTP e HTTPS.

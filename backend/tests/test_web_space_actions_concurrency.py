@@ -6,8 +6,8 @@ reproduz a disputa real. O que se confere é o **estado final**.
 
 - **Criação × arquivamento, nas duas ordens**, de forma determinística:
   a primeira transação faz a sua parte e fica aberta; a segunda roda em
-  outra thread, e o teste confirma (em `pg_locks`) que ela está esperando
-  a trava antes de deixar a primeira confirmar.
+  outra thread, e o teste confirma (PIDs e `pg_blocking_pids`) que ela está
+  bloqueada pela primeira antes de deixar a primeira confirmar.
 - **Duas criações com o mesmo cadastro pelo painel**: um espaço só é
   criado; o outro pedido é desfeito por inteiro (sem espaço órfão).
 """
@@ -15,7 +15,6 @@ reproduz a disputa real. O que se confere é o **estado final**.
 from __future__ import annotations
 
 import threading
-import time
 from contextlib import ExitStack
 
 import pytest
@@ -24,7 +23,6 @@ from sqlalchemy import func, select, text
 
 from app import editions
 from app import exhibitor_access as access
-from app.access_errors import AccessError
 from app.models import (
     AdminUser,
     Edition,
@@ -39,6 +37,7 @@ from app.models import (
 
 from .conftest import ADMIN_EMAIL, ADMIN_PASSWORD, TEST_DATABASE_URL, csrf_from, csrf_of
 from .identity_support import world
+from .pg_sync import em_ordem
 
 pytestmark = pytest.mark.skipif(
     TEST_DATABASE_URL.startswith("sqlite"),
@@ -46,50 +45,13 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _esperando_trava(app, prazo: float = 10.0) -> bool:
-    """Se alguma transação está parada esperando uma trava."""
-    fim = time.monotonic() + prazo
-    while time.monotonic() < fim:
-        with app.state.engine.connect() as conn:
-            if conn.execute(text("SELECT count(*) FROM pg_locks WHERE NOT granted")).scalar():
-                return True
-        time.sleep(0.02)
-    return False
-
-
 def _em_ordem(app, primeiro, segundo) -> tuple[bool, dict]:
     """[primeiro] roda e segura a transação aberta; [segundo] roda em outra
-    thread. Depois de ver [segundo] esperando a trava, [primeiro] confirma.
-    Devolve se houve espera e o resultado de [segundo]."""
-    resultado: dict = {}
-
-    def rodar() -> None:
-        s2 = app.state.session_factory()
-        try:
-            segundo(s2)
-            s2.commit()
-            resultado["ok"] = True
-        except AccessError as e:
-            s2.rollback()
-            resultado["erro"] = e.code
-        except Exception as e:  # noqa: BLE001 — registra qualquer outra falha
-            s2.rollback()
-            resultado["erro"] = type(e).__name__
-        finally:
-            s2.close()
-
-    s1 = app.state.session_factory()
-    try:
-        primeiro(s1)
-        t = threading.Thread(target=rodar)
-        t.start()
-        esperou = _esperando_trava(app)
-        s1.commit()
-    finally:
-        s1.close()
-    t.join(30)
-    assert not t.is_alive(), "a segunda transação não terminou"
-    return esperou, resultado
+    thread. Só depois de confirmar que [segundo] está bloqueada por
+    [primeiro] (PIDs, `pg_blocking_pids`; ver tests/pg_sync.py), [primeiro]
+    confirma. Devolve se a espera foi confirmada e o resultado de
+    [segundo]."""
+    return em_ordem(app, primeiro, segundo)
 
 
 def _edicao(db, slug: str) -> tuple[int, int]:

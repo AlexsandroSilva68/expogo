@@ -247,12 +247,14 @@ def test_troca_do_acesso_principal_pelo_administrador(client, db, mailer):
 def test_convite_de_funcionario_nao_concede_privilegios_indevidos(client, db, mailer):
     w = world(db)
     portal = owner_with_portal(client, db, mailer, w, w.space_a, "dono@a.com")
+    # F6.2/E5 (administração delegada): o responsável pode conceder a um
+    # funcionário qualquer permissão existente, inclusive a delegação. Os
+    # limites do delegado ficam em tests/test_e5_auditoria.py.
     for permissoes in (["equipe.gerir"], ["estatisticas.ver"], ["publicacoes.gerir"]):
         r = client.post(f"{team_url(w.space_a)}/invitations",
                         json={"email": "f@a.com", "permissions": permissoes},
                         headers=auth(portal))
-        assert r.status_code == 403, permissoes
-        assert r.json()["error"]["code"] == "permission_not_grantable"
+        assert r.status_code == 201, permissoes
     r = client.post(f"{team_url(w.space_a)}/invitations",
                     json={"email": "f@a.com", "permissions": ["admin.total"]},
                     headers=auth(portal))
@@ -262,8 +264,16 @@ def test_convite_de_funcionario_nao_concede_privilegios_indevidos(client, db, ma
                     json={"email": "f@a.com", "permissions": [], "role": "responsavel"},
                     headers=auth(portal))
     assert r.status_code == 422
+    # Só as três emissões válidas: todas de funcionário (nenhuma de acesso
+    # principal), e cada uma substituiu a anterior do mesmo e-mail.
     assert db.scalar(select(func.count(ExhibitorInvitation.id)).where(
-        ExhibitorInvitation.role == MembershipRole.FUNCIONARIO)) == 0
+        ExhibitorInvitation.email == "f@a.com")) == 3
+    assert db.scalar(select(func.count(ExhibitorInvitation.id)).where(
+        ExhibitorInvitation.email == "f@a.com",
+        ExhibitorInvitation.role != MembershipRole.FUNCIONARIO)) == 0
+    assert db.scalar(select(func.count(ExhibitorInvitation.id)).where(
+        ExhibitorInvitation.email == "f@a.com",
+        ExhibitorInvitation.revoked_at.is_(None))) == 1
 
 
 def test_funcionario_aceita_e_usuario_existente_ganha_vinculo_adicional(client, db, mailer):
@@ -516,10 +526,10 @@ def test_sem_autoelevacao(client, db, mailer):
     r = client.put(f"{team_url(w.space_a)}/members/{mid}/permissions",
                    json={"permissions": [PUBLICAR]}, headers=auth(token))
     assert r.status_code == 403
-    # Nem o responsável concede o que o funcionário não pode ter.
+    # Nem o responsável concede uma permissão que não existe.
     r = client.put(f"{team_url(w.space_a)}/members/{mid}/permissions",
-                   json={"permissions": ["equipe.gerir"]}, headers=auth(portal))
-    assert r.status_code == 403
+                   json={"permissions": ["admin.total"]}, headers=auth(portal))
+    assert r.status_code == 422
     db.expire_all()
     assert db.get(ExhibitorMembership, mid).permission_rows == []
     # Ninguém habilita o próprio espaço: não existe rota para o status.

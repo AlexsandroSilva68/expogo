@@ -1,7 +1,7 @@
 """Suspensões e revogações simultâneas de espaços diferentes da mesma conta
 (acesso principal de vários espaços).
 
-`_revoke_portal_without_active_space` trava a conta **antes** de conferir
+`_revoke_portal_if_not_eligible` trava a conta **antes** de conferir
 se ainda há espaço ativo. Duas operações sobre os últimos espaços ativos
 da conta ficam em série nessa trava; a segunda confere depois de a
 primeira confirmar e, em `READ COMMITTED`, vê o espaço que ela tirou. Sem

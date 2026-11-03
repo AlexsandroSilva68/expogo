@@ -764,11 +764,30 @@ class MembershipEvent(Base):
     )
 
 
+#: Convite ainda pendente (nem aceito, nem revogado; expirado ainda conta).
+_CONVITE_PENDENTE = "accepted_at IS NULL AND revoked_at IS NULL"
+
+
 class ExhibitorInvitation(Base):
     """Convite de uso único para um e-mail definido. Só o SHA-256 do token
-    fica no banco; a aceitação é atômica."""
+    fica no banco; a aceitação é atômica.
+
+    No máximo **um** convite pendente por espaço e e-mail
+    (`uq_convite_pendente`, F6.2/E5): a emissão revoga o anterior sob a
+    trava do espaço, e o índice é a última defesa contra duas emissões
+    simultâneas."""
 
     __tablename__ = "exhibitor_invitations"
+    __table_args__ = (
+        Index(
+            "uq_convite_pendente",
+            "space_id",
+            "email",
+            unique=True,
+            sqlite_where=text(_CONVITE_PENDENTE),
+            postgresql_where=text(_CONVITE_PENDENTE),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     space_id: Mapped[int] = mapped_column(
