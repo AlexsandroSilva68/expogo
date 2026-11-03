@@ -16591,3 +16591,66 @@ continuam pendentes:
   código 776 na mensagem e o modo do journal.
 - As mudanças desta etapa (§9–§11, texto do painel e teste) estão sem
   commit, à espera de autorização.
+
+## [F5.3.2C] — P8 executado no Android 15 — 2026-11-03
+
+### O que foi implementado
+Nenhum código de produção foi alterado.
+- **Commit `ba5a941`:** preparação prolongada, API 24 e a correção do
+  painel.
+- **Execução no aparelho:** o port do ensaio P8 rodou no app de sondas
+  `com.expogo.sondasv1`, com os arquivos de produção do `6adb994`
+  (inalterados até o `ba5a941`), em seis casos, P8a–P8f.
+- **Registro:** os resultados estão em `docs/F5.3.2C_ativacao_v1.md` §12.
+
+### Decisões técnicas e por quê
+- **Port fiel do ensaio desktop.** O ensaio
+  `user_database_p8_rehearsal_test.dart` foi portado como estava, com três
+  acréscimos:
+  - selo adulterado, com o `.bak` íntegro;
+  - interrupção por encerramento real do processo logo depois da
+    quarentena;
+  - reabertura pela preparação normal depois da restauração (o passo 7 do
+    procedimento).
+- **Nomes dos bancos.** O banco fictício se chama `ficticio_usuario.db`,
+  porque o harness recusa qualquer caminho com `expogo_usuario`.
+
+### Como testar
+No app de sondas (fora do repositório):
+- `run_modo.sh p8` executa P8a–P8e;
+- `run_modo.sh p8f_armar`, seguido de `am force-stop` só das sondas e de
+  `run_modo.sh p8f_retomar`, executa o P8f.
+
+### Resultados dos testes
+- **P8a, P8b, P8c e P8d (recusas), aprovados.** Todos recusam antes de criar
+  qualquer evidência ou quarentena, com o estado atual intacto. O P8d é
+  recusado na validação da cópia ("S0 diverge do selo"), mesmo com o
+  `verifySeal` aprovado.
+- **P8e (restauração completa), aprovado.**
+  - A restauração levou 366 ms.
+  - Evidência igual byte a byte; quarentena com o conjunto antigo;
+    auxiliares fora do caminho operacional.
+  - O dado posterior ao backup sumiu do banco restaurado, mas continua na
+    evidência; `seq` = 90.
+  - Na reabertura, a preparação chega a `V1Ready` com o backup
+    reaproveitado.
+- **P8f (interrupção real), aprovado.**
+  - Na retomada, o banco está ausente; evidência, quarentena e backup estão
+    íntegros.
+  - A preparação de produção recusa com `backupSemBanco`, sem restaurar nem
+    recriar o banco.
+- **ExpoGo instalado:** inalterado (`versionCode=1`,
+  `lastUpdateTime=2026-11-02 00:51:28`).
+- **Repositório:** `main.dart` sem diferença desde `d939f23`.
+
+### Problemas encontrados e como foram resolvidos
+- **Instalação recusada pelo HyperOS:** o aparelho recusou a instalação
+  (`INSTALL_FAILED_USER_RESTRICTED`) com a tela bloqueada e quando o aviso
+  não foi aceito. Funcionou com o aparelho desbloqueado e o aviso aceito
+  pelo usuário. Nenhuma configuração foi alterada.
+
+### Pendências / próximos passos
+- Auditoria final do Codex.
+- API 24 não validada.
+- Ativação controlada no Android 15, que depende de autorização explícita.
+- Este registro está sem commit, à espera de autorização.
