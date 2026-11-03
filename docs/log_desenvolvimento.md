@@ -16443,3 +16443,91 @@ git diff --check
   vale a pasta privada do app, com processo único.
 - **API 24, tempo máximo da preparação e procedimento P8 manual.**
 - **Commits:** aguardam autorização.
+
+## [F5.3.2C] — Validação Android da recuperação corrigida (R1–R6) — 2026-11-03
+
+### O que foi implementado
+Nenhum código de produção foi alterado. A validação usou o app de sondas
+`com.expogo.sondasv1`, que fica fora do repositório e foi removido ao final.
+- Os 25 arquivos de produção usados pelo harness (`lib/data/user/*.dart` e
+  `lib/core/fair_edition.dart`) foram copiados do commit `6adb994` por
+  `git show` e conferidos por SHA-256 contra os blobs do commit.
+- O harness ganhou o modo `recuperacao` (R1–R5). O R6 usa o M09 "escrita".
+
+Todos os bancos usados são fictícios.
+
+### Decisões técnicas e por quê
+- **Hot journal real em R1–R5:** banco e journal foram copiados pelo próprio
+  processo com a transação aberta e páginas já transbordadas (cache de 2
+  páginas), a mesma técnica dos testes desktop. O R6 usa o encerramento
+  real do processo.
+- **Fábrica espiã:** envolve a fábrica real do sqflite só para registrar as
+  aberturas graváveis. Assim o ensaio e o original passam pelo mesmo
+  caminho de abertura do Android.
+- **Critério do R6 corrigido:** a primeira execução saiu reprovada por
+  defeito no critério do harness, não no produto. O diagnóstico usava o
+  inspetor, que captura o erro e devolve `ilegivel`, e por isso o texto
+  nunca conteria "776". A conferência passou a ser uma consulta somente
+  leitura direta, e o R6 foi repetido. O relatório da primeira execução
+  foi preservado.
+
+### Como testar
+No app de sondas (fora do repositório):
+- `run_modo.sh recuperacao` executa R1–R5;
+- `run_m09.sh escrita` executa o R6, com encerramento real do processo.
+
+Aparelho: Xiaomi 2303ERA42L, Android 15, SQLite 3.44.5.
+
+### Resultados dos testes
+- **R1 (preservação), aprovado.**
+  - A leitura somente leitura falha com `SQLITE_READONLY_ROLLBACK` (776) e
+    não altera o par.
+  - `banco_anterior.bin` e `journal_anterior.bin` são iguais byte a byte ao
+    par anterior: banco de 401.408 bytes, journal de 268.832 bytes, modo
+    `persist`.
+  - Os hashes estão registrados no `estado_anterior.json`.
+- **R2 (recuperação), aprovado.**
+  - `RecoveryDone` em 332 ms.
+  - Os dados voltam ao último estado confirmado: 0 linhas alteradas,
+    `integrity_check` = `ok`, journal sem pendência.
+  - A segunda execução retorna `RecoveryNotNeeded`.
+- **R3 (ensaio isolado), aprovado.** Houve exatamente 2 aberturas
+  graváveis: primeiro o ensaio, depois o original. O `ensaio.json`
+  registra integridade `ok`.
+- **R4 (corrupção), aprovado.**
+  - O ensaio falhou com `SQLITE_CORRUPT` (11).
+  - **O tratamento destrutivo do Android apagou de fato o banco e o journal
+    do ensaio.** É o risco previsto, agora observado no aparelho.
+  - O original ficou igual byte a byte e nunca foi aberto com escrita; a
+    evidência ficou íntegra.
+- **R5 (exclusividade), aprovado.**
+  - Uma conexão de uso aberta leva a recusa sem nenhuma abertura gravável.
+  - Com a trava já tomada, também há recusa sem nenhuma abertura gravável.
+  - Duas recuperações concorrentes resultaram em 1 `RecoveryDone` e 1
+    recusa ("outra recuperação…"), com o original aberto uma única vez.
+- **R6 (evidência com encerramento real), aprovado na segunda execução.**
+  - O diagnóstico somente leitura dá 776 e não altera o par.
+  - `RecoveryDone` pelo protocolo; a evidência é igual ao par interrompido
+    e o ensaio dá `ok`.
+  - Resultado `V1Ready`, com os dados sem perda nem duplicação: 502
+    favoritos, 502 visitas e 2.002 gastos.
+- **ExpoGo instalado:** `versionCode=1` e
+  `lastUpdateTime=2026-11-02 00:51:28`, iguais antes e depois. Ele não foi
+  aberto nem modificado.
+- **Repositório:** `lib/main.dart` sem diferença desde `d939f23`; nenhum
+  commit novo.
+
+### Problemas encontrados e como foram resolvidos
+- **Instalação recusada:** a primeira tentativa foi recusada pelo HyperOS
+  (`INSTALL_FAILED_USER_RESTRICTED`). Funcionou quando o usuário repetiu a
+  tentativa com o aparelho em mãos.
+- **Critério do R6:** a reprovação inicial veio do critério do harness
+  (descrito acima) e foi corrigida no próprio harness.
+
+### Pendências / próximos passos
+A recuperação corrigida está validada no Android. Para a ativação v1
+continuam pendentes:
+- validar a API 24;
+- decidir o tempo máximo da preparação;
+- validar o P8 em dispositivo;
+- obter autorização específica para alterar o `main.dart`.
