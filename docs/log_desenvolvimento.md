@@ -16654,3 +16654,69 @@ No app de sondas (fora do repositório):
 - API 24 não validada.
 - Ativação controlada no Android 15, que depende de autorização explícita.
 - Este registro está sem commit, à espera de autorização.
+
+## [F5.3] — Ativação da migração v1 no código-fonte — 2026-11-03
+
+### O que foi implementado
+- **Commit documental `683761b`:** registro do P8a–P8f executado no Android
+  15. Ele não contém código.
+- **`lib/main.dart`:** o store passa a ser criado por
+  `MinhaFeiraV1Activation.createStore()..load()`, no lugar de
+  `MinhaFeiraStore()..load()`. O import correspondente foi acrescentado.
+  Nenhum outro mecanismo de migração foi criado, nenhum SQL manual foi
+  executado e nenhuma regra mudou.
+- **`test/data/user/user_database_v1_activation_test.dart`:** o teste que
+  exigia o store legado agora exige que o `main.dart` use o fluxo v1 **só**
+  pelo ponto de entrada preparado. A proteção continua: o `main.dart` não
+  pode mencionar coordenador, preparação, migrador nem protocolo, e nenhum
+  outro código fora de `lib/data/user/` pode usar a ativação.
+- **Comentários atualizados** (sem mudança de código) em
+  `minha_feira_store.dart`, `minha_feira_v1_activation.dart` e
+  `user_database_coordinator.dart`. Eles afirmavam que o fluxo v1 não era
+  usado.
+
+### Decisões técnicas e por quê
+- **Troca de uma linha, como planejado no `docs/F5.3.2C_ativacao_v1.md`
+  §2.** Toda a lógica (marcador, recuperação, backup, migração, limpeza e
+  painel de situação) já estava testada no desktop e validada no Android 15
+  (R1–R6, P8a–P8f).
+- **Teste de arquitetura mantido.** Ele foi invertido no ponto de entrada,
+  em vez de removido, para impedir que o app monte o fluxo por fora da
+  ativação preparada.
+
+### Como testar
+- `flutter test --no-pub test/data/user/ test/features/minha_feira/`
+- `flutter test --no-pub`
+- `flutter analyze --no-pub`
+- `git diff --check`
+- `flutter build apk --debug --no-pub`
+
+### Resultados dos testes
+- **Teste de ativação:** 5 aprovados.
+- **Migração e Minha Feira:** 678 aprovados e 1 pulado.
+- **Suíte completa, 1ª execução:** 1.725 aprovados e **1 falha**, em
+  `visitas_swipe_test.dart` ("o status persiste ao fechar e reabrir o
+  armazenamento").
+- **Suíte completa, 2ª execução:** 1.726 aprovados e 1 pulado.
+- **`flutter analyze`:** sem problemas.
+- **`git diff --check`:** limpo.
+- **Build:** APK debug compilado (`com.expogo.expogo`, `versionCode` 1,
+  SHA-256 `e141db12…a73a2e`). Não foi instalado nem executado.
+
+### Problemas encontrados e como foram resolvidos
+A falha da 1ª execução da suíte foi investigada:
+- **Sem relação com a ativação:** o teste usa o store legado com FFI numa
+  pasta temporária e não importa o `main.dart`. As demais alterações em
+  `lib/data/` são só comentários (0 linhas de código).
+- **Sem reprodução isolada:** o arquivo, rodado sozinho, passou 5 de 5
+  vezes.
+- **Sem reprodução na suíte:** a suíte completa repetida passou.
+
+Conclusão: instabilidade de tempo de um teste de gesto sob a carga da
+suíte. Ela ficou registrada como observação, sem alteração.
+
+### Pendências / próximos passos
+- **Commit das alterações de ativação:** à espera de autorização.
+- **Instalação no aparelho real (Etapa 2):** não autorizada. Ela segue o
+  checklist operacional apresentado nesta entrega.
+- **API 24:** continua não validada.

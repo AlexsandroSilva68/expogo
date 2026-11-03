@@ -151,14 +151,14 @@ class MinhaFeiraRefreshException extends MinhaFeiraStoreException {
 ///
 /// ## Dois fluxos, separados pelo construtor
 ///
-/// - **Legado (v0)** — [MinhaFeiraStore.new]: o fluxo operacional atual.
-///   Cria o esquema v0 se faltar e não conhece edição. O SQL deste fluxo não
-///   mudou.
+/// - **Legado (v0)** — [MinhaFeiraStore.new]: o fluxo anterior à ativação
+///   v1 (o app não o cria mais). Cria o esquema v0 se faltar e não conhece
+///   edição. O SQL deste fluxo não mudou.
 /// - **v1** — [MinhaFeiraStore.v1]: recebe a edição **explicitamente** e uma
 ///   conexão já preparada (o coordenador único entrega a conexão só depois
 ///   de a preparação v1 terminar). Toda leitura e gravação filtra pela
 ///   edição; o orçamento fica em `orcamentos`; a voz continua global. Não
-///   cria nem altera esquema. **Não é usado pelo app nesta etapa.**
+///   cria nem altera esquema. O app o cria por `MinhaFeiraV1Activation`.
 class MinhaFeiraStore extends ChangeNotifier {
   MinhaFeiraStore({Future<Database> Function()? openDatabase})
     : _open = _legacyOpen(openDatabase ?? _defaultOpen),

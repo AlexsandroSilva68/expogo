@@ -8,25 +8,19 @@ import 'user_database_coordinator.dart';
 import 'user_database_marker.dart';
 import 'user_database_v1_protocol.dart';
 
-/// Montagem do fluxo v1 do Minha Feira, **preparada e não usada**.
-///
-/// A ativação, quando autorizada, troca no `main.dart`:
-///
-/// ```dart
-/// final MinhaFeiraStore _store = MinhaFeiraStore()..load();
-/// ```
-///
-/// por:
+/// Montagem do fluxo v1 do Minha Feira, **ativa** desde a F5.3: o
+/// `main.dart` cria o store por aqui:
 ///
 /// ```dart
 /// final MinhaFeiraStore _store = MinhaFeiraV1Activation.createStore()..load();
 /// ```
 ///
-/// Nada mais muda no app: as telas leem o mesmo [MinhaFeiraStore] e mostram
-/// o painel de situação durante a preparação ou num bloqueio.
+/// em vez de `MinhaFeiraStore()` (v0). Nada mais muda no app: as telas leem
+/// o mesmo [MinhaFeiraStore] e mostram o painel de situação durante a
+/// preparação ou num bloqueio.
 ///
-/// Enquanto a ativação não for autorizada, `user_database_v1_activation_test`
-/// falha se o `main.dart` (ou qualquer código fora de `lib/data/user/`)
+/// `user_database_v1_activation_test` falha se o `main.dart` montar o fluxo
+/// por outro caminho, ou se qualquer outro código fora de `lib/data/user/`
 /// referenciar esta classe.
 class MinhaFeiraV1Activation {
   const MinhaFeiraV1Activation._();

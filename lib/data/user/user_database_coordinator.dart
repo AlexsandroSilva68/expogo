@@ -28,8 +28,8 @@ typedef PrepareUserDatabaseV1 =
 /// - **Um consumidor por vez:** a conexão entregue por [open] pertence a um
 ///   store; outra abertura só é aceita depois de ela ser fechada.
 ///
-/// Não tem caminho padrão: quem o cria informa a fábrica e o caminho. Nada
-/// no app o cria nesta etapa (a ativação operacional está desligada).
+/// Não tem caminho padrão: quem o cria informa a fábrica e o caminho. No
+/// app, só `MinhaFeiraV1Activation` o cria.
 class UserDatabaseCoordinator {
   UserDatabaseCoordinator({
     required this.factory,

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/app_constants.dart';
 import 'core/design/expogo_theme.dart';
 import 'data/user/minha_feira_store.dart';
+import 'data/user/minha_feira_v1_activation.dart';
 import 'features/boot/app_boot_screen.dart';
 import 'features/shell/app_shell.dart';
 
@@ -27,8 +28,10 @@ class _ExpoGoAppState extends State<ExpoGoApp> {
 
   /// Dados pessoais do visitante (favoritos, visitas, gastos, voz), num
   /// arquivo SQLite próprio — separado da base espacial. Carregado em
-  /// segundo plano; a navegação não depende dele.
-  final MinhaFeiraStore _store = MinhaFeiraStore()..load();
+  /// segundo plano; a navegação não depende dele. Fluxo v1: dados por
+  /// edição, com a preparação (backup e migração de um v0) na primeira
+  /// abertura.
+  final MinhaFeiraStore _store = MinhaFeiraV1Activation.createStore()..load();
 
   @override
   void dispose() {

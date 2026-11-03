@@ -11,8 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// F5.3.2C — a migração v1 está **desligada** no app operacional, e a
-/// ativação preparada funciona como descrito. Só pastas temporárias.
+/// F5.3 — o app operacional usa o fluxo v1 **só** pelo ponto de entrada
+/// preparado ([MinhaFeiraV1Activation.createStore]), e a ativação funciona
+/// como descrito. Só pastas temporárias.
 void main() {
   setUpAll(sqfliteFfiInit);
 
@@ -31,21 +32,32 @@ void main() {
     'user_database_v1_migrator.dart',
   ];
 
-  test('main.dart usa só o store legado', () {
+  /// O único acesso permitido ao `main.dart`: o ponto de entrada preparado.
+  const activationEntry = [
+    'MinhaFeiraV1Activation',
+    'minha_feira_v1_activation.dart',
+  ];
+
+  test('main.dart usa o fluxo v1 só pelo ponto de entrada preparado', () {
     final main = File('lib/main.dart').readAsStringSync();
-    expect(main, contains('MinhaFeiraStore()'));
-    for (final symbol in v1Symbols) {
+    expect(main, contains("import 'data/user/minha_feira_v1_activation.dart';"));
+    expect(main, contains('MinhaFeiraV1Activation.createStore()..load()'));
+    // O store legado não é mais criado pelo app.
+    expect(main.contains('MinhaFeiraStore()'), isFalse);
+    // Nada de montar o fluxo por fora da ativação preparada.
+    for (final symbol in v1Symbols.where((s) => !activationEntry.contains(s))) {
       expect(main.contains(symbol), isFalse, reason: symbol);
     }
   });
 
-  test('nenhum código fora de lib/data/user monta o fluxo v1', () {
+  test('fora de lib/data/user, só o main.dart usa a ativação e nada monta o fluxo v1', () {
     final offenders = <String>[];
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
       final path = f.path.replaceAll(r'\', '/');
       if (!path.endsWith('.dart') || path.startsWith('lib/data/user/')) continue;
       final text = f.readAsStringSync();
       for (final symbol in v1Symbols) {
+        if (path == 'lib/main.dart' && activationEntry.contains(symbol)) continue;
         if (text.contains(symbol)) offenders.add('$path: $symbol');
       }
     }
