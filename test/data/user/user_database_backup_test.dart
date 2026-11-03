@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:expogo/data/user/sqlite_journal.dart';
 import 'package:expogo/data/user/user_database_backup.dart';
 import 'package:expogo/data/user/user_database_gate.dart';
 import 'package:expogo/data/user/user_database_reader.dart';
@@ -224,6 +225,60 @@ void main() {
     test('origem com -journal pendente', () async {
       File('$source-journal').writeAsBytesSync([1, 2, 3]);
       await expectRefusedClean('-journal');
+    });
+
+    test('-journal com magic zerado e resto do cabeçalho preenchido → aceito', () async {
+      final bytes = List<int>.filled(512, 0)..[27] = 1..[12] = 7;
+      File('$source-journal').writeAsBytesSync(bytes);
+      final before = sourceFiles();
+      expectPublished(await backup().run());
+      expect(sourceFiles(), before);
+    });
+
+    test('-journal curto e zerado (truncado) → aceito como residual', () async {
+      File('$source-journal').writeAsBytesSync(List.filled(5, 0));
+      final before = sourceFiles();
+      expectPublished(await backup().run());
+      expect(sourceFiles(), before);
+    });
+
+    test('-journal que é diretório → Refused', () async {
+      Directory('$source-journal').createSync();
+      await expectRefusedClean('-journal');
+      expect(Directory('$source-journal').existsSync(), isTrue);
+    });
+
+    test('-journal com o magic do SQLite (potencialmente ativo) → Refused, intacto', () async {
+      final bytes = List<int>.filled(512, 0)..setRange(0, 8, sqliteJournalMagic);
+      File('$source-journal').writeAsBytesSync(bytes);
+      final before = sourceFiles();
+      await expectRefusedClean('ativo');
+      expect(sourceFiles(), before);
+    });
+
+    test('-journal com início desconhecido → Refused como inválido', () async {
+      File('$source-journal').writeAsBytesSync(List<int>.filled(64, 1));
+      final before = sourceFiles();
+      await expectRefusedClean('invalido');
+      expect(sourceFiles(), before);
+    });
+
+    test('journal de transação aberta sem escrita no banco (magic zerado) → aceito', () async {
+      // Transação fictícia aberta em modo PERSIST, sem transbordo de cache:
+      // o SQLite ainda não gravou o magic nem escreveu no banco.
+      final db = await openTemporaryUserDb(source);
+      await db.rawQuery('PRAGMA journal_mode=PERSIST');
+      await db.execute('BEGIN IMMEDIATE');
+      await db.execute("UPDATE preferencias SET valor = 'x'");
+      final open = File('$source-journal').readAsBytesSync();
+      await db.execute('ROLLBACK');
+      await db.close();
+      expect(open.take(8).every((b) => b == 0), isTrue);
+      expect(open.take(UserDatabaseBackup.journalHeaderBytes).any((b) => b != 0), isTrue);
+      File('$source-journal').writeAsBytesSync(open);
+      final before = sourceFiles();
+      expectPublished(await backup().run());
+      expect(sourceFiles(), before);
     });
 
     test('origem com -wal ou -shm', () async {
@@ -491,6 +546,52 @@ void main() {
       expect(stagings(), hasLength(2));
     });
   });
+
+  // ======================================================================
+  group('journal PERSIST (padrão do Android)', () {
+    Future<void> persistWrite() async {
+      final db = await openTemporaryUserDb(source);
+      final mode = await db.rawQuery('PRAGMA journal_mode=PERSIST');
+      expect(mode.single.values.single, 'persist');
+      await db.insert('preferencias', {'chave': 'persist', 'valor': '1'});
+      await db.close();
+      final journal = File('$source-journal');
+      expect(journal.existsSync(), isTrue);
+      expect(journal.lengthSync(), greaterThan(UserDatabaseBackup.journalHeaderBytes));
+      expect(
+        journal.readAsBytesSync().take(UserDatabaseBackup.journalHeaderBytes).every((b) => b == 0),
+        isTrue,
+        reason: 'o SQLite zera o cabeçalho no commit em modo PERSIST',
+      );
+    }
+
+    test('journal persistido de transação concluída → backup publicado', () async {
+      await persistWrite();
+      final before = sourceFiles();
+      final published = expectPublished(await backup().run());
+      expect(await verifySeal(published.seal, published.bakPath),
+          isA<StepSucceeded<void>>());
+      // A origem (banco e journal) não muda; nada é apagado.
+      expect(sourceFiles(), before);
+      // Reaproveitamento com o mesmo journal persistido.
+      expect(expectPublished(await backup().run()).reused, isTrue);
+      expect(sourceFiles(), before);
+    });
+
+    test('journal vazio (TRUNCATE) → backup publicado', () async {
+      File('$source-journal').writeAsBytesSync(const []);
+      final before = sourceFiles();
+      expectPublished(await backup().run());
+      expect(sourceFiles(), before);
+    });
+
+    test('journalProblem nunca altera o arquivo', () async {
+      await persistWrite();
+      final before = sourceFiles();
+      expect(await UserDatabaseBackup.journalProblem(source), isNull);
+      expect(sourceFiles(), before);
+    });
+  });
 }
 
 /// Factory FFI que registra as aberturas; falhas de abertura e de
@@ -550,4 +651,5 @@ class _CloseFails implements Database {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnsupportedError('Database.${invocation.memberName}');
+
 }

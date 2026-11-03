@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'sqlite_journal.dart';
 import 'sqlite_value_codec.dart';
 import 'user_database_gate.dart';
 import 'user_database_materializer.dart';
@@ -142,6 +143,15 @@ class UserDatabaseBackup {
         return StepUncertain(motivo);
     }
 
+    // Um journal que ficou "quente" durante a captura (escritor
+    // concorrente, fora da premissa P1) invalida a captura.
+    try {
+      final journal = await journalProblem(sourcePath);
+      if (journal != null) return StepRefused('depois da captura: $journal');
+    } on IOException catch (e) {
+      return StepRetryable('conferência do -journal falhou: $e');
+    }
+
     // ------------------------------------------- 3. reaproveitamento
     if (existing == FileSystemEntityType.directory) {
       return _reuse(src);
@@ -271,17 +281,36 @@ class UserDatabaseBackup {
 
   // ======================================================================
 
-  /// Origem: arquivo regular sem journal pendente (política de hot journal
-  /// D6 ainda aberta: recusa). Diretório-base: diretório real.
+  /// Tamanho do cabeçalho do rollback journal do SQLite.
+  static const int journalHeaderBytes = sqliteJournalHeaderBytes;
+
+  /// Motivo de recusa do `-journal` da origem, ou `null` se ele não indica
+  /// recuperação pendente ([inspectRollbackJournal]). **Só leitura**: nunca
+  /// apaga nem altera o journal.
+  ///
+  /// - `ausente`, `vazio` ou `residual` (magic zerado — inclusive o journal
+  ///   do modo `PERSIST` depois do commit e o de uma transação interrompida
+  ///   antes de escrever no banco): sem pendência. A confirmação é a própria
+  ///   captura, que lê a origem numa conexão somente leitura: se o SQLite
+  ///   considerasse o journal quente, essa leitura falharia;
+  /// - `ativo` (magic do SQLite presente): recusa. A recuperação transacional
+  ///   precisa acontecer antes, pela preparação (`UserDatabaseRecovery`);
+  /// - `invalido`: recusa.
+  static Future<String?> journalProblem(String sourcePath) async {
+    final j = await inspectRollbackJournal(sourcePath);
+    if (j.semPendencia) return null;
+    return 'origem com -journal ${j.state.name} (${j.length} bytes): '
+        '${j.motivo}';
+  }
+
+  /// Origem: arquivo regular sem journal pendente ([journalProblem]) e sem
+  /// WAL. Diretório-base: diretório real.
   Future<String?> _preCheck() async {
     if (await _type(sourcePath) != FileSystemEntityType.file) {
       return 'origem ausente ou não regular: $sourcePath';
     }
-    final journal = File('$sourcePath-journal');
-    if (await _type(journal.path) != FileSystemEntityType.notFound &&
-        await journal.length() > 0) {
-      return 'origem com -journal pendente';
-    }
+    final journal = await journalProblem(sourcePath);
+    if (journal != null) return journal;
     for (final suffix in ['-wal', '-shm']) {
       if (await _type('$sourcePath$suffix') != FileSystemEntityType.notFound) {
         return 'origem com $suffix presente';
