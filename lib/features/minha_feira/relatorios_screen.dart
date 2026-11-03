@@ -12,6 +12,7 @@ import '../../data/user/minha_feira_store.dart';
 import '../../domain/reports/fair_report.dart';
 import '../common/navy_header.dart';
 import '../shell/app_shell.dart';
+import 'minha_feira_status.dart';
 
 /// Relatórios (F5.5) — a exportação dos dados de "Minha feira": o Excel
 /// completo e três PDFs (Resumo da participação, Relatório de visitas e
@@ -59,8 +60,8 @@ class RelatoriosScreen extends StatelessWidget {
                 : ListenableBuilder(
                     listenable: store,
                     builder: (context, _) {
-                      if (store.error != null) {
-                        return const StoreUnavailableNotice();
+                      if (MinhaFeiraStatus.blocksContent(store)) {
+                        return MinhaFeiraStatusView(store: store);
                       }
                       if (!store.isLoaded) {
                         return const Center(child: CircularProgressIndicator());

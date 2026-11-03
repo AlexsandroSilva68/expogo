@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../../core/fair_edition.dart';
+import 'user_database_coordinator.dart';
+
 /// Tipo de lugar guardado pelo visitante.
 enum SavedPlaceKind { expositor, poi }
 
@@ -145,16 +148,75 @@ class MinhaFeiraRefreshException extends MinhaFeiraStoreException {
 ///   fecha a conexão. Não espera a abertura em andamento — quem a fecha é o
 ///   próprio [load], quando ela terminar. É idempotente.
 /// - Depois de [dispose], nenhum `notifyListeners`.
+///
+/// ## Dois fluxos, separados pelo construtor
+///
+/// - **Legado (v0)** — [MinhaFeiraStore.new]: o fluxo operacional atual.
+///   Cria o esquema v0 se faltar e não conhece edição. O SQL deste fluxo não
+///   mudou.
+/// - **v1** — [MinhaFeiraStore.v1]: recebe a edição **explicitamente** e uma
+///   conexão já preparada (o coordenador único entrega a conexão só depois
+///   de a preparação v1 terminar). Toda leitura e gravação filtra pela
+///   edição; o orçamento fica em `orcamentos`; a voz continua global. Não
+///   cria nem altera esquema. **Não é usado pelo app nesta etapa.**
 class MinhaFeiraStore extends ChangeNotifier {
   MinhaFeiraStore({Future<Database> Function()? openDatabase})
-    : _open = openDatabase ?? _defaultOpen;
+    : _open = _legacyOpen(openDatabase ?? _defaultOpen),
+      editionId = null;
+
+  /// Fluxo v1: [editionId] é obrigatório e validado ([FairEdition.isValidId]);
+  /// [openPrepared] entrega a conexão do banco v1 já preparado (ou lança, e
+  /// o store fica indisponível com o motivo em [error]). `manualRetry` só é
+  /// `true` numa ação explícita do visitante ([retry]).
+  MinhaFeiraStore.v1({
+    required String editionId,
+    required Future<Database> Function({bool manualRetry}) openPrepared,
+  }) : _open = ((bool manual) => openPrepared(manualRetry: manual)),
+       editionId = _checkedEdition(editionId);
+
+  static Future<Database> Function(bool) _legacyOpen(
+    Future<Database> Function() open,
+  ) => (_) => open();
+
+  static String _checkedEdition(String id) {
+    if (!FairEdition.isValidId(id)) {
+      throw ArgumentError.value(id, 'editionId', 'fora do formato de edição');
+    }
+    return id;
+  }
+
+  /// Edição dos dados deste store (fluxo v1), ou `null` no fluxo legado.
+  final String? editionId;
+
+  bool get _v1 => editionId != null;
+
+  /// `where` do fluxo atual; no v1, prefixado pela edição.
+  String _where(String condition) =>
+      _v1 ? 'edition_id = ? AND $condition' : condition;
+
+  List<Object?> _args(List<Object?> args) => _v1 ? [editionId, ...args] : args;
+
+  Map<String, Object?> _row(Map<String, Object?> values) =>
+      _v1 ? {'edition_id': editionId, ...values} : values;
+
+  /// Próxima posição em `visitas`: depois da maior existente (na edição,
+  /// no v1).
+  Future<int> _nextOrder(Database db) async {
+    final max = _v1
+        ? await db.rawQuery(
+            'SELECT MAX(ordem) AS m FROM visitas WHERE edition_id = ?',
+            [editionId],
+          )
+        : await db.rawQuery('SELECT MAX(ordem) AS m FROM visitas');
+    return ((max.first['m'] as int?) ?? -1) + 1;
+  }
 
   static const String fileName = 'expogo_usuario.db';
 
   static Future<Database> _defaultOpen() async =>
       openDatabase(p.join(await getDatabasesPath(), fileName));
 
-  final Future<Database> Function() _open;
+  final Future<Database> Function(bool manualRetry) _open;
   Database? _db;
   bool _loaded = false;
   bool _closed = false;
@@ -195,6 +257,11 @@ class MinhaFeiraStore extends ChangeNotifier {
 
   bool get isLoaded => _loaded;
 
+  /// Abertura (no v1, a preparação) em andamento: ainda sem dados e sem
+  /// erro. As gravações pedidas agora esperam.
+  bool get isPreparing =>
+      _loading != null && !_loaded && _error == null && !_closed;
+
   /// Falha ao abrir o armazenamento local (a tela avisa; nada é simulado).
   Object? get error => _error;
 
@@ -220,14 +287,39 @@ class MinhaFeiraStore extends ChangeNotifier {
   /// [error] e as gravações passam a falhar explicitamente.
   Future<void> load() => _loading ??= _doLoad();
 
-  Future<void> _doLoad() async {
+  /// Se a ação explícita "tentar novamente" faz sentido agora: só no fluxo
+  /// v1, depois de uma preparação bloqueada que a admite
+  /// (`V1Block.manualRetryAllowed`), com o store aberto.
+  bool get canRetry {
+    final e = _error;
+    return _v1 &&
+        !_closed &&
+        !_loaded &&
+        e is UserDatabaseUnavailable &&
+        e.block.manualRetryAllowed;
+  }
+
+  /// Ação explícita do visitante: nova abertura, com `manualRetry`. Não
+  /// ignora nenhuma verificação (marcador, classe do banco, pré-validação,
+  /// backup e conferências continuam valendo) e não apaga nada. Fora de
+  /// [canRetry], não faz nada.
+  Future<void> retry() {
+    if (!canRetry) return Future<void>.value();
+    _error = null;
+    _readyCompleter = null; // as gravações pedidas agora esperam a nova abertura
+    _notify();
+    return _loading = _doLoad(manualRetry: true);
+  }
+
+  Future<void> _doLoad({bool manualRetry = false}) async {
     Database? db;
     Object? failure;
     try {
       if (!_closed) {
-        db = await _open();
+        db = await _open(manualRetry);
         if (!_closed) {
-          await _createSchema(db);
+          // O v1 chega pronto (e validado) pelo coordenador: nada de DDL.
+          if (!_v1) await _createSchema(db);
           if (!_closed) await _reload(db);
         }
       }
@@ -301,8 +393,15 @@ class MinhaFeiraStore extends ChangeNotifier {
   /// leituras falhar, o estado anterior fica inteiro (nunca pela metade).
   Future<void> _reload([Database? from]) async {
     final db = from ?? _db!;
+    final byEdition = _v1 ? 'edition_id = ?' : null;
+    final editionArgs = _v1 ? [editionId] : null;
     final favorites = [
-      for (final r in await db.query('favoritos', orderBy: 'criado_em'))
+      for (final r in await db.query(
+        'favoritos',
+        where: byEdition,
+        whereArgs: editionArgs,
+        orderBy: 'criado_em',
+      ))
         SavedPlace(
           kind: r['tipo'] == 'poi'
               ? SavedPlaceKind.poi
@@ -313,7 +412,12 @@ class MinhaFeiraStore extends ChangeNotifier {
         ),
     ];
     final visits = [
-      for (final r in await db.query('visitas', orderBy: 'ordem'))
+      for (final r in await db.query(
+        'visitas',
+        where: byEdition,
+        whereArgs: editionArgs,
+        orderBy: 'ordem',
+      ))
         VisitItem(
           place: SavedPlace(
             kind: SavedPlaceKind.expositor,
@@ -328,6 +432,8 @@ class MinhaFeiraStore extends ChangeNotifier {
     final expenses = [
       for (final r in await db.query(
         'gastos',
+        where: byEdition,
+        whereArgs: editionArgs,
         orderBy: 'criado_em DESC, id DESC',
       ))
         ExpenseItem(
@@ -348,10 +454,24 @@ class MinhaFeiraStore extends ChangeNotifier {
       for (final r in await db.query('preferencias'))
         r['chave'] as String: r['valor'] as String,
     };
+    // v1: orçamento por edição em `orcamentos` (a chave antiga de
+    // `preferencias` fica guardada e é ignorada). Legado: a preferência.
+    final int? budget;
+    if (_v1) {
+      final rows = await db.query(
+        'orcamentos',
+        columns: ['valor_centavos'],
+        where: 'edition_id = ?',
+        whereArgs: [editionId],
+      );
+      budget = rows.isEmpty ? null : rows.single['valor_centavos'] as int;
+    } else {
+      budget = int.tryParse(prefs['orcamento_centavos'] ?? '');
+    }
     _favorites = favorites;
     _visits = visits;
     _expenses = expenses;
-    _budgetCents = int.tryParse(prefs['orcamento_centavos'] ?? '');
+    _budgetCents = budget;
     _voiceGuidance = prefs['orientacao_por_voz'] == '1';
   }
 
@@ -450,23 +570,26 @@ class MinhaFeiraStore extends ChangeNotifier {
     final exists = (await db.query(
       'favoritos',
       columns: ['id'],
-      where: 'tipo = ? AND id = ?',
-      whereArgs: [place.kind.name, place.id],
+      where: _where('tipo = ? AND id = ?'),
+      whereArgs: _args([place.kind.name, place.id]),
     )).isNotEmpty;
     if (exists) {
       await db.delete(
         'favoritos',
-        where: 'tipo = ? AND id = ?',
-        whereArgs: [place.kind.name, place.id],
+        where: _where('tipo = ? AND id = ?'),
+        whereArgs: _args([place.kind.name, place.id]),
       );
     } else {
-      await db.insert('favoritos', {
-        'tipo': place.kind.name,
-        'id': place.id,
-        'nome': place.name,
-        'categoria': place.category,
-        'criado_em': DateTime.now().millisecondsSinceEpoch,
-      });
+      await db.insert(
+        'favoritos',
+        _row({
+          'tipo': place.kind.name,
+          'id': place.id,
+          'nome': place.name,
+          'categoria': place.category,
+          'criado_em': DateTime.now().millisecondsSinceEpoch,
+        }),
+      );
     }
   });
 
@@ -477,26 +600,28 @@ class MinhaFeiraStore extends ChangeNotifier {
     final exists = (await db.query(
       'visitas',
       columns: ['id_expositor'],
-      where: 'id_expositor = ?',
-      whereArgs: [expositor.id],
+      where: _where('id_expositor = ?'),
+      whereArgs: _args([expositor.id]),
     )).isNotEmpty;
     if (exists) return;
-    final max = await db.rawQuery('SELECT MAX(ordem) AS m FROM visitas');
-    final next = ((max.first['m'] as int?) ?? -1) + 1;
-    await db.insert('visitas', {
-      'id_expositor': expositor.id,
-      'nome': expositor.name,
-      'categoria': expositor.category,
-      'ordem': next,
-      'visitado': 0,
-    });
+    final next = await _nextOrder(db);
+    await db.insert(
+      'visitas',
+      _row({
+        'id_expositor': expositor.id,
+        'nome': expositor.name,
+        'categoria': expositor.category,
+        'ordem': next,
+        'visitado': 0,
+      }),
+    );
   });
 
   Future<void> removeVisit(String expositorId) => _write((db) async {
     await db.delete(
       'visitas',
-      where: 'id_expositor = ?',
-      whereArgs: [expositorId],
+      where: _where('id_expositor = ?'),
+      whereArgs: _args([expositorId]),
     );
   });
 
@@ -505,21 +630,20 @@ class MinhaFeiraStore extends ChangeNotifier {
         await db.update(
           'visitas',
           {'visitado': visited ? 1 : 0},
-          where: 'id_expositor = ?',
-          whereArgs: [expositorId],
+          where: _where('id_expositor = ?'),
+          whereArgs: _args([expositorId]),
         );
       });
 
   /// Devolve um visitado aos planejados, no **fim** da lista: a posição
   /// passa a ser depois da maior existente (mesma regra de [addVisit]).
   Future<void> returnToPlanned(String expositorId) => _write((db) async {
-    final max = await db.rawQuery('SELECT MAX(ordem) AS m FROM visitas');
-    final next = ((max.first['m'] as int?) ?? -1) + 1;
+    final next = await _nextOrder(db);
     await db.update(
       'visitas',
       {'visitado': 0, 'ordem': next},
-      where: 'id_expositor = ?',
-      whereArgs: [expositorId],
+      where: _where('id_expositor = ?'),
+      whereArgs: _args([expositorId]),
     );
   });
 
@@ -533,8 +657,8 @@ class MinhaFeiraStore extends ChangeNotifier {
     await db.update(
       'visitas',
       {'visitado': visited ? 1 : 0, 'ordem': order},
-      where: 'id_expositor = ?',
-      whereArgs: [expositorId],
+      where: _where('id_expositor = ?'),
+      whereArgs: _args([expositorId]),
     );
   });
 
@@ -551,8 +675,8 @@ class MinhaFeiraStore extends ChangeNotifier {
       batch.update(
         'visitas',
         {'ordem': i},
-        where: 'id_expositor = ?',
-        whereArgs: [ordered[i].place.id],
+        where: _where('id_expositor = ?'),
+        whereArgs: _args([ordered[i].place.id]),
       );
     }
     await batch.commit(noResult: true);
@@ -565,6 +689,21 @@ class MinhaFeiraStore extends ChangeNotifier {
       if (rejected != null) return rejected;
     }
     return _write((db) async {
+      if (_v1) {
+        if (cents == null) {
+          await db.delete(
+            'orcamentos',
+            where: 'edition_id = ?',
+            whereArgs: [editionId],
+          );
+        } else {
+          await db.insert('orcamentos', {
+            'edition_id': editionId,
+            'valor_centavos': cents,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+        return;
+      }
       if (cents == null) {
         await db.delete(
           'preferencias',
@@ -590,18 +729,22 @@ class MinhaFeiraStore extends ChangeNotifier {
     final rejected = _rejectCents(valueCents, 'valueCents');
     if (rejected != null) return rejected;
     return _write((db) async {
-      await db.insert('gastos', {
-        'descricao': expositor?.name ?? description!,
-        'id_expositor': expositor?.id,
-        'nome_expositor': expositor?.name,
-        'valor_centavos': valueCents,
-        'criado_em': DateTime.now().millisecondsSinceEpoch,
-      });
+      await db.insert(
+        'gastos',
+        _row({
+          'descricao': expositor?.name ?? description!,
+          'id_expositor': expositor?.id,
+          'nome_expositor': expositor?.name,
+          'valor_centavos': valueCents,
+          'criado_em': DateTime.now().millisecondsSinceEpoch,
+        }),
+      );
     });
   }
 
   Future<void> removeExpense(int id) => _write((db) async {
-    await db.delete('gastos', where: 'id = ?', whereArgs: [id]);
+    // No v1, `id` + edição: um gasto de outra edição nunca é removido.
+    await db.delete('gastos', where: _where('id = ?'), whereArgs: _args([id]));
   });
 
   Future<void> setVoiceGuidance(bool on) => _write((db) async {

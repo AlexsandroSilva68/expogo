@@ -11,6 +11,7 @@ import '../common/place_visuals.dart';
 import '../common/store_feedback.dart';
 import '../shell/app_shell.dart';
 import 'minha_feira_screen.dart';
+import 'minha_feira_status.dart';
 
 /// Faixa do orçamento já usado, por `percentual = gasto / orçamento × 100`.
 enum BudgetLevel {
@@ -73,8 +74,9 @@ class GastosScreen extends StatelessWidget {
             Expanded(
               child: ListenableBuilder(
                 listenable: store,
-                builder: (context, _) =>
-                    _GastosBody(store: store, controller: controller),
+                builder: (context, _) => MinhaFeiraStatus.blocksSubscreen(store)
+                    ? MinhaFeiraStatusView(store: store)
+                    : _GastosBody(store: store, controller: controller),
               ),
             ),
         ],

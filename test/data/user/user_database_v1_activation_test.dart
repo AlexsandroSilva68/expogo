@@ -1,0 +1,175 @@
+import 'dart:io';
+
+import 'package:expogo/core/fair_edition.dart';
+import 'package:expogo/data/user/minha_feira_store.dart';
+import 'package:expogo/data/user/minha_feira_v1_activation.dart';
+import 'package:expogo/data/user/user_database_backup.dart';
+import 'package:expogo/data/user/user_database_inspector.dart';
+import 'package:expogo/data/user/user_database_marker.dart';
+import 'package:expogo/data/user/user_database_schema.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// F5.3.2C — a migração v1 está **desligada** no app operacional, e a
+/// ativação preparada funciona como descrito. Só pastas temporárias.
+void main() {
+  setUpAll(sqfliteFfiInit);
+
+  /// Símbolos que **montam ou executam** o fluxo v1. A interface pode
+  /// conhecer o tipo do erro de indisponibilidade (`UserDatabaseUnavailable`)
+  /// para mostrar a mensagem certa, mas não pode criar o fluxo.
+  const v1Symbols = [
+    'MinhaFeiraStore.v1',
+    'MinhaFeiraV1Activation',
+    'minha_feira_v1_activation.dart',
+    'UserDatabaseCoordinator(',
+    'UserDatabaseCoordinator.forPreparation',
+    'UserDatabaseV1Preparation',
+    'UserDatabaseV1Migrator',
+    'user_database_v1_protocol.dart',
+    'user_database_v1_migrator.dart',
+  ];
+
+  test('main.dart usa só o store legado', () {
+    final main = File('lib/main.dart').readAsStringSync();
+    expect(main, contains('MinhaFeiraStore()'));
+    for (final symbol in v1Symbols) {
+      expect(main.contains(symbol), isFalse, reason: symbol);
+    }
+  });
+
+  test('nenhum código fora de lib/data/user monta o fluxo v1', () {
+    final offenders = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      final path = f.path.replaceAll(r'\', '/');
+      if (!path.endsWith('.dart') || path.startsWith('lib/data/user/')) continue;
+      final text = f.readAsStringSync();
+      for (final symbol in v1Symbols) {
+        if (text.contains(symbol)) offenders.add('$path: $symbol');
+      }
+    }
+    expect(offenders, isEmpty);
+  });
+
+  group('com pasta temporária', () {
+    late Directory dir;
+    setUp(() async => dir = await Directory.systemTemp.createTemp('expogo_ativ_'));
+    tearDown(() async => dir.delete(recursive: true));
+    String db() => p.join(dir.path, MinhaFeiraStore.fileName);
+
+    MinhaFeiraStore legado() => MinhaFeiraStore(
+      openDatabase: () => databaseFactoryFfi.openDatabase(db()),
+    );
+
+    MinhaFeiraStore ativado() => MinhaFeiraV1Activation.createStore(
+      databasesDir: () async => dir.path,
+      factory: databaseFactoryFfi,
+    );
+
+    Future<UserDatabaseClass> classe() async {
+      final d = await databaseFactoryFfi.openDatabase(db());
+      try {
+        return (await const UserDatabaseInspector().inspect(d)).classe;
+      } finally {
+        await d.close();
+      }
+    }
+
+    test('o fluxo legado continua criando o v0 (sem edição, sem marcador)', () async {
+      final s = legado();
+      await s.load();
+      expect(s.isLoaded, isTrue);
+      expect(s.editionId, isNull);
+      await s.toggleFavorite(
+        const SavedPlace(kind: SavedPlaceKind.expositor, id: 'EXP094', name: 'x'),
+      );
+      await s.setBudget(500);
+      await s.close();
+      expect(await classe(), UserDatabaseClass.v0Completo);
+      expect(
+        Directory(p.join(dir.path, UserDatabaseBackup.stagingParentName)).existsSync(),
+        isFalse,
+      );
+    });
+
+    test('ATIVAÇÃO: app atual com dados → app ativado migra e mostra os mesmos dados', () async {
+      // 1. O visitante usa o app atual (v0).
+      final antes = legado();
+      await antes.load();
+      await antes.toggleFavorite(const SavedPlace(
+        kind: SavedPlaceKind.expositor, id: 'EXP094', name: '5L TREVISAN'));
+      await antes.addVisit(const SavedPlace(
+        kind: SavedPlaceKind.expositor, id: 'EXP198', name: 'BEST KAZA'));
+      await antes.addExpense(valueCents: 1500, description: 'Café');
+      await antes.setBudget(50000);
+      await antes.setVoiceGuidance(true);
+      await antes.close();
+
+      // 2. Primeira abertura do app ativado.
+      final depois = ativado();
+      expect(depois.editionId, FairEdition.currentId);
+      await depois.load();
+      expect(depois.isLoaded, isTrue, reason: '${depois.error}');
+      expect(depois.favorites.map((f) => f.id), ['EXP094']);
+      expect(depois.planned.map((v) => v.place.id), ['EXP198']);
+      expect(depois.spentCents, 1500);
+      expect(depois.budgetCents, 50000);
+      expect(depois.voiceGuidance, isTrue);
+      await depois.close();
+
+      // 3. Estado no disco: v1, backup oficial e marcador pronto; nenhuma
+      //    pasta tentativa_* sobrando.
+      expect(await classe(), UserDatabaseClass.v1Completo);
+      expect(
+        Directory(p.join(dir.path, UserDatabaseBackup.containerName)).existsSync(),
+        isTrue,
+      );
+      final marker = await InstallationMarkerStore(
+        p.join(dir.path, UserDatabaseBackup.stagingParentName),
+      ).read();
+      expect((marker as MarkerValid).marker.estado, MarkerState.pronto);
+      final restos = Directory(p.join(dir.path, UserDatabaseBackup.stagingParentName))
+          .listSync()
+          .map((e) => p.basename(e.path))
+          .where((n) => n.startsWith('tentativa_'));
+      expect(restos, isEmpty);
+
+      // 4. Aberturas seguintes: nada a migrar.
+      final outra = ativado();
+      await outra.load();
+      expect(outra.favorites.map((f) => f.id), ['EXP094']);
+      await outra.close();
+    });
+
+    test('REVERSÃO: o app antigo sobre um banco já migrado lê, mas não grava', () async {
+      // Fundamenta o plano de reversão: voltar só o main.dart (ou o APK)
+      // depois da migração NÃO restaura o funcionamento.
+      final antes = legado();
+      await antes.load();
+      await antes.toggleFavorite(const SavedPlace(
+        kind: SavedPlaceKind.expositor, id: 'EXP094', name: '5L TREVISAN'));
+      await antes.close();
+      final ativ = ativado();
+      await ativ.load();
+      await ativ.close();
+
+      final velho = legado();
+      await velho.load();
+      expect(velho.isLoaded, isTrue);
+      expect(velho.favorites.map((f) => f.id), ['EXP094']);
+      await expectLater(
+        velho.toggleFavorite(const SavedPlace(
+          kind: SavedPlaceKind.poi, id: 'POI002', name: 'Praça')),
+        throwsA(isA<MinhaFeiraWriteException>()),
+      );
+      await expectLater(
+        velho.addExpense(valueCents: 100, description: 'x'),
+        throwsA(isA<MinhaFeiraWriteException>()),
+      );
+      await velho.close();
+      // O banco continua v1 válido: a falha do app antigo não o corrompe.
+      expect(await classe(), UserDatabaseClass.v1Completo);
+    });
+  });
+}

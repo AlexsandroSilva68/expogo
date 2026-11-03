@@ -11,6 +11,7 @@ import '../expositores/expositor_details_screen.dart';
 import '../shell/app_shell.dart';
 import 'favoritos_screen.dart';
 import 'minha_feira_screen.dart';
+import 'minha_feira_status.dart';
 
 enum _VisitTab { planejados, visitados }
 
@@ -58,6 +59,9 @@ class _VisitasScreenState extends State<VisitasScreen> {
               child: ListenableBuilder(
                 listenable: store,
                 builder: (context, _) {
+                  if (MinhaFeiraStatus.blocksSubscreen(store)) {
+                    return MinhaFeiraStatusView(store: store);
+                  }
                   final planned = store.planned;
                   final visited = store.visited;
                   final header = Padding(

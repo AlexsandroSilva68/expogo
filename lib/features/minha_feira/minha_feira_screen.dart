@@ -13,6 +13,7 @@ import 'favoritos_screen.dart';
 import 'gastos_screen.dart';
 import 'relatorios_screen.dart';
 import 'visitas_screen.dart';
+import 'minha_feira_status.dart';
 
 /// Minha feira — "Quero organizar minha experiência na feira."
 ///
@@ -48,8 +49,8 @@ class MinhaFeiraScreen extends StatelessWidget {
                     builder: (context, _) => ListView(
                       padding: const EdgeInsets.all(ExpoGoSpacing.screen),
                       children: [
-                        if (store.error != null) ...[
-                          const StoreUnavailableNotice(),
+                        if (MinhaFeiraStatus.blocksContent(store)) ...[
+                          MinhaFeiraStatusView(store: store),
                         ] else ...[
                           _EntryCard(
                             key: const Key('minha-feira-favoritos'),

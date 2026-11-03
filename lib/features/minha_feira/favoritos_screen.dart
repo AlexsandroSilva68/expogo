@@ -11,6 +11,7 @@ import '../common/pill_tabs.dart';
 import '../common/place_visuals.dart';
 import '../expositores/expositor_details_screen.dart';
 import '../shell/app_shell.dart';
+import 'minha_feira_status.dart';
 
 enum _FavFilter { todos, expositores, pois }
 
@@ -46,6 +47,9 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
               child: ListenableBuilder(
                 listenable: store,
                 builder: (context, _) {
+                  if (MinhaFeiraStatus.blocksSubscreen(store)) {
+                    return MinhaFeiraStatusView(store: store);
+                  }
                   final items = store.favorites
                       .where(
                         (f) => switch (_filter) {
