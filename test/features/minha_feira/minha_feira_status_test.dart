@@ -92,6 +92,8 @@ void main() {
     await tester.pumpWidget(app(MinhaFeiraScreen(controller: controller), s));
     expect(find.byKey(const Key('minha-feira-status-preparando')), findsOneWidget);
     expect(find.text('Preparando seus dados'), findsOneWidget);
+    // Preparação prolongada: nenhum prazo é prometido ao visitante.
+    expect(find.textContaining('segundo'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byKey(const Key('minha-feira-tentar-novamente')), findsNothing);
     expect(find.byKey(const Key('minha-feira-favoritos')), findsNothing);

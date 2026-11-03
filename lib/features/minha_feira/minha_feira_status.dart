@@ -11,8 +11,8 @@ enum MinhaFeiraStatus {
   /// Dados disponíveis.
   pronto,
 
-  /// Abrindo ou preparando os dados (no fluxo v1, a preparação pode levar
-  /// alguns segundos).
+  /// Abrindo ou preparando os dados. No fluxo v1, o painel fica até a
+  /// preparação terminar ou falhar, sem prazo prometido ao visitante.
   preparando,
 
   /// Algo passageiro impediu a abertura (por exemplo, o aparelho ocupado).
@@ -106,7 +106,7 @@ class _MinhaFeiraStatusViewState extends State<MinhaFeiraStatusView> {
         Icons.hourglass_top_rounded,
         'Preparando seus dados',
         'Estamos organizando seus favoritos, visitas e gastos. '
-            'Isso leva só alguns segundos.',
+            'Mapa, rotas e expositores continuam funcionando enquanto isso.',
       ),
       MinhaFeiraStatus.falhaTemporaria => (
         Icons.cloud_off_rounded,

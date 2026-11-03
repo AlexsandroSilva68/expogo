@@ -16531,3 +16531,63 @@ continuam pendentes:
 - decidir o tempo máximo da preparação;
 - validar o P8 em dispositivo;
 - obter autorização específica para alterar o `main.dart`.
+
+## [F5.3.2C] — P8 no Android, preparação prolongada e API 24 — 2026-11-03
+
+### O que foi implementado
+- **Registro R1–R6:** commit local `4515ffa`, só documentação
+  (`docs/F5.3.2C_ativacao_v1.md` §8 e a entrada anterior deste log).
+- **P8 no Android:** port do ensaio desktop para o app de sondas (fora do
+  repositório), com os casos P8a–P8f. Ele foi compilado, mas não executado:
+  o HyperOS recusou a instalação.
+- **Preparação prolongada:** o texto do painel "Preparando seus dados"
+  deixou de prometer duração (`lib/features/minha_feira/minha_feira_status.dart`).
+  O teste `minha_feira_status_test.dart` passou a verificar que nenhum prazo
+  é exibido.
+- **Documentação:** `docs/F5.3.2C_ativacao_v1.md` §9 (P8), §10 (decisão
+  sobre a preparação prolongada) e §11 (API 24).
+
+### Decisões técnicas e por quê
+- **Preparação sem timeout.** Cancelar uma transação SQLite no meio não traz
+  segurança além do rollback e do journal, e cria um estado incerto. O fluxo
+  v1 já não tem timeout; o orçamento do gate só limita tentativas
+  adicionais.
+- **Ajuste do texto do painel.** Ele é a única mudança de produção, porque o
+  comportamento já atendia às demais condições: assíncrono, sem
+  concorrência e com o estado visível até o fim. Esse painel só aparece no
+  fluxo v1.
+- **P8 no Android, port do ensaio.** O port acrescenta três verificações ao
+  ensaio desktop:
+  - selo adulterado;
+  - interrupção por encerramento real do processo;
+  - reabertura pela preparação normal depois da restauração (o passo 7 do
+    procedimento).
+
+### Como testar
+- `flutter test --no-pub test/features/minha_feira/minha_feira_status_test.dart`
+- `flutter test --no-pub`
+- `flutter analyze --no-pub`
+
+### Resultados dos testes
+- **Teste do painel:** 10 aprovados.
+- **Suíte completa:** 1.726 aprovados e 1 pulado (link simbólico no
+  Windows).
+- **`flutter analyze`:** sem problemas.
+- **P8 no Android:** não executado (ver abaixo).
+- **ExpoGo instalado:** `versionCode=1` e
+  `lastUpdateTime=2026-11-02 00:51:28`, inalterado.
+
+### Problemas encontrados e como foram resolvidos
+- **Instalação do app de sondas:** o HyperOS recusou duas vezes
+  (`INSTALL_FAILED_USER_RESTRICTED`). Pela regra vigente, nada foi
+  contornado; a impossibilidade ficou registrada.
+- **Promessa de prazo:** a inspeção do fluxo de preparação encontrou o texto
+  "Isso leva só alguns segundos.", que prometia duração. Ele foi corrigido.
+
+### Pendências / próximos passos
+- Executar o P8 no Android (o port está pronto).
+- API 24: a inspeção estática não achou impedimento, mas a versão **não foi
+  validada**. Ficam por confirmar o texto gravado depois do `ADD COLUMN`, o
+  código 776 na mensagem e o modo do journal.
+- As mudanças desta etapa (§9–§11, texto do painel e teste) estão sem
+  commit, à espera de autorização.
