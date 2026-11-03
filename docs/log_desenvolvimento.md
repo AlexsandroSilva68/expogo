@@ -16720,3 +16720,263 @@ suíte. Ela ficou registrada como observação, sem alteração.
 - **Instalação no aparelho real (Etapa 2):** não autorizada. Ela segue o
   checklist operacional apresentado nesta entrega.
 - **API 24:** continua não validada.
+
+## [F5.3] — Etapa 2: verificações preliminares e plano de backup externo — 2026-11-03
+
+### O que foi implementado
+- **Commit local da ativação:** `a561efb`.
+- **Verificações no aparelho, só leitura:**
+  - identidade do pacote, versão e flags;
+  - espaço livre;
+  - certificado do APK instalado, comparado com o do APK novo;
+  - disponibilidade do `run-as`.
+- **Procedimento de backup externo:** escrito como script, fora do
+  repositório, e **não executado**.
+
+Nenhum arquivo de dados do app foi listado, lido ou alterado.
+
+### Decisões técnicas e por quê
+- **Cópia da pasta `databases/` inteira, num único `tar`.** O banco do
+  visitante isolado pode não conter todas as transações confirmadas (WAL)
+  nem estar consistente (hot journal). A unidade da evidência é o conjunto
+  completo: banco, `-journal`/`-wal`/`-shm`, preparação e container, com os
+  nomes originais.
+- **Manifestos de hashes no aparelho, antes e depois da cópia.** Detectam
+  qualquer mudança durante a cópia. Cada arquivo extraído no PC é conferido
+  contra o manifesto do aparelho.
+- **Recuperabilidade testada numa cópia de trabalho.** O SQLite pode desfazer
+  o journal ou incorporar o WAL na cópia de trabalho; nunca no conjunto
+  extraído, que fica somente leitura, nem no aparelho.
+
+### Como testar
+Ainda não executado. Após autorização:
+`backup_externo_v0.sh <pasta_nova> [--parar-app]`.
+
+### Resultados dos testes
+- **Antes do commit:** `git diff --check` limpo; 678 aprovados e 1 pulado
+  em `test/data/user/` e `test/features/minha_feira/`; `flutter analyze` sem
+  problemas.
+- **Aparelho:**
+  - Android 15 (API 35);
+  - `com.expogo.expogo` com `versionCode=1`, `versionName=1.0.0` e
+    `lastUpdateTime=2026-11-02 00:51:28`;
+  - `pkgFlags` com `DEBUGGABLE` e `ALLOW_BACKUP`;
+  - app fora de execução;
+  - 104 GB livres em `/data`.
+- **Assinatura:** o APK instalado e o novo têm o mesmo certificado
+  (`CN=Android Debug`, SHA-256 `acaa1beca9bf…0e420dd40b`) e o mesmo pacote e
+  `versionCode`.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum.
+
+### Pendências / próximos passos
+- Autorização para executar o backup externo.
+- Depois do backup, autorização para instalar a versão ativada
+  (`adb install -r`) e para a primeira abertura, conforme o checklist.
+
+## [F5.3] — Etapa 2: backup externo verificável dos dados reais (v0) — 2026-11-03
+
+### O que foi implementado
+Foi executado o backup externo dos dados do ExpoGo instalado no Android 15
+(`com.expogo.expogo`, `versionCode` 1), só com leitura no aparelho. A pasta
+`databases/` foi copiada inteira para uma pasta persistente no computador,
+fora do repositório e dos temporários. Junto com a cópia ficaram:
+- os manifestos do aparelho, de antes e de depois da cópia;
+- a conferência de hashes no computador;
+- a verificação de recuperabilidade numa cópia de trabalho.
+
+O caminho fica registrado só na pasta de backups do usuário, não neste log.
+
+### Decisões técnicas e por quê
+- **Correção no script antes da execução:** o `adb exec-out` junta os
+  argumentos numa só linha, o que desfaria a citação. O comando passou a ir
+  inteiro entre aspas simples, o padrão já validado nas sondas.
+- **Classificação conferida com o inspetor de produção:** uma cópia de
+  trabalho foi classificada pelo `UserDatabaseInspector`, a partir de um
+  `git archive` do HEAD fora do repositório, para confirmar que a
+  preparação v1 encontrará um v0 reconhecido. A cópia temporária foi apagada
+  em seguida.
+
+### Como testar
+`backup_externo_v0.sh <pasta_nova>` (cópia do script guardada com o backup).
+
+### Resultados dos testes
+- **Conteúdo:** 4 arquivos, 812.032 bytes; `databases.tar` com 815.616
+  bytes.
+  - `expogo_usuario.db`: 45.056 bytes.
+  - `expogo_usuario.db-journal`: 512 bytes.
+  - `expogo.db` (base espacial, derivada): 765.952 bytes.
+  - `expogo.db-journal`: 512 bytes.
+- **Estabilidade:** manifesto A igual ao B (antes e depois da cópia) e igual
+  a um manifesto C tirado depois da verificação; pacote igual antes e
+  depois.
+- **Hashes:** os 4 arquivos conferem no computador.
+- **Recuperabilidade (cópia de trabalho):**
+  - `integrity_check` = `ok`;
+  - `user_version` = 0;
+  - tabelas: `android_metadata` 1, `favoritos` 0, `gastos` 1,
+    `preferencias` 1, `sqlite_sequence` 1, `visitas` 8;
+  - classe pelo inspetor de produção: `v0Completo`.
+- **Journal e WAL:** o `-journal` é **residual** (magic zerado), sem
+  pendência; não há `-wal` nem `-shm`. Não existe pasta de preparação nem
+  container de backup, o esperado para um v0.
+- **Aparelho:** `versionCode=1`, `lastUpdateTime=2026-11-02 00:51:28`,
+  inalterado.
+
+### Problemas encontrados e como foram resolvidos
+O defeito de citação do script foi encontrado na revisão anterior à
+execução e corrigido antes de rodar.
+
+### Pendências / próximos passos
+Autorização para instalar a versão ativada (`adb install -r`) e para a
+primeira abertura com a migração real.
+
+## [F5.3] — Ativação controlada real do SQLite v1 no Android 15 — 2026-11-03
+
+### O que foi implementado
+- **App atualizado:** o ExpoGo instalado no aparelho Android 15 validado
+  (serial `8PGMNZIBDUHMRKTW`) recebeu a versão com o fluxo v1 ativado, por
+  `adb install -r`.
+- **APK:** debug, compilado do commit `a561efb822d17aeaa871381083041eba1e573c9e`
+  (código idêntico ao HEAD), SHA-256
+  `c672b02827a63e32c2a8ee7b96db9231c9590643ead87fe54fea3096559565e1`. O
+  `kernel_blob.bin` contém `MinhaFeiraV1Activation.createStore()..load()` e
+  não contém o store legado.
+- **Migração:** a migração v0 → v1 foi executada pelo próprio app, na
+  primeira abertura.
+
+Nenhum código foi alterado nesta etapa.
+
+### Decisões técnicas e por quê
+- **Verificação sempre sobre cópias consistentes.** Com o app parado, a
+  pasta `databases/` foi copiada inteira via `run-as tar`, com manifestos
+  SHA-256 antes e depois da cópia. O banco real nunca foi aberto por
+  ferramenta externa.
+- **Código de produção nas conferências.** Selo, S0 e classe foram
+  conferidos com o código de produção, numa cópia do HEAD por
+  `git archive`, fora do repositório. A comparação lógica foi feita campo a
+  campo contra o backup externo.
+
+### Como testar
+Ver o procedimento acima (manifestos, `tar`, conferência de hashes e
+verificação em cópias de trabalho).
+
+### Resultados dos testes
+- **Pré-condições:** todas aprovadas.
+  - serial, Android 15 / API 35, pacote `com.expogo.expogo`, `versionCode`
+    1;
+  - mesma assinatura (`CN=Android Debug`, SHA-256 `acaa1bec…0e420dd40b`);
+  - app parado e sem processos do uid;
+  - 104 GB livres;
+  - backup externo reconferido (tar `a2b2a8d3…5bb1a599`, 4 arquivos OK,
+    manifestos A = B = C);
+  - aparelho idêntico ao manifesto do backup.
+- **Instalação:** `Success`; mesmo pacote e assinatura; `firstInstallTime`
+  preservado; `lastUpdateTime` `2026-11-03 17:48:26`. Logo após a
+  instalação, os dados estavam idênticos ao backup.
+- **Migração:** o marcador passou de ausente para `preparando/migracao` e
+  daí para `pronto`/`concluida`, com 1 tentativa e 0 interrupções. Não há
+  erros do app no logcat.
+- **Estrutura pós-migração:**
+  - `user_version` = 1, classe `v1Completo`, `integrity_check` = `ok`;
+  - container `expogo_usuario.v0.backup/` com `.bak` e selo, e `verifySeal`
+    aprovado;
+  - S0 do backup externo = S0 do `.bak` = S0 do selo = S0 do marcador
+    (`5fc99e4e…5b30ee2`);
+  - nenhuma `tentativa_*` sobrando, nenhuma tabela `*_v0` sobrando, e os 2
+    gatilhos presentes.
+- **Dados logo após a migração (antes dos testes funcionais):** conteúdo
+  lógico **idêntico** ao v0.
+  - 8 visitas e 1 gasto, campo a campo, na edição `abcasa-2026`;
+  - 0 favoritos;
+  - `preferencias` idêntica;
+  - orçamento migrado para `orcamentos` (1 linha, `abcasa-2026`, mesmo
+    valor);
+  - `sqlite_sequence` preservada.
+- **Reabertura:** um novo processo abriu o fluxo v1, e nenhum arquivo mudou
+  (banco, marcador e backup). Não houve nova migração.
+- **Validação funcional:** feita pelo usuário. Minha Feira abriu sem
+  bloqueio, com as 8 visitas, o gasto e o orçamento preservados; a ação de
+  favoritar e desfavoritar funcionou.
+- **Verificação final, em cópia consistente depois dos testes:**
+  - só o `expogo_usuario.db` mudou; marcador, `.bak`, selo e journals
+    ficaram iguais byte a byte;
+  - `user_version` = 1, `integrity_check` = `ok`, selo válido;
+  - `preferencias` e orçamento preservados.
+  - **Divergências em relação ao esperado**, todas com `criado_em` posterior
+    à migração (entre 20:52 e 20:53 UTC) e na edição `abcasa-2026`:
+    - **1 favorito** presente, quando o esperado era 0;
+    - **1 gasto novo**, id 8 (a sequência continuou do histórico, 7 → 8);
+    - **2 visitas** marcadas como visitadas.
+  - Os registros históricos estão intactos nos campos não editados: as 8
+    visitas mantêm todos os campos, exceto o `visitado` de 2 delas; o gasto
+    id 7 está idêntico.
+
+### Problemas encontrados e como foram resolvidos
+- **Extração no PC:** o `tar` do PC tratou `C:` como host remoto. A falha
+  foi só na extração local e foi resolvida com o caminho POSIX.
+- **Escritas não confirmadas:** as divergências da verificação final não
+  são da migração. Elas são escritas feitas pelo app depois dela e ficaram
+  registradas para confirmação do usuário.
+
+### Pendências / próximos passos
+- **Classificação:** **PARCIAL**, até o usuário confirmar que o favorito que
+  permaneceu, o gasto novo e as 2 visitas marcadas foram feitos por ele
+  durante os testes. Se confirmado, a F5.3 fica concluída para o Android 15
+  validado.
+- **API 24 / Android 7:** não validada.
+- **Fora desta etapa:** distribuição geral e testes em outros aparelhos.
+
+## [F5.3] — Encerramento: SQLite v1 concluído no Android 15 validado — 2026-11-03
+
+### O que foi implementado
+- **Encerramento formal da ativação controlada.** Esta entrada fecha a
+  classificação da entrada anterior ("Ativação controlada real do SQLite v1
+  no Android 15"): **PARCIAL → CONCLUÍDA, para o Android 15 validado**. Pela
+  regra deste log, a entrada anterior não foi editada.
+- **Documentação:** status e §13 do `docs/F5.3.2C_ativacao_v1.md`.
+- **Limpeza:** remoção das cópias de trabalho com dados reais usadas na
+  verificação (scratchpad, fora do repositório).
+
+### Decisões técnicas e por quê
+As três divergências da verificação final eram operações legítimas, todas
+gravadas depois da migração e na edição `abcasa-2026`:
+- 1 gasto novo (id 8);
+- 2 visitas marcadas como visitadas;
+- 1 favorito mantido.
+
+O usuário confirmou as três. Com isso, todos os critérios ficaram
+atendidos.
+
+### Como testar
+Ver as entradas anteriores da F5.3 (procedimento de cópia consistente,
+manifestos e verificações com o código de produção).
+
+### Resultados dos testes
+- **Dados preservados:**
+  - as 8 visitas históricas (mesmos expositores e campos; só o `visitado`
+    de 2 foi alterado pelo usuário);
+  - o gasto histórico (id 7, idêntico);
+  - a `preferencias` (idêntica);
+  - o orçamento (migrado para `orcamentos`, na edição `abcasa-2026`, com o
+    mesmo valor).
+- **Uso depois da migração:** as gravações no fluxo v1 funcionaram (gasto,
+  visitas, favoritos), e a sequência do AUTOINCREMENT continuou do
+  histórico.
+- **Reabertura:** não executou nova migração (marcador, backup e banco sem
+  mudança).
+- **Backups:** o backup externo (conferido antes e depois) e o backup
+  interno (`verifySeal`, S0 igual ao do backup externo) foram validados.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum novo.
+
+### Pendências / próximos passos
+- **API 24: NÃO VALIDADA.** A migração não está homologada para outras
+  versões do Android.
+- **Riscos residuais conhecidos** (ver `docs/F5.3.2C_ativacao_v1.md` §13):
+  - o tratamento destrutivo de corrupção do Android, mitigado pelo ensaio e
+    pela evidência;
+  - o P8, manual e não atômico entre arquivos;
+  - o app antigo, que não serve como reversão.
