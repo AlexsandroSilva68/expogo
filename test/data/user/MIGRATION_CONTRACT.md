@@ -88,3 +88,106 @@ Preservar também criado_em, ordem, visitado, nomes copiados e nulos. A compara�
 de integridade após rollback é lógica; não pressupor bytes SQLite idênticos.
 Para M10/M11 não criar schema v1 improvisado nesta etapa: isso validaria apenas
 uma implementação paralela de teste. Nenhum cenário pendente autoriza iniciar B/C.
+
+## F5.3.2C — migrador v1 isolado (Blocos A e B, 2026-11-02)
+
+Contrato v1 aprovado com ressalvas, sondas N16 (desktop) e H8 (Android 15)
+concluídas. Implementação **isolada**: nada no app chama o migrador; o
+`MinhaFeiraStore` e o `main.dart` continuam no fluxo v0. A tabela de
+pendências acima fica como registro; esta seção diz o que já tem teste.
+
+Arquivos: `lib/core/fair_edition.dart` (edição única),
+`lib/data/user/user_database_v1_sql.dart` (SQL literal),
+`user_database_v1_migrator.dart`, `user_database_marker.dart`,
+`user_database_v1_protocol.dart`, especificação v1 em
+`user_database_schema.dart` e classificação v1 no inspetor
+(`v1SemContrato` deu lugar a `v1Completo`/`v1Divergente`).
+
+| ID | Situação | Teste |
+|---|---|---|
+| M01 | Coberto | `user_database_v1_migrator_test.dart` — M01 |
+| M02 | Coberto (seq 90 → próximo id 91) | migrador — M02 |
+| M03 | Coberto, com a política do `int.tryParse` do v0 (12 casos + BLOB) | migrador — orçamento legado |
+| M04 | Coberto (reabertura sem callback, nada muda) | migrador — M04; protocolo — banco novo |
+| M05 | Coberto | migrador — banco novo; protocolo — banco novo |
+| M06 / M07 | Coberto: **recusa** (`classeInesperada` no migrador; bloqueio no protocolo) | migrador; protocolo — tabela de decisão |
+| M08 | Coberto: falha injetada depois de cada um dos 16 passos da migração e dos 9 da criação, rollback integral conferido por snapshot bruto | migrador — M08 |
+| M09 | **Parcial:** interrupção antes e depois do commit simulada pelo estado (marcador `emAndamento` + banco intacto ou já v1). Encerramento real do processo fica para a validação Android (Bloco D) | protocolo — reabertura após interrupção |
+| M10 | Parcial: chaves por edição no banco (mesmo id em duas edições). O filtro do store é do Bloco C | migrador — dados por edição |
+| M11 / M12 / M14 | Pendente (Bloco C: store por edição e coordenação única) | — |
+| M13 | Coberto (sem FK; expositor ausente continua) | migrador — M13 |
+| M15 | Coberto: S0 divergente aborta; backup de outra origem bloqueia; pré-validação falha sem gerar backup | migrador; protocolo |
+| N01–N05 | Coberto (gatilhos, CHECK, NUL, afinidade, sequência) | migrador — N01–N05 |
+| N06 / N07 | Coberto (11 casos de dado incompatível, recusa integral) | migrador — recusa de dados incompatíveis |
+| N08 / N09 | Coberto (9 divergências, inclusive gatilho recriado depois de linha inválida) | migrador — classificação final |
+| N12 | Coberto, **com a decisão de 2026-11-02:** marcador inválido **bloqueia** (não é mais reconstituído); ausente com v1 válido é reconstituído; falha ao gravar `pronto` não libera | protocolo; `user_database_marker_test.dart` |
+| N13 / N14 | Coberto | protocolo — tabela; migrador — N14 |
+| N16 | Sondas: N16 desktop 12/12 + P00; H8 Android P04–P12 aprovadas, P01–P03 inconclusivas (fila nativa do sqflite) | relatórios no scratchpad da sessão |
+
+A política de tentativas entre inicializações está implementada como
+**proposta** (`V1AttemptPolicy`) e aguarda aprovação.
+
+## F5.3.2C — Bloco C: store por edição e coordenador único (2026-11-03)
+
+Integração **preparada e desligada**: o `main.dart` continua com
+`MinhaFeiraStore()` (fluxo legado v0). O fluxo v1 só existe pelo construtor
+explícito `MinhaFeiraStore.v1(editionId: …, openPrepared: …)` e pelo
+`UserDatabaseCoordinator`, e `user_database_v1_activation_test.dart` falha se
+algum código fora de `lib/data/user/` passar a usá-los.
+
+| ID | Situação | Teste |
+|---|---|---|
+| M10 | Coberto: favoritos, visitas, gastos e orçamento de 2026 não aparecem em 2027, com os mesmos idLocal | `minha_feira_store_v1_test.dart` — M10 |
+| M11 | Coberto: remover gasto de outra edição não remove nada; `MAX(ordem)` e reordenação por edição | store v1 — M11 |
+| M12 | Coberto: voz global entre edições | store v1 — M12 |
+| M14 | Coberto: escrita durante a preparação espera e grava; fechamento durante a preparação não publica nada, a escrita falha e a conexão entregue tarde é fechada | store v1 — M14 |
+| Concorrência | Coberto: nenhuma conexão simultânea ao banco do visitante durante a preparação (criação e migração); `Future` compartilhado (uma preparação para chamadas concorrentes); um consumidor por vez | store v1 — coordenador único |
+| Falha sem perda | Coberto: falha na migração deixa o store indisponível, as escritas falham e o banco fica byte a byte igual | store v1 — falha de migração |
+
+**Política de tentativas aprovada (2026-11-03):** uma tentativa automática
+por inicialização; transitória repete no boot seguinte; três interrupções
+seguidas exigem ação manual; estrutural não repete com o mesmo migrador.
+Contador de interrupções persistente no marcador: incrementa quando uma
+tentativa começa sobre um `emAndamento`; zera quando uma tentativa registra
+resultado ou conclui; a ação manual não o zera. A ação manual não ignora
+marcador inválido, classe do banco, pré-validação, S0 do backup nem
+conferências (protocolo — "a ação manual não ignora nenhuma verificação").
+
+**Journal PERSIST:** o pré-cheque do backup aceita `-journal` vazio ou com
+os 28 bytes do cabeçalho zerados (estado do modo PERSIST depois de commit ou
+rollback) e recusa qualquer cabeçalho não zerado como possível hot journal,
+sem apagar nada. A conferência é refeita depois da captura.
+`user_database_backup_test.dart` — "journal PERSIST" e pré-verificação.
+
+## F5.3.2C — Bloco D: journal, recuperação e Android (2026-11-03)
+
+| ID | Situação | Evidência |
+|---|---|---|
+| M09 | **Coberto no Android** com encerramento real do processo de sondas em 5 pontos (transação, antes do commit, depois do commit, durante o backup e durante a escrita com hot journal): sem perda nem duplicação; política de tentativas conferida no marcador | relatórios `m09_*` da sessão; `user_database_recovery_test.dart` (desktop) |
+| Journal | Residual (magic zerado), ativo (magic presente), truncado e inválido classificados; backup aceita só ausente, vazio e residual | `user_database_recovery_test.dart`, `user_database_backup_test.dart` |
+| Recuperação | Hot journal genuíno: a leitura somente leitura falha (`SQLITE_READONLY_ROLLBACK`); a recuperação devolve o último estado confirmado, com evidência e sem copiar o banco | recuperação (desktop) e `BKP_hot`/`M09_escrita` (Android) |
+| N16 Android | P01a, P02 e P03 aprovadas; P01b registra que um `BEGIN` manual no callback é aceito no Android e bloqueia o banco | relatório `basicas` |
+
+Pendente: API 24.
+
+## F5.3.2C — Preparação da ativação (2026-11-03)
+
+| Cenário | Situação | Teste |
+|---|---|---|
+| Ativação v0 → v1 com os mesmos dados | Demonstrada em pasta temporária | `user_database_v1_activation_test.dart` — ATIVAÇÃO |
+| App antigo sobre v1 | Lê, não grava; banco segue v1 válido | idem — REVERSÃO |
+| Limpeza de `tentativa_*` | Conservadora, 13 casos | `user_database_staging_cleanup_test.dart` |
+| Situações do Minha Feira e "Tentar novamente" | Cobertas | `test/features/minha_feira/minha_feira_status_test.dart` |
+
+P01b continua **reprovada** (divergência Android/desktop); ver `docs/F5.3.2C_ativacao_v1.md`.
+
+## Auditoria Codex — 3 bloqueios corrigidos (2026-11-03)
+
+| Bloqueio | Correção | Teste |
+|---|---|---|
+| 1 — nova tentativa inoperante | preparação em andamento separada da abertura; `Future` compartilhado; resultado anterior anulado | `minha_feira_store_v1_test.dart` — bloqueio 1 |
+| 2 — limpeza sem validar o `.bak` local | par exato + `verifySeal` local; cópia de verificação por hash; auxiliar preserva | `user_database_staging_cleanup_test.dart` — bloqueio 2 |
+| 3 — preservação antes da recuperação | exclusividade à parte; evidência integral (`.bin`); ensaio isolado pelo mesmo caminho; revalidação | `user_database_recovery_test.dart` — bloqueio 3 |
+| P8 | original ausente ou recriado com backup: recusa controlada, nada restaurado | `user_database_v1_protocol_test.dart` — ensaios P8 |
+
+Risco remanescente: o handler destrutivo do Android na abertura gravável (sem API no sqflite para trocá-lo); mitigado, não eliminado.

@@ -108,12 +108,12 @@ void main() {
         },
         UserDatabaseClass.futura,
       ),
-      'user_version 1 (sem contrato v1)': (
+      'user_version 1 com esquema v0 (v1 divergente)': (
         () async {
           await createLegacyFixture(path);
           await run(const [], version: 1);
         },
-        UserDatabaseClass.v1SemContrato,
+        UserDatabaseClass.v1Divergente,
       ),
     };
     casos.forEach((caso, entrada) {

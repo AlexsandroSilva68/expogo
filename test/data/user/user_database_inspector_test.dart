@@ -128,10 +128,11 @@ void main() {
       expect((await inspect()).classe, UserDatabaseClass.versaoInvalida);
     });
 
-    test('user_version 1 → v1SemContrato (nunca "v1 válido")', () async {
+    test('user_version 1 com esquema v0 → v1Divergente (nunca "v1 válido")',
+        () async {
       await createLegacyFixture(path);
       await run(const [], version: 1);
-      expect((await inspect()).classe, UserDatabaseClass.v1SemContrato);
+      expect((await inspect()).classe, UserDatabaseClass.v1Divergente);
     });
 
     test('versão do SQLite não reconhecida → naoValidavel', () async {

@@ -5,13 +5,14 @@
 /// `b7283aa`/`d647304` — **não** derivadas do código que cria o banco, para
 /// que uma mudança futura nele não altere em silêncio o que conta como v0.
 ///
-/// ## Sem contrato v1 nesta etapa
+/// ## Especificação v1 (F5.3.2C)
 ///
-/// O ADR-F53-001 fixa as **chaves** do v1 (D2, §4), mas não um DDL completo e
-/// aprovado (tipos, `NOT NULL` e padrões das colunas novas). Por isso não há
-/// especificação v1 aqui: o classificador nunca declara um banco "v1
-/// válido" — `user_version = 1` é classificado como
-/// `UserDatabaseClass.v1SemContrato` e recusado (ver o inspetor).
+/// Com o contrato v1 aprovado, [v1Tables] e [v1Triggers] descrevem o único
+/// esquema v1 aceito. Também são escritas à mão, numa formatação diferente
+/// da do DDL de criação (`user_database_v1_sql.dart`): a comparação é por
+/// tokens normalizados, então a coincidência é uma conferência
+/// independente, não uma cópia. Antes do contrato, `user_version = 1` era
+/// recusado como "v1 sem contrato"; agora é `v1Completo` ou `v1Divergente`.
 library;
 
 /// Uma coluna esperada, como o SQLite a descreve em `PRAGMA table_info`.
@@ -143,6 +144,165 @@ const List<TableSpec> v0Tables = [
   ),
 ];
 
+/// Condição de formato da edição (`edition_id`), escrita por extenso como
+/// nos `CHECK` (só para as especificações abaixo, comparadas por tokens).
+const String _edicaoValida =
+    "coalesce(typeof(edition_id) = 'text' AND instr(edition_id, char(0)) = 0 "
+    'AND length(edition_id) BETWEEN 1 AND 64 '
+    "AND edition_id NOT GLOB '*[^a-z0-9-]*' AND edition_id NOT GLOB '-*' "
+    "AND edition_id NOT GLOB '*-' AND edition_id NOT GLOB '*--*', 0)";
+
+/// Esquema v1: cinco tabelas da aplicação. `gastos` é o v0 com a coluna do
+/// `ALTER` no fim; `preferencias` é a do v0.
+const List<TableSpec> v1Tables = [
+  TableSpec(
+    name: 'favoritos',
+    acceptedSql: [
+      'CREATE TABLE favoritos ('
+          'edition_id TEXT NOT NULL CHECK ($_edicaoValida), '
+          "tipo TEXT NOT NULL CHECK (coalesce(tipo IN ('expositor', 'poi'), 0)), "
+          'id TEXT NOT NULL CHECK '
+          "(coalesce(typeof(id) = 'text' AND length(id) > 0, 0)), "
+          "nome TEXT NOT NULL CHECK (coalesce(typeof(nome) = 'text', 0)), "
+          'categoria TEXT CHECK '
+          "(categoria IS NULL OR typeof(categoria) = 'text'), "
+          'criado_em INTEGER NOT NULL CHECK '
+          "(coalesce(typeof(criado_em) = 'integer', 0)), "
+          'PRIMARY KEY (edition_id, tipo, id))',
+    ],
+    columns: [
+      ColumnSpec('edition_id', 'TEXT', notNull: true, pkPosition: 1),
+      ColumnSpec('tipo', 'TEXT', notNull: true, pkPosition: 2),
+      ColumnSpec('id', 'TEXT', notNull: true, pkPosition: 3),
+      ColumnSpec('nome', 'TEXT', notNull: true),
+      ColumnSpec('categoria', 'TEXT'),
+      ColumnSpec('criado_em', 'INTEGER', notNull: true),
+    ],
+    autoIndex: AutoIndexSpec(
+      'sqlite_autoindex_favoritos_1',
+      ['edition_id', 'tipo', 'id'],
+    ),
+  ),
+  TableSpec(
+    name: 'visitas',
+    acceptedSql: [
+      'CREATE TABLE visitas ('
+          'edition_id TEXT NOT NULL CHECK ($_edicaoValida), '
+          'id_expositor TEXT NOT NULL CHECK (coalesce(typeof(id_expositor) '
+          "= 'text' AND length(id_expositor) > 0, 0)), "
+          "nome TEXT NOT NULL CHECK (coalesce(typeof(nome) = 'text', 0)), "
+          'categoria TEXT CHECK '
+          "(categoria IS NULL OR typeof(categoria) = 'text'), "
+          'ordem INTEGER NOT NULL CHECK '
+          "(coalesce(typeof(ordem) = 'integer', 0)), "
+          'visitado INTEGER NOT NULL DEFAULT 0 CHECK (coalesce(typeof(visitado) '
+          "= 'integer' AND visitado IN (0, 1), 0)), "
+          'PRIMARY KEY (edition_id, id_expositor))',
+    ],
+    columns: [
+      ColumnSpec('edition_id', 'TEXT', notNull: true, pkPosition: 1),
+      ColumnSpec('id_expositor', 'TEXT', notNull: true, pkPosition: 2),
+      ColumnSpec('nome', 'TEXT', notNull: true),
+      ColumnSpec('categoria', 'TEXT'),
+      ColumnSpec('ordem', 'INTEGER', notNull: true),
+      ColumnSpec('visitado', 'INTEGER', notNull: true, defaultValue: '0'),
+    ],
+    autoIndex: AutoIndexSpec(
+      'sqlite_autoindex_visitas_1',
+      ['edition_id', 'id_expositor'],
+    ),
+  ),
+  TableSpec(
+    name: 'gastos',
+    acceptedSql: [
+      'CREATE TABLE gastos ('
+          'id INTEGER PRIMARY KEY AUTOINCREMENT, descricao TEXT NOT NULL, '
+          'id_expositor TEXT, nome_expositor TEXT, '
+          'valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0), '
+          'criado_em INTEGER NOT NULL, '
+          "edition_id TEXT NOT NULL DEFAULT '')",
+    ],
+    columns: [
+      ColumnSpec('id', 'INTEGER', pkPosition: 1),
+      ColumnSpec('descricao', 'TEXT', notNull: true),
+      ColumnSpec('id_expositor', 'TEXT'),
+      ColumnSpec('nome_expositor', 'TEXT'),
+      ColumnSpec('valor_centavos', 'INTEGER', notNull: true),
+      ColumnSpec('criado_em', 'INTEGER', notNull: true),
+      ColumnSpec('edition_id', 'TEXT', notNull: true, defaultValue: "''"),
+    ],
+    autoincrement: true,
+  ),
+  TableSpec(
+    name: 'preferencias',
+    acceptedSql: [
+      'CREATE TABLE preferencias (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)',
+    ],
+    columns: [
+      ColumnSpec('chave', 'TEXT', pkPosition: 1),
+      ColumnSpec('valor', 'TEXT', notNull: true),
+    ],
+    autoIndex: AutoIndexSpec(
+      'sqlite_autoindex_preferencias_1',
+      ['chave'],
+    ),
+  ),
+  TableSpec(
+    name: 'orcamentos',
+    acceptedSql: [
+      'CREATE TABLE orcamentos ('
+          'edition_id TEXT NOT NULL PRIMARY KEY CHECK ($_edicaoValida), '
+          'valor_centavos INTEGER NOT NULL CHECK (coalesce(typeof(valor_centavos) '
+          "= 'integer' AND valor_centavos > 0, 0)))",
+    ],
+    columns: [
+      ColumnSpec('edition_id', 'TEXT', notNull: true, pkPosition: 1),
+      ColumnSpec('valor_centavos', 'INTEGER', notNull: true),
+    ],
+    autoIndex: AutoIndexSpec('sqlite_autoindex_orcamentos_1', ['edition_id']),
+  ),
+];
+
+/// Um gatilho esperado: nome, tabela e SQL aceito (comparado por tokens).
+class TriggerSpec {
+  final String name;
+  final String table;
+  final String acceptedSql;
+
+  const TriggerSpec(this.name, this.table, this.acceptedSql);
+}
+
+const String _condicaoGastos =
+    "coalesce(typeof(NEW.edition_id) = 'text' "
+    'AND instr(NEW.edition_id, char(0)) = 0 '
+    'AND length(NEW.edition_id) BETWEEN 1 AND 64 '
+    "AND NEW.edition_id NOT GLOB '*[^a-z0-9-]*' "
+    "AND NEW.edition_id NOT GLOB '-*' AND NEW.edition_id NOT GLOB '*-' "
+    "AND NEW.edition_id NOT GLOB '*--*' "
+    "AND typeof(NEW.descricao) = 'text' "
+    "AND (NEW.id_expositor IS NULL OR typeof(NEW.id_expositor) = 'text') "
+    "AND (NEW.nome_expositor IS NULL OR typeof(NEW.nome_expositor) = 'text') "
+    "AND typeof(NEW.valor_centavos) = 'integer' AND NEW.valor_centavos > 0 "
+    "AND typeof(NEW.criado_em) = 'integer', 0) = 0";
+
+/// Os dois gatilhos `AFTER` de `gastos` do v1 — e nenhum outro gatilho.
+const List<TriggerSpec> v1Triggers = [
+  TriggerSpec(
+    'gastos_valida_insert',
+    'gastos',
+    'CREATE TRIGGER gastos_valida_insert AFTER INSERT ON gastos '
+        'WHEN $_condicaoGastos '
+        "BEGIN SELECT RAISE(ABORT, 'gastos: registro invalido'); END",
+  ),
+  TriggerSpec(
+    'gastos_valida_update',
+    'gastos',
+    'CREATE TRIGGER gastos_valida_update AFTER UPDATE ON gastos '
+        'WHEN $_condicaoGastos '
+        "BEGIN SELECT RAISE(ABORT, 'gastos: registro invalido'); END",
+  ),
+];
+
 /// Tabela interna do SQLite que guarda a sequência do `AUTOINCREMENT`.
 /// Existe se, e só se, alguma tabela da aplicação usa `AUTOINCREMENT`.
 const TableSpec sqliteSequenceTable = TableSpec(
@@ -179,8 +339,13 @@ enum UserDatabaseClass {
   /// outro objeto da aplicação. Recusado (H2).
   v0Parcial,
 
-  /// `user_version = 1`. Não há contrato v1 aprovado: recusado até existir.
-  v1SemContrato,
+  /// `user_version = 1` e o esquema e os dados exatamente conforme a
+  /// especificação v1 ([v1Tables], [v1Triggers]).
+  v1Completo,
+
+  /// `user_version = 1` com qualquer divergência da especificação v1
+  /// (objeto, coluna, `CHECK`, gatilho, sequência ou dado). Recusado.
+  v1Divergente,
 
   /// Qualquer objeto ou divergência não reconhecidos. Recusado (H3).
   desconhecido,

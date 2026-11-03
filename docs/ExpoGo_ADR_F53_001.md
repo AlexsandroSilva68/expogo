@@ -503,3 +503,96 @@ Cada etapa é pequena e mantém os testes verdes (929 Flutter na `main`
   proveniência sem necessidade nesta fase.
 - **Versionar a planta no git:** a planta oficial continua cópia local; só
   o hash dela é registrado.
+
+## 8. Adendo — contrato v1 do banco do visitante (2026-11-02)
+
+Este adendo registra como a §4 foi implementada na F5.3.2C (Blocos A e B,
+migrador **isolado**, ainda não ligado ao app). O texto da §4 fica como
+registro da decisão original; onde houver diferença, vale este adendo.
+
+**Mudanças em relação à §4:**
+
+- **Padrão de `gastos.edition_id`:** `DEFAULT ''` (sentinela inválida) em
+  vez de `DEFAULT 'abcasa-2026'`. Um `INSERT` sem edição é recusado; a
+  migração grava a edição com `UPDATE` e confere o número de linhas.
+- **Validação no banco:** `CHECK` com `coalesce(…, 0)` nas tabelas novas e
+  dois gatilhos `AFTER` (`gastos_valida_insert`, `gastos_valida_update`)
+  com `RAISE(ABORT)`. A regra de edição recusa NUL embutido
+  (`instr(x, char(0)) = 0`). Confirmado pelas sondas N16 e H8.
+- **Troca de tabelas:** as antigas são renomeadas para `*_v0`, as novas são
+  criadas com o nome final, e os `DROP` vêm depois das conferências (em vez
+  de `*_v1` + `RENAME`). O banco novo executa a mesma sequência de DDL.
+- **Transação:** a do próprio sqflite (`BEGIN EXCLUSIVE` em volta do
+  callback de versão). `onDowngrade` e `onUpgrade` lançam erro; um
+  `user_version` maior que 1 nunca é rebaixado.
+- **Validação final:** depois dos `DROP`, ainda dentro da transação, com a
+  especificação v1 completa do classificador (objetos, SQL por tokens,
+  colunas, índices, gatilhos, sequência e dados).
+- **Cópia de segurança:** a do pipeline B2, com selo; o hash do S0 é
+  recalculado dentro da transação e comparado com o selo.
+- **Orçamento:** interpretado pelo `int.tryParse` do v0, o valor que o
+  visitante via. Zero, negativo ou não interpretável não geram linha; o
+  texto original fica em `preferencias`.
+- **Pré-validação:** qualquer dado fora do contrato recusa a migração
+  inteira, sem alterar nada.
+- **Edição:** uma única definição (`FairEdition.currentId`); o SQL recebe a
+  edição por parâmetro.
+- **Marcador `expogo_preparacao/instalacao.json`:** só evidência. Gravação
+  por arquivo temporário, `rename` e releitura; sem garantia de durabilidade
+  do diretório após queda de energia. **Decisão de 2026-11-02:** marcador
+  inválido ou estado irrecuperável **bloqueia** o Minha Feira, preservando
+  dados e evidência; não há reconstituição automática a partir de um
+  marcador inválido, nem abertura do v0 em modo de leitura.
+
+**Pendente de aprovação:** a política de tentativas entre inicializações
+(`V1AttemptPolicy`, proposta: transitória sempre tenta; interrupção tenta
+até a terceira seguida e depois só por ação explícita; estrutural não repete
+com o mesmo migrador).
+
+**Pendente de implementação:** integração ao `MinhaFeiraStore` com
+coordenação única de abertura (Bloco C) e validação no Android (Bloco D),
+incluindo a política do `-journal` persistente (`journal_mode = persist`)
+diante do pré-cheque do backup.
+
+## 9. Adendo — Bloco C, política de tentativas e journal PERSIST (2026-11-03)
+
+- **Política de tentativas aprovada:** uma tentativa automática por
+  inicialização; falha transitória repete no boot seguinte; três
+  interrupções seguidas exigem ação manual; falha estrutural não repete com
+  o mesmo migrador. O contador de interrupções é persistente (marcador) e
+  só zera quando uma tentativa registra resultado ou conclui. A ação manual
+  não ignora verificações, não sobrescreve marcador inválido e não descarta
+  dados.
+- **Store por edição:** `MinhaFeiraStore.v1` recebe a edição
+  explicitamente; leituras e gravações filtram por ela; o orçamento fica em
+  `orcamentos`; a voz continua global. O construtor legado continua sendo o
+  fluxo operacional, sem mudança de SQL.
+- **Coordenador único** (`UserDatabaseCoordinator`): uma preparação por
+  processo (`Future` compartilhado), conexão de uso aberta só depois de
+  `V1Ready`, um consumidor por vez.
+- **Ativação desligada:** nada no app cria o coordenador nem o store v1; um
+  teste garante isso.
+- **Journal PERSIST:** a existência do `-journal` não é mais tratada como
+  pendência. O backup só o recusa se o cabeçalho (28 bytes) não estiver
+  zerado. Nenhum journal é apagado e a origem nunca é escrita. A
+  confirmação no Android (leitura somente leitura com journal persistido,
+  destino do backup criado pelo `SQLiteDatabase`, API 24) é do Bloco D.
+
+## 10. Adendo — journal e recuperação transacional (2026-11-03)
+
+- O `-journal` é classificado pelas regras do SQLite: com o magic zerado é
+  `residual` (sem pendência); com o magic presente é `ativo` (interrupção
+  durante a escrita); qualquer outro conteúdo é `invalido`. Isto substitui a
+  regra de 28 bytes zerados do §9.
+- Com journal `ativo`, a preparação executa a **recuperação transacional**
+  do próprio SQLite antes de qualquer leitura, backup ou migração. Primeiro
+  grava a evidência (hashes e cópia só do journal). Depois abre uma conexão
+  com escrita que só lê (`integrity_check`, `user_version`). Por fim confere
+  o journal e a integridade. Journal `invalido` bloqueia sem tocar em nada.
+- Recuperação transacional não é restauração do backup (P8), que segue
+  manual e fora desta etapa.
+- Validado no Android 15 (SQLite 3.44.5) com encerramento real do processo
+  de sondas em 5 pontos. A API 24 continua sem validação.
+- Divergência registrada: no Android, um `BEGIN` do usuário dentro do
+  callback de versão é aceito e deixa o banco bloqueado. Por isso o
+  migrador nunca executa `BEGIN`/`COMMIT` manual.

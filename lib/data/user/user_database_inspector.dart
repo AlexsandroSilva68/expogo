@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'sql_tokens.dart';
 import 'user_database_schema.dart';
+import 'user_database_v1_sql.dart';
 
 /// Capacidade do SQLite em uso, decidida pela **versão** — nunca por
 /// tentativa: um `PRAGMA` desconhecido é ignorado em silêncio pelo SQLite e
@@ -135,16 +136,7 @@ class UserDatabaseInspector {
         userVersion: userVersion,
       );
     }
-    if (userVersion == 1) {
-      return UserDatabaseInspection(
-        classe: UserDatabaseClass.v1SemContrato,
-        motivos: [
-          'user_version = 1, mas não há contrato v1 aprovado para validar o '
-              'esquema (ADR-F53-001 fixa só as chaves)',
-        ],
-        userVersion: userVersion,
-      );
-    }
+    if (userVersion == 1) return _inspectV1(db, userVersion);
 
     final SqliteCapability? capability;
     try {
@@ -211,6 +203,217 @@ class UserDatabaseInspector {
         capability: capability,
       );
     }
+  }
+
+  /// Valida o banco contra a especificação v1 **ignorando** o
+  /// `user_version`: é a conferência feita dentro da transação de versão do
+  /// sqflite, onde o `user_version` só passa a 1 no commit. Fora dela, use
+  /// [inspect].
+  ///
+  /// Devolve [UserDatabaseClass.v1Completo] ou o motivo da recusa
+  /// ([UserDatabaseClass.v1Divergente], `naoValidavel`, `ilegivel`).
+  Future<UserDatabaseInspection> inspectAsV1(DatabaseExecutor db) async {
+    final int userVersion;
+    try {
+      final integrity = await db.rawQuery('PRAGMA integrity_check');
+      final ok = integrity.length == 1 &&
+          integrity.single.values.single?.toString() == 'ok';
+      if (!ok) {
+        return UserDatabaseInspection(
+          classe: UserDatabaseClass.ilegivel,
+          motivos: [
+            'integrity_check: ${integrity.map((r) => r.values.first).join('; ')}',
+          ],
+        );
+      }
+      userVersion = Sqflite.firstIntValue(
+            await db.rawQuery('PRAGMA user_version'),
+          ) ??
+          0;
+    } catch (e) {
+      return UserDatabaseInspection(
+        classe: UserDatabaseClass.ilegivel,
+        motivos: ['leitura falhou: $e'],
+      );
+    }
+    return _inspectV1(db, userVersion);
+  }
+
+  /// Corpo comum da classificação v1 (a integridade já foi conferida).
+  Future<UserDatabaseInspection> _inspectV1(
+    DatabaseExecutor db,
+    int userVersion,
+  ) async {
+    final SqliteCapability? capability;
+    try {
+      final version = sqliteVersionOverride ??
+          (await db.rawQuery('SELECT sqlite_version() AS v')).single['v']
+              as String;
+      capability = SqliteCapability.parse(version);
+      if (capability == null) {
+        return UserDatabaseInspection(
+          classe: UserDatabaseClass.naoValidavel,
+          motivos: ['versão do SQLite não reconhecida: "$version"'],
+          userVersion: userVersion,
+        );
+      }
+    } catch (e) {
+      return UserDatabaseInspection(
+        classe: UserDatabaseClass.naoValidavel,
+        motivos: ['sqlite_version() falhou: $e'],
+        userVersion: userVersion,
+      );
+    }
+
+    try {
+      final hasMetadata = await _classifyV1(db, capability);
+      return UserDatabaseInspection(
+        classe: UserDatabaseClass.v1Completo,
+        userVersion: userVersion,
+        capability: capability,
+        comMetadataDaPlataforma: hasMetadata,
+      );
+    } on _Unknown catch (e) {
+      return UserDatabaseInspection(
+        classe: UserDatabaseClass.v1Divergente,
+        motivos: [e.motivo],
+        userVersion: userVersion,
+        capability: capability,
+      );
+    } on _NotValidatable catch (e) {
+      return UserDatabaseInspection(
+        classe: UserDatabaseClass.naoValidavel,
+        motivos: [e.motivo],
+        userVersion: userVersion,
+        capability: capability,
+      );
+    } on SqlTokenizeException catch (e) {
+      return UserDatabaseInspection(
+        classe: UserDatabaseClass.naoValidavel,
+        motivos: ['SQL não analisável: $e'],
+        userVersion: userVersion,
+        capability: capability,
+      );
+    } catch (e) {
+      return UserDatabaseInspection(
+        classe: UserDatabaseClass.ilegivel,
+        motivos: ['inspeção falhou: $e'],
+        userVersion: userVersion,
+        capability: capability,
+      );
+    }
+  }
+
+  /// Classifica o esquema e os dados contra a especificação v1. Devolve se a
+  /// metadata da plataforma está presente; qualquer divergência lança
+  /// [_Unknown].
+  Future<bool> _classifyV1(
+    DatabaseExecutor db,
+    SqliteCapability capability,
+  ) async {
+    final objects = await db.rawQuery(
+      'SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY name',
+    );
+
+    final v1ByName = {for (final t in v1Tables) t.name: t};
+    final triggersByName = {for (final t in v1Triggers) t.name: t};
+    final expectedAutoIndexes = {
+      for (final t in v1Tables)
+        if (t.autoIndex != null) t.autoIndex!.name: t.name,
+    };
+
+    final presentTables = <String>{};
+    final presentTriggers = <String>{};
+    final presentIndexes = <String>{};
+    var hasSequence = false;
+    var hasMetadata = false;
+
+    for (final o in objects) {
+      final type = o['type'] as String?;
+      final name = o['name'] as String?;
+      final tblName = o['tbl_name'] as String?;
+      final sql = o['sql'] as String?;
+      if (type == 'table' && v1ByName.containsKey(name)) {
+        presentTables.add(name!);
+      } else if (type == 'table' && name == sqliteSequenceTable.name) {
+        hasSequence = true;
+      } else if (type == 'table' && name == androidMetadataTable.name) {
+        hasMetadata = true;
+      } else if (type == 'index' &&
+          sql == null &&
+          expectedAutoIndexes[name] != null &&
+          expectedAutoIndexes[name] == tblName) {
+        presentIndexes.add(name!);
+      } else if (type == 'trigger' &&
+          triggersByName[name] != null &&
+          triggersByName[name]!.table == tblName) {
+        if (sql == null) {
+          throw _NotValidatable('gatilho "$name" sem SQL de criação');
+        }
+        if (!sameCreateStatement(sql, triggersByName[name]!.acceptedSql)) {
+          throw _Unknown('SQL do gatilho "$name" diferente da especificação');
+        }
+        presentTriggers.add(name!);
+      } else {
+        throw _Unknown('objeto não reconhecido: $type "$name" (tabela "$tblName")');
+      }
+    }
+
+    final missingTables = v1ByName.keys.where((n) => !presentTables.contains(n));
+    if (missingTables.isNotEmpty) {
+      throw _Unknown('tabelas v1 ausentes: ${missingTables.join(', ')}');
+    }
+    final missingTriggers =
+        triggersByName.keys.where((n) => !presentTriggers.contains(n));
+    if (missingTriggers.isNotEmpty) {
+      throw _Unknown('gatilhos v1 ausentes: ${missingTriggers.join(', ')}');
+    }
+    final missingIndexes =
+        expectedAutoIndexes.keys.where((n) => !presentIndexes.contains(n));
+    if (missingIndexes.isNotEmpty) {
+      throw _Unknown('índices automáticos ausentes: ${missingIndexes.join(', ')}');
+    }
+    // `gastos` usa AUTOINCREMENT: a tabela de sequência existe sempre.
+    if (!hasSequence) {
+      throw _Unknown('tabela com AUTOINCREMENT sem sqlite_sequence');
+    }
+
+    if (hasMetadata) {
+      await _validateTable(db, capability, androidMetadataTable, objects);
+      final rows = await db.rawQuery(
+        'SELECT typeof(locale) AS t FROM android_metadata',
+      );
+      if (rows.length > 1) {
+        throw _Unknown('android_metadata com ${rows.length} linhas');
+      }
+      if (rows.length == 1 && rows.single['t'] != 'text') {
+        throw _Unknown('android_metadata.locale do tipo ${rows.single['t']}');
+      }
+    }
+    await _validateTable(db, capability, sqliteSequenceTable, objects);
+    for (final spec in v1Tables) {
+      await _validateTable(
+        db,
+        capability,
+        spec,
+        objects,
+        expectedTriggers: v1Triggers
+            .where((t) => t.table == spec.name)
+            .map((t) => t.name)
+            .toSet(),
+      );
+    }
+
+    // Dados: CHECK e gatilhos garantem o que é gravado, mas não o que já
+    // estava lá se eles tiverem sido contornados (N09). A conferência por
+    // consulta é a que decide.
+    for (final check in v1DataChecks.entries) {
+      final violations = Sqflite.firstIntValue(await db.rawQuery(check.value));
+      if (violations != 0) {
+        throw _Unknown('${check.key}: $violations linha(s) fora do contrato v1');
+      }
+    }
+    return hasMetadata;
   }
 
   /// Classifica um banco com `user_version = 0`. Devolve a classe, se a
@@ -315,13 +518,15 @@ class UserDatabaseInspector {
   }
 
   /// Valida uma tabela contra a especificação: SQL por tokens, colunas,
-  /// índices, FKs e triggers.
+  /// índices, FKs e triggers ([expectedTriggers]: os nomes exatos dos
+  /// gatilhos da tabela, cujo SQL o chamador já conferiu; vazio no v0).
   Future<void> _validateTable(
     DatabaseExecutor db,
     SqliteCapability capability,
     TableSpec spec,
-    List<Map<String, Object?>> objects,
-  ) async {
+    List<Map<String, Object?>> objects, {
+    Set<String> expectedTriggers = const {},
+  }) async {
     final quoted = _quote(spec.name);
     final row = objects.firstWhere(
       (o) => o['type'] == 'table' && o['name'] == spec.name,
@@ -409,11 +614,13 @@ class UserDatabaseInspector {
 
     // Triggers já são recusadas como objeto não reconhecido; conferência
     // explícita para a tabela, por defesa em profundidade.
-    final triggers = objects.where(
-      (o) => o['type'] == 'trigger' && o['tbl_name'] == spec.name,
-    );
-    if (triggers.isNotEmpty) {
-      throw _Unknown('"${spec.name}" com triggers');
+    final triggers = {
+      for (final o in objects)
+        if (o['type'] == 'trigger' && o['tbl_name'] == spec.name) o['name'],
+    };
+    if (triggers.length != expectedTriggers.length ||
+        !triggers.containsAll(expectedTriggers)) {
+      throw _Unknown('"${spec.name}" com triggers $triggers');
     }
   }
 
