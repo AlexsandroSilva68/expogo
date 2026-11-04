@@ -17555,3 +17555,101 @@ Só ajustes no próprio teste novo (valores não constantes e um import).
   fallback.
 - Ainda pendentes da estabilização: a planta em clone limpo e no CI, e o
   custo do boot.
+
+## [F5.3 / ADR-F53-001 Fase 4] — Ativação segura de pacotes — 2026-11-04
+
+### O que foi implementado
+- **`lib/data/package/file_package_source.dart`:** `FilePackageSource`, um
+  pacote em disco com os mesmos caminhos relativos do manifesto. A planta é
+  entregue por `FileImage`.
+- **`lib/data/package/package_store.dart`:** `PackageStore`, o armazém em
+  `expogo_pacotes/`, ao lado do `expogo.db`:
+  - `revisoes/<packageHash>/`: pacotes completos;
+  - `preparando/`: cópias em andamento;
+  - `pendente`: a marca do pacote preparado;
+  - `falhas/`: o registro das ativações recusadas.
+
+  Operações:
+  - `prepare`: conferência completa (`verifyPackage` com `deep`, planta
+    obrigatória e compatibilidade), cópia, nova conferência da cópia
+    (`SpatialPackage.open`), publicação por `rename` e marca gravada por
+    temporário e `rename`;
+  - `retain`: guarda uma revisão completa;
+  - `sourceFor`, `pendingHash`, `clearPending`, `failPending` e
+    `cleanStaging`.
+- **`NavigationSessionController.initialize()`**, em três passos:
+  1. **Pacote preparado:** ativado só no boot, sem rota nem sessão de
+     checkpoints em memória.
+     - Antes: confere a integridade, recusa outra edição e decide a
+       ativação; guarda a revisão anterior.
+     - Ativa com `_apply`: dados e registro numa transação, ou só o registro
+       quando os CSVs são os mesmos.
+     - Retira a marca só depois do sucesso. Em caso de falha, registra em
+       `falhas/` e segue com a revisão anterior.
+  2. **Revisão em uso:** o pacote embutido, se puder ser a ativa. Senão
+     (APK mais antigo ou divergente), a cópia guardada da revisão ativa. Sem
+     cópia, o boot termina em erro controlado.
+  3. **Retenção:** a revisão embutida em uso é guardada completa, uma vez.
+
+  O controlador também expõe `packageStore`.
+
+### Decisões técnicas e por quê
+- **Quatro estados distintos:**
+  - disponível: a origem;
+  - validado: o `SpatialPackage`;
+  - preparado: em `revisoes/`, com a marca `pendente`;
+  - ativo: o registro no `expogo.db`.
+
+  Preparar nunca toca o banco.
+- **Recuperação sem depender só do SQLite:**
+  - a revisão anterior continua em arquivo completo (`revisoes/`);
+  - os arquivos só aparecem por `rename` atômico;
+  - a marca só sai depois do commit;
+  - um encerramento no meio deixa resíduo em `preparando/`, que é limpo,
+    ou uma marca, que é retomada ou concluída de forma idempotente.
+- **Sem rebaixamento automático:** um APK mais antigo que a revisão ativa
+  usa a cópia guardada da ativa. Sem ela, o boot dá erro controlado e a
+  revisão mais nova nunca é substituída pela antiga.
+- **Falha registrada, sem nova tentativa sem nova preparação:** evita um
+  laço de falha a cada boot.
+- **Armazém ao lado do `expogo.db`:** com o banco em memória, não há
+  armazém. Nos testes, o armazém fica isolado em cada pasta temporária.
+- **Sem mudança de esquema; sem rede.**
+
+### Como testar
+`flutter test --no-pub test/data/package/package_activation_test.dart`
+
+### Resultados dos testes
+- **`package_activation_test.dart`:** 9 aprovados.
+  - 1: primeiro boot embutido, com a revisão guardada;
+  - 2: preparação, com a revisão ativa intacta;
+  - 3: ativação da revisão 2, reimportada, com a 1 preservada;
+  - 4: pacote adulterado, incompleto, com regra espacial violada, ou cópia
+    adulterada depois de preparada: nenhum é ativado;
+  - 5 e 10: falha simulada na gravação do registro leva à recuperação na
+    revisão 1, sem resíduo, e uma rota offline é calculada;
+  - 6: encerramento durante a preparação;
+  - 7: encerramento durante a ativação, antes e depois do commit;
+  - 8: APK antigo sobre banco mais novo, com e sem a cópia guardada;
+  - com rota ativa, o pacote preparado espera.
+
+  Item 9: em todos os testes, o banco do visitante fica byte a byte igual.
+- **Testes de pacote:** 62 aprovados.
+- **Regressão dos grupos afetados pelo boot** (`test/app`,
+  `test/data/package`, `test/data/base_espacial`, `test/features`,
+  `test/widget_test.dart`): 485 aprovados.
+- **`flutter analyze`:** sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+Só no teste novo: um helper abria o banco com `singleInstance` e fechava a
+conexão do controlador. O helper passou a abrir conexões independentes.
+
+### Pendências / próximos passos
+- **Não bloqueantes:**
+  - não há limpeza das revisões antigas em `revisoes/`: o espaço cresce cerca
+    de 1,6 MB por revisão;
+  - não há interface de "pacote pendente" ou de falha para o visitante;
+  - o pacote preparado só é ativado no boot seguinte;
+  - pendentes da estabilização: a planta em clone limpo e no CI, e o custo
+    do boot.
+- **Fases 5 a 7:** não iniciadas.

@@ -10,6 +10,7 @@ import '../data/base_espacial/base_espacial_loader.dart';
 import '../data/db/app_database.dart';
 import '../data/package/active_revision.dart';
 import '../data/package/package_source.dart';
+import '../data/package/package_store.dart';
 import '../data/package/spatial_package.dart';
 import '../data/repositories/catalogo_repository.dart';
 import '../data/repositories/graph_repository.dart';
@@ -276,62 +277,74 @@ class NavigationSessionController extends ChangeNotifier {
     try {
       // Pacote espacial: manifesto e integridade, antes de qualquer
       // gravação. Só leitura; uma divergência interrompe o boot.
-      final package = await SpatialPackage.open(
-        packageSource,
-        appVersionCode: AppConstants.versionCode,
-        supportedSchema: AppDatabase.schemaVersion,
-      );
-
-      // Esta fase tem uma edição só (a troca de edição não existe).
-      if (package.manifest.editionId != FairEdition.currentId) {
-        throw ActiveRevisionConflict('o pacote é de '
-            '${package.manifest.editionId}, e o app usa ${FairEdition.currentId}');
-      }
+      final embedded = await _openPackage(packageSource);
 
       final database = _database ??= await _openDatabase();
       final repository = GraphRepository(database);
-
-      // Revisão: decidida antes de qualquer gravação. A mesma edição e
-      // versão com outro conteúdo, ou uma versão anterior, é recusada.
       const revisions = ActiveRevisionStore();
-      final candidate = package.revision;
-      final decision = decideActivation(await revisions.read(database), candidate);
+      final store = _storeFor(database);
+      await store?.cleanStaging();
+      var active = await revisions.read(database);
 
-      // Compara o conteúdo dos CSVs hoje empacotados com o que está
-      // persistido — não apenas se *alguma* importação já aconteceu.
-      // `storedFingerprint == null` cobre tanto "nunca importado" quanto
-      // "importado antes desta chave existir" (banco legado, com ou sem
-      // `maxImageY`): os dois casos precisam reimportar.
-      final currentFingerprint = await loader.computeAssetsFingerprint();
-      final storedFingerprint = await repository.readDatasetFingerprint();
-      final alreadyImported = storedFingerprint == currentFingerprint;
-
-      if (!alreadyImported) {
-        final load = await loader.loadFromAssets();
-        if (!load.isValid) {
-          throw BaseEspacialImportException(
-            'Base espacial reprovada na validação — boot abortado antes de '
-            'gravar qualquer dado.\n${load.report.format()}',
-          );
+      // 1. Pacote preparado: ativado só aqui, no boot, sem rota nem sessão
+      //    de checkpoints em memória. Falhou? Fica registrado em `falhas/`
+      //    e o boot segue com a revisão anterior, intacta (transação).
+      final pending = await store?.pendingHash();
+      if (store != null && pending != null && _route == null && _checkpointSession == null) {
+        if (active?.packageHash == pending) {
+          // Encerrado depois do commit e antes de retirar a marca.
+          await store.clearPending();
+        } else {
+          try {
+            final source = store.sourceFor(pending) ??
+                (throw const SpatialPackageException(['pacote preparado ausente']));
+            final prepared = await _openPackage(source);
+            if (prepared.packageHash != pending) {
+              throw const SpatialPackageException(['pacote preparado divergente da marca']);
+            }
+            decideActivation(active, prepared.revision);
+            await _retainActive(store, active, embedded);
+            active = await _apply(database, repository, prepared, BaseEspacialLoader(source: source));
+            await store.clearPending();
+          } catch (e) {
+            await store.failPending(pending, e);
+            active = await revisions.read(database);
+          }
         }
-        // Dados e registro da revisão na mesma transação.
-        await BaseEspacialImporter(database).import(
-          load,
-          datasetFingerprint: currentFingerprint,
-          revision: candidate,
-        );
-      } else if (decision != RevisionDecision.unchanged) {
-        // Dados espaciais idênticos: só o registro muda (banco da Fase 2
-        // sem registro, ou revisão nova com os mesmos CSVs). Sem
-        // reimportação.
-        await database.transaction(
-          (txn) => revisions.write(txn, candidate),
-        );
       }
-      final active = await revisions.read(database);
-      if (active != candidate) {
-        throw StateError('registro da revisão ativa ($active) diferente do '
-            'pacote ativado ($candidate)');
+
+      // 2. Revisão em uso: o pacote embutido, se ele puder ser (ou já for)
+      //    a revisão ativa; senão (APK mais antigo que a revisão ativa, ou
+      //    divergente), a cópia completa guardada da revisão ativa. Nunca
+      //    uma revisão antiga por cima de uma mais nova; sem cópia, erro
+      //    controlado.
+      SpatialPackage package;
+      try {
+        final decision = decideActivation(active, embedded.revision);
+        if (decision == RevisionDecision.upgrade && store != null) {
+          await _retainActive(store, active, embedded);
+        }
+        active = await _apply(database, repository, embedded, loader);
+        package = embedded;
+      } on ActiveRevisionConflict {
+        final source = active == null ? null : store?.sourceFor(active.packageHash);
+        if (source == null) rethrow;
+        final stored = await _openPackage(source);
+        if (stored.revision != active) rethrow;
+        active = await _apply(database, repository, stored, BaseEspacialLoader(source: source));
+        package = stored;
+      }
+
+      // 3. A revisão embutida em uso fica guardada: continua recuperável
+      //    depois de o APK que a trouxe ser substituído.
+      if (store != null &&
+          identical(package, embedded) &&
+          store.sourceFor(embedded.packageHash) == null) {
+        await store.retain(
+          packageSource,
+          appVersionCode: AppConstants.versionCode,
+          supportedSchema: AppDatabase.schemaVersion,
+        );
       }
 
       final graph = await repository.loadGraph();
@@ -356,6 +369,7 @@ class NavigationSessionController extends ChangeNotifier {
       _spatialTransform = SpatialCoordinateTransform(maxImageY: maxImageY);
       _package = package;
       _activeRevision = active;
+      _packageStore = store;
       _mapFrame = package.frameFor(_spatialTransform!);
       _status = NavigationSessionStatus.ready;
     } catch (e) {
@@ -374,6 +388,98 @@ class NavigationSessionController extends ChangeNotifier {
   /// Tenta o boot de novo, a partir do estado de erro (ou de qualquer
   /// outro). Reaproveita a conexão já aberta, se houver.
   Future<void> retry() => initialize();
+
+  PackageStore? _packageStore;
+
+  /// Armazém dos pacotes completos (ao lado do `expogo.db`). `null` com
+  /// banco em memória, ou antes do boot.
+  PackageStore? get packageStore => _packageStore;
+
+  /// Onde ficam os pacotes guardados: ao lado do banco espacial. Banco em
+  /// memória (alguns testes) não tem armazém.
+  static PackageStore? _storeFor(Database database) {
+    final path = database.path;
+    if (path.isEmpty || path == inMemoryDatabasePath || path.startsWith('file::memory:')) {
+      return null;
+    }
+    return PackageStore(p.join(p.dirname(path), 'expogo_pacotes'));
+  }
+
+  /// Abre e confere um pacote (integridade e compatibilidade) e recusa outra
+  /// edição (nesta fase há uma só).
+  static Future<SpatialPackage> _openPackage(PackageSource source) async {
+    final package = await SpatialPackage.open(
+      source,
+      appVersionCode: AppConstants.versionCode,
+      supportedSchema: AppDatabase.schemaVersion,
+    );
+    if (package.manifest.editionId != FairEdition.currentId) {
+      throw ActiveRevisionConflict('o pacote é de '
+          '${package.manifest.editionId}, e o app usa ${FairEdition.currentId}');
+    }
+    return package;
+  }
+
+  /// Antes de substituir a revisão [active], garante uma cópia completa
+  /// dela no armazém, quando ela é a embutida (a única que pode sumir com o
+  /// APK). Uma revisão vinda do armazém já está lá.
+  Future<void> _retainActive(
+    PackageStore store,
+    ActiveRevision? active,
+    SpatialPackage embedded,
+  ) async {
+    if (active == null || store.sourceFor(active.packageHash) != null) return;
+    if (active == embedded.revision) {
+      await store.retain(
+        packageSource,
+        appVersionCode: AppConstants.versionCode,
+        supportedSchema: AppDatabase.schemaVersion,
+      );
+    }
+  }
+
+  /// Torna [package] a revisão ativa: decisão, importação dos dados (se os
+  /// CSVs mudaram) e registro, **na mesma transação**; só o registro (sem
+  /// reimportar) se os CSVs são os mesmos; nada se a revisão já é a ativa.
+  /// Devolve o registro relido, que precisa ser o do pacote.
+  Future<ActiveRevision> _apply(
+    Database database,
+    GraphRepository repository,
+    SpatialPackage package,
+    BaseEspacialLoader packageLoader,
+  ) async {
+    const revisions = ActiveRevisionStore();
+    final candidate = package.revision;
+    final decision = decideActivation(await revisions.read(database), candidate);
+
+    // Compara o conteúdo dos CSVs do pacote com o que está persistido — não
+    // apenas se *alguma* importação já aconteceu. `storedFingerprint ==
+    // null` cobre "nunca importado" e "importado antes desta chave existir".
+    final currentFingerprint = await packageLoader.computeAssetsFingerprint();
+    final storedFingerprint = await repository.readDatasetFingerprint();
+    if (storedFingerprint != currentFingerprint) {
+      final load = await packageLoader.loadFromAssets();
+      if (!load.isValid) {
+        throw BaseEspacialImportException(
+          'Base espacial reprovada na validação — boot abortado antes de '
+          'gravar qualquer dado.\n${load.report.format()}',
+        );
+      }
+      await BaseEspacialImporter(database).import(
+        load,
+        datasetFingerprint: currentFingerprint,
+        revision: candidate,
+      );
+    } else if (decision != RevisionDecision.unchanged) {
+      await database.transaction((txn) => revisions.write(txn, candidate));
+    }
+    final active = await revisions.read(database);
+    if (active != candidate) {
+      throw StateError('registro da revisão ativa ($active) diferente do '
+          'pacote ativado ($candidate)');
+    }
+    return active!;
+  }
 
   /// Define a origem ("onde você está") — sempre uma escolha explícita do
   /// usuário sobre um lugar reconhecível, nunca uma coordenada livre nem
