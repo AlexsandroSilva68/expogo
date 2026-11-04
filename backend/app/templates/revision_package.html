@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Pacote · {{ edition.name }}{% endblock %}
+{% block content %}
+<p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
+<div class="heading">
+  <h1>Pacote espacial <span class="sub">revisão {{ revision.package_version }}</span></h1>
+  <span><a class="button" href="{{ base }}/grafo">Grafo e alinhamento</a></span>
+</div>
+{% if problems %}
+<div class="error" role="alert">
+  <p>O pacote não foi exportado: a certificação recusou.</p>
+  <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<section class="card">
+  <h2>Pacote de origem</h2>
+  {% if source %}
+  <dl class="facts">
+    <dt>Edição</dt><dd>{{ source.edition_slug }}, revisão {{ source.package_version }}</dd>
+    <dt>Hash do pacote</dt><dd><code>{{ source.package_hash }}</code></dd>
+    <dt>Registrado em</dt><dd>{{ source.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
+  </dl>
+  <table class="list graph-files spaced">
+    <thead><tr><th>Arquivo</th><th>Tamanho</th><th>SHA-256</th></tr></thead>
+    <tbody>
+    {% for path, info in source.files.items() %}
+      <tr><td>{{ path }}</td><td>{{ info.bytes }} bytes</td><td><code>{{ info.sha256 }}</code></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Esta revisão ainda não tem pacote de origem registrado.</p>
+  {% endif %}
+  <p class="hint">A origem é um pacote certificado completo, guardado byte a byte. A exportação aplica sobre ele só o cadastro de expositores do painel (nome e categoria, pelo código oficial) e certifica o resultado com o mesmo contrato que o aplicativo lê.</p>
+  {% if source %}
+  <form method="post" action="{{ base }}/pacote/exportar" class="spaced">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="primary">Exportar e certificar</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Pacotes exportados</h2>
+  {% if exports %}
+  <table class="list">
+    <thead><tr><th>Revisão</th><th>Hash do pacote</th><th>Exportado em</th></tr></thead>
+    <tbody>
+    {% for e in exports %}
+      <tr><td>{{ e.package_version }}</td><td><code>{{ e.package_hash }}</code></td><td>{{ e.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nenhum pacote exportado.</p>
+  {% endif %}
+  <p class="hint">A publicação ainda não existe: o pacote exportado fica guardado para ela.</p>
+</section>
+{% endblock %}

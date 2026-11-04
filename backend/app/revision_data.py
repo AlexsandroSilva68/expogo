@@ -341,13 +341,14 @@ def copy_revision_data(
     session: Session, source: EditionRevision, target: EditionRevision
 ) -> None:
     """Copia plantas, estandes (com a posição na planta), expositores, a cópia
-    do grafo e os pontos de alinhamento de [source] para [target] como
+    do grafo, os pontos de alinhamento e o pacote de origem de [source] para [target] como
     **linhas novas**. A origem não é alterada; as imagens são compartilhadas
     pelo hash (imutáveis), sem copiar bytes; os vínculos expositor ↔
     estande apontam para os estandes copiados."""
     from .exhibitor_access import copy_space_links
     from .exhibitors import copy_exhibitors  # evita import circular
     from .graph_copy import copy_graph
+    from .package_export import copy_package_source
 
     plan_ids: dict[int, int] = {}
     for plan in source.floor_plans:
@@ -386,3 +387,4 @@ def copy_revision_data(
     # correspondência explícita da cópia, só dentro da mesma edição.
     copy_space_links(session, source, target, exhibitor_ids)
     copy_graph(session, source, target, plan_ids)
+    copy_package_source(session, source, target)

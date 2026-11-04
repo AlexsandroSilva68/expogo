@@ -770,3 +770,50 @@ reproduz o `manifest.json` certificado byte a byte.
 - `--sem-lote` confere só o pacote.
 
 Os lotes históricos não mudaram.
+
+## 14. Adendo — Fase 6: exportação do pacote pela retaguarda (2026-11-04)
+
+**Origem preservada, não reconstruída.** A cópia do grafo (`GraphCopy`)
+guarda só o necessário para visualizar e alinhar. Ela descarta as colunas
+`rua`, `avenida`, `id_expositor`, `lado`, `modelo_wc` e `zona`, além de
+`pois.csv`, `referencias_ponto.csv` e o manifesto. Por isso ela não serve de
+fonte para a exportação.
+
+Cada revisão passa a ter um **pacote de origem** (`package_sources`): o
+pacote certificado completo (manifesto, 6 CSVs e planta), guardado byte a
+byte no armazenamento endereçado pelo conteúdo, que é o mesmo das plantas.
+- **Registro:** `python -m app.cli package-source`. Exige certificação da
+  Fase 5, a mesma edição da revisão e um `packageVersion` que não seja
+  posterior ao dela.
+- **Cópia do grafo:** o registro regrava a cópia do grafo com os mesmos
+  arquivos, de modo que as duas não divergem. A exportação bloqueia se elas
+  divergirem.
+- **Duplicação:** a revisão duplicada herda a origem.
+
+**Exportação** (`app/package_export.py`, botão "Exportar e certificar" na
+página Pacote da revisão, ou `package-export`):
+1. Parte dos arquivos de origem.
+2. Aplica o cadastro de expositores do painel, que é a única alteração
+   autorizada nesta fase: `nome` e `categoria`, casados por `external_code`
+   = `id_expositor`. Só as linhas alteradas são reescritas.
+3. Monta e certifica com `montar_pacote.py`.
+4. Guarda o resultado em `package_exports`.
+
+**Regras de id:**
+- um expositor sem estande é incompleto: não exige código e não é
+  exportado;
+- com estande, um código ausente, repetido, retirado ou fora da base
+  espacial bloqueia a exportação. O painel nunca cria nós.
+- uma categoria vazia no painel não apaga a da origem.
+
+**Versão:**
+- **Mesmo `packageVersion` da origem:** só sem alterações, e o resultado é a
+  própria origem. A revisão 1 de `abcasa-2026` sai byte a byte igual ao
+  pacote embutido.
+- **Com alterações:** a revisão precisa de uma versão maior. A ferramenta
+  aplica D3 contra a origem, com o histórico de ids acumulado, e o renome
+  feito no painel conta como confirmado.
+- **Edição duplicada** (outro `editionId`): é exportada como edição nova,
+  sem histórico.
+
+A criação de revisões novas na mesma edição fica para a publicação.

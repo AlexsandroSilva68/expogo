@@ -17735,3 +17735,103 @@ conexão do controlador. O helper passou a abrir conexões independentes.
 - A certificação Python não reproduz o cruzamento do `modelo_wc`
   (`pois.csv` × `nos.csv`). Ele continua coberto pela conferência do app no
   `prepare`.
+
+## [F5.3 / ADR-F53-001 Fase 6] — Exportação de pacotes pela retaguarda — 2026-11-04
+
+### O que foi implementado
+- **Modelos e migração `0014_pacotes_da_revisao`:**
+  - `PackageSource` (`package_sources`): o pacote de origem certificado de
+    cada revisão;
+  - `PackageExport` (`package_exports`): os pacotes exportados.
+
+  Os bytes ficam no armazenamento endereçado pelo conteúdo, o mesmo das
+  plantas.
+- **`backend/app/package_export.py`:**
+  - `register_package_source`: certifica, confere a edição e a versão,
+    guarda os arquivos e regrava a cópia do grafo com eles;
+  - `apply_exhibitors`: aplica o cadastro do painel ao `expositores.csv`;
+  - `build_package` e `export_package`: montam e certificam com
+    `tool/package/montar_pacote.py` e guardam o resultado;
+  - `copy_package_source`: chamada na duplicação de revisões;
+  - `write_package` e `load_files`: gravam e leem os arquivos, conferindo o
+    hash.
+- **Painel:** página `/admin/edicoes/{e}/revisoes/{r}/pacote` com o botão
+  "Exportar e certificar" (`web_package.py`, `revision_package.html`) e
+  link na tabela de revisões.
+- **CLI:** `package-source` e `package-export` (`--saida` grava a estrutura
+  que o app lê), autenticados como os demais comandos.
+- **Testes:**
+  - `backend/tests/test_package_export.py`: 15 testes;
+  - `backend/tests/exportar_para_app.py`: exporta as revisões 1 e 2 para
+    uma pasta;
+  - `test/data/package/backend_export_compat_test.dart`.
+- **Documentação:** adendo §14 do ADR-F53-001.
+
+### Decisões técnicas e por quê
+- **Preservar a origem em vez de ampliar a cópia do grafo.** A cópia
+  descarta colunas, `pois.csv`, `referencias_ponto.csv` e o manifesto.
+  Reconstruí-los a partir dela seria aproximação. Guardar o pacote
+  certificado byte a byte é a solução mínima segura: a revisão 1 sai igual
+  por construção.
+- **Uma só certificação:** o backend importa a ferramenta da Fase 5 (com a
+  raiz do app para o esquema e a versão) em vez de reimplementá-la. Assim
+  existe um único contrato de pacote.
+- **Só o cadastro de expositores é alteração autorizada** (`nome` e
+  `categoria`, pelo `external_code`):
+  - as linhas não alteradas mantêm os bytes da origem;
+  - "incompleto" = sem estande, o mesmo critério das pendências de
+    publicação: não exige código e não é exportado;
+  - remoção de expositores e criação de nós não são aceitas.
+- **A mesma versão da origem só sem alterações.** O app recusa a mesma
+  `packageVersion` com outro conteúdo (Fase 3), então uma alteração exige
+  uma revisão maior. O renome feito no painel conta como a confirmação D3.
+
+### Como testar
+- `cd backend` e `.venv/Scripts/python -m pytest -q tests/test_package_export.py tests/test_migrations.py`
+- PostgreSQL: o mesmo comando, com as variáveis do banco descartável
+  (porta 58433).
+- `flutter test --no-pub test/data/package/`
+- `python -m unittest discover -s tool/package -p "test_*.py"`
+
+### Resultados dos testes
+- **Backend, SQLite:** 133 aprovados, nos testes da exportação, migrações,
+  edições, interface, alinhamento, expositores, CLI e plantas/estandes.
+- **Backend, PostgreSQL:** 39 aprovados (exportação, migrações e edições).
+- **Revisão 1** exportada sem alterações: os 8 arquivos byte a byte iguais
+  aos do APK, com `packageHash` igual ao SHA-256 do manifesto certificado.
+- **Revisão 2,** com o EXP001 renomeado:
+  - só a linha 2 do `expositores.csv` e o manifesto mudam;
+  - os outros 5 CSVs (com `rua`, `avenida`, `lado`, `zona` e `modelo_wc`) e
+    a planta são os da origem;
+  - certifica com D3 contra a revisão 1.
+- **Bloqueios cobertos:** código ausente, repetido, fora da base e
+  retirado; planta ausente, inválida ou sumida do armazenamento; CSV em LF;
+  pacote de outra edição; falha de certificação (nenhuma exportação é
+  gravada, e as mensagens não têm caminhos internos); alteração na revisão
+  da origem.
+- **Isolamento:** revisão de outra edição dá 404; sem CSRF, 403; sem login,
+  redireciona para o login.
+- **Dart:** 64 aprovados. O pacote exportado pela retaguarda é preparado
+  pelo `PackageStore` e ativado no boot, com o nome novo em
+  `catalogo_expositores`.
+- **Ferramenta:** 31 aprovados. `flutter analyze` sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **Docker desligado:** o Docker Desktop foi aberto para o PostgreSQL
+  descartável, desligado depois dos testes.
+- **`git add -N` nos itens locais:** um `git add -N` marcou dois dos itens
+  locais preexistentes. A marcação foi desfeita com `git reset` (arquivos
+  intactos).
+
+### Pendências / próximos passos (Fase 7)
+- **Criação de revisões:** o painel não cria revisões novas na mesma
+  edição, e os testes criam a revisão 2 diretamente. A publicação precisa
+  disso.
+- **Publicação:** consumir o `PackageExport`, definir `publicadoEm` na
+  publicação e remover o `GENERAL_BLOCKER`.
+- **Retirada e reativação de ids pelo painel:** não existem; o histórico
+  vem só da origem.
+- **Implantação:** o backend depende de `tool/package/` e dos arquivos do
+  app para a compatibilidade, o que vale no monorepo e não numa implantação
+  isolada.
+- **Planta fora do git:** os testes que a usam são pulados num clone limpo.

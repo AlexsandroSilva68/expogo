@@ -22,6 +22,17 @@ administrador ativo (``--admin``), que fica registrado::
     python -m app.cli space-show --edition abcasa-2026 --space <id>
     python -m app.cli user-deactivate --email c@x --admin a@x
 
+Pacote espacial de uma revisão (ADR-F53-001, Fase 6; ver
+`app/package_export.py`)::
+
+    python -m app.cli package-source --edition abcasa-2026 --revision 1 --dir <pacote> --admin a@x
+    python -m app.cli package-export --edition abcasa-2026 --revision 1 --admin a@x [--saida <pasta>]
+
+``package-source`` registra o pacote certificado de origem (a estrutura da
+saída de ``tool/package/montar_pacote.py``); ``package-export`` monta,
+certifica e guarda o pacote da revisão e, com ``--saida``, grava-o numa
+pasta nova, na estrutura que o app lê.
+
 Não há tela no painel para isso nesta fase. O convite depende de um
 provedor de e-mail: sem ele, o comando falha (não simula o envio).
 
@@ -72,6 +83,7 @@ from .mailer import (
     manual_invitation_link,
 )
 from .models import AdminUser, Edition, EditionRevision, Exhibitor, ExhibitorSpace
+from .storage import PlanStorage
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
@@ -113,6 +125,17 @@ def _parser() -> argparse.ArgumentParser:
     c.add_argument("--invitation", required=True, type=int)
     c = admin_command("user-deactivate", "desativa uma conta externa")
     c.add_argument("--email", required=True)
+    for name, help_text in (
+        ("package-source", "registra o pacote de origem de uma revisão"),
+        ("package-export", "exporta e certifica o pacote de uma revisão"),
+    ):
+        c = admin_command(name, help_text)
+        c.add_argument("--edition", required=True, help="slug da edição")
+        c.add_argument("--revision", required=True, type=int,
+                       help="número da revisão (package_version)")
+    c.add_argument("--saida", help="pasta nova onde gravar o pacote exportado")
+    sub.choices["package-source"].add_argument(
+        "--dir", required=True, help="pasta do pacote certificado de origem")
     c = sub.add_parser("space-list", help="lista os espaços de uma edição")
     c.add_argument("--edition", required=True)
     c = sub.add_parser("space-show", help="detalhe e histórico de um espaço")
@@ -196,6 +219,36 @@ def _manual_invitation_text(
     return "\n".join(lines)
 
 
+def _package(session: Session, args, admin: AdminUser, settings: Settings | None) -> str:
+    from pathlib import Path
+
+    from . import package_export as pkg
+
+    if settings is None or not settings.storage_dir:
+        raise ValueError("EXPOGO_ADMIN_STORAGE_DIR não definido")
+    storage = PlanStorage(Path(settings.storage_dir))
+    revision = session.scalar(
+        select(EditionRevision).where(
+            EditionRevision.edition_id == _edition(session, args.edition).id,
+            EditionRevision.package_version == args.revision,
+        )
+    )
+    if revision is None:
+        raise ValueError(f"revisão {args.revision} não encontrada na edição")
+    if args.command == "package-source":
+        files = pkg.read_package_dir(Path(args.dir))
+        source = pkg.register_package_source(
+            session, storage, revision, files, created_by=admin
+        )
+        return (f"Pacote de origem registrado: {source.edition_slug} revisão "
+                f"{source.package_version}, hash {source.package_hash}")
+    export = pkg.export_package(session, storage, revision, created_by=admin)
+    if args.saida:
+        pkg.write_package(storage, export, Path(args.saida))
+    return (f"Pacote exportado e certificado: revisão {export.package_version}, "
+            f"hash {export.package_hash}")
+
+
 def _run(
     session: Session,
     args: argparse.Namespace,
@@ -239,6 +292,8 @@ def _run(
             raise ValueError("conta não encontrada")
         identity.deactivate_user(session, user)
         return f"Conta desativada: {user.email}"
+    if args.command in ("package-source", "package-export"):
+        return _package(session, args, admin, settings)
     space = _space(session, args.space)
     if args.command == "space-link":
         exhibitor = session.get(Exhibitor, args.exhibitor)

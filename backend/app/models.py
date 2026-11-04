@@ -399,6 +399,59 @@ class GraphCopy(Base):
     )
 
 
+class PackageSource(Base):
+    """Pacote espacial **de origem** de uma revisão (ADR-F53-001, Fase 6).
+
+    Um pacote certificado completo (manifesto, 6 CSVs e planta), guardado
+    byte a byte no armazenamento endereçado pelo conteúdo; aqui ficam só o
+    inventário e a identidade. É a base de toda exportação da revisão: o
+    painel aplica sobre ele apenas as alterações autorizadas, sem
+    reconstruir nada a partir da cópia do grafo.
+    """
+
+    __tablename__ = "package_sources"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), unique=True
+    )
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    #: `editionId` e `packageVersion` do manifesto de origem.
+    edition_slug: Mapped[str] = mapped_column(String(64))
+    package_version: Mapped[int] = mapped_column(Integer)
+    #: SHA-256 do manifesto (`packageHash`).
+    package_hash: Mapped[str] = mapped_column(String(64))
+    #: {caminho publicado: {"sha256": ..., "bytes": ...}}
+    files: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
+class PackageExport(Base):
+    """Pacote exportado e certificado de uma revisão (Fase 6), guardado
+    para uso posterior pela publicação. Imutável: cada exportação é uma
+    linha nova."""
+
+    __tablename__ = "package_exports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
+    package_version: Mapped[int] = mapped_column(Integer)
+    package_hash: Mapped[str] = mapped_column(String(64))
+    files: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+
 class AlignmentPoint(Base):
     """Ponto de referência do alinhamento planta ↔ grafo: o nó `node_id`
     da cópia do grafo fica, na imagem da planta, em (`plan_x`, `plan_y`) —

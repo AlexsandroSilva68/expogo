@@ -17,6 +17,7 @@ from . import (
     api_exhibitors,
     web,
     web_graph,
+    web_package,
     web_import,
     web_positions,
     web_revision,
@@ -73,6 +74,7 @@ def create_app(
     app.include_router(web_import.router)
     app.include_router(web_positions.router)
     app.include_router(web_graph.router)
+    app.include_router(web_package.router)
     app.include_router(web_routes.router)
     app.include_router(web_spaces.router)
     # API JSON das contas externas (F6.1), separada do painel.

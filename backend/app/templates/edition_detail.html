@@ -174,7 +174,7 @@
   <div class="section-title"><h3>Revisões</h3><span>O grafo não é editado pelo painel: a revisão guarda uma cópia somente leitura dele.</span></div>
   <div class="table-wrap">
   <table class="list">
-    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th><th>Grafo</th></tr></thead>
+    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th><th>Grafo</th><th>Pacote</th></tr></thead>
     <tbody>
     {% for r in edition.revisions %}
       <tr>
@@ -185,6 +185,7 @@
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/estandes">{{ r.stands|length }}</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/expositores">{{ r.exhibitors|length }}</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/grafo">Grafo e alinhamento</a></td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/pacote">Pacote</a></td>
       </tr>
     {% endfor %}
     </tbody>
