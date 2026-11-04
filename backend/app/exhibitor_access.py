@@ -80,7 +80,7 @@ from datetime import timedelta
 
 from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .access_errors import AccessError
 from .identity import (
@@ -375,8 +375,13 @@ def _revoke_portal_if_not_eligible(session: Session, user_id: int) -> None:
 
 
 def _require_editable_revision(revision: EditionRevision) -> None:
+    """Chamado com a edição já travada (`_require_open_edition`): relê o
+    estado da revisão, que uma publicação pode ter mudado durante a espera."""
     from .revision_data import is_editable
 
+    session = object_session(revision)
+    if session is not None:
+        session.refresh(revision, ["status"])
     if not is_editable(revision):
         raise AccessError(
             409, "revision_not_editable",
@@ -1193,12 +1198,31 @@ def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMem
         was_delegate = (
             membership.status == MembershipStatus.ATIVO and is_delegate(membership)
         )
-    if invitation.issued_by_user_id is not None and not _issuer_still_grants(
+    # 1c. Contas (ordem: vínculos → contas, crescentes): o emissor
+    #     empresarial e o destinatário precisam continuar ativos. A
+    #     desativação trava a conta antes de gravar: ou terminou antes (e é
+    #     vista aqui), ou espera este aceite. O convite do administrador
+    #     global não tem emissor-conta e segue a regra dele.
+    issuer_id = invitation.issued_by_user_id
+    accounts = lock_accounts(
+        session, [user.id] + ([issuer_id] if issuer_id is not None else [])
+    )
+    recipient = accounts.get(user.id)
+    if recipient is None or not recipient[1]:
+        raise AccessError(401, "not_authenticated", "Sessão inválida ou expirada.")
+    if issuer_id is not None:
+        issuer = accounts.get(issuer_id)
+        if issuer is None or not issuer[1]:
+            raise _invalid_invitation()
+    if issuer_id is not None and not _issuer_still_grants(
         session, invitation, space.id, membership
     ):
         raise _invalid_invitation()
     # 2. Consome o convite de forma atômica: se a revogação já fechou os
-    #    convites pendentes, nada é consumido.
+    #    convites pendentes, nada é consumido. O instante é o de agora,
+    #    depois da espera pelas travas (E5-C): um convite que venceu
+    #    durante a espera não é aceito.
+    now = utcnow()
     result = session.execute(
         update(ExhibitorInvitation)
         .where(

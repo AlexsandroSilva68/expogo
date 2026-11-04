@@ -75,6 +75,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -119,12 +120,149 @@ def _lugares(csvs: dict[str, bytes]) -> dict[str, str]:
     return out
 
 
+_HASH = re.compile(r"^[0-9a-f]{64}$")
+_EDICAO = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+_DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ID_LUGAR = re.compile(r"^(EXP|POI|WC)[0-9]+$")
+_PONTO = re.compile(r"^P\|PA[0-9]+$")
+#: Caminho da planta no pacote: só `assets/map/<nome>.png` (o mesmo de
+#: `isPackagePath` no app e de `package_export._PLAN_PATH` no backend).
+CAMINHO_PLANTA = re.compile(r"^assets/map/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.png$")
+_RAIZ_CHAVES = {"formatoPacote", "editionId", "packageVersion", "publicadoEm", "nomes",
+                "compatibilidade", "arquivos", "planta", "convencaoEspacial",
+                "idsRetirados", "idsReativados", "regrasLocais"}
+
+
+def _inteiro(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _texto(v) -> bool:
+    return isinstance(v, str) and v != ""
+
+
+def validar_estrutura(m) -> list[str]:
+    """Problemas de **estrutura** do manifesto, com as mesmas regras do
+    parser do app (`PackageManifest.parse`): objetos com exatamente as
+    chaves do formato, tipos estritos (booleano não é inteiro), hashes em
+    hexadecimal minúsculo, `arquivos` sem caminho repetido e só com os 6
+    CSVs, planta só em `assets/map/*.png`. Roda antes de qualquer leitura
+    de arquivo: um caminho do manifesto nunca sai do pacote."""
+    p: list[str] = []
+
+    def objeto(v, onde: str, chaves: set[str]) -> dict | None:
+        if not isinstance(v, dict):
+            p.append(f"{onde} precisa ser um objeto")
+            return None
+        p.extend(f"{onde}: chave desconhecida {k!r}" for k in sorted(set(v) - chaves))
+        p.extend(f"{onde}: falta a chave {k!r}" for k in sorted(chaves - set(v)))
+        return v
+
+    def lista(o: dict, chave: str, onde: str) -> list:
+        v = o.get(chave)
+        if chave in o and not isinstance(v, list):
+            p.append(f"{onde}.{chave} precisa ser uma lista")
+            return []
+        return v or []
+
+    def exige(cond: bool, msg: str) -> None:
+        if not cond:
+            p.append(msg)
+
+    raiz = objeto(m, "manifesto", _RAIZ_CHAVES)
+    if raiz is None:
+        return p
+    exige(raiz.get("formatoPacote") == 1 and _inteiro(raiz.get("formatoPacote")),
+          "formatoPacote precisa ser 1")
+    exige(_texto(raiz.get("editionId")) and bool(_EDICAO.match(raiz["editionId"])),
+          "editionId fora do formato")
+    exige(_inteiro(raiz.get("packageVersion")) and raiz["packageVersion"] >= 1,
+          "packageVersion precisa ser um inteiro ≥ 1")
+    exige(_texto(raiz.get("publicadoEm")) and bool(_DATA.match(raiz["publicadoEm"])),
+          "publicadoEm precisa ser uma data AAAA-MM-DD")
+    nomes = objeto(raiz.get("nomes"), "nomes", {"evento", "edicao"})
+    if nomes is not None:
+        for k in ("evento", "edicao"):
+            exige(_texto(nomes.get(k)) and nomes[k].strip() == nomes[k], f"nomes.{k} inválido")
+    compat = objeto(raiz.get("compatibilidade"), "compatibilidade", {"schemaBase", "appMinimo"})
+    if compat is not None:
+        for k in ("schemaBase", "appMinimo"):
+            exige(_inteiro(compat.get(k)) and compat[k] >= 1, f"compatibilidade.{k} precisa ser um inteiro ≥ 1")
+    vistos = set()
+    esperados = {f"{PASTA}/{n}" for n in g.CSVS}
+    for i, item in enumerate(lista(raiz, "arquivos", "manifesto")):
+        onde = f"arquivos[{i}]"
+        o = objeto(item, onde, {"caminho", "bytes", "sha256"})
+        if o is None:
+            continue
+        caminho = o.get("caminho")
+        if not _texto(caminho):
+            p.append(f"{onde}.caminho precisa ser um texto não vazio")
+        elif caminho in vistos:
+            p.append(f"{onde}: caminho {caminho!r} repetido")
+        elif caminho not in esperados:
+            p.append(f"{onde}: caminho {caminho!r} fora do pacote")
+        else:
+            vistos.add(caminho)
+        exige(_inteiro(o.get("bytes")) and o["bytes"] >= 0, f"{onde}.bytes precisa ser um inteiro ≥ 0")
+        exige(_texto(o.get("sha256")) and bool(_HASH.match(o["sha256"])), f"{onde}.sha256 inválido")
+    planta = objeto(raiz.get("planta"), "planta", {"arquivo", "largura", "altura", "bytes", "sha256"})
+    if planta is not None:
+        exige(_texto(planta.get("arquivo")) and bool(CAMINHO_PLANTA.match(planta["arquivo"])),
+              "planta.arquivo precisa ser assets/map/<nome>.png")
+        for k in ("largura", "altura", "bytes"):
+            exige(_inteiro(planta.get(k)) and planta[k] > 0, f"planta.{k} precisa ser um inteiro > 0")
+        exige(_texto(planta.get("sha256")) and bool(_HASH.match(planta["sha256"])), "planta.sha256 inválido")
+    conv = objeto(raiz.get("convencaoEspacial"), "convencaoEspacial",
+                  {"eixoY", "unidade", "transformacao", "maxImageY"})
+    if conv is not None:
+        for chave, valor in (("eixoY", "imagem_y_para_baixo"), ("unidade", "unidade_da_planta"),
+                             ("transformacao", "yApp = maxImageY - yCsv")):
+            exige(conv.get(chave) == valor, f"convencaoEspacial.{chave} precisa ser {valor!r}")
+        v = conv.get("maxImageY")
+        exige(isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 and v == v and v != float("inf"),
+              "convencaoEspacial.maxImageY precisa ser um número > 0")
+    retirados = []
+    for i, ident in enumerate(lista(raiz, "idsRetirados", "manifesto")):
+        if not isinstance(ident, str) or not _ID_LUGAR.match(ident) or ident in retirados:
+            p.append(f"idsRetirados[{i}] inválido ou repetido")
+        else:
+            retirados.append(ident)
+    reativados = set()
+    for i, item in enumerate(lista(raiz, "idsReativados", "manifesto")):
+        o = objeto(item, f"idsReativados[{i}]", {"id", "justificativa"})
+        if o is None:
+            continue
+        ident, just = o.get("id"), o.get("justificativa")
+        exige(isinstance(ident, str) and bool(_ID_LUGAR.match(ident)) and ident not in reativados
+              and ident in retirados, f"idsReativados[{i}].id inválido, repetido ou não retirado")
+        exige(_texto(just) and just.strip() == just, f"idsReativados[{i}].justificativa inválida")
+        reativados.add(ident)
+    regras = objeto(raiz.get("regrasLocais"), "regrasLocais", {"pontosLadoNaoConfirmado"})
+    if regras is not None:
+        pontos = []
+        for i, ident in enumerate(lista(regras, "pontosLadoNaoConfirmado", "regrasLocais")):
+            if not isinstance(ident, str) or not _PONTO.match(ident) or ident in pontos:
+                p.append(f"regrasLocais.pontosLadoNaoConfirmado[{i}] inválido ou repetido")
+            else:
+                pontos.append(ident)
+    return p
+
+
 def ler_pacote(raiz: Path) -> tuple[dict, dict[str, bytes], bytes | None, list[str]]:
-    """Manifesto, CSVs, planta e arquivos a mais de um pacote montado."""
+    """Manifesto, CSVs, planta e arquivos a mais de um pacote montado. Um
+    manifesto ilegível ou de estrutura inválida reprova antes de qualquer
+    outro arquivo ser lido."""
     mpath = raiz / MANIFESTO
     if not mpath.is_file():
         raise Reprovado([f"manifesto ausente: {MANIFESTO}"])
-    manifesto = json.loads(mpath.read_text(encoding="utf-8"))
+    try:
+        manifesto = json.loads(mpath.read_bytes().decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        raise Reprovado(["manifesto ilegível (JSON UTF-8 inválido)"]) from None
+    estrutura = validar_estrutura(manifesto)
+    if estrutura:
+        raise Reprovado([f"manifesto: {e}" for e in estrutura])
     csvs = {}
     for nome in g.CSVS:
         f = raiz / PASTA / nome

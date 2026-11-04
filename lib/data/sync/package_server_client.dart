@@ -15,13 +15,19 @@ import '../package/package_manifest.dart';
 /// Em release, só HTTPS; HTTP só em desenvolvimento e só para o próprio
 /// computador (`localhost`, `127.0.0.1`, `10.0.2.2` do emulador).
 class PackageServerConfig {
-  PackageServerConfig._(this.baseUrl, this.timeout, this.maxFileBytes, this.maxTotalBytes);
+  PackageServerConfig._(this.baseUrl, this.timeout, this.totalTimeout, this.maxFileBytes,
+      this.maxTotalBytes);
 
   /// Endereço base, sem consulta nem fragmento (ex.: `https://painel.exemplo`).
   final Uri baseUrl;
 
   /// Limite de cada etapa de uma requisição (conexão, resposta, leitura).
   final Duration timeout;
+
+  /// Limite de uma requisição inteira, do pedido ao último byte: um
+  /// servidor que entrega aos poucos (ou nunca termina uma resposta
+  /// recusada) não segura a sincronização.
+  final Duration totalTimeout;
 
   /// Limite de um arquivo e do pacote inteiro (a planta tem ~1,2 MB).
   final int maxFileBytes;
@@ -42,6 +48,7 @@ class PackageServerConfig {
     String raw, {
     required bool release,
     Duration timeout = const Duration(seconds: 15),
+    Duration totalTimeout = const Duration(minutes: 2),
     int maxFileBytes = 32 * 1024 * 1024,
     int maxTotalBytes = 64 * 1024 * 1024,
   }) {
@@ -57,7 +64,7 @@ class PackageServerConfig {
     if (!https && !localHttp) {
       throw ArgumentError.value(raw, 'baseUrl', 'use HTTPS (HTTP só local, em desenvolvimento)');
     }
-    return PackageServerConfig._(uri, timeout, maxFileBytes, maxTotalBytes);
+    return PackageServerConfig._(uri, timeout, totalTimeout, maxFileBytes, maxTotalBytes);
   }
 }
 
@@ -193,32 +200,8 @@ class PackageServerClient {
       ..connectionTimeout = config.timeout
       ..autoUncompress = true;
     try {
-      final request = await client.getUrl(uri).timeout(config.timeout);
-      request.followRedirects = false;
-      final response = await request.close().timeout(config.timeout);
-      if (response.isRedirect || (response.statusCode >= 300 && response.statusCode < 400)) {
-        await response.drain<void>();
-        throw const PackageServerException('redirecionamento recusado');
-      }
-      if (response.statusCode == HttpStatus.notFound && allowNotFound) {
-        await response.drain<void>();
-        return null;
-      }
-      if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
-        throw PackageServerException(
-          'resposta ${response.statusCode}',
-          unavailable: response.statusCode >= 500,
-        );
-      }
-      final out = BytesBuilder(copy: false);
-      await for (final chunk in response.timeout(config.timeout)) {
-        if (out.length + chunk.length > maxBytes) {
-          throw const PackageServerException('resposta maior que o esperado');
-        }
-        out.add(chunk);
-      }
-      return out.takeBytes();
+      return await _send(client, uri, maxBytes: maxBytes, allowNotFound: allowNotFound)
+          .timeout(config.totalTimeout);
     } on PackageServerException {
       rethrow;
     } on TimeoutException {
@@ -230,7 +213,38 @@ class PackageServerClient {
     } on HttpException catch (e) {
       throw PackageServerException('conexão interrompida (${e.message})', unavailable: true);
     } finally {
+      // Encerra a conexão à força: o corpo de uma resposta recusada nunca é
+      // lido (nada de `drain`, que esperaria um servidor sem fim).
       client.close(force: true);
     }
+  }
+
+  Future<Uint8List?> _send(
+    HttpClient client,
+    Uri uri, {
+    required int maxBytes,
+    required bool allowNotFound,
+  }) async {
+    final request = await client.getUrl(uri).timeout(config.timeout);
+    request.followRedirects = false;
+    final response = await request.close().timeout(config.timeout);
+    if (response.isRedirect || (response.statusCode >= 300 && response.statusCode < 400)) {
+      throw const PackageServerException('redirecionamento recusado');
+    }
+    if (response.statusCode == HttpStatus.notFound && allowNotFound) return null;
+    if (response.statusCode != HttpStatus.ok) {
+      throw PackageServerException(
+        'resposta ${response.statusCode}',
+        unavailable: response.statusCode >= 500,
+      );
+    }
+    final out = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(config.timeout)) {
+      if (out.length + chunk.length > maxBytes) {
+        throw const PackageServerException('resposta maior que o esperado');
+      }
+      out.add(chunk);
+    }
+    return out.takeBytes();
   }
 }

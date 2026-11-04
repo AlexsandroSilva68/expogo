@@ -434,7 +434,11 @@ class NavigationSessionController extends ChangeNotifier {
       initialState:
           appliedPending ? PackageUpdateState.applied : PackageUpdateState.idle,
     );
-    unawaited(updater.check(active));
+    // `check` não lança (falha vira estado); o `catchError` é a última defesa.
+    unawaited(updater.check(active).catchError((Object e) {
+      debugPrint('ExpoGo: verificação de atualização falhou: $e');
+      return PackageUpdateOutcome.invalid;
+    }));
   }
 
   /// Tenta o boot de novo, a partir do estado de erro (ou de qualquer

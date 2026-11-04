@@ -111,6 +111,37 @@ class TestCertificacao(Base):
     def test_pacote_montado_e_certificado(self):
         self.assertEqual(m.certificar(self.pacote)["packageVersion"], 1)
 
+    def test_planta_truncada_com_manifesto_coerente_e_recusada(self):
+        """Auditoria INT-A: tamanho e hash batem, a imagem não."""
+        c = self.copia()
+        planta = c / g.PLANTA
+        cortada = planta.read_bytes()[: planta.stat().st_size // 2]
+        planta.write_bytes(cortada)
+        self.manifesto(c, lambda d: d["planta"].update(
+            bytes=len(cortada), sha256=hashlib.sha256(cortada).hexdigest()))
+        self.reprova("planta", m.certificar, c)
+        with self.assertRaises(g.ErroGeracao):
+            g.dimensoes_png(cortada)
+
+    def test_manifesto_com_estrutura_invalida_e_recusado_sem_excecao(self):
+        """Auditoria INT-C: as mesmas regras do parser do app, antes de
+        transformar `arquivos` em dicionário ou ler a planta."""
+        casos = {
+            "repetido": lambda d: d["arquivos"].append(d["arquivos"][0]),
+            "booleano": lambda d: d["arquivos"][0].update(bytes=True),
+            "sem chave": lambda d: d["arquivos"][0].pop("sha256"),
+            "chave a mais": lambda d: d["arquivos"][0].update(extra=1),
+            "não lista": lambda d: d.update(arquivos={"a": 1}),
+            "não objeto": lambda d: d["arquivos"].__setitem__(0, "x"),
+            "planta fora": lambda d: d["planta"].update(arquivo="assets/map/../../fora.png"),
+        }
+        for nome, mudar in casos.items():
+            with self.subTest(nome):
+                c = self.tmp / f"c_{abs(hash(nome))}"
+                shutil.copytree(self.pacote, c)
+                self.manifesto(c, mudar)
+                self.reprova("manifesto:", m.certificar, c)
+
     def test_arquivo_ausente_ou_a_mais(self):
         c = self.copia()
         (c / g.PASTA / "pois.csv").unlink()

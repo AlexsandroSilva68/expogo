@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show ZLibDecoder;
 
 import 'package:crypto/crypto.dart' show sha256;
 
@@ -218,6 +219,9 @@ class PackageManifest {
       final altura = r.integer(p, 'altura', 'planta');
       final bytes = r.integer(p, 'bytes', 'planta');
       final hash = r.hash(p, 'sha256', 'planta');
+      if (arquivo != null && !kPlanPathPattern.hasMatch(arquivo)) {
+        r.fail('planta.arquivo "$arquivo" precisa ser assets/map/<nome>.png');
+      }
       if (largura != null && largura <= 0) r.fail('planta: largura precisa ser > 0');
       if (altura != null && altura <= 0) r.fail('planta: altura precisa ser > 0');
       if (bytes != null && bytes <= 0) r.fail('planta: bytes precisa ser > 0');
@@ -402,6 +406,145 @@ class _Reader {
   return (be32(16), be32(20));
 }
 
+/// Limites da planta (os mesmos de `tool/package/gerar_manifesto.py`): o
+/// maior lado aceito pelo painel e um teto de pixels, que limita a
+/// descompactação.
+const int kMaxPlanSide = 20000;
+const int kMaxPlanPixels = 100000000;
+
+/// Caminho da planta no pacote: só `assets/map/<nome>.png`.
+final RegExp kPlanPathPattern = RegExp(r'^assets/map/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.png$');
+
+const _pngChannels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4};
+const _pngDepths = {
+  0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8}, 4: {8, 16}, 6: {8, 16},
+};
+const _adam7 = [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)];
+const _criticalChunks = {'IHDR', 'PLTE', 'IDAT', 'IEND'};
+
+final List<int> _crcTable = List<int>.generate(256, (n) {
+  var c = n;
+  for (var k = 0; k < 8; k++) {
+    c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+  }
+  return c;
+});
+
+int _crc32(List<int> bytes, int start, int end) {
+  var c = 0xFFFFFFFF;
+  for (var i = start; i < end; i++) {
+    c = _crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >> 8);
+  }
+  return c ^ 0xFFFFFFFF;
+}
+
+int _rawImageBytes(int width, int height, int bitsPerPixel, bool interlaced) {
+  int rows(int columns, int count) =>
+      columns == 0 || count == 0 ? 0 : count * (1 + (columns * bitsPerPixel + 7) ~/ 8);
+  if (!interlaced) return rows(width, height);
+  var total = 0;
+  for (final (x, y, dx, dy) in _adam7) {
+    total += rows(width > x ? (width - x + dx - 1) ~/ dx : 0, height > y ? (height - y + dy - 1) ~/ dy : 0);
+  }
+  return total;
+}
+
+/// O problema de integridade da planta PNG [bytes], ou `null` se ela é
+/// íntegra (a mesma regra de `dimensoes_png` na ferramenta Python).
+///
+/// Percorre os blocos até o `IEND` (sem nada depois) conferindo o CRC de
+/// cada um, a ordem (IHDR primeiro, IDAT consecutivos), os blocos críticos
+/// e os limites de dimensão. Com [inflate], descompacta também os dados da
+/// imagem (sem guardá-los) e exige o tamanho exato que as dimensões pedem:
+/// uma planta truncada ou corrompida reprova mesmo com tamanho e hash
+/// iguais aos do manifesto. Sem [inflate] (o boot, que já confere o
+/// SHA-256 contra bytes certificados), só a estrutura.
+String? pngIntegrityProblem(List<int> bytes, {bool inflate = true}) {
+  const signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+  if (bytes.length < 33) return 'não é um PNG legível';
+  for (var i = 0; i < 8; i++) {
+    if (bytes[i] != signature[i]) return 'não é um PNG legível';
+  }
+  int be32(int o) => (bytes[o] << 24) | (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3];
+  var pos = 8;
+  var first = true, ended = false, palette = false, needsPalette = false;
+  var idatOpen = false, idatClosed = false, header = false;
+  var expected = 0, produced = 0;
+  final counter = _CountingSink();
+  final ByteConversionSink? decoder =
+      inflate ? ZLibDecoder().startChunkedConversion(counter) : null;
+  try {
+    while (pos < bytes.length) {
+      if (ended) return 'dados depois do IEND';
+      if (pos + 12 > bytes.length) return 'bloco PNG truncado';
+      final length = be32(pos);
+      final type = String.fromCharCodes(bytes.sublist(pos + 4, pos + 8));
+      if (pos + 12 + length > bytes.length) return 'bloco PNG truncado';
+      if (_crc32(bytes, pos + 4, pos + 8 + length) != be32(pos + 8 + length)) {
+        return 'CRC inválido no bloco $type';
+      }
+      if (first != (type == 'IHDR')) return 'o IHDR precisa ser o primeiro bloco, e único';
+      final critical = type.codeUnitAt(0) >= 0x41 && type.codeUnitAt(0) <= 0x5A;
+      if (critical && !_criticalChunks.contains(type)) return 'bloco crítico desconhecido $type';
+      final body = pos + 8;
+      switch (type) {
+        case 'IHDR':
+          if (length != 13) return 'IHDR inválido';
+          final width = be32(body), height = be32(body + 4);
+          final depth = bytes[body + 8], color = bytes[body + 9];
+          if (width <= 0 || height <= 0 || width > kMaxPlanSide || height > kMaxPlanSide ||
+              width * height > kMaxPlanPixels) {
+            return 'dimensões $width × $height fora dos limites';
+          }
+          if (!_pngChannels.containsKey(color) || !_pngDepths[color]!.contains(depth) ||
+              bytes[body + 10] != 0 || bytes[body + 11] != 0 || bytes[body + 12] > 1) {
+            return 'parâmetros do IHDR inválidos';
+          }
+          header = true;
+          needsPalette = color == 3;
+          expected = _rawImageBytes(width, height, _pngChannels[color]! * depth, bytes[body + 12] == 1);
+          counter.limit = expected;
+        case 'PLTE':
+          palette = true;
+        case 'IDAT':
+          if (idatClosed) return 'blocos IDAT não consecutivos';
+          idatOpen = true;
+          decoder?.add(bytes.sublist(body, body + length));
+          if (counter.exceeded) return 'dados da imagem maiores que as dimensões';
+        case 'IEND':
+          ended = true;
+      }
+      if (idatOpen && type != 'IDAT') idatClosed = true;
+      first = false;
+      pos += 12 + length;
+    }
+    if (!header || !ended || !idatOpen) return 'PNG incompleto (sem IHDR, IDAT ou IEND)';
+    if (needsPalette && !palette) return 'PNG de paleta sem PLTE';
+    if (decoder != null) {
+      decoder.close();
+      produced = counter.count;
+      if (counter.exceeded) return 'dados da imagem maiores que as dimensões';
+      if (produced != expected) return 'dados da imagem incompletos';
+    }
+    return null;
+  } on Exception {
+    return 'dados da imagem corrompidos';
+  }
+}
+
+/// Conta os bytes descompactados sem guardá-los; marca o excesso.
+class _CountingSink implements Sink<List<int>> {
+  int count = 0;
+  int limit = 0;
+  bool get exceeded => count > limit;
+
+  @override
+  void add(List<int> data) => count += data.length;
+
+  @override
+  void close() {}
+}
+
 /// Resultado da conferência de um pacote: vazio = conforme.
 class PackageVerification {
   const PackageVerification(this.problems);
@@ -492,8 +635,11 @@ PackageVerification verifyPackage(
       problems.add('planta: SHA-256 $hash, manifesto declara ${plan.sha256Hex}');
     }
     final dims = pngDimensions(planBytes);
+    final integrity = pngIntegrityProblem(planBytes, inflate: deep);
     if (dims == null) {
       problems.add('planta: não é um PNG legível');
+    } else if (integrity != null) {
+      problems.add('planta: $integrity');
     } else if (dims != (plan.largura, plan.altura)) {
       problems.add('planta: imagem ${dims.$1} × ${dims.$2}, manifesto declara '
           '${plan.largura} × ${plan.altura}');

@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from .access_errors import AccessError
 from .authz import ExhibitorContext, Principal, authenticate_bearer, exhibitor_context
-from .identity import touch_sessions
+from .identity import confirm_sessions, touch_sessions
 from .mailer import Mailer
 from .models import MembershipRole, SessionPurpose
 
@@ -62,7 +62,9 @@ def _finish(session: Session, *, touch: bool) -> None:
     """Registra o último uso (se pedido) e confirma a transação."""
     try:
         if touch:
-            # Último uso das sessões resolvidas, depois da trava da conta.
+            # A sessão autenticada continua valendo depois das travas da
+            # operação (E5-B); depois, o último uso.
+            confirm_sessions(session)
             touch_sessions(session)
         session.commit()
     except DBAPIError as error:

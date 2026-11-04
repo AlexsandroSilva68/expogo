@@ -30,6 +30,25 @@ import 'spatial_package.dart';
 ///   dados e o registro numa transação do `expogo.db`.
 /// - **Validação:** a mesma de sempre (`verifyPackage`, `SpatialPackage`).
 ///   Nada é revalidado por outro caminho.
+/// Situação de um pacote no armazém ([PackageStore.stateOf]).
+enum StoredPackageState {
+  /// É a revisão ativa.
+  active,
+
+  /// Preparado e marcado para o próximo boot.
+  pending,
+
+  /// A ativação foi recusada (registro em `falhas/`): não é tentado de novo.
+  rejected,
+
+  /// Validado e guardado em `revisoes/`, sem marca: preparação interrompida
+  /// antes da marca, ou cópia de uma revisão anterior.
+  stored,
+
+  /// Não está no armazém.
+  absent,
+}
+
 class PackageStore {
   PackageStore(this.root);
 
@@ -92,6 +111,36 @@ class PackageStore {
     if (!await _pendingFile.exists()) return null;
     final value = (await _pendingFile.readAsString()).trim();
     return RegExp(r'^[0-9a-f]{64}$').hasMatch(value) ? value : null;
+  }
+
+  /// Situação do pacote [packageHash] neste armazém, contra a revisão ativa
+  /// ([activeHash]). A pasta em `revisoes/` sozinha **não** quer dizer
+  /// recusa: a preparação pode ter sido interrompida entre publicar a pasta
+  /// e gravar a marca `pendente` ([StoredPackageState.stored]); só um
+  /// registro em `falhas/` é recusa.
+  Future<StoredPackageState> stateOf(String packageHash, {String? activeHash}) async {
+    if (packageHash == activeHash) return StoredPackageState.active;
+    if (await pendingHash() == packageHash) return StoredPackageState.pending;
+    if (await wasRejected(packageHash)) return StoredPackageState.rejected;
+    return sourceFor(packageHash) != null
+        ? StoredPackageState.stored
+        : StoredPackageState.absent;
+  }
+
+  /// Se a ativação de [packageHash] já foi recusada (registro em `falhas/`).
+  Future<bool> wasRejected(String packageHash) async {
+    final dir = Directory(_failures);
+    if (!await dir.exists()) return false;
+    await for (final entry in dir.list()) {
+      if (entry is! File || !entry.path.endsWith('.json')) continue;
+      try {
+        final record = jsonDecode(await entry.readAsString());
+        if (record is Map && record['packageHash'] == packageHash) return true;
+      } on FormatException {
+        continue; // registro ilegível: não prova recusa deste pacote
+      }
+    }
+    return false;
   }
 
   Future<void> clearPending() async {

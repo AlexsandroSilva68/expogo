@@ -18034,3 +18034,155 @@ conexão do controlador. O helper passou a abrir conexões independentes.
   `revisoes/`; cada revisão ocupa cerca de 1,6 MB.
 - **Origem autenticada (D10):** hoje a integridade vem do hash do
   manifesto, servido pela mesma origem HTTPS.
+
+## [Correções] — Auditorias consolidadas E5 e Fases 1–8 — 2026-11-04
+
+### O que foi implementado
+- **E5-A, convite de emissor desativado** (`exhibitor_access.accept_invitation`).
+  - Antes de consumir o convite, o aceite trava as contas do emissor
+    empresarial e do destinatário, juntas e em ordem crescente (ordem:
+    vínculos → contas), e revalida `is_active` das duas.
+  - Emissor inativo: convite inválido, sem consumir o código nem criar
+    vínculo ou evento.
+  - Destinatário inativo: 401.
+  - O convite do administrador global segue a regra dele.
+- **E5-B, sessão revogada durante a operação** (`identity.confirm_sessions`,
+  `api_common._finish`).
+  - Toda sessão resolvida na requisição é reconferida antes do commit, com
+    a conta travada: revogação, expiração, geração e conta ativa. Se falhar,
+    responde 401 e desfaz tudo.
+  - As revogações feitas pela própria requisição (logout, renovação,
+    revogar todas) não são recusadas (`_released`).
+- **E5-C, expiração do convite.** O instante do consumo é recalculado
+  depois da espera pelas travas.
+- **E5-D, travas e savepoints** (`identity._forget_savepoint_locks`).
+  - Cada trava de conta guarda os savepoints abertos quando foi obtida.
+  - Um `ROLLBACK TO SAVEPOINT` (evento `after_soft_rollback`) tira da guarda
+    as travas obtidas dentro dele, que o PostgreSQL solta.
+  - O `RELEASE` mantém.
+- **INT-A, PNG truncado** (`gerar_manifesto.dimensoes_png`,
+  `package_manifest.pngIntegrityProblem`).
+  - A validação real da planta, igual em Python e Dart:
+    - blocos percorridos até o `IEND`, sem nada depois;
+    - CRC de cada bloco;
+    - ordem (IHDR primeiro, IDAT consecutivos) e blocos críticos
+      conhecidos;
+    - limites de 20.000 px por lado e 100 milhões de pixels;
+    - descompactação limitada ao tamanho exato que as dimensões exigem,
+      sem guardar os dados.
+  - No app, a descompactação roda na certificação e no `prepare` (`deep`).
+    No boot, como os bytes já são conferidos por SHA-256 contra os
+    certificados, só a estrutura e os CRCs.
+- **INT-B, edição concorrente à publicação** (`revision_data._require_editable`,
+  `exhibitor_access._require_editable_revision`).
+  - Toda alteração de revisão trava a edição em `FOR SHARE` e relê os
+    estados.
+  - A publicação trava a mesma edição em `FOR NO KEY UPDATE`.
+  - Alterações da mesma edição não se bloqueiam entre si.
+- **INT-C, manifesto inconsistente** (`montar_pacote.validar_estrutura`).
+  - Estrutura estrita, com as regras do parser do app, antes de transformar
+    `arquivos` em dicionário ou ler qualquer arquivo:
+    - chaves exatas e tipos estritos (booleano não é inteiro);
+    - hashes válidos;
+    - caminhos sem repetição e só os do pacote;
+    - planta só em `assets/map/*.png`.
+  - O manifesto ilegível agora também reprova, em vez de lançar exceção.
+  - No app, o parser passou a exigir o mesmo caminho de planta.
+- **INT-D, preparação interrompida** (`PackageStore.stateOf`/`wasRejected`).
+  - Os estados distinguidos são ativo, pendente, recusado (só com registro
+    em `falhas/`), guardado sem marca e ausente.
+  - O pacote guardado sem marca é revalidado e marcado pelo `prepare`, sem
+    baixar de novo.
+- **INT-E, HTTP sem prazo** (`PackageServerClient`).
+  - Sem `drain()`: a conexão é encerrada à força.
+  - Prazo total por requisição (`totalTimeout`, padrão 2 min), além do prazo
+    por etapa.
+- **INT-F, exceções assíncronas** (`PackageUpdater`, controlador).
+  - UTF-8 inválido no manifesto vira recusa.
+  - Qualquer outra falha vira `invalid` (estado `failed`).
+  - A limpeza do download não propaga erro.
+  - `catchError` na verificação disparada pelo boot.
+- **Testes:**
+  - `backend/tests/test_auditoria_consolidada.py`: 11 testes;
+  - `test/data/package/package_validation_shared_test.dart`: 11 testes
+    (cenário compartilhado Python × app);
+  - 7 testes novos em `test/data/sync/package_sync_test.dart`;
+  - 2 em `tool/package/test_montar_pacote.py`.
+
+### Decisões técnicas e por quê
+- **E5-B centralizada no fim da requisição,** depois de todas as travas da
+  operação e antes do commit, em vez de repetir a conferência em cada
+  serviço. Pela regra conta → sessões, toda revogação trava a conta antes:
+  - ou a revogação já confirmou, e a reconferência a vê;
+  - ou ela espera esta transação, que fica antes dela na ordem.
+- **E5-D localizada:** o mecanismo de travas não mudou; só a guarda passou
+  a saber quando um savepoint desfeito solta uma trava. Nenhum caminho
+  atual trava conta dentro de savepoint: era uma falha latente da guarda,
+  reproduzida diretamente.
+- **INT-B com `FOR SHARE`:** serializa só alteração × publicação, sem
+  enfileirar alterações paralelas do painel. Ela respeita a ordem da F6.2
+  (espaço → edição): a trava da edição vem antes de qualquer trava de
+  espaço nos serviços do painel.
+- **INT-D:** a pasta em `revisoes/` sozinha nunca é recusa; só o registro
+  da falha de ativação é.
+- **Arquivos certificados intocados:** a planta e os CSVs embutidos
+  continuam aceitos pelas duas validações (teste próprio).
+
+### Como testar
+- **Backend, SQLite:** `cd backend` e
+  `.venv/Scripts/python -m pytest -q tests/test_auditoria_consolidada.py`.
+- **Backend, PostgreSQL:** o mesmo comando, com as variáveis do banco
+  descartável (porta 58433).
+- **Ferramenta:** `python -m unittest discover -s tool/package -p "test_*.py"`.
+- **Dart:** `flutter test --no-pub test/data/package/ test/data/sync/ test/app/ test/features/boot/ test/features/shell/`.
+
+### Resultados dos testes
+- **Reprodução antes das correções** (código anterior, testes novos):
+  - backend no PostgreSQL: 8 falharam (E5-A sequencial e concorrente, E5-B
+    na escrita e no aceite, E5-C, E5-D, INT-B nas duas ordens); 3 passaram
+    (guardas: convite do administrador, logout e renovação, publicada
+    recusa alteração);
+  - Dart × Python: 7 de 10 cenários inválidos aceitos (PNG truncado, PNG
+    corrompido com CRC válido, caminho repetido, chave ausente, chave a
+    mais, `arquivos` não lista, entrada não objeto). Bytes booleano, caminho
+    fora do pacote e planta fora de `assets/map` já eram recusados;
+  - sincronização:
+    - INT-D: a preparação interrompida era tratada como `previouslyRejected`;
+    - INT-E: o redirecionamento e o gotejamento sem fim excederam o limite de
+      20 s do teste;
+    - INT-F: a `FormatException` escapou.
+- **Depois das correções:**
+  - backend, SQLite: suíte completa com 569 aprovados e 87 pulados (só
+    PostgreSQL);
+  - backend, PostgreSQL: identidade, acesso, todas as corridas da F6.2,
+    publicação, exportação, migrações e as regressões novas. Foram 315
+    aprovados e 1 falha (abaixo), mais 11 aprovados da suíte nova;
+  - ferramenta: 33 aprovados, mais 5 de APK da campanha;
+  - Dart: 192 aprovados (pacote, sincronização, controlador, boot e shell).
+    A sincronização passou estável em 5 execuções seguidas;
+  - `flutter analyze` e `git diff --check` sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **`test_web_space_revoke_form_race`:** o helper do teste fazia, numa só
+  transação, a revogação do responsável (trava a conta dele) e o aceite do
+  novo, que agora trava a conta do destinatário, de id menor. A guarda de
+  ordem recusou. Em produção as duas operações nunca dividem uma transação.
+  O helper passou a travar as contas juntas, em ordem crescente, como a
+  regra exige.
+- **Teste 10 da sincronização intermitente no Windows:** o `retry()`
+  dispara a verificação em segundo plano, e a desmontagem apagava a pasta
+  enquanto ela lia o armazém. O teste passou a esperar a verificação em
+  andamento (a mesma `Future`).
+- **Heredoc quebrado** num script de correção: o script foi editado
+  diretamente.
+
+### Pendências / próximos passos
+- **Custo da E5-B:** toda requisição autenticada da API passa a travar a
+  conta do usuário no fim. O custo não foi medido sob carga.
+- **Planta no boot:** a descompactação completa não roda no boot (só
+  estrutura e CRC, com SHA-256). Uma planta válida estruturalmente e
+  corrompida dentro do zlib só seria detectada na certificação ou no
+  `prepare`, que são os caminhos de entrada de um pacote novo.
+- **Duração do `prepare`:** a validação completa do PNG (descompactar cerca
+  de 35 MB) aumenta o tempo do `prepare` e da certificação. O tempo no
+  aparelho não foi medido.

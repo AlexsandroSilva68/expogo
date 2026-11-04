@@ -241,6 +241,9 @@ void main() {
     expect(await store.pendingHash(), hash);
     // Mesmo um novo boot com a rota ativa não troca a base (Fase 4).
     await c.retry();
+    // O boot dispara a verificação em segundo plano; o teste espera por ela
+    // (a mesma Future) antes de apagar a pasta.
+    await c.packageUpdater!.check(c.activeRevision!);
     expect(c.activeRevision!.packageVersion, 1);
     expect(await store.pendingHash(), hash);
   }, skip: semPlanta);
@@ -254,6 +257,70 @@ void main() {
         findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
   }, skip: semPlanta != null);
+
+  test('INT-D: preparação interrompida antes da marca é retomada, sem baixar', () async {
+    final hash = server.publish(pacote(2, renomear: true));
+    // A pasta chegou a revisoes/<hash>, mas a marca `pendente` não.
+    expect(await updater().check(embutida), PackageUpdateOutcome.prepared);
+    await store.clearPending();
+    final baixados = server.fileRequests;
+    expect(await store.stateOf(hash), StoredPackageState.stored);
+
+    final u = updater();
+    expect(await u.check(embutida), PackageUpdateOutcome.prepared);
+    expect(await store.pendingHash(), hash);
+    expect(server.fileRequests, baixados, reason: 'a cópia guardada é reaproveitada');
+  }, skip: semPlanta);
+
+  test('INT-D: só um registro de falha é recusa; recusado não é tentado de novo', () async {
+    final hash = server.publish(pacote(2, renomear: true));
+    expect(await updater().check(embutida), PackageUpdateOutcome.prepared);
+    await store.failPending(hash, 'ativação recusada (teste)');
+    expect(await store.stateOf(hash), StoredPackageState.rejected);
+    final baixados = server.fileRequests;
+    expect(await updater().check(embutida), PackageUpdateOutcome.previouslyRejected);
+    expect(await store.pendingHash(), isNull);
+    expect(server.fileRequests, baixados);
+  }, skip: semPlanta);
+
+  for (final (nome, modo) in [
+    ('redirecionamento com corpo sem fim', 'redirect'),
+    ('resposta gotejada sem fim', 'trickle'),
+  ]) {
+    test('INT-E: $nome não segura a sincronização', () async {
+      if (modo == 'redirect') server.endlessRedirect = true;
+      if (modo == 'trickle') server.trickle = true;
+      final u = PackageUpdater(
+        client: PackageServerClient(PackageServerConfig.parse('${server.base}', release: false,
+            timeout: const Duration(seconds: 2), totalTimeout: const Duration(seconds: 3))),
+        store: store,
+        editionId: 'abcasa-2026',
+        appVersionCode: AppConstants.versionCode,
+        supportedSchema: AppDatabase.schemaVersion,
+      );
+      final relogio = Stopwatch()..start();
+      final outcome = await u.check(embutida).timeout(const Duration(seconds: 20));
+      expect(relogio.elapsed, lessThan(const Duration(seconds: 10)));
+      expect(outcome, modo == 'redirect' ? PackageUpdateOutcome.invalid : PackageUpdateOutcome.unavailable);
+      expect(u.state, isNot(PackageUpdateState.checking));
+    });
+  }
+
+  test('INT-F: manifesto em UTF-8 inválido vira falha não bloqueante', () async {
+    final files = pacote(2, renomear: true);
+    files[kManifestPath] = Uint8List.fromList([0x7B, 0xFF, 0xFE, 0x7D]); // "{", inválido, "}"
+    server.publish(files, version: 2);
+    final u = updater();
+    expect(await u.check(embutida), PackageUpdateOutcome.invalid);
+    expect(u.state, PackageUpdateState.failed);
+    expect(u.detail, contains('UTF-8'));
+    expect(await store.pendingHash(), isNull);
+
+    // No boot: o app fica pronto, com a revisão local e a falha discreta.
+    final c = await boot();
+    expect(c.activeRevision!.packageVersion, 1);
+    expect(c.packageUpdater!.state, PackageUpdateState.failed);
+  }, skip: semPlanta);
 
   test('redirecionamento para outra origem é recusado, sem segui-lo', () async {
     final outro = await _FakeServer.start();
@@ -324,12 +391,15 @@ class _FakeServer {
     Map<String, Uint8List> files, {
     Map<String, Uint8List Function(Uint8List)> tamper = const {},
     Set<String> cut = const {},
+    int? version,
   }) {
     _files = files;
     _tamper = tamper;
     _cut = cut;
     _hash = sha256.convert(files[kManifestPath]!).toString();
-    final manifest = jsonDecode(utf8.decode(files[kManifestPath]!)) as Map<String, dynamic>;
+    final manifest = version == null
+        ? jsonDecode(utf8.decode(files[kManifestPath]!)) as Map<String, dynamic>
+        : {'editionId': 'abcasa-2026', 'packageVersion': version};
     index = {
       'editionId': manifest['editionId'],
       'packageVersion': manifest['packageVersion'],
@@ -342,9 +412,28 @@ class _FakeServer {
     return _hash!;
   }
 
+  /// Resposta que nunca termina: um redirecionamento com corpo infinito
+  /// (INT-E) ou um 200 gotejado byte a byte.
+  bool endlessRedirect = false;
+  bool trickle = false;
+
   Future<void> _handle(HttpRequest request) async {
     requests++;
     final response = request.response;
+    if (endlessRedirect || trickle) {
+      response.statusCode = endlessRedirect ? HttpStatus.found : HttpStatus.ok;
+      if (endlessRedirect) response.headers.set(HttpHeaders.locationHeader, 'https://outro.exemplo/');
+      response.bufferOutput = false;
+      try {
+        while (true) {
+          response.add([0x20]);
+          await response.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        }
+      } on Object {
+        return; // o cliente encerrou a conexão
+      }
+    }
     if (redirectTo != null) {
       response.statusCode = HttpStatus.found;
       response.headers.set(HttpHeaders.locationHeader, redirectTo!.resolve(request.uri.path).toString());

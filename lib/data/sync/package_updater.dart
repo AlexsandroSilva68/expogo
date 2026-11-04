@@ -119,7 +119,13 @@ class PackageUpdater extends ChangeNotifier {
   Future<PackageUpdateOutcome> _check(ActiveRevision active) async {
     final applied = _state == PackageUpdateState.applied;
     _set(PackageUpdateState.checking);
-    final outcome = await _decideAndPrepare(active);
+    PackageUpdateOutcome outcome;
+    try {
+      outcome = await _decideAndPrepare(active);
+    } on Object catch (e) {
+      _detail = '$e';
+      outcome = PackageUpdateOutcome.invalid;
+    }
     _lastOutcome = outcome;
     _set(switch (outcome) {
       PackageUpdateOutcome.prepared ||
@@ -142,22 +148,29 @@ class PackageUpdater extends ChangeNotifier {
     }
     if (info == null) return PackageUpdateOutcome.noPublication;
     if (info.editionId != active.editionId) return PackageUpdateOutcome.otherEdition;
-    if (info.packageHash == active.packageHash) return PackageUpdateOutcome.upToDate;
-    if (await store.pendingHash() == info.packageHash) {
-      return PackageUpdateOutcome.alreadyPending;
-    }
+    final stored = await store.stateOf(info.packageHash, activeHash: active.packageHash);
+    if (stored == StoredPackageState.active) return PackageUpdateOutcome.upToDate;
+    if (stored == StoredPackageState.pending) return PackageUpdateOutcome.alreadyPending;
     if (info.packageVersion < active.packageVersion) return PackageUpdateOutcome.olderVersion;
     if (info.packageVersion == active.packageVersion) {
       _detail = 'versão ${info.packageVersion} publicada com outro conteúdo';
       return PackageUpdateOutcome.sameVersionConflict;
     }
-    if (store.sourceFor(info.packageHash) != null) {
-      return PackageUpdateOutcome.previouslyRejected;
-    }
+    if (stored == StoredPackageState.rejected) return PackageUpdateOutcome.previouslyRejected;
 
     _set(PackageUpdateState.preparing);
     final work = Directory(p.join(_downloads, _randomName()));
     try {
+      if (stored == StoredPackageState.stored) {
+        // Preparação interrompida entre publicar a pasta e gravar a marca:
+        // a cópia guardada é conferida de novo e marcada, sem baixar.
+        await store.prepare(
+          store.sourceFor(info.packageHash)!,
+          appVersionCode: appVersionCode,
+          supportedSchema: supportedSchema,
+        );
+        return PackageUpdateOutcome.prepared;
+      }
       await _clearDownloads();
       await _download(info, work.path);
       await store.prepare(
@@ -178,6 +191,11 @@ class PackageUpdater extends ChangeNotifier {
     } on FileSystemException catch (e) {
       _detail = e.message;
       return PackageUpdateOutcome.invalid;
+    } on Object catch (e) {
+      // Qualquer outra falha (conteúdo malformado, erro inesperado): a
+      // revisão ativa continua; nunca uma Future com erro sem tratamento.
+      _detail = '$e';
+      return PackageUpdateOutcome.invalid;
     } finally {
       await _clearDownloads();
     }
@@ -188,7 +206,13 @@ class PackageUpdater extends ChangeNotifier {
   Future<void> _download(PublishedRevisionInfo info, String root) async {
     final hash = info.packageHash;
     final manifestBytes = await client.fetchManifest(hash);
-    final manifest = PackageManifest.parse(utf8.decode(manifestBytes));
+    final String text;
+    try {
+      text = utf8.decode(manifestBytes);
+    } on FormatException {
+      throw const PackageServerException('manifesto não é UTF-8 válido');
+    }
+    final manifest = PackageManifest.parse(text);
     if (manifest.editionId != info.editionId || manifest.packageVersion != info.packageVersion) {
       throw const PackageServerException('manifesto diverge do índice publicado');
     }
@@ -216,9 +240,15 @@ class PackageUpdater extends ChangeNotifier {
     await file.writeAsBytes(data, flush: true);
   }
 
+  /// Remove os downloads; uma falha na limpeza não muda o resultado (o
+  /// resíduo é removido na próxima verificação).
   Future<void> _clearDownloads() async {
-    final dir = Directory(_downloads);
-    if (await dir.exists()) await dir.delete(recursive: true);
+    try {
+      final dir = Directory(_downloads);
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } on FileSystemException catch (e) {
+      _detail ??= 'limpeza do download: ${e.message}';
+    }
   }
 
   static String _randomName() {

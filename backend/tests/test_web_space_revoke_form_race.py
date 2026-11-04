@@ -26,6 +26,7 @@ import pytest
 from sqlalchemy import event, select
 
 from app import exhibitor_access as access
+from app import identity
 from app.mailer import MailKind
 from app.models import (
     AdminUser,
@@ -66,6 +67,12 @@ def _trocar(app, mailer, space_id, admin_id, email) -> None:
             s.flush()
         space = s.get(ExhibitorSpace, space_id)
         admin = s.get(AdminUser, admin_id)
+        # Duas operações numa transação só (revogar o atual e aceitar com o
+        # novo): as contas envolvidas são travadas juntas, em ordem
+        # crescente, como a regra das travas exige de quem trava mais de
+        # uma conta (o aceite trava a conta do destinatário, F6.2/E5-A).
+        identity.lock_accounts(s, s.scalars(
+            select(AppUser.id).where(AppUser.email.in_([JOAO, MARIA]))).all())
         access.revoke_owner(s, space, admin)
         access.invite_owner(s, mailer, space, email, admin)
         access.accept_invitation(s, user, mailer.last(MailKind.INVITATION, email).token)

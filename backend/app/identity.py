@@ -74,8 +74,12 @@ from .security import MIN_PASSWORD_LENGTH, hash_password, verify_password
 TOUCH_INTERVAL = timedelta(minutes=1)
 #: Chave, em `Session.info`, das sessões a registrar no fim da requisição.
 _TOUCH_KEY = "expogo_touch_sessions"
-#: Chave, em `Session.info`, das contas já travadas na transação atual.
+#: Chave, em `Session.info`, das contas já travadas na transação atual:
+#: {id da conta: savepoints abertos quando a trava foi obtida}.
 _LOCKED_KEY = "expogo_contas_travadas"
+#: Chave, em `Session.info`, das sessões autenticadas da requisição a
+#: reconferir antes de confirmar ([confirm_sessions]).
+_CONFIRM_KEY = "expogo_sessoes_a_confirmar"
 
 
 class AccountLockOrderError(RuntimeError):
@@ -85,10 +89,34 @@ class AccountLockOrderError(RuntimeError):
 
 @event.listens_for(Session, "after_transaction_end")
 def _forget_account_locks(session: Session, transaction: SessionTransaction) -> None:
-    """As travas terminam com a transação externa (commit ou rollback); um
-    savepoint não as solta."""
+    """As travas terminam com a transação externa (commit ou rollback)."""
     if transaction.parent is None:
         session.info.pop(_LOCKED_KEY, None)
+        session.info.pop(_CONFIRM_KEY, None)
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _forget_savepoint_locks(session: Session, previous: SessionTransaction) -> None:
+    """Um `ROLLBACK TO SAVEPOINT` solta, no PostgreSQL, as travas de linha
+    obtidas depois do savepoint: a conta travada dentro dele deixa de estar
+    travada. Confirmar o savepoint (`RELEASE`) mantém a trava, e esse caso
+    não passa por aqui."""
+    if not previous.nested:
+        return
+    held = session.info.get(_LOCKED_KEY)
+    if held:
+        for user_id in [u for u, chain in held.items() if previous in chain]:
+            del held[user_id]
+
+
+def _savepoints(session: Session) -> tuple:
+    """Os savepoints abertos agora, do mais interno ao mais externo."""
+    chain = []
+    transaction = session.get_nested_transaction()
+    while transaction is not None and transaction.nested:
+        chain.append(transaction)
+        transaction = transaction.parent
+    return tuple(chain)
 
 SESSION_TTL = {
     SessionPurpose.MOBILE: timedelta(days=30),
@@ -387,7 +415,7 @@ def _lock_account(session: Session, user_id: int) -> tuple[int, bool] | None:
     Ordem entre contas: crescente na transação (ver [lock_accounts]).
     Retravar uma conta já travada não espera e é sempre permitido.
     """
-    held: set[int] = session.info.setdefault(_LOCKED_KEY, set())
+    held: dict[int, tuple] = session.info.setdefault(_LOCKED_KEY, {})
     if user_id not in held and held and user_id < max(held):
         raise AccountLockOrderError(
             f"conta {user_id} travada depois da conta {max(held)}: as contas "
@@ -398,7 +426,9 @@ def _lock_account(session: Session, user_id: int) -> tuple[int, bool] | None:
         .where(AppUser.id == user_id)
         .with_for_update(key_share=True)
     ).one_or_none()
-    held.add(user_id)
+    # A trava vale enquanto nenhum dos savepoints abertos agora for desfeito
+    # (ver [_forget_savepoint_locks]); retravar não muda a origem.
+    held.setdefault(user_id, _savepoints(session))
     return (row.auth_generation, row.is_active) if row else None
 
 
@@ -519,7 +549,48 @@ def resolve_session(session: Session, raw: str | None) -> UserSession | None:
         return None
     if record.last_used_at is None or as_utc(record.last_used_at) <= now - TOUCH_INTERVAL:
         session.info.setdefault(_TOUCH_KEY, {})[record.id] = record.user_id
+    session.info.setdefault(_CONFIRM_KEY, {})[record.id] = record.user_id
     return record
+
+
+def _released(session: Session, session_ids) -> None:
+    """Sessões revogadas **por esta transação** (logout, renovação, revogar
+    todas): não são reconferidas no fim, porque a revogação é a própria
+    operação pedida."""
+    pending = session.info.get(_CONFIRM_KEY)
+    if pending:
+        for session_id in session_ids:
+            pending.pop(session_id, None)
+
+
+def confirm_sessions(session: Session) -> None:
+    """Reconfere, antes de confirmar a transação, cada sessão autenticada da
+    requisição (F6.2/E5, item B).
+
+    A sessão foi resolvida no início, antes de a operação esperar as travas
+    dela; uma revogação (ou desativação, ou troca de senha) confirmada
+    durante a espera precisa recusar a operação. Com a conta travada (a
+    regra conta → sessões: toda revogação trava a conta antes), relê a
+    sessão: revogada, expirada, de outra geração ou de conta inativa → 401
+    `not_authenticated`, e a transação inteira é desfeita. Uma revogação que
+    ainda espera a conta acontece depois desta transação, que a precede.
+    """
+    pending = session.info.pop(_CONFIRM_KEY, {})
+    for session_id, user_id in sorted(pending.items(), key=lambda kv: (kv[1], kv[0])):
+        account = _lock_account(session, user_id)
+        row = session.execute(
+            select(UserSession.revoked_at, UserSession.expires_at, UserSession.auth_generation)
+            .where(UserSession.id == session_id)
+        ).one_or_none()
+        if (
+            account is None
+            or not account[1]
+            or row is None
+            or row.revoked_at is not None
+            or as_utc(row.expires_at) <= utcnow()
+            or row.auth_generation != account[0]
+        ):
+            raise AccessError(401, "not_authenticated", "Sessão inválida ou expirada.")
 
 
 def touch_sessions(session: Session) -> None:
@@ -559,6 +630,7 @@ def rotate_session(session: Session, current: UserSession) -> tuple[str, UserSes
     )
     if result.rowcount != 1:
         raise AccessError(401, "not_authenticated", "Sessão inválida ou expirada.")
+    _released(session, [current.id])
     session.refresh(current)
     return create_session(
         session,
@@ -577,6 +649,7 @@ def revoke_session(session: Session, record: UserSession, reason: str) -> None:
         .values(revoked_at=utcnow(), revoked_reason=reason)
         .execution_options(synchronize_session=False)
     )
+    _released(session, [record.id])
     session.refresh(record)
 
 
@@ -592,6 +665,9 @@ def revoke_all_sessions(
     conditions = [UserSession.user_id == user_id, UserSession.revoked_at.is_(None)]
     if purpose is not None:
         conditions.append(UserSession.purpose == purpose)
+    # Com a conta travada, nenhuma sessão nova dela surge entre a leitura e
+    # a revogação.
+    _released(session, session.scalars(select(UserSession.id).where(*conditions)).all())
     result = session.execute(
         update(UserSession)
         .where(*conditions)

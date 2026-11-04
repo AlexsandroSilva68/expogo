@@ -36,6 +36,7 @@ import json
 import re
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -76,10 +77,101 @@ def _sha256(dados: bytes) -> str:
     return hashlib.sha256(dados).hexdigest()
 
 
+#: Limites da planta: o maior lado aceito pelo painel (`storage.py`) e um
+#: teto de pixels, para que a descompactação tenha um limite conhecido.
+MAX_LADO_PLANTA = 20000
+MAX_PIXELS_PLANTA = 100_000_000
+#: Canais por tipo de cor do PNG e profundidades válidas de cada um.
+_CANAIS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
+_PROFUNDIDADES = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8}, 4: {8, 16}, 6: {8, 16}}
+#: Passadas do entrelaçamento Adam7: (x inicial, y inicial, passo x, passo y).
+_ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+_CRITICOS = {b"IHDR", b"PLTE", b"IDAT", b"IEND"}
+
+
+def _bytes_brutos(largura: int, altura: int, bits_por_pixel: int, entrelacado: bool) -> int:
+    """Tamanho exato dos dados descompactados (com o byte de filtro de cada linha)."""
+    def linhas(colunas: int, quantidade: int) -> int:
+        return 0 if colunas == 0 or quantidade == 0 else quantidade * (1 + (colunas * bits_por_pixel + 7) // 8)
+    if not entrelacado:
+        return linhas(largura, altura)
+    return sum(linhas(-(-(largura - x) // px) if largura > x else 0,
+                      -(-(altura - y) // py) if altura > y else 0)
+               for x, y, px, py in _ADAM7)
+
+
 def dimensoes_png(dados: bytes) -> tuple[int, int]:
-    if len(dados) < 24 or dados[:8] != b"\x89PNG\r\n\x1a\n" or dados[12:16] != b"IHDR":
+    """Largura e altura de um PNG **íntegro**, ou [ErroGeracao].
+
+    Não basta o cabeçalho: os blocos são percorridos até o `IEND` (sem
+    nada depois), com o CRC de cada um conferido; `IDAT` consecutivos,
+    blocos críticos conhecidos, paleta quando exigida; e os dados da imagem
+    são descompactados (sem guardar) até o tamanho exato que as dimensões
+    exigem, nem um byte a mais. Um PNG truncado ou corrompido é recusado
+    mesmo que o manifesto declare o tamanho e o hash dele.
+    """
+    if len(dados) < 33 or dados[:8] != b"\x89PNG\r\n\x1a\n":
         raise ErroGeracao("a planta não é um PNG legível")
-    return struct.unpack(">II", dados[16:24])
+    pos, primeiro, ihdr, paleta, fim = 8, True, None, False, False
+    idat_aberto = idat_fechado = False
+    descompactador = zlib.decompressobj()
+    produzido = esperado = 0
+    while pos < len(dados):
+        if fim:
+            raise ErroGeracao("planta: dados depois do IEND")
+        if pos + 12 > len(dados):
+            raise ErroGeracao("planta: bloco PNG truncado")
+        (tamanho,) = struct.unpack(">I", dados[pos:pos + 4])
+        tipo = dados[pos + 4:pos + 8]
+        if pos + 12 + tamanho > len(dados):
+            raise ErroGeracao("planta: bloco PNG truncado")
+        corpo = dados[pos + 8:pos + 8 + tamanho]
+        (crc,) = struct.unpack(">I", dados[pos + 8 + tamanho:pos + 12 + tamanho])
+        if zlib.crc32(tipo + corpo) & 0xFFFFFFFF != crc:
+            raise ErroGeracao(f"planta: CRC inválido no bloco {tipo!r}")
+        if primeiro != (tipo == b"IHDR"):
+            raise ErroGeracao("planta: o IHDR precisa ser o primeiro bloco, e único")
+        if tipo[:1].isupper() and tipo not in _CRITICOS:
+            raise ErroGeracao(f"planta: bloco crítico desconhecido {tipo!r}")
+        if tipo == b"IHDR":
+            if tamanho != 13:
+                raise ErroGeracao("planta: IHDR inválido")
+            largura, altura, profundidade, cor, compressao, filtro, entrelace = struct.unpack(">IIBBBBB", corpo)
+            if not (0 < largura <= MAX_LADO_PLANTA and 0 < altura <= MAX_LADO_PLANTA) \
+                    or largura * altura > MAX_PIXELS_PLANTA:
+                raise ErroGeracao(f"planta: dimensões {largura} × {altura} fora dos limites")
+            if cor not in _CANAIS or profundidade not in _PROFUNDIDADES[cor] \
+                    or compressao != 0 or filtro != 0 or entrelace not in (0, 1):
+                raise ErroGeracao("planta: parâmetros do IHDR inválidos")
+            ihdr = (largura, altura)
+            esperado = _bytes_brutos(largura, altura, _CANAIS[cor] * profundidade, entrelace == 1)
+            exige_paleta = cor == 3
+        elif tipo == b"PLTE":
+            paleta = True
+        elif tipo == b"IDAT":
+            if idat_fechado:
+                raise ErroGeracao("planta: blocos IDAT não consecutivos")
+            idat_aberto = True
+            try:
+                parte = descompactador.decompress(corpo, esperado - produzido + 1)
+            except zlib.error:
+                raise ErroGeracao("planta: dados da imagem corrompidos") from None
+            produzido += len(parte)
+            if produzido > esperado or descompactador.unconsumed_tail:
+                raise ErroGeracao("planta: dados da imagem maiores que as dimensões")
+        elif tipo == b"IEND":
+            fim = True
+        if idat_aberto and tipo != b"IDAT":
+            idat_fechado = True
+        primeiro = False
+        pos += 12 + tamanho
+    if ihdr is None or not fim or not idat_aberto:
+        raise ErroGeracao("planta: PNG incompleto (sem IHDR, IDAT ou IEND)")
+    if exige_paleta and not paleta:
+        raise ErroGeracao("planta: PNG de paleta sem PLTE")
+    if not descompactador.eof or descompactador.unused_data or produzido != esperado:
+        raise ErroGeracao("planta: dados da imagem incompletos")
+    return ihdr
 
 
 def max_image_y(nos_csv: bytes) -> int | float:

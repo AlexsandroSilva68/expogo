@@ -16,10 +16,11 @@ import math
 import re
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .models import (
     AlignmentPoint,
+    Edition,
     EditionRevision,
     EditionStatus,
     FloorPlan,
@@ -47,6 +48,23 @@ def is_editable(revision: EditionRevision) -> bool:
 
 
 def _require_editable(revision: EditionRevision) -> None:
+    """Recusa a alteração de uma revisão não editável.
+
+    Trava a edição com `FOR SHARE` e relê os estados (INT-B): a publicação
+    trava a mesma edição com `FOR NO KEY UPDATE`, que conflita com esta
+    trava. Ou a publicação termina antes (e a alteração vê a revisão
+    publicada e é recusada), ou espera esta alteração confirmar (e então
+    remonta o pacote, vê a diferença e recusa publicar o exportado). Duas
+    alterações da mesma edição não se bloqueiam."""
+    session = object_session(revision)
+    if session is not None and revision.id is not None:
+        session.execute(
+            select(Edition.id)
+            .where(Edition.id == revision.edition_id)
+            .with_for_update(read=True)
+        )
+        session.refresh(revision, ["status"])
+        session.refresh(revision.edition, ["status"])
     if not is_editable(revision):
         raise RevisionDataError(
             "Esta revisão não pode ser alterada: só revisões em preparação, de "
