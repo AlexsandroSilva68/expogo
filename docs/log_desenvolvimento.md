@@ -17474,3 +17474,84 @@ Nenhum além do comportamento corrigido.
 - **Não bloqueante:** o custo do boot (leitura e hash de cerca de 1,6 MB a
   cada abertura) ainda não foi medido no aparelho.
 - **Fase 3:** não iniciada.
+
+## [F5.3 / ADR-F53-001 Fase 3] — Registro da revisão ativa — 2026-11-04
+
+### O que foi implementado
+- **`lib/data/package/active_revision.dart`:**
+  - `ActiveRevision`: `edition_id`, `package_version`, `package_hash` e
+    `plan_sha256` em `base_metadata`;
+  - `ActiveRevisionStore`, que lê e grava; um registro incompleto é recusado
+    com `ActiveRevisionCorrupt`;
+  - `decideActivation`: registrar, sem mudança, atualizar, ou recusar com
+    `ActiveRevisionConflict`.
+- **`SpatialPackage`:**
+  - `packageHash`, a identidade do pacote completo: o SHA-256 dos bytes do
+    manifesto conferido, que fixa o hash de cada CSV e da planta;
+  - `revision`, a revisão candidata.
+- **`BaseEspacialImporter.import(..., revision:)`:** grava o registro na
+  mesma transação dos dados e do fingerprint.
+- **`NavigationSessionController.initialize()`:** pacote validado → edição =
+  `FairEdition.currentId` → decisão de ativação antes de gravar qualquer
+  coisa. Em seguida:
+  - importação com o registro, se os CSVs mudaram;
+  - só o registro, numa transação, se os CSVs são os mesmos e o registro
+    falta ou é de uma revisão nova;
+  - nada, se a revisão é a mesma.
+
+  No fim, o registro relido precisa ser igual ao pacote ativado, e o
+  controlador expõe `activeRevision`.
+
+### Decisões técnicas e por quê
+- **Sem mudança de esquema** (`schemaVersion` = 4): `base_metadata` é
+  chave/valor.
+- **Duas identidades separadas:**
+  - o `dataset_fingerprint` (6 CSVs) continua decidindo a reimportação;
+  - o `package_hash` (manifesto) identifica o pacote completo.
+
+  Por isso um banco da Fase 2, ou uma revisão nova com os mesmos dados, só
+  ganha o registro, sem reimportar.
+- **Três estados distintos:** o pacote disponível (a origem), o validado
+  (`spatialPackage`) e o ativo (`activeRevision`, relido do banco).
+- **Recusas:**
+  - mesma edição e versão com outro conteúdo (pacote ou planta);
+  - versão anterior à ativa;
+  - outra edição (a troca não existe nesta fase);
+  - registro incompleto.
+
+  Em todos os casos nada é gravado e o boot cai em `error`. Uma recusa
+  antiga nunca é substituída em silêncio.
+
+### Como testar
+`flutter test --no-pub test/data/package/active_revision_test.dart`
+
+### Resultados dos testes
+- **`active_revision_test.dart`:** 10 aprovados.
+  - decisões: registrar, sem mudança, atualizar e as quatro recusas;
+  - 1: primeiro boot registra na mesma transação;
+  - 2: banco da Fase 2 ganha o registro sem reimportar, com os dados
+    preservados;
+  - 3: reinício sem reimportar nem regravar;
+  - 4: conteúdo divergente na mesma versão é recusado, sem nada mudar;
+  - 5: falha simulada na gravação do registro desfaz tudo (sem dados, sem
+    fingerprint, sem registro);
+  - 6: o banco do visitante fica byte a byte igual;
+  - 7: pacote inválido é recusado antes de abrir o banco;
+  - registro incompleto é recusado.
+- **Grupos afetados** (`test/app`, `test/data/package`,
+  `test/data/base_espacial`, `test/features`, `test/widget_test.dart`): 485
+  aprovados.
+- **`flutter analyze`:** sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+Só ajustes no próprio teste novo (valores não constantes e um import).
+
+### Pendências / próximos passos (Fase 4)
+- Retenção de uma revisão anterior completa, fora do APK, e recuperação
+  segura, sem depender só do rollback da transação.
+- Ativação de um pacote que não seja o embutido, só com navegação inativa.
+- A recusa de versão anterior hoje leva a erro no boot (por exemplo, um APK
+  antigo instalado sobre um banco mais novo). A Fase 4 deve definir o
+  fallback.
+- Ainda pendentes da estabilização: a planta em clone limpo e no CI, e o
+  custo do boot.

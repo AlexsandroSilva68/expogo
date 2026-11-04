@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import '../../domain/graph/graph_edge.dart';
 import '../../domain/graph/graph_edge_type.dart';
 import '../../domain/graph/graph_node.dart';
+import '../package/active_revision.dart';
 import '../repositories/graph_repository.dart';
 import 'base_espacial_loader.dart';
 import 'base_espacial_rows.dart';
@@ -77,9 +78,14 @@ class BaseEspacialImporter {
   /// como correspondente a um dataset que não terminou de entrar.
   /// Opcional para não obrigar chamadores que não usam freshness (testes
   /// das Fases 1–3 que só precisam do grafo importado) a fornecer um.
+  ///
+  /// [revision], quando informada, é o registro da revisão ativa do pacote
+  /// (ADR-F53-001, Fase 3), gravado **na mesma transação**: uma falha em
+  /// qualquer ponto não deixa nem os dados nem o registro pela metade.
   Future<BaseEspacialImportResult> import(
     BaseEspacialLoadResult load, {
     String? datasetFingerprint,
+    ActiveRevision? revision,
   }) async {
     if (!load.isValid) {
       final buffer = StringBuffer()
@@ -253,6 +259,10 @@ class BaseEspacialImporter {
           },
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
+      }
+
+      if (revision != null) {
+        await const ActiveRevisionStore().write(txn, revision);
       }
     });
 

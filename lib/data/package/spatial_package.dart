@@ -1,9 +1,11 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/widgets.dart' show ImageProvider;
 
 import '../../domain/map/map_frame.dart';
 import '../../domain/spatial/spatial_coordinate_transform.dart';
+import 'active_revision.dart';
 import 'package_manifest.dart';
 import 'package_source.dart';
 
@@ -21,9 +23,22 @@ import 'package_source.dart';
 /// (pela mesma [PackageSource]); o fingerprint e as regras de reimportação
 /// não mudam nesta fase.
 class SpatialPackage {
-  const SpatialPackage._(this.manifest, this.planImage);
+  const SpatialPackage._(this.manifest, this.planImage, this.packageHash);
 
   final PackageManifest manifest;
+
+  /// Identidade do pacote completo: SHA-256 dos bytes do manifesto conferido
+  /// (que fixa o hash e o tamanho de cada CSV e da planta). Não é o
+  /// fingerprint da reimportação espacial (só os 6 CSVs).
+  final String packageHash;
+
+  /// A revisão que este pacote validado ativaria (Fase 3).
+  ActiveRevision get revision => ActiveRevision(
+        editionId: manifest.editionId,
+        packageVersion: manifest.packageVersion,
+        packageHash: packageHash,
+        planSha256: manifest.planta.sha256Hex,
+      );
 
   /// Imagem da planta conferida (nunca `null` num pacote aberto).
   final ImageProvider? planImage;
@@ -86,6 +101,7 @@ class SpatialPackage {
     return SpatialPackage._(
       manifest,
       planBytes == null ? null : source.planImage(manifest.planta.arquivo),
+      sha256.convert(raw).toString(),
     );
   }
 }

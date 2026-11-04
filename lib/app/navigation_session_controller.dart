@@ -4,9 +4,11 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../core/app_constants.dart';
+import '../core/fair_edition.dart';
 import '../data/base_espacial/base_espacial_importer.dart';
 import '../data/base_espacial/base_espacial_loader.dart';
 import '../data/db/app_database.dart';
+import '../data/package/active_revision.dart';
 import '../data/package/package_source.dart';
 import '../data/package/spatial_package.dart';
 import '../data/repositories/catalogo_repository.dart';
@@ -141,6 +143,14 @@ class NavigationSessionController extends ChangeNotifier {
   /// no pacote (o mapa desenha só o traçado) ou fora de `ready`.
   ImageProvider? get mapPlan => _package?.planImage;
 
+  ActiveRevision? _activeRevision;
+
+  /// A revisão **efetivamente ativa**: o registro relido do `expogo.db`
+  /// depois do boot (ADR-F53-001, Fase 3). [spatialPackage] é o pacote
+  /// validado; esta é a revisão que o banco derivado contém. `null` fora de
+  /// `ready`.
+  ActiveRevision? get activeRevision => _activeRevision;
+
   /// Regras locais do pacote: pontos cujo lado do stand não é afirmado.
   Set<String> get standSideUnverifiedNodeIds =>
       _package?.standSideUnverifiedNodeIds ?? const {};
@@ -272,8 +282,20 @@ class NavigationSessionController extends ChangeNotifier {
         supportedSchema: AppDatabase.schemaVersion,
       );
 
+      // Esta fase tem uma edição só (a troca de edição não existe).
+      if (package.manifest.editionId != FairEdition.currentId) {
+        throw ActiveRevisionConflict('o pacote é de '
+            '${package.manifest.editionId}, e o app usa ${FairEdition.currentId}');
+      }
+
       final database = _database ??= await _openDatabase();
       final repository = GraphRepository(database);
+
+      // Revisão: decidida antes de qualquer gravação. A mesma edição e
+      // versão com outro conteúdo, ou uma versão anterior, é recusada.
+      const revisions = ActiveRevisionStore();
+      final candidate = package.revision;
+      final decision = decideActivation(await revisions.read(database), candidate);
 
       // Compara o conteúdo dos CSVs hoje empacotados com o que está
       // persistido — não apenas se *alguma* importação já aconteceu.
@@ -292,8 +314,24 @@ class NavigationSessionController extends ChangeNotifier {
             'gravar qualquer dado.\n${load.report.format()}',
           );
         }
-        await BaseEspacialImporter(database)
-            .import(load, datasetFingerprint: currentFingerprint);
+        // Dados e registro da revisão na mesma transação.
+        await BaseEspacialImporter(database).import(
+          load,
+          datasetFingerprint: currentFingerprint,
+          revision: candidate,
+        );
+      } else if (decision != RevisionDecision.unchanged) {
+        // Dados espaciais idênticos: só o registro muda (banco da Fase 2
+        // sem registro, ou revisão nova com os mesmos CSVs). Sem
+        // reimportação.
+        await database.transaction(
+          (txn) => revisions.write(txn, candidate),
+        );
+      }
+      final active = await revisions.read(database);
+      if (active != candidate) {
+        throw StateError('registro da revisão ativa ($active) diferente do '
+            'pacote ativado ($candidate)');
       }
 
       final graph = await repository.loadGraph();
@@ -317,12 +355,14 @@ class NavigationSessionController extends ChangeNotifier {
       _graph = graph;
       _spatialTransform = SpatialCoordinateTransform(maxImageY: maxImageY);
       _package = package;
+      _activeRevision = active;
       _mapFrame = package.frameFor(_spatialTransform!);
       _status = NavigationSessionStatus.ready;
     } catch (e) {
       _graph = null;
       _spatialTransform = null;
       _package = null;
+      _activeRevision = null;
       _mapFrame = null;
       _error = e;
       _status = NavigationSessionStatus.error;
