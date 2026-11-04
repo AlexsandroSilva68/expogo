@@ -57,7 +57,8 @@ enum _Field { origin, destination }
 class RoutePlanningMapScreen extends StatefulWidget {
   final NavigationSessionController controller;
 
-  /// Planta do mapa. Injetável para testes; o app usa [abcasaPlanAsset].
+  /// Planta do mapa: a do pacote ([kPackagePlan]). Testes injetam outra, ou
+  /// `null`.
   final ImageProvider? mapPlan;
 
   /// Lugares pesquisáveis (expositores, cruzamentos e POIs). Por padrão o
@@ -72,7 +73,7 @@ class RoutePlanningMapScreen extends StatefulWidget {
   const RoutePlanningMapScreen({
     super.key,
     required this.controller,
-    this.mapPlan = const AssetImage(abcasaPlanAsset),
+    this.mapPlan = kPackagePlan,
     this.loadPlaces,
     this.loadSides,
   });
@@ -114,9 +115,8 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
   void initState() {
     super.initState();
     final graph = _controller.graph;
-    final transform = _controller.spatialTransform;
-    if (graph != null && transform != null) {
-      final frame = MapFrame.abcasa(transform);
+    final frame = _controller.mapFrame;
+    if (graph != null && frame != null) {
       _frame = frame;
       _corridors = MapDiagnostics.corridors(graph, frame);
     }
@@ -320,7 +320,7 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
     final map = ExpoMapView(
       key: const Key('planejar-mapa'),
       frame: frame,
-      plan: widget.mapPlan,
+      plan: resolveMapPlan(widget.mapPlan, _controller),
       fallbackCorridors: _corridors,
       route: geometry,
       routeMarkers: geometry == null ? null : _markers,

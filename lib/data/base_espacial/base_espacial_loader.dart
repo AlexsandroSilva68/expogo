@@ -1,9 +1,11 @@
 import 'dart:convert' show utf8;
 
+import 'dart:typed_data' show Uint8List;
+
 import 'package:crypto/crypto.dart' show sha256;
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../../domain/spatial/spatial_coordinate_transform.dart';
+import '../package/package_source.dart';
 import 'base_espacial_parse_error.dart';
 import 'base_espacial_parser.dart';
 import 'base_espacial_rows.dart';
@@ -101,14 +103,32 @@ class BaseEspacialLoadResult {
 /// Separa a leitura do conteúdo (asset, arquivo, string) da interpretação:
 /// [loadFromContents] é puro e serve aos testes, que leem os CSVs reais do
 /// disco; [loadFromAssets] é o caminho de runtime do app.
+///
+/// Os bytes vêm de [source], a origem do pacote espacial (ADR-F53-001,
+/// Fase 2); hoje, o pacote embutido no APK. Mesmos arquivos, mesmos bytes e
+/// mesma ordem de antes: o fingerprint e a importação não mudam.
 class BaseEspacialLoader {
   final BaseEspacialParser parser;
   final BaseEspacialValidator validator;
+  final PackageSource source;
 
   const BaseEspacialLoader({
     this.parser = const BaseEspacialParser(),
     this.validator = const BaseEspacialValidator(),
+    this.source = const BundledPackageSource(),
   });
+
+  /// Bytes de um arquivo do pacote; ausente é erro (a base precisa dos seis
+  /// CSVs, como antes com o `rootBundle`).
+  Future<Uint8List> _bytes(String path) async {
+    final bytes = await source.read(path);
+    if (bytes == null) {
+      throw StateError('Arquivo da base espacial ausente do pacote: $path');
+    }
+    return bytes;
+  }
+
+  Future<String> _text(String path) async => utf8.decode(await _bytes(path));
 
   static const String nodesAssetPath = 'assets/base_espacial/nos.csv';
   static const String edgesAssetPath = 'assets/base_espacial/arestas.csv';
@@ -238,15 +258,15 @@ class BaseEspacialLoader {
     );
   }
 
-  /// Caminho de runtime: lê os seis CSVs declarados em `pubspec.yaml`.
+  /// Caminho de runtime: lê os seis CSVs do pacote ([source]).
   Future<BaseEspacialLoadResult> loadFromAssets() async {
     return loadFromContents(
-      nodesCsv: await rootBundle.loadString(nodesAssetPath),
-      edgesCsv: await rootBundle.loadString(edgesAssetPath),
-      expositoresCsv: await rootBundle.loadString(expositoresAssetPath),
-      poisCsv: await rootBundle.loadString(poisAssetPath),
-      referenciasCsv: await rootBundle.loadString(referenciasAssetPath),
-      edgeGeometryCsv: await rootBundle.loadString(edgeGeometryAssetPath),
+      nodesCsv: await _text(nodesAssetPath),
+      edgesCsv: await _text(edgesAssetPath),
+      expositoresCsv: await _text(expositoresAssetPath),
+      poisCsv: await _text(poisAssetPath),
+      referenciasCsv: await _text(referenciasAssetPath),
+      edgeGeometryCsv: await _text(edgeGeometryAssetPath),
     );
   }
 
@@ -278,17 +298,14 @@ class BaseEspacialLoader {
   /// *conteúdo* da base.
   ///
   /// Não normaliza os bytes lidos — qualquer alteração no asset muda o
-  /// resultado. Ler bytes brutos (`rootBundle.load`, não `loadString`)
-  /// evita depender de uma suposição sobre a reversibilidade da
-  /// decodificação UTF-8 usada por [loadFromAssets].
+  /// resultado. Ler bytes brutos (e não o texto decodificado) evita
+  /// depender de uma suposição sobre a reversibilidade da decodificação
+  /// UTF-8 usada por [loadFromAssets]. Cobre só os seis CSVs (o manifesto
+  /// entra no fingerprint na Fase 3).
   Future<String> computeAssetsFingerprint() async {
     final files = <(String, List<int>)>[];
     for (final path in canonicalAssetOrder) {
-      final data = await rootBundle.load(path);
-      files.add((
-        path,
-        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
-      ));
+      files.add((path, await _bytes(path)));
     }
     return fingerprintOf(files);
   }

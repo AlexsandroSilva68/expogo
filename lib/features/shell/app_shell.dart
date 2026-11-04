@@ -211,7 +211,8 @@ class AppShellState extends State<AppShell> {
       MaterialPageRoute(
         builder: (_) => ExploreMapScreen(
           graph: widget.controller.graph,
-          transform: widget.controller.spatialTransform,
+          frame: widget.controller.mapFrame,
+          plan: widget.controller.mapPlan,
         ),
       ),
     );

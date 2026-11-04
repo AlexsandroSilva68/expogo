@@ -7,21 +7,6 @@ import 'turn_direction.dart';
 /// De que lado de quem chega o stand fica.
 enum StandSide { left, right }
 
-/// Pontos de aproximação cujo lado **não** pode ser afirmado sem validação
-/// humana:
-///
-/// - `P|PA0668`: único dos 789 pontos verificáveis cujo `lado` não
-///   concordou com o quarteirão da planilha validada;
-/// - `P|PA0029`, `P|PA0309`, `P|PA0391`, `P|PA0790`: os quatro casos M2
-///   retidos para análise excepcional.
-const Set<String> kStandSideUnverifiedNodeIds = {
-  'P|PA0668',
-  'P|PA0029',
-  'P|PA0309',
-  'P|PA0391',
-  'P|PA0790',
-};
-
 /// Lado do stand para quem chega a [destination] vindo de [approachFrom],
 /// ou `null` quando não há como afirmar.
 ///
@@ -46,8 +31,7 @@ const Set<String> kStandSideUnverifiedNodeIds = {
 ///
 /// ## Quando devolve `null`
 ///
-/// - ponto em [kStandSideUnverifiedNodeIds], ou que não é ponto de
-///   aproximação;
+/// - ponto em [unverifiedNodeIds], ou que não é ponto de aproximação;
 /// - `lado` ausente, vazio ou com cardinal desconhecido;
 /// - fachada incompatível com a via do ponto (em Rua só Norte/Sul; em
 ///   Avenida só Leste/Oeste), ou via indeterminada;
@@ -56,13 +40,24 @@ const Set<String> kStandSideUnverifiedNodeIds = {
 /// - chegada que não corre ao longo da via: o stand ficaria à frente ou
 ///   atrás, não ao lado. Mesma tolerância de 15° que separa "seguir reto"
 ///   de "virar" (`TurnGeometryConstants.turnSineThreshold`).
+///
+/// [unverifiedNodeIds] são os pontos cujo lado **não** pode ser afirmado sem
+/// validação humana. É dado do pacote (`regrasLocais.pontosLadoNaoConfirmado`
+/// do manifesto, ADR-F53-001), não do código; na revisão 1 da edição da
+/// ABCasa:
+///
+/// - `P|PA0668`: único dos 789 pontos verificáveis cujo `lado` não
+///   concordou com o quarteirão da planilha validada;
+/// - `P|PA0029`, `P|PA0309`, `P|PA0391`, `P|PA0790`: os quatro casos M2
+///   retidos para análise excepcional.
 StandSide? standSideOnArrival({
   required GraphNode destination,
   required GraphNode? approachFrom,
   required String? facade,
   EdgeGeometryPoint? arrivalPoint,
+  Set<String> unverifiedNodeIds = const {},
 }) {
-  if (kStandSideUnverifiedNodeIds.contains(destination.id)) return null;
+  if (unverifiedNodeIds.contains(destination.id)) return null;
   if (destination.type != GraphNodeType.exhibitorAccess) return null;
   // O sentido de chegada sai do último segmento físico quando ele é
   // conhecido ([arrivalPoint], M3.2.3B); senão, do nó [approachFrom].

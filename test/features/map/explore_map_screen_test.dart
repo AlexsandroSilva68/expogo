@@ -62,7 +62,11 @@ void main() {
   Widget app({NavigableGraph? g, SpatialCoordinateTransform? t}) =>
       MaterialApp(
         theme: ExpoGoTheme.light(),
-        home: ExploreMapScreen(graph: g, transform: t, plan: null),
+        home: ExploreMapScreen(
+          graph: g,
+          frame: t == null ? null : MapFrame.abcasa(t),
+          plan: null,
+        ),
       );
 
   Iterable<MapPointsPainter> pointPainters(WidgetTester tester) => tester

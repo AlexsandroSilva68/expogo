@@ -137,12 +137,16 @@ class RouteInstructionRenderer {
   /// limite ("antes de chegar à Avenida H"); o visitante nunca é mandado
   /// até ele. Resolver esse vizinho exige o grafo, por isso ele chega por
   /// parâmetro — ver [renderAll].
+  ///
+  /// [unverifiedStandSideNodeIds]: pontos cujo lado do stand não é afirmado
+  /// (regras locais do pacote; ver [standSideOnArrival]).
   String render(
     RouteInstruction instruction, {
     String? destinationLabel,
     bool destinationIsViaTerminal = false,
     CrossingReference? crossingBeyondDestination,
     String? destinationFacade,
+    Set<String> unverifiedStandSideNodeIds = const {},
   }) {
     final action = _action(instruction);
 
@@ -161,6 +165,7 @@ class RouteInstructionRenderer {
       destinationIsViaTerminal: destinationIsViaTerminal,
       crossingBeyondDestination: crossingBeyondDestination,
       destinationFacade: destinationFacade,
+      unverifiedStandSideNodeIds: unverifiedStandSideNodeIds,
     );
   }
 
@@ -198,6 +203,7 @@ class RouteInstructionRenderer {
     required bool destinationIsViaTerminal,
     required CrossingReference? crossingBeyondDestination,
     required String? destinationFacade,
+    required Set<String> unverifiedStandSideNodeIds,
   }) {
     // Destino confirmado como fim da via: a informação útil é seguir até o
     // terminal, não o identificador técnico do módulo.
@@ -225,7 +231,8 @@ class RouteInstructionRenderer {
           '${candidateBefore!.nameAlong(instruction.via)}.';
     }
 
-    final side = _standSide(instruction, destinationFacade);
+    final side =
+        _standSide(instruction, destinationFacade, unverifiedStandSideNodeIds);
     if (side != null) {
       final lado = side == StandSide.left ? 'esquerda' : 'direita';
       return '$action até $destino. O stand fica à sua $lado.';
@@ -269,6 +276,7 @@ class RouteInstructionRenderer {
     NavigableGraph? graph,
     String? destinationLabel,
     String? destinationFacade,
+    Set<String> unverifiedStandSideNodeIds = const {},
   }) {
     final list = instructions.toList();
     return [
@@ -279,6 +287,7 @@ class RouteInstructionRenderer {
           destinationIsViaTerminal: _isViaTerminal(instruction, graph: graph),
           crossingBeyondDestination: _crossingBeyond(instruction, graph: graph),
           destinationFacade: destinationFacade,
+          unverifiedStandSideNodeIds: unverifiedStandSideNodeIds,
         ),
     ];
   }
@@ -372,6 +381,7 @@ class RouteInstructionRenderer {
     RouteInstruction instruction, {
     NavigableGraph? graph,
     String? destinationFacade,
+    Set<String> unverifiedStandSideNodeIds = const {},
   }) {
     if (!instruction.endsAtDestination) return null;
     if (_isViaTerminal(instruction, graph: graph)) return null;
@@ -385,10 +395,14 @@ class RouteInstructionRenderer {
       );
       if (relation == SpatialRelation.coincident) return null;
     }
-    return _standSide(instruction, destinationFacade);
+    return _standSide(instruction, destinationFacade, unverifiedStandSideNodeIds);
   }
 
-  StandSide? _standSide(RouteInstruction instruction, String? facade) {
+  StandSide? _standSide(
+    RouteInstruction instruction,
+    String? facade,
+    Set<String> unverifiedNodeIds,
+  ) {
     final destinationNode = instruction.destinationNode;
     if (destinationNode == null) return null;
     final guidance = instruction.guidance;
@@ -397,6 +411,7 @@ class RouteInstructionRenderer {
       approachFrom: guidance?.approachFrom,
       arrivalPoint: guidance?.arrivalPoint,
       facade: facade,
+      unverifiedNodeIds: unverifiedNodeIds,
     );
   }
 

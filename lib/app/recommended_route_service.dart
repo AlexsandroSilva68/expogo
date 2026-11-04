@@ -46,11 +46,16 @@ class RecommendedRouteService {
   /// A resolução do nó de origem é delegada a
   /// `PlaceCatalog.originNodeIdOf` — a mesma usada pela seleção, para que
   /// as duas não possam divergir.
+  ///
+  /// [unverifiedStandSideNodeIds]: regras locais do pacote espacial (pontos
+  /// cujo lado do stand não é afirmado). Só a frase final e o lado de
+  /// chegada as usam; a rota não muda.
   Future<RecommendedRouteResult> plan({
     required NavigableGraph graph,
     required PlaceCatalog catalog,
     required Place origin,
     required Place destination,
+    Set<String> unverifiedStandSideNodeIds = const {},
   }) async {
     if (origin.type == PlaceType.expositor) {
       throw ArgumentError.value(
@@ -106,6 +111,7 @@ class RecommendedRouteService {
           graph: graph,
           destinationLabel: destination.displayName,
           destinationFacade: facade,
+          unverifiedStandSideNodeIds: unverifiedStandSideNodeIds,
         );
         return RecommendedRouteFound(
           origin: origin,
@@ -119,6 +125,7 @@ class RecommendedRouteService {
                   instructions.instructions.last,
                   graph: graph,
                   destinationFacade: facade,
+                  unverifiedStandSideNodeIds: unverifiedStandSideNodeIds,
                 ),
         );
     }

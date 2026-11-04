@@ -30,6 +30,9 @@ const int kPackageFormat = 1;
 /// Nome do manifesto, ao lado dos CSVs.
 const String kManifestFileName = 'manifest.json';
 
+/// Caminho do manifesto no pacote embutido.
+const String kManifestPath = 'assets/base_espacial/$kManifestFileName';
+
 /// Os 6 CSVs do pacote, exatamente (caminhos dos assets do app).
 const Set<String> kPackageCsvPaths = {
   BaseEspacialLoader.nodesAssetPath,
@@ -140,8 +143,8 @@ class PackageManifest {
   final List<String> idsRetirados;
   final List<ReactivatedId> idsReativados;
 
-  /// `regrasLocais.pontosLadoNaoConfirmado` (hoje
-  /// `kStandSideUnverifiedNodeIds` no código).
+  /// `regrasLocais.pontosLadoNaoConfirmado`: pontos cujo lado do stand não
+  /// é afirmado (até a Fase 2, a constante `kStandSideUnverifiedNodeIds`).
   final List<String> pontosLadoNaoConfirmado;
 
   /// Lê o manifesto, estritamente. Lança [PackageManifestException] com
@@ -421,10 +424,14 @@ class PackageVerification {
 /// - [planBytes]: a planta; obrigatória quando [requirePlan] (certificação).
 /// - [appVersionCode] e [supportedSchema]: o app que vai usar o pacote.
 ///
-/// Confere também a base, pelo mesmo carregador do app: CSVs válidos,
-/// `maxImageY` declarado = derivado, nós dentro do quadro da planta, ids
-/// retirados ausentes do catálogo (salvo reativados), reativados presentes,
-/// e regras locais apontando para pontos de aproximação existentes.
+/// Com [deep] (padrão: certificação e testes), confere também a base pelo
+/// mesmo carregador do app: CSVs válidos, `maxImageY` declarado = derivado,
+/// nós dentro do quadro da planta, ids retirados ausentes do catálogo (salvo
+/// reativados), reativados presentes, e regras locais apontando para pontos
+/// de aproximação existentes. Sem [deep] (o boot do app), só a integridade:
+/// inventário, bytes, SHA-256, planta e compatibilidade. Os bytes conferidos
+/// são os mesmos que a certificação aprovou, então a base não é reprocessada
+/// a cada abertura.
 PackageVerification verifyPackage(
   PackageManifest manifest, {
   required Map<String, List<int>> files,
@@ -432,6 +439,7 @@ PackageVerification verifyPackage(
   required int appVersionCode,
   required int supportedSchema,
   bool requirePlan = true,
+  bool deep = true,
   BaseEspacialLoader loader = const BaseEspacialLoader(),
 }) {
   final problems = <String>[];
@@ -491,6 +499,8 @@ PackageVerification verifyPackage(
           '${plan.largura} × ${plan.altura}');
     }
   }
+
+  if (!deep) return PackageVerification(List.unmodifiable(problems));
 
   // Base espacial, pelo carregador do app (só se os CSVs estão presentes).
   String? text(String path) {

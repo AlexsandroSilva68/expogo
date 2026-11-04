@@ -32,7 +32,8 @@ import '../shell/app_shell.dart';
 class HomeScreen extends StatefulWidget {
   final NavigationSessionController controller;
 
-  /// Planta usada no cartão do mapa. Injetável para testes.
+  /// Planta usada no cartão do mapa: a do pacote ([kPackagePlan]). Testes
+  /// injetam outra, ou `null`.
   final ImageProvider? mapPlan;
 
   /// Fonte dos lugares da busca. Por padrão, o catálogo real; testes de
@@ -42,7 +43,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
     required this.controller,
-    this.mapPlan = const AssetImage(abcasaPlanAsset),
+    this.mapPlan = kPackagePlan,
     this.searchPlaces,
   });
 
@@ -180,8 +181,8 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(
         builder: (_) => ExploreMapScreen(
           graph: widget.controller.graph,
-          transform: widget.controller.spatialTransform,
-          plan: widget.mapPlan,
+          frame: widget.controller.mapFrame,
+          plan: resolveMapPlan(widget.mapPlan, widget.controller),
         ),
       ),
     );
@@ -328,7 +329,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: ExpoGoSpacing.lg),
                       _MapCard(
-                        plan: widget.mapPlan,
+                        plan: resolveMapPlan(widget.mapPlan, widget.controller),
                         onTap: () => _openMap(context),
                       ),
                     ],

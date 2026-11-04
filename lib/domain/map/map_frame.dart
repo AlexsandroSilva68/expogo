@@ -50,10 +50,12 @@ class MapSegment {
 ///
 /// Não conhece zoom, widget, rota nem sessão: é só geometria.
 class MapFrame {
-  /// Largura da planta oficial da ABCasa, em pixels.
+  /// Largura da planta oficial da ABCasa (revisão 1), em pixels. O app usa
+  /// o quadro do manifesto do pacote (`SpatialPackage.frameFor`); estes
+  /// valores ficam como referência fixa dos testes e de ferramentas.
   static const double abcasaWidth = 2918;
 
-  /// Altura da planta oficial da ABCasa, em pixels.
+  /// Altura da planta oficial da ABCasa (revisão 1), em pixels.
   static const double abcasaHeight = 3040;
 
   final double width;
@@ -71,7 +73,8 @@ class MapFrame {
     }
   }
 
-  /// Referencial da planta da ABCasa com a transformação da base carregada.
+  /// Referencial da planta da ABCasa (revisão 1) com a transformação da
+  /// base. As telas não o usam: recebem o quadro do manifesto.
   factory MapFrame.abcasa(SpatialCoordinateTransform transform) => MapFrame(
         width: abcasaWidth,
         height: abcasaHeight,

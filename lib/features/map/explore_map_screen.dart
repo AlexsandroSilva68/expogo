@@ -5,9 +5,7 @@ import '../../core/design/expogo_dimensions.dart';
 import '../../domain/graph/navigable_graph.dart';
 import '../../domain/map/map_diagnostics.dart';
 import '../../domain/map/map_frame.dart';
-import '../../domain/spatial/spatial_coordinate_transform.dart';
 import 'expo_map_view.dart';
-import 'map_assets.dart';
 
 /// Cor da camada de diagnóstico — deliberadamente fora da paleta da marca,
 /// para não ser confundida com rota ou posição.
@@ -20,19 +18,21 @@ const Color _validationColor = Color(0xFFE0115F);
 /// **validação**: os cruzamentos estruturais da base, para conferir no
 /// aparelho que a base cai sobre a planta.
 class ExploreMapScreen extends StatefulWidget {
-  /// Grafo e transformação da base carregada. `null` antes do boot
-  /// terminar — a tela então só explica que o mapa ainda não está pronto.
+  /// Grafo e referencial do mapa da base carregada (o quadro vem do
+  /// manifesto do pacote: `NavigationSessionController.mapFrame`). `null`
+  /// antes do boot terminar — a tela então só explica que o mapa ainda não
+  /// está pronto.
   final NavigableGraph? graph;
-  final SpatialCoordinateTransform? transform;
+  final MapFrame? frame;
 
-  /// Planta a desenhar. Injetável para testes; o app usa [abcasaPlanAsset].
+  /// Planta a desenhar (a do pacote, no app); `null` desenha só o traçado.
   final ImageProvider? plan;
 
   const ExploreMapScreen({
     super.key,
     required this.graph,
-    required this.transform,
-    this.plan = const AssetImage(abcasaPlanAsset),
+    required this.frame,
+    this.plan,
   });
 
   @override
@@ -49,9 +49,8 @@ class _ExploreMapScreenState extends State<ExploreMapScreen> {
   void initState() {
     super.initState();
     final graph = widget.graph;
-    final transform = widget.transform;
-    if (graph != null && transform != null) {
-      final frame = MapFrame.abcasa(transform);
+    final frame = widget.frame;
+    if (graph != null && frame != null) {
       _frame = frame;
       _crossings = MapDiagnostics.crossings(graph, frame);
       _corridors = MapDiagnostics.corridors(graph, frame);

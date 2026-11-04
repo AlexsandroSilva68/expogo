@@ -373,6 +373,12 @@ class _MapStubController extends NavigationSessionController {
   @override
   SpatialCoordinateTransform? get spatialTransform => _transform;
 
+  /// O quadro que o boot montaria a partir do manifesto (2918 × 3040).
+  late final MapFrame _frame = MapFrame.abcasa(_transform);
+
+  @override
+  MapFrame? get mapFrame => _frame;
+
   @override
   Future<void> calculateRoute() async {}
 

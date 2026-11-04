@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:expogo/core/fair_edition.dart';
 import 'package:expogo/data/db/app_database.dart';
 import 'package:expogo/data/package/package_manifest.dart';
-import 'package:expogo/domain/instructions/stand_side.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// ADR-F53-001, Fase 1: o manifesto descreve fielmente o pacote embutido
@@ -91,7 +90,11 @@ void main() {
           .firstMatch(File('pubspec.yaml').readAsStringSync())!
           .group(1)!);
       expect(m.appMinimo, lessThanOrEqualTo(versionCode));
-      expect(m.pontosLadoNaoConfirmado.toSet(), kStandSideUnverifiedNodeIds);
+      // Os 5 pontos que eram `kStandSideUnverifiedNodeIds` no código até a
+      // Fase 2: agora só o manifesto os declara.
+      expect(m.pontosLadoNaoConfirmado.toSet(), {
+        'P|PA0668', 'P|PA0029', 'P|PA0309', 'P|PA0391', 'P|PA0790',
+      });
       expect(m.idsRetirados, isEmpty);
       expect(m.idsReativados, isEmpty);
     });

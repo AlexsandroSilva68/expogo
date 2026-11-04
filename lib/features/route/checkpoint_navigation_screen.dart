@@ -55,7 +55,8 @@ class CheckpointNavigationScreen extends StatefulWidget {
   /// viagem anterior da pilha; testes injetam um espião.
   final void Function(BuildContext context)? onFinished;
 
-  /// Planta do mapa. Injetável para testes.
+  /// Planta do mapa: a do pacote ([kPackagePlan]). Testes injetam outra, ou
+  /// `null`.
   final ImageProvider? mapPlan;
 
   /// Voz das instruções. Por padrão o TTS do aparelho; testes injetam um
@@ -66,7 +67,7 @@ class CheckpointNavigationScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.onFinished,
-    this.mapPlan = const AssetImage(abcasaPlanAsset),
+    this.mapPlan = kPackagePlan,
     this.voice,
   });
 
@@ -174,7 +175,7 @@ class _CheckpointNavigationScreenState
         return _NavigationView(
           session: session,
           controller: widget.controller,
-          mapPlan: widget.mapPlan,
+          mapPlan: resolveMapPlan(widget.mapPlan, widget.controller),
           voiceOn: _voiceOn,
           onToggleVoice: () => _toggleVoice(session),
           onConfirm: widget.controller.confirmCheckpoint,
@@ -245,13 +246,12 @@ class _NavigationViewState extends State<_NavigationView> {
     if (identical(_projectedRoute, route)) return;
     _projectedRoute = route;
     final graph = widget.controller.graph;
-    final transform = widget.controller.spatialTransform;
-    if (graph == null || transform == null) {
+    final frame = widget.controller.mapFrame;
+    if (graph == null || frame == null) {
       _frame = null;
       _geometry = null;
       return;
     }
-    final frame = MapFrame.abcasa(transform);
     _frame = frame;
     _geometry = RouteMapGeometry.fromPlan(route.plan, frame);
     _checkpoints = routeCheckpointPoints(route, frame);

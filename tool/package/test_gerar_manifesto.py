@@ -20,9 +20,9 @@ import gerar_manifesto as g  # noqa: E402
 
 LIDOS = [f"{g.PASTA}/{n}" for n in g.CSVS] + [
     g.PLANTA,
+    g.MANIFESTO,
     "lib/data/db/app_database.dart",
     "pubspec.yaml",
-    "lib/domain/instructions/stand_side.dart",
 ]
 
 
@@ -88,11 +88,13 @@ class TestGerador(unittest.TestCase):
 
     def test_planta_ausente_e_erro(self):
         with CopiaDoProjeto() as raiz:
+            antes = (raiz / g.MANIFESTO).read_bytes()
             (raiz / g.PLANTA).unlink()
             with self.assertRaises(g.ErroGeracao):
                 g.gerar(raiz)
             self.assertEqual(g.main(["--raiz", str(raiz)]), 2)
-            self.assertFalse((raiz / g.MANIFESTO).exists())
+            # Falhou: nada é gravado, o manifesto fica como estava.
+            self.assertEqual((raiz / g.MANIFESTO).read_bytes(), antes)
 
     def test_csv_ausente_e_erro(self):
         with CopiaDoProjeto() as raiz:
@@ -102,11 +104,26 @@ class TestGerador(unittest.TestCase):
 
 
 class TestApoio(unittest.TestCase):
-    def test_regras_locais_lidas_do_codigo(self):
-        self.assertEqual(
-            g.pontos_lado_nao_confirmado(g.RAIZ),
-            ["P|PA0029", "P|PA0309", "P|PA0391", "P|PA0668", "P|PA0790"],
-        )
+    CINCO = ["P|PA0029", "P|PA0309", "P|PA0391", "P|PA0668", "P|PA0790"]
+
+    def test_regras_locais_preservadas_do_manifesto(self):
+        self.assertEqual(g.regras_locais(g.RAIZ), {"pontosLadoNaoConfirmado": self.CINCO})
+
+    @unittest.skipUnless(TEM_PLANTA, "planta local ausente (fora do git)")
+    def test_regras_locais_sem_manifesto_sao_as_da_revisao_1(self):
+        with CopiaDoProjeto() as raiz:
+            (raiz / g.MANIFESTO).unlink()
+            self.assertEqual(g.regras_locais(raiz), {"pontosLadoNaoConfirmado": self.CINCO})
+            self.assertEqual(g.gerar(raiz), g.gerar())
+
+    @unittest.skipUnless(TEM_PLANTA, "planta local ausente (fora do git)")
+    def test_regras_locais_do_manifesto_atual_prevalecem(self):
+        with CopiaDoProjeto() as raiz:
+            atual = json.loads((raiz / g.MANIFESTO).read_text(encoding="utf-8"))
+            atual["regrasLocais"]["pontosLadoNaoConfirmado"] = ["P|PA0790", "P|PA0001"]
+            (raiz / g.MANIFESTO).write_text(json.dumps(atual), encoding="utf-8")
+            novo = json.loads(g.gerar(raiz))
+            self.assertEqual(novo["regrasLocais"]["pontosLadoNaoConfirmado"], ["P|PA0001", "P|PA0790"])
 
     def test_png_invalido(self):
         with self.assertRaises(g.ErroGeracao):

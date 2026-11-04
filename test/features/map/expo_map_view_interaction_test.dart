@@ -51,7 +51,7 @@ void main() {
 
   Widget screen(ImageProvider? plan) => MaterialApp(
         theme: ExpoGoTheme.light(),
-        home: ExploreMapScreen(graph: graph, transform: transform, plan: plan),
+        home: ExploreMapScreen(graph: graph, frame: frame, plan: plan),
       );
 
   TransformationController transformation(WidgetTester tester) => tester

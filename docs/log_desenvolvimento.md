@@ -17309,3 +17309,168 @@ renormalização foi feita.
 - **Verificação histórica de ids entre revisões (D3):** fica para a
   Fase 5.
 - **Migração do pacote para LF:** opcional, como tarefa própria (ADR §12).
+
+## [F5.3 / ADR-F53-001 Fase 2] — Leitura espacial por pacote — 2026-11-04
+
+### O que foi implementado
+- **`lib/data/package/package_source.dart`:**
+  - `PackageSource`, a origem do pacote, que entrega os bytes por caminho
+    declarado no manifesto e a imagem da planta;
+  - `BundledPackageSource`, o pacote embutido no APK (`rootBundle`). É o
+    único ponto que sabe que a planta é um asset Flutter (`AssetImage`).
+- **`lib/data/package/spatial_package.dart`:** `SpatialPackage.open`, que
+  lê o manifesto, os 6 CSVs e a planta, confere a integridade e expõe aos
+  consumidores:
+  - `frameFor` (o quadro da planta);
+  - `planImage`;
+  - `standSideUnverifiedNodeIds`.
+- **`package_manifest.dart`:** `verifyPackage(deep: false)`, a conferência
+  só de integridade, usada no boot; e `kManifestPath`.
+- **`BaseEspacialLoader`:** lê os CSVs pela `PackageSource` (`source`,
+  padrão: pacote embutido), em vez do `rootBundle` direto. São os mesmos
+  arquivos, bytes e ordem, e portanto o mesmo fingerprint.
+- **`NavigationSessionController`:**
+  - abre e confere o pacote no início do `initialize()`, antes de abrir o
+    banco, e uma divergência cai em `error`;
+  - expõe `spatialPackage`, `mapFrame` (criado uma vez por boot), `mapPlan`
+    e `standSideUnverifiedNodeIds`;
+  - repassa as regras ao cálculo da rota.
+- **Regras locais:** a constante `kStandSideUnverifiedNodeIds` saiu do
+  domínio. `standSideOnArrival`, `RouteInstructionRenderer` e
+  `RecommendedRouteService.plan` recebem o conjunto por parâmetro, e o app
+  o tira do manifesto.
+- **Telas:** as 4 telas de mapa e a Home não usam mais `MapFrame.abcasa`
+  nem o caminho da planta.
+  - O quadro vem de `controller.mapFrame`.
+  - A planta vem da origem do pacote, pelo marcador `kPackagePlan`, que é o
+    padrão do parâmetro e é resolvido por `resolveMapPlan`. Os testes
+    continuam passando `null` para desenhar só o traçado.
+  - `ExploreMapScreen` recebe o `frame` pronto.
+- **`AppConstants.versionCode = 1`:** comparado com o `appMinimo` do
+  manifesto; um teste confere que é igual ao `pubspec.yaml`.
+- **Gerador do manifesto:** as regras locais deixaram de ser lidas de
+  `stand_side.dart`. O gerador preserva as do manifesto existente, ou usa
+  as da revisão 1.
+
+### Decisões técnicas e por quê
+- **A leitura passa pela origem dentro do loader,** e os métodos que o
+  controlador chama (`loadFromAssets`, `computeAssetsFingerprint`)
+  continuam os mesmos. Assim os loaders falsos dos testes continuam
+  valendo, e o fingerprint e a reimportação não mudam (a mudança do
+  fingerprint é da Fase 3).
+- **Conferência superficial no boot:** inventário, bytes, SHA-256, planta e
+  compatibilidade. A conferência profunda (base reprocessada, `maxImageY`,
+  quadro, ids, regras) fica nos testes e na certificação. Reprocessar a
+  base a cada abertura não acrescentaria segurança: os bytes conferidos são
+  os certificados.
+- **Planta ausente ≠ planta divergente:**
+  - ausente: o pacote abre sem planta, e o mapa desenha só o traçado, como
+    antes;
+  - presente com bytes, hash ou dimensões diferentes: o boot cai em erro e
+    a planta nunca é desenhada (D8).
+- **`kPackagePlan`, um marcador constante,** em vez de `null` como padrão:
+  os testes já usam `null` para "sem planta", e esse significado foi
+  mantido.
+- **Regras por parâmetro, com padrão vazio no domínio:** o domínio não
+  esconde nenhum dado da revisão. Quem tem o pacote (o controlador) fornece
+  as regras.
+- **`BoxFit.fill`, o enquadramento e o visual:** inalterados.
+
+### Como testar
+- `flutter test --no-pub test/data/package/`
+- `flutter test --no-pub`
+- `flutter analyze --no-pub`
+- `python -m unittest discover -s tool/package -p "test_*.py"`
+- `python tool/package/gerar_manifesto.py --verificar`
+- `flutter build apk --debug`, conferindo no APK os bytes dos assets do
+  pacote contra o manifesto.
+
+### Resultados dos testes
+- **Testes de pacote:** 42 aprovados (27 do manifesto e 15 novos de
+  `spatial_package_test.dart`). Cobrem:
+  - leitura do pacote embutido, com os bytes embutidos iguais aos do disco;
+  - manifesto ausente ou inválido;
+  - CSV ausente, adulterado ou com outro tamanho;
+  - planta ausente (abre sem planta) ou adulterada (não abre);
+  - app ou esquema incompatível;
+  - quadro igual ao anterior, com a mesma projeção;
+  - nós, arestas, pesos, coordenadas, catálogo e fingerprint iguais aos de
+    antes;
+  - controlador:
+    - com pacote divergente, cai em `error` sem abrir o banco;
+    - com pacote íntegro, fica `ready` com o quadro, a planta e as regras;
+  - `versionCode` igual ao do `pubspec.yaml`.
+- **Controlador:** um teste novo confirma que o cálculo da rota recebe as
+  5 regras do manifesto. O teste de domínio confirma que a regra, e não a
+  geometria, impede afirmar o lado.
+- **Gerador:** 12 aprovados; `--verificar` OK.
+- **Suíte Flutter completa:** 1.769 aprovados, 1 pulado.
+- **`flutter analyze`:** sem problemas.
+- **APK debug compilado:**
+  - os 6 CSVs, a planta e o manifesto dentro do APK conferem com o
+    manifesto, com os CSVs em CRLF e o manifesto em LF (`de4d96fc…`);
+  - os arquivos de origem e o manifesto ficaram com os hashes inalterados.
+
+### Problemas encontrados e como foram resolvidos
+- **Testes sem binding:** dois arquivos de teste usavam `test()` puro sem o
+  binding do Flutter, e o `rootBundle` não lia o manifesto. Eles passaram a
+  chamar `TestWidgetsFlutterBinding.ensureInitialized()` (o do controlador)
+  ou a fornecer o `mapFrame` no controlador falso (o do mapa da rota).
+- **Literal da edição:** um comentário com `abcasa-2026` em
+  `stand_side.dart` violou o teste que mantém esse literal só em
+  `FairEdition`. O comentário foi corrigido.
+- **Gerador e regras locais:** o gerador lia as regras da constante
+  removida. Passou a preservá-las do manifesto, e o teste de planta ausente
+  passou a conferir que nada é gravado.
+
+### Pendências / próximos passos
+- **Fase 3:** o fingerprint passa a cobrir o manifesto, e a revisão ativa é
+  registrada em `base_metadata`.
+- **`FairEdition.currentId`:** continua constante, como pedido.
+- **Fases 3 a 7:** não iniciadas.
+
+## [F5.3 / ADR-F53-001 Fase 2] — Planta obrigatória no pacote (encerramento da fase) — 2026-11-04
+
+### O que foi implementado
+Verifiquei se `SpatialPackage.open` rejeitava a ausência da planta
+declarada no manifesto. **Não rejeitava:** conferia com
+`requirePlan: false` e abria o pacote sem imagem.
+
+A correção foi localizada:
+- `SpatialPackage.open` passa a conferir com `requirePlan: true`. Planta
+  ausente gera `SpatialPackageException`, e o boot cai em `error` antes de
+  abrir o banco, sem ativar nada;
+- os comentários de `spatial_package.dart` foram atualizados.
+
+### Decisões técnicas e por quê
+- **A planta declarada é componente obrigatório do pacote,** como decidido
+  nesta finalização. Um pacote sem a planta não é ativado nem
+  parcialmente.
+- **Desenhar só o traçado continua possível** quando a tela recebe
+  `mapPlan: null` (os testes de interface). Isso não passa pelo pacote.
+
+### Como testar
+`flutter test --no-pub test/data/package/ test/app/navigation_session_controller_test.dart test/features/map/ test/features/route/ test/features/home/ test/widget_test.dart`
+
+### Resultados dos testes
+- **Testes afetados:** 189 aprovados.
+  - O teste "planta ausente: abre sem planta" foi substituído por "planta
+    obrigatória ausente: o pacote não abre".
+  - Novo: o controlador com a planta ausente cai em `error` sem abrir o
+    banco, sem grafo, sem quadro e sem planta.
+- **`flutter analyze`:** sem problemas.
+- A suíte completa da implementação (1.769 aprovados) não foi repetida,
+  porque a correção é localizada.
+
+### Problemas encontrados e como foram resolvidos
+Nenhum além do comportamento corrigido.
+
+### Pendências / próximos passos
+- **Não bloqueante:** a planta está fora do git. Num clone limpo ou num CI
+  sem a planta local, o boot do app cai em `error`, e os testes que abrem o
+  pacote embutido falham. Isso é coerente com a regra nova, mas o ambiente
+  de testes e de CI precisa fornecer a planta, ou ter uma decisão para
+  esse caso, na fase de estabilização.
+- **Não bloqueante:** o custo do boot (leitura e hash de cerca de 1,6 MB a
+  cada abertura) ainda não foi medido no aparelho.
+- **Fase 3:** não iniciada.

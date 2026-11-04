@@ -11,7 +11,6 @@ import '../../domain/graph/navigable_graph.dart';
 import '../../domain/map/map_diagnostics.dart';
 import '../../domain/map/map_frame.dart';
 import '../../domain/map/route_map_geometry.dart';
-import '../../domain/spatial/spatial_coordinate_transform.dart';
 import '../map/expo_map_view.dart';
 import '../map/map_assets.dart';
 import '../shell/app_shell.dart';
@@ -55,8 +54,8 @@ class RecommendedRouteScreen extends StatefulWidget {
   /// telas da viagem da pilha; testes injetam um espião.
   final void Function(BuildContext context)? onFinished;
 
-  /// Planta do mapa. Injetável para testes; o app usa a planta local
-  /// ([abcasaPlanAsset]), com o traçado dos corredores quando ela falta.
+  /// Planta do mapa: a do pacote ([kPackagePlan]), com o traçado dos
+  /// corredores quando ela falta. Testes injetam outra, ou `null`.
   final ImageProvider? mapPlan;
 
   const RecommendedRouteScreen({
@@ -64,7 +63,7 @@ class RecommendedRouteScreen extends StatefulWidget {
     required this.controller,
     this.autoCalculate = true,
     this.onFinished,
-    this.mapPlan = const AssetImage(abcasaPlanAsset),
+    this.mapPlan = kPackagePlan,
   });
 
   @override
@@ -111,8 +110,8 @@ class _RecommendedRouteScreenState extends State<RecommendedRouteScreen> {
               RouteRequestStatus.ready => _RouteView(
                 route: controller.route!,
                 graph: controller.graph,
-                transform: controller.spatialTransform,
-                mapPlan: widget.mapPlan,
+                frame: controller.mapFrame,
+                mapPlan: resolveMapPlan(widget.mapPlan, controller),
                 // Custo zero: o visitante já está no destino e nunca terá
                 // etapa para confirmar, então o encerramento explícito
                 // precisa estar aqui — é a única tela que ele alcança.
@@ -185,10 +184,11 @@ class _CalculatingView extends StatelessWidget {
 class _RouteView extends StatefulWidget {
   final RecommendedRouteFound route;
 
-  /// Base carregada. Sem ela (ou sem a transformação) a tela mostra só o
-  /// texto — o mapa nunca é desenhado com coordenadas incertas.
+  /// Base carregada e referencial do mapa (quadro do manifesto). Sem eles
+  /// a tela mostra só o texto — o mapa nunca é desenhado com coordenadas
+  /// incertas.
   final NavigableGraph? graph;
-  final SpatialCoordinateTransform? transform;
+  final MapFrame? frame;
   final ImageProvider? mapPlan;
 
   /// Inicia a navegação por etapas (Fase 4.5) sobre **esta** rota já
@@ -202,7 +202,7 @@ class _RouteView extends StatefulWidget {
   const _RouteView({
     required this.route,
     required this.graph,
-    required this.transform,
+    required this.frame,
     required this.mapPlan,
     required this.onStartNavigation,
     required this.onFinish,
@@ -231,7 +231,7 @@ class _RouteViewState extends State<_RouteView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.route != widget.route ||
         oldWidget.graph != widget.graph ||
-        oldWidget.transform != widget.transform) {
+        oldWidget.frame != widget.frame) {
       _project();
     }
   }
@@ -239,15 +239,14 @@ class _RouteViewState extends State<_RouteView> {
   /// Projeta o plano **pronto** na planta. Uma vez por rota, não por build.
   void _project() {
     final graph = widget.graph;
-    final transform = widget.transform;
-    if (graph == null || transform == null) {
+    final frame = widget.frame;
+    if (graph == null || frame == null) {
       _frame = null;
       _geometry = null;
       _markers = null;
       _corridors = const [];
       return;
     }
-    final frame = MapFrame.abcasa(transform);
     _frame = frame;
     _geometry = RouteMapGeometry.fromPlan(widget.route.plan, frame);
     _markers = RouteMarkers(

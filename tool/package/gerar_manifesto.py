@@ -8,12 +8,13 @@ byte, e deriva do próprio projeto o que não é declarado à mão:
 - dimensões da planta, lidas do cabeçalho `IHDR` do PNG;
 - `maxImageY`, o maior `y` de imagem de `nos.csv`;
 - `schemaBase`, de `AppDatabase.schemaVersion` (`lib/data/db/app_database.dart`);
-- `appMinimo`, o `versionCode` do `pubspec.yaml` (`version: x.y.z+N`);
-- `regrasLocais.pontosLadoNaoConfirmado`, de `kStandSideUnverifiedNodeIds`
-  (`lib/domain/instructions/stand_side.dart`).
+- `appMinimo`, o `versionCode` do `pubspec.yaml` (`version: x.y.z+N`).
 
-O que é declarado (identificação e nomes) vem dos argumentos, com os valores
-da revisão 1 de `abcasa-2026` como padrão.
+O que é declarado vem dos argumentos (identificação e nomes), com os valores
+da revisão 1 de `abcasa-2026` como padrão. As `regrasLocais` são dado do
+pacote desde a Fase 2 (o app as lê do manifesto, não de constante no código):
+o gerador **preserva** as do manifesto existente; sem manifesto, usa as da
+revisão 1.
 
 Saída determinística: mesmas entradas, mesmos bytes (ordem fixa das chaves,
 listas ordenadas, UTF-8, LF, indentação de 2 espaços e quebra de linha
@@ -60,6 +61,12 @@ PADRAO = {
     "edicao": "ABCasa 2026",
 }
 
+#: Regras locais da revisão 1 (até a Fase 2, `kStandSideUnverifiedNodeIds`
+#: em `lib/domain/instructions/stand_side.dart`).
+REGRAS_REVISAO_1 = {
+    "pontosLadoNaoConfirmado": ["P|PA0029", "P|PA0309", "P|PA0391", "P|PA0668", "P|PA0790"],
+}
+
 
 class ErroGeracao(Exception):
     pass
@@ -100,14 +107,19 @@ def app_minimo(raiz: Path) -> int:
     return int(achado.group(1))
 
 
-def pontos_lado_nao_confirmado(raiz: Path) -> list[str]:
-    texto = (raiz / "lib/domain/instructions/stand_side.dart").read_text(encoding="utf-8")
-    bloco = re.search(
-        r"const Set<String> kStandSideUnverifiedNodeIds = \{(.*?)\};", texto, re.DOTALL
-    )
-    if not bloco:
-        raise ErroGeracao("kStandSideUnverifiedNodeIds não encontrado em stand_side.dart")
-    return sorted(re.findall(r"'([^']+)'", bloco.group(1)))
+def regras_locais(raiz: Path) -> dict:
+    """As regras locais do manifesto existente (preservadas, com as listas
+    ordenadas), ou as da revisão 1 quando ainda não há manifesto."""
+    atual = raiz / MANIFESTO
+    if not atual.is_file():
+        return {k: sorted(v) for k, v in REGRAS_REVISAO_1.items()}
+    try:
+        regras = json.loads(atual.read_text(encoding="utf-8"))["regrasLocais"]
+    except (ValueError, KeyError) as erro:
+        raise ErroGeracao(f"regrasLocais ilegíveis no manifesto atual: {erro}") from None
+    if set(regras) != set(REGRAS_REVISAO_1):
+        raise ErroGeracao(f"regrasLocais com chaves inesperadas: {sorted(regras)}")
+    return {k: sorted(regras[k]) for k in REGRAS_REVISAO_1}
 
 
 def gerar(raiz: Path = RAIZ, **declarados) -> bytes:
@@ -150,7 +162,7 @@ def gerar(raiz: Path = RAIZ, **declarados) -> bytes:
         },
         "idsRetirados": [],
         "idsReativados": [],
-        "regrasLocais": {"pontosLadoNaoConfirmado": pontos_lado_nao_confirmado(raiz)},
+        "regrasLocais": regras_locais(raiz),
     }
     texto = json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n"
     return texto.encode("utf-8")

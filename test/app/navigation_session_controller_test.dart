@@ -46,6 +46,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 /// (nunca `inMemoryDatabasePath` compartilhado, que já causou falso
 /// isolamento numa fase anterior do projeto).
 void main() {
+  // O boot lê o pacote espacial embutido (manifesto e planta) pelo
+  // `rootBundle`, como no app (ADR-F53-001, Fase 2).
+  TestWidgetsFlutterBinding.ensureInitialized();
   late BaseEspacialLoadResult realLoad;
 
   setUpAll(() {
@@ -759,6 +762,23 @@ void main() {
         RecommendedRouteUnavailableReason.destinationNotRoutable,
       );
       expect(controller.route, isNull);
+    });
+
+    test('o cálculo recebe as regras locais do manifesto do pacote', () async {
+      final stub = _StubRouteService(
+        (_, _) async => const RecommendedRouteUnavailable(
+          RecommendedRouteUnavailableReason.destinationNotRoutable,
+        ),
+      );
+      final controller = await withSelection(
+        await readyController(routeService: stub),
+      );
+      await controller.calculateRoute();
+      expect(stub.lastUnverifiedStandSideNodeIds, {
+        'P|PA0668', 'P|PA0029', 'P|PA0309', 'P|PA0391', 'P|PA0790',
+      });
+      expect(controller.standSideUnverifiedNodeIds,
+          stub.lastUnverifiedStandSideNodeIds);
     });
 
     test('falha inesperada do cálculo cai em error, nunca em ready', () async {
@@ -1746,10 +1766,15 @@ class _StubRouteService extends RecommendedRouteService {
     required PlaceCatalog catalog,
     required Place origin,
     required Place destination,
+    Set<String> unverifiedStandSideNodeIds = const {},
   }) {
     calls++;
+    lastUnverifiedStandSideNodeIds = unverifiedStandSideNodeIds;
     return handler(origin, destination);
   }
+
+  /// Regras locais recebidas no último cálculo.
+  Set<String>? lastUnverifiedStandSideNodeIds;
 }
 
 /// Devolve um `BaseEspacialLoadResult` já pronto, sem reler nem reparsear

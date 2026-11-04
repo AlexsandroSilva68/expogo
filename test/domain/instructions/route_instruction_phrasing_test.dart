@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:expogo/domain/graph/graph_edge.dart';
 import 'package:expogo/domain/graph/graph_edge_type.dart';
 import 'package:expogo/domain/graph/graph_node.dart';
 import 'package:expogo/domain/instructions/route_instruction_generator.dart';
 import 'package:expogo/domain/instructions/route_instruction_renderer.dart';
 import 'package:expogo/domain/instructions/spatial_evidence.dart';
+import 'package:expogo/data/package/package_manifest.dart';
 import 'package:expogo/domain/instructions/stand_side.dart';
 import 'package:expogo/domain/routing/route_plan.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -220,20 +223,37 @@ void main() {
 
     test('standSideOnArrival: PA0668 e os quatro retidos nunca afirmam lado',
         () {
-      for (final id in kStandSideUnverifiedNodeIds) {
+      // As regras locais vêm do manifesto do pacote (ADR-F53-001, Fase 2).
+      final regras = PackageManifest.parse(
+        File(kManifestPath).readAsStringSync(),
+      ).pontosLadoNaoConfirmado.toSet();
+      expect(regras, {
+        'P|PA0668', 'P|PA0029', 'P|PA0309', 'P|PA0391', 'P|PA0790',
+      });
+      for (final id in regras) {
+        final destino = point(id, 100, 100, rua: 'Rua 1');
         expect(
           standSideOnArrival(
-            destination: point(id, 100, 100, rua: 'Rua 1'),
+            destination: destino,
             approachFrom: point('P|A', 0, 100),
             facade: 'Norte (voltado para a Rua 1)',
+            unverifiedNodeIds: regras,
           ),
           isNull,
           reason: id,
         );
+        // Sem a regra, o mesmo ponto afirmaria o lado: é a regra que o
+        // impede, não a geometria.
+        expect(
+          standSideOnArrival(
+            destination: destino,
+            approachFrom: point('P|A', 0, 100),
+            facade: 'Norte (voltado para a Rua 1)',
+          ),
+          isNotNull,
+          reason: id,
+        );
       }
-      expect(kStandSideUnverifiedNodeIds, {
-        'P|PA0668', 'P|PA0029', 'P|PA0309', 'P|PA0391', 'P|PA0790',
-      });
     });
   });
 

@@ -1,16 +1,21 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show ImageProvider;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../core/app_constants.dart';
 import '../data/base_espacial/base_espacial_importer.dart';
 import '../data/base_espacial/base_espacial_loader.dart';
 import '../data/db/app_database.dart';
+import '../data/package/package_source.dart';
+import '../data/package/spatial_package.dart';
 import '../data/repositories/catalogo_repository.dart';
 import '../data/repositories/graph_repository.dart';
 import '../data/repositories/place_catalog.dart';
 import '../domain/catalog/place.dart';
 import '../domain/graph/navigable_graph.dart';
 import '../domain/instructions/route_checkpoint.dart';
+import '../domain/map/map_frame.dart';
 import '../domain/spatial/spatial_coordinate_transform.dart';
 import 'checkpoint_session.dart';
 import 'navigation_session_status.dart';
@@ -51,6 +56,8 @@ class PlaceNotRoutableException implements Exception {
 /// ```
 /// initialize()
 ///   -> status = loading (notifica)
+///   -> abre o pacote espacial (manifesto + integridade dos arquivos e da
+///      planta; ADR-F53-001, Fase 2) — divergência cai em `error`
 ///   -> abre o banco (uma vez; reaproveitado em retry)
 ///   -> fingerprint dos assets atuais == fingerprint persistido?
 ///        sim -> pula a importação (nunca reimporta à toa)
@@ -78,7 +85,12 @@ class NavigationSessionController extends ChangeNotifier {
     Future<Database> Function()? openDatabase,
     this.loader = const BaseEspacialLoader(),
     this.routeService = const RecommendedRouteService(),
+    this.packageSource = const BundledPackageSource(),
   }) : _openDatabase = openDatabase ?? _defaultOpenDatabase;
+
+  /// Origem do pacote espacial (manifesto, planta e regras locais). Hoje o
+  /// pacote embutido no APK; os CSVs da importação continuam com [loader].
+  final PackageSource packageSource;
 
   /// Como abrir o banco de produção — caminho real do dispositivo via
   /// `getDatabasesPath()`. Testes injetam um banco isolado (arquivo
@@ -112,6 +124,26 @@ class NavigationSessionController extends ChangeNotifier {
   /// persistido na importação — o mapa (M3) a usa para voltar à coordenada
   /// da planta. Só leitura; `null` fora de `ready`, junto com [graph].
   SpatialCoordinateTransform? get spatialTransform => _spatialTransform;
+
+  SpatialPackage? _package;
+
+  /// Pacote espacial aberto e conferido no boot; `null` fora de `ready`.
+  SpatialPackage? get spatialPackage => _package;
+
+  MapFrame? _mapFrame;
+
+  /// Referencial do mapa: o quadro da planta declarado no manifesto com a
+  /// transformação da base. Criado uma vez por boot (a mesma instância
+  /// enquanto a base não muda). `null` fora de `ready`.
+  MapFrame? get mapFrame => _mapFrame;
+
+  /// Imagem da planta, da origem do pacote; `null` quando a planta não está
+  /// no pacote (o mapa desenha só o traçado) ou fora de `ready`.
+  ImageProvider? get mapPlan => _package?.planImage;
+
+  /// Regras locais do pacote: pontos cujo lado do stand não é afirmado.
+  Set<String> get standSideUnverifiedNodeIds =>
+      _package?.standSideUnverifiedNodeIds ?? const {};
 
   /// Conexão aberta durante o boot, reaproveitada por fases futuras — para
   /// que elas não precisem reabrir o banco nem recriar o controller a cada
@@ -232,6 +264,14 @@ class NavigationSessionController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Pacote espacial: manifesto e integridade, antes de qualquer
+      // gravação. Só leitura; uma divergência interrompe o boot.
+      final package = await SpatialPackage.open(
+        packageSource,
+        appVersionCode: AppConstants.versionCode,
+        supportedSchema: AppDatabase.schemaVersion,
+      );
+
       final database = _database ??= await _openDatabase();
       final repository = GraphRepository(database);
 
@@ -276,10 +316,14 @@ class NavigationSessionController extends ChangeNotifier {
 
       _graph = graph;
       _spatialTransform = SpatialCoordinateTransform(maxImageY: maxImageY);
+      _package = package;
+      _mapFrame = package.frameFor(_spatialTransform!);
       _status = NavigationSessionStatus.ready;
     } catch (e) {
       _graph = null;
       _spatialTransform = null;
+      _package = null;
+      _mapFrame = null;
       _error = e;
       _status = NavigationSessionStatus.error;
     }
@@ -438,6 +482,7 @@ class NavigationSessionController extends ChangeNotifier {
         catalog: catalog,
         origin: origin,
         destination: destination,
+        unverifiedStandSideNodeIds: standSideUnverifiedNodeIds,
       );
       // A seleção pode ter mudado — ou outro cálculo pode ter começado —
       // enquanto este esperava. Publicar aqui seria mostrar uma rota que
