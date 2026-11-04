@@ -883,3 +883,49 @@ respondem 404.
 **`GENERAL_BLOCKER`:** removido. As pendências de publicação são as da
 revisão: integridade do painel, rotas, existência do pacote e a
 conferência do pacote na publicação.
+
+## 16. Adendo — Fase 8: sincronização app ↔ retaguarda (2026-11-04)
+
+**Quando:** a consulta roda depois de o boot ficar pronto, em segundo plano
+(`NavigationSessionController._startUpdateCheck`). Não bloqueia a
+navegação. O endereço vem do build (`--dart-define=EXPOGO_SYNC_URL=…`);
+sem ele, a sincronização fica desligada e o app usa só a revisão local.
+
+**Cliente** (`lib/data/sync/package_server_client.dart`, `dart:io`, sem
+dependência nova):
+- HTTPS em release; HTTP só para `localhost`, `127.0.0.1` ou `10.0.2.2`
+  em desenvolvimento;
+- prazo em cada etapa da requisição;
+- redirecionamento recusado;
+- URLs sempre montadas pelo app (as do índice são ignoradas);
+- caminhos restritos ao contrato do pacote;
+- leitura com limite de tamanho;
+- cada arquivo conferido por tamanho e SHA-256.
+
+O manifesto é conferido pelo próprio `packageHash`, e os demais arquivos
+pelo manifesto. O índice só decide se vale baixar.
+
+**Regras de decisão** (`lib/data/sync/package_updater.dart`), contra a
+revisão ativa:
+
+| Situação | Comportamento |
+|---|---|
+| Mesmo pacote | nada |
+| Já pendente | nada |
+| Outra edição | nada |
+| Versão menor | nada (sem rebaixar) |
+| Mesma versão, outro hash | recusado |
+| Pacote já guardado e não pendente (recusado antes) | não é tentado de novo |
+| Versão maior | baixa para `<armazém>/baixando/` e entrega ao `PackageStore.prepare` |
+
+Falha de rede ou de conteúdo mantém a revisão local. A pasta de download é
+sempre removida, e nada fica pendente pela metade.
+
+**Ativação:** a mesma da Fase 4. A sincronização só prepara; o pacote é
+ativado no próximo boot seguro, sem rota nem sessão em memória. Não há
+reinício automático. A aba Mais mostra o estado discretamente: verificando,
+preparando, pronta para a próxima abertura, aplicada, atualizada, sem
+conexão ou falha mantendo os dados atuais.
+
+**Android:** a permissão `INTERNET` passa a ser declarada no manifesto
+principal; antes, existia só no de debug.

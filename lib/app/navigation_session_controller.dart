@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show ImageProvider;
 import 'package:path/path.dart' as p;
@@ -15,6 +17,8 @@ import '../data/package/spatial_package.dart';
 import '../data/repositories/catalogo_repository.dart';
 import '../data/repositories/graph_repository.dart';
 import '../data/repositories/place_catalog.dart';
+import '../data/sync/package_server_client.dart';
+import '../data/sync/package_updater.dart';
 import '../domain/catalog/place.dart';
 import '../domain/graph/navigable_graph.dart';
 import '../domain/instructions/route_checkpoint.dart';
@@ -89,7 +93,30 @@ class NavigationSessionController extends ChangeNotifier {
     this.loader = const BaseEspacialLoader(),
     this.routeService = const RecommendedRouteService(),
     this.packageSource = const BundledPackageSource(),
-  }) : _openDatabase = openDatabase ?? _defaultOpenDatabase;
+    PackageServerClient? updateClient,
+  })  : _openDatabase = openDatabase ?? _defaultOpenDatabase,
+        _updateClient = updateClient ?? _environmentClient();
+
+  /// Cliente da consulta pública de pacotes (Fase 8), ou `null`
+  /// (sincronização desligada: só a revisão local). Em produção vem do
+  /// endereço do build (`EXPOGO_SYNC_URL`); testes injetam o seu.
+  final PackageServerClient? _updateClient;
+
+  static PackageServerClient? _environmentClient() {
+    try {
+      final config = PackageServerConfig.fromEnvironment();
+      return config == null ? null : PackageServerClient(config);
+    } on ArgumentError catch (e) {
+      debugPrint('ExpoGo: sincronização desligada, endereço recusado: $e');
+      return null;
+    }
+  }
+
+  PackageUpdater? _packageUpdater;
+
+  /// Atualização dos dados da feira (Fase 8), para a indicação discreta;
+  /// `null` com a sincronização desligada ou antes do boot.
+  PackageUpdater? get packageUpdater => _packageUpdater;
 
   /// Origem do pacote espacial (manifesto, planta e regras locais). Hoje o
   /// pacote embutido no APK; os CSVs da importação continuam com [loader].
@@ -290,6 +317,7 @@ class NavigationSessionController extends ChangeNotifier {
       //    de checkpoints em memória. Falhou? Fica registrado em `falhas/`
       //    e o boot segue com a revisão anterior, intacta (transação).
       final pending = await store?.pendingHash();
+      var appliedPending = false;
       if (store != null && pending != null && _route == null && _checkpointSession == null) {
         if (active?.packageHash == pending) {
           // Encerrado depois do commit e antes de retirar a marca.
@@ -306,6 +334,7 @@ class NavigationSessionController extends ChangeNotifier {
             await _retainActive(store, active, embedded);
             active = await _apply(database, repository, prepared, BaseEspacialLoader(source: source));
             await store.clearPending();
+            appliedPending = true;
           } catch (e) {
             await store.failPending(pending, e);
             active = await revisions.read(database);
@@ -372,6 +401,7 @@ class NavigationSessionController extends ChangeNotifier {
       _packageStore = store;
       _mapFrame = package.frameFor(_spatialTransform!);
       _status = NavigationSessionStatus.ready;
+      _startUpdateCheck(store, active, appliedPending: appliedPending);
     } catch (e) {
       _graph = null;
       _spatialTransform = null;
@@ -383,6 +413,28 @@ class NavigationSessionController extends ChangeNotifier {
     }
 
     notifyListeners();
+  }
+
+  /// Sincronização (Fase 8): depois do boot pronto, em segundo plano, sem
+  /// bloquear a navegação. Só **prepara** a revisão publicada; a ativação
+  /// continua sendo a do próximo boot seguro, acima.
+  void _startUpdateCheck(
+    PackageStore? store,
+    ActiveRevision active, {
+    required bool appliedPending,
+  }) {
+    final client = _updateClient;
+    if (store == null || client == null) return;
+    final updater = _packageUpdater ??= PackageUpdater(
+      client: client,
+      store: store,
+      editionId: FairEdition.currentId,
+      appVersionCode: AppConstants.versionCode,
+      supportedSchema: AppDatabase.schemaVersion,
+      initialState:
+          appliedPending ? PackageUpdateState.applied : PackageUpdateState.idle,
+    );
+    unawaited(updater.check(active));
   }
 
   /// Tenta o boot de novo, a partir do estado de erro (ou de qualquer

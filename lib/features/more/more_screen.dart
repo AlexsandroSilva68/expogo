@@ -6,15 +6,15 @@ import '../../core/design/expogo_card.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
+import '../../data/sync/package_updater.dart';
 import '../common/store_feedback.dart';
 import '../shell/app_shell.dart';
 
 /// Mais — recursos auxiliares: como funciona, acessibilidade, orientação
-/// por voz e sobre o ExpoGo. Favoritos, visitas e gastos ficam em "Minha
-/// feira". Nenhum item sem conteúdo real.
+/// por voz, dados da feira e sobre o ExpoGo. Favoritos, visitas e gastos
+/// ficam em "Minha feira". Nenhum item sem conteúdo real.
 class MoreScreen extends StatelessWidget {
-  /// Não é usado por esta tela; existe para manter a mesma assinatura das
-  /// demais abas.
+  /// Só para a revisão em uso e a atualização dos dados da feira (Fase 8).
   final NavigationSessionController? controller;
 
   const MoreScreen({super.key, this.controller});
@@ -116,6 +116,10 @@ class MoreScreen extends StatelessWidget {
                         ),
                       ),
                     if (store != null) const Divider(height: 1),
+                    if (controller?.activeRevision != null) ...[
+                      _FairData(controller: controller!),
+                      const Divider(height: 1),
+                    ],
                     _Item(
                       icon: Icons.info_outline_rounded,
                       title: 'Sobre o ExpoGo',
@@ -130,6 +134,51 @@ class MoreScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Dados da feira: a revisão em uso e, discretamente, o estado da
+/// atualização (Fase 8). Nunca abre diálogo: a navegação segue normalmente
+/// em qualquer estado.
+class _FairData extends StatelessWidget {
+  final NavigationSessionController controller;
+
+  const _FairData({required this.controller});
+
+  static String? _status(PackageUpdateState? state) => switch (state) {
+        PackageUpdateState.checking => 'Verificando atualização…',
+        PackageUpdateState.preparing => 'Atualização disponível: preparando…',
+        PackageUpdateState.prepared =>
+          'Atualização pronta: será aplicada na próxima abertura',
+        PackageUpdateState.applied => 'Atualização aplicada',
+        PackageUpdateState.upToDate => 'Dados atualizados',
+        PackageUpdateState.unavailable =>
+          'Sem conexão com o servidor: usando os dados atuais',
+        PackageUpdateState.failed =>
+          'Não foi possível atualizar: usando os dados atuais',
+        PackageUpdateState.idle || null => null,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final updater = controller.packageUpdater;
+    Widget tile() {
+      final revision = controller.activeRevision!;
+      final status = _status(updater?.state);
+      return ListTile(
+        key: const Key('mais-dados-da-feira'),
+        leading: const Icon(Icons.sync_rounded, color: ExpoGoColors.primary),
+        title: const Text('Dados da feira'),
+        subtitle: Text([
+          'Revisão ${revision.packageVersion}',
+          ?status,
+        ].join(' · ')),
+      );
+    }
+
+    return updater == null
+        ? tile()
+        : ListenableBuilder(listenable: updater, builder: (context, _) => tile());
   }
 }
 

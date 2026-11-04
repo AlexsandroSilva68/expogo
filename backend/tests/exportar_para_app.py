@@ -101,8 +101,9 @@ def complete_stand(
     return s
 
 
-def export_revisions(out: Path) -> None:
-    storage_dir = out / "armazenamento"
+def published_app(storage_dir: Path):
+    """O painel (FastAPI real, SQLite em memória) com as revisões 1 e 2
+    publicadas pelo fluxo da Fase 7 (a 1 substituída pela 2)."""
     app = create_app(Settings(
         database_url="sqlite:///:memory:", secret_key="x" * 40,
         storage_dir=str(storage_dir), cookie_secure=False,
@@ -129,7 +130,11 @@ def export_revisions(out: Path) -> None:
         session.commit()
     finally:
         session.close()
+    return app
 
+
+def export_revisions(out: Path) -> None:
+    app = published_app(out / "armazenamento")
     with TestClient(app) as client:
         index = client.get("/api/v1/edicoes/abcasa-2026/publicada").json()
         _download(client, index, out / "rev2")

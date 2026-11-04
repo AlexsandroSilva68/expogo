@@ -5,6 +5,9 @@
     <!-- Necessária a partir do Android 10 (API 29) para o sensor de
          contagem de passos usado pelo pacote pedometer (Módulo 4). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Consulta dos pacotes publicados (ADR-F53-001, Fase 8): só HTTPS em
+         release; sem rede, o app segue com a revisão local. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="expogo"
         android:name="${applicationName}"

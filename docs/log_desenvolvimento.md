@@ -17938,3 +17938,99 @@ conexão do controlador. O helper passou a abrir conexões independentes.
   espacial validada (D9), fora do painel.
 - **Implantação:** o backend depende de `tool/package/` e da raiz do app
   para a compatibilidade, o que vale no monorepo.
+
+## [Fase 8] — Sincronização Flutter ↔ FastAPI — 2026-11-04
+
+### O que foi implementado
+- **`lib/data/sync/package_server_client.dart`:**
+  - `PackageServerConfig`: endereço do build (`EXPOGO_SYNC_URL`), HTTPS em
+    release e limites;
+  - `PackageServerClient`: índice da revisão publicada, manifesto e
+    arquivos por hash, com prazo, sem redirecionamento, limite de tamanho e
+    conferência de SHA-256;
+  - `isPackagePath`.
+- **`lib/data/sync/package_updater.dart`:** `PackageUpdater`
+  (`ChangeNotifier`). Decide pelas regras da revisão ativa, baixa para
+  `baixando/`, confere e entrega ao `PackageStore.prepare`. Expõe os
+  estados para a interface.
+- **`NavigationSessionController`:**
+  - `updateClient` opcional (por padrão, o do ambiente; nos testes, nenhum);
+  - verificação em segundo plano depois do boot pronto;
+  - `packageUpdater`;
+  - registro de "aplicada" quando o boot ativou um pacote pendente.
+- **Aba Mais:** item "Dados da feira", com a revisão em uso e o estado da
+  atualização, sem diálogo.
+- **Android:** permissão `INTERNET` no manifesto principal.
+- **Testes:**
+  - `test/data/sync/package_sync_test.dart`: 12 testes, com um servidor HTTP
+    local que imita a consulta pública;
+  - `test/data/sync/package_sync_e2e_test.dart`: 1 teste, com a FastAPI
+    real (`backend/tests/servidor_para_app.py`, uvicorn local).
+  - `backend/tests/exportar_para_app.py` ganhou `published_app`.
+
+### Decisões técnicas e por quê
+- **`dart:io` em vez de um pacote HTTP:** nenhuma dependência nova, e o
+  controle de redirecionamento, de prazo e do fluxo de bytes é direto.
+- **Confiança mínima no servidor:** o índice só informa versão e hash. O
+  manifesto baixado precisa ter SHA-256 igual ao `packageHash`, e cada
+  arquivo é conferido contra o manifesto. A validação profunda continua
+  sendo a do `PackageStore.prepare` (a mesma do boot).
+- **Só preparar; ativar no boot seguinte:** reaproveita a ativação segura
+  da Fase 4, sem um segundo mecanismo. Uma rota ou sessão em andamento
+  nunca é afetada.
+- **Pacote guardado e não pendente não é tentado de novo:** um pacote
+  recusado na ativação fica em `revisoes/` como evidência. Sem essa regra,
+  ele seria baixado e recusado a cada abertura.
+- **`FairEdition.currentId` mantido:** a edição consultada é a atual. Outra
+  edição nunca é trocada automaticamente.
+
+### Como testar
+- `flutter test --no-pub test/data/sync/`: o ponta a ponta precisa de
+  `backend/.venv` e da planta local; sem elas, é pulado.
+
+### Resultados dos testes
+- **`test/data/sync/`:** 13 aprovados.
+  - Itens 1 a 12 com o servidor local:
+    - nenhuma atualização;
+    - revisão nova baixada, conferida e preparada, com os bytes guardados
+      iguais aos publicados;
+    - já pendente não baixa de novo;
+    - ativação no boot seguinte, com o estado "aplicada";
+    - hash divergente e tamanho divergente;
+    - servidor indisponível;
+    - download interrompido (conexão cortada no meio da planta);
+    - mesma versão com outro conteúdo;
+    - versão inferior e outra edição;
+    - atualização durante a navegação: rota e sessão intactas e base
+      inalterada, inclusive num novo boot com rota ativa;
+    - banco do visitante byte a byte intacto em todos os casos;
+    - nenhuma pasta de download sobrando.
+  - Também cobertos: redirecionamento recusado sem seguir a outra origem;
+    índice inválido; regras de endereço e de caminho; indicação na aba
+    Mais.
+  - Item 13 com a FastAPI real: a revisão 2 publicada pelo fluxo da Fase 7
+    é baixada, preparada e ativada no boot seguinte (EXP001 com o nome
+    novo). Com o servidor encerrado, o app abre com a revisão 2, no estado
+    "sem conexão".
+- **Pacote, controlador, shell e boot:** 163 aprovados.
+- **Backend** (publicação e exportação, depois da extração do helper): 28
+  aprovados e 2 pulados (concorrência só no PostgreSQL).
+- **`flutter analyze`** e **`git diff --check`:** sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **`HttpClient` falso do binding de teste:** o binding de teste do Flutter
+  troca o `HttpClient` por um falso, que sempre responde 400. Os testes de
+  sincronização restauram o real (`HttpOverrides.global = null`).
+
+### Pendências / próximos passos
+- **Endereço de produção:** definir o servidor com HTTPS e passá-lo no
+  build de release (`--dart-define`).
+- **HTTP local em aparelho:** no Android, HTTP local (por exemplo,
+  `10.0.2.2` no emulador) exige liberar tráfego sem criptografia na
+  configuração de rede de debug. Não foi feito: a produção é HTTPS.
+- **Validação em aparelho:** download real no celular, com rede lenta e
+  sem rede.
+- **Limpeza de revisões antigas:** sem poda das revisões antigas em
+  `revisoes/`; cada revisão ocupa cerca de 1,6 MB.
+- **Origem autenticada (D10):** hoje a integridade vem do hash do
+  manifesto, servido pela mesma origem HTTPS.
