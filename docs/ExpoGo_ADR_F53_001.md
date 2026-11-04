@@ -596,3 +596,117 @@ diante do pré-cheque do backup.
 - Divergência registrada: no Android, um `BEGIN` do usuário dentro do
   callback de versão é aceito e deixa o banco bloqueado. Por isso o
   migrador nunca executa `BEGIN`/`COMMIT` manual.
+
+## 11. Adendo — Fase 1 do pacote: manifesto da revisão 1 (2026-11-03, sem commit)
+
+Implementa o passo 3 da §5, **só o contrato**: o manifesto
+(`assets/base_espacial/manifest.json`), o modelo e o validador
+(`lib/data/package/package_manifest.dart`) e o gerador
+(`tool/package/gerar_manifesto.py`). O app ainda não lê o manifesto. O
+boot, o fingerprint do dataset (só os 6 CSVs), `base_metadata`,
+`MapFrame.abcasa`, `kStandSideUnverifiedNodeIds` e
+`FairEdition.currentId` ficam como estavam (passos 4 em diante).
+
+**Estrutura (D8):**
+- `formatoPacote`, `editionId`, `packageVersion`, `publicadoEm`;
+- `nomes.{evento, edicao}`;
+- `compatibilidade.{schemaBase, appMinimo}`;
+- `arquivos[]` (`caminho`, `bytes`, `sha256`), os 6 CSVs em ordem de
+  caminho;
+- `planta.{arquivo, largura, altura, bytes, sha256}`;
+- `convencaoEspacial.{eixoY, unidade, transformacao, maxImageY}`;
+- `idsRetirados[]`, `idsReativados[{id, justificativa}]`;
+- `regrasLocais.pontosLadoNaoConfirmado[]`.
+
+**Valores da revisão 1:**
+- derivados dos arquivos:
+  - os 4 CSVs espaciais e a planta com os hashes do cabeçalho deste ADR;
+  - `expositores.csv` `265a3f88…1b6ef8` e `pois.csv` `e7a37c73…423da1`;
+  - planta 2918 × 3040, lida do `IHDR`;
+  - `maxImageY` 2795;
+- lidos do código: `schemaBase` 4 e `appMinimo` 1 (o `versionCode`);
+- listas de ids vazias;
+- 5 pontos de lado não confirmado.
+
+**Escolhas provisórias, que pedem confirmação antes de o contrato ficar
+definitivo:**
+1. **`publicadoEm` = `2026-10-20`**, a data da certificação do APK
+   integrado da F5.1C.2. Formato `AAAA-MM-DD`, sem hora.
+2. **`nomes`** = "ABCasa Fair" / "ABCasa 2026".
+3. **Valores fixos da convenção:** `eixoY` = `imagem_y_para_baixo`,
+   `unidade` = `unidade_da_planta`, `transformacao` =
+   `yApp = maxImageY - yCsv`.
+4. **`idsRetirados`:** lista de `idLocal` de lugares
+   (`^(EXP|POI|WC)[0-9]+$`), sem o `tipo` (o prefixo já o identifica).
+   Um id em `idsReativados` precisa estar em `idsRetirados`. A
+   verificação reprova um retirado presente no catálogo sem confirmação e
+   um reativado ausente dele. A comparação com a revisão anterior (D3, com
+   o aviso de mudança de nome) fica para a ferramenta de pacote.
+5. **`regrasLocais`:** só `pontosLadoNaoConfirmado`, com ids `P|PA…` que
+   precisam ser pontos de aproximação da base.
+6. **`appMinimo` = `versionCode` atual (1):** um APK anterior a este não
+   lê manifesto.
+
+**Risco de fim de linha:** o repositório não tem `.gitattributes`, e o
+`core.autocrlf` desta máquina é `true`. Os CSVs estão em LF no Git e em
+CRLF no disco. Os hashes deste ADR e do manifesto são dos arquivos com
+CRLF, que são os que entram no APK compilado aqui. Num checkout com outra
+configuração, os bytes mudariam e o pacote deixaria de conferir. O
+`manifest.json` foi gerado em LF. Uma decisão sobre o fim de linha dos
+arquivos do pacote (por exemplo, `.gitattributes` explícito) é necessária
+antes de o fingerprint passar a cobrir o manifesto.
+
+## 12. Adendo — decisões da Fase 1 e fim de linha do pacote (2026-11-04)
+
+Fecha as escolhas provisórias do §11 e o risco de fim de linha. Com isso,
+a **Fase 1 está concluída**: o contrato do manifesto e a revisão 1.
+
+**Decisões aprovadas (contrato do manifesto):**
+- **Valores:**
+  - `editionId` = `abcasa-2026`, `packageVersion` = 1, `schemaBase` = 4;
+  - `appMinimo` = 1, interpretado como o **`versionCode` mínimo** do app;
+  - `nomes` = "ABCasa Fair" / "ABCasa 2026".
+- **`publicadoEm` = `2026-10-20`:** é a **data de referência da
+  certificação do pacote** (o APK integrado da F5.1C.2), não
+  necessariamente a data de publicação na retaguarda.
+- **Convenção espacial:** `eixoY` = `imagem_y_para_baixo`, `unidade` =
+  `unidade_da_planta`, `transformacao` = `yApp = maxImageY - yCsv`,
+  `maxImageY` = 2795.
+- **`regrasLocais.pontosLadoNaoConfirmado`:** os 5 pontos de hoje.
+- **`idsRetirados` e `idsReativados`:**
+  - listas simples de ids com prefixo tipado (`EXP…`, `POI…`, `WC…`), cada
+    uma sem repetição;
+  - uma reativação corresponde a uma retirada **anterior**, não
+    necessariamente na mesma revisão. No manifesto de uma revisão, isso
+    vale como: o id reativado consta em `idsRetirados`, que é cumulativo;
+  - na revisão 1, ambas vazias;
+  - a verificação histórica entre revisões (D3) fica para a Fase 5.
+
+**Fim de linha (opção B: CRLF canônico):**
+- **CRLF para os CSVs:**
+  - os 6 CSVs do pacote são distribuídos em **CRLF**, os bytes
+    certificados. Os hashes do cabeçalho deste ADR e do manifesto são os
+    desses arquivos e **não mudam**;
+  - o CRLF é uma dependência histórica de `tool/geometry_campaign`, que
+    exige CRLF (`_check_crlf`), grava em CRLF e encadeia hashes CRLF nos
+    lotes `lote_f51a` … `lote_f51c2`, também conferidos por
+    `conferir_apk.py`;
+  - numa cópia só em LF, a suíte de campanha falhou (5 falhas e 21 erros
+    em 282 testes); em CRLF, passa.
+- **Regras de portabilidade** (`.gitattributes`, só para o pacote; nenhuma
+  configuração global muda):
+  - os 6 CSVs de `assets/base_espacial/`: `text eol=crlf`;
+  - `assets/base_espacial/manifest.json`: `text eol=lf`;
+  - `assets/map/*.png`: `-text` (binário; a planta continua fora do git).
+- **Como o Git trata os arquivos:** internamente, o Git guarda os CSVs em
+  LF. Com as regras, o checkout escreve CRLF em qualquer valor de
+  `core.autocrlf`. Nenhuma renormalização foi feita, e o índice não mudou.
+- **Conferência em clones isolados**, com `core.autocrlf` em `false`,
+  `true` e `input`: os 6 CSVs saem com os hashes certificados, o
+  manifesto sai com `de4d96fc…1361e00` e o `git status` fica limpo nos
+  três.
+- **Fingerprint e boot:** inalterados. Os bytes que o app lê e empacota são
+  os mesmos de antes, então não há reimportação do `expogo.db`.
+- **Migração futura para LF:** se for desejada, é uma tarefa própria. Ela
+  exige adaptar a ferramenta de campanha, os lotes históricos (com um
+  registro de equivalência entre CRLF e LF) e o `conferir_apk.py`.

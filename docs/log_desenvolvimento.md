@@ -17174,3 +17174,138 @@ Nenhum.
 ### Pendências / próximos passos
 - **Auditoria independente final da E5:** pendente.
 - **Antes de produção (§6.6):** SMTP e HTTPS.
+
+## [F5.3 / ADR-F53-001 Fase 1] — Manifesto do pacote espacial (revisão 1 de abcasa-2026) — 2026-11-03
+
+### O que foi implementado
+- **`assets/base_espacial/manifest.json`:** o manifesto D8 da revisão 1
+  (1.900 bytes, SHA-256 `de4d96fc…1361e00`). Descreve os 6 CSVs e a
+  planta como estão.
+- **`lib/data/package/package_manifest.dart`:**
+  - `PackageManifest.parse`, um parser estrito: chaves desconhecidas ou
+    faltando, tipos, formatos, duplicidades, dimensões ≤ 0, convenção fixa
+    e ids;
+  - `verifyPackage`, que confere o manifesto contra os bytes do pacote:
+    inventário exato, arquivo a mais, bytes, SHA-256, planta e dimensões
+    lidas do PNG, compatibilidade de esquema e de app, `maxImageY`
+    derivado pelo carregador do app, nós dentro do quadro, ids retirados e
+    reativados contra o catálogo, e regras locais contra os pontos de
+    aproximação;
+  - `pngDimensions`.
+- **`tool/package/gerar_manifesto.py`:** o gerador determinístico, só com a
+  biblioteca padrão, com o modo `--verificar`.
+- **Testes:**
+  - `test/data/package/package_manifest_test.dart`: 27 testes;
+  - `tool/package/test_gerar_manifesto.py`: 10 testes.
+- **Documentação:** adendo §11 do ADR-F53-001.
+
+Nenhum comportamento do app mudou. O manifesto entra no APK pela pasta já
+declarada no `pubspec.yaml`, mas nada o lê ainda.
+
+### Decisões técnicas e por quê
+- **O que é derivado sai do próprio projeto,** e não é digitado: hashes,
+  bytes, dimensões, `maxImageY`, `schemaBase` (`app_database.dart`),
+  `appMinimo` (`pubspec.yaml`) e as regras locais (`stand_side.dart`).
+  Assim o manifesto descreve o estado real, e um teste Dart confirma a
+  coerência com as constantes do app.
+- **Parse e verificação separados:** a estrutura pode ser conferida sem
+  arquivos; a verificação usa o mesmo `BaseEspacialLoader` do boot, para
+  não haver uma segunda interpretação da base.
+- **Gerador sem data do relógio:** `publicadoEm` é declarado. Mesmas
+  entradas, mesmos bytes.
+- **Escolhas provisórias:** as que o D8 não fixa estão listadas no §11 do
+  ADR e pedem confirmação (`publicadoEm`, nomes, valores da convenção,
+  forma de `idsRetirados` e `idsReativados`, `regrasLocais`).
+
+### Como testar
+- `flutter test --no-pub test/data/package/package_manifest_test.dart`
+- `python -m unittest discover -s tool/package -p "test_*.py" -v`
+- `python tool/package/gerar_manifesto.py --verificar`
+- `flutter analyze --no-pub` e `flutter test --no-pub`
+
+### Resultados dos testes
+- **Manifesto:** 27 aprovados.
+- **Gerador:** 10 aprovados. Determinismo conferido: duas gerações e
+  `--verificar` dão os mesmos bytes.
+- **Suíte Flutter completa:** 1.753 aprovados, 1 pulado.
+- **`flutter analyze`:** sem problemas.
+- **Integridade:**
+  - os 6 CSVs e a planta têm o SHA-256 igual antes e depois;
+  - os 4 CSVs espaciais e a planta conferem com o cabeçalho do ADR
+    (F5.1C.2);
+  - planta 2918 × 3040, `maxImageY` 2795, todos os nós dentro do quadro.
+
+### Problemas encontrados e como foram resolvidos
+- **Fim de linha:** os CSVs estão em LF no Git e em CRLF no disco
+  (`autocrlf`, sem `.gitattributes`). Os hashes valem para os arquivos com
+  CRLF. Ficou registrado como risco e decisão pendente, sem alterar os
+  CSVs.
+
+### Pendências / próximos passos
+- Confirmar as escolhas provisórias do contrato (ADR §11).
+- Decidir o fim de linha dos arquivos do pacote.
+- Fases 2 a 7 não iniciadas. A Fase 4 será planejada com retenção de uma
+  revisão anterior completa.
+
+## [F5.3 / ADR-F53-001 Fase 1] — Decisões do manifesto e CRLF canônico do pacote (conclusão) — 2026-11-04
+
+### O que foi implementado
+- **`.gitattributes`** (novo, só para o pacote):
+  - os 6 CSVs de `assets/base_espacial/`: `text eol=crlf`;
+  - `assets/base_espacial/manifest.json`: `text eol=lf`;
+  - `assets/map/*.png`: `-text`.
+- **Documentação:** adendo §12 do ADR-F53-001, com as decisões aprovadas
+  do contrato e a decisão de fim de linha. A Fase 1 está concluída.
+
+Nenhum byte de CSV, da planta ou do manifesto mudou. Nenhuma
+renormalização foi feita.
+
+### Decisões técnicas e por quê
+- **CRLF canônico** (opção B, aprovada), em vez de LF:
+  - `tool/geometry_campaign` exige CRLF (`_check_crlf`), grava em CRLF e
+    encadeia hashes CRLF nos lotes históricos, conferidos por
+    `conferir_apk.py`;
+  - numa cópia em LF (medição da rodada anterior), a suíte de campanha
+    teve 5 falhas e 21 erros;
+  - fixar CRLF por `.gitattributes` dá a portabilidade pedida sem mudar
+    hashes, lotes, ferramentas, fingerprint nem boot.
+- **Regras explícitas por arquivo,** em vez de uma regra global: nada além
+  do pacote é afetado.
+
+### Como testar
+- Clones isolados com `git -c core.autocrlf=<false|true|input> clone`,
+  conferindo os SHA-256 dos 6 CSVs e do manifesto e o `git status`.
+- `python -m unittest discover -s tool/geometry_campaign -p "test_*.py"`
+- Os comandos da entrada anterior (manifesto, gerador, analyze e suíte).
+
+### Resultados dos testes
+- **Clones com `autocrlf` `false`, `true` e `input`:** hashes certificados
+  nos 6 CSVs, manifesto `de4d96fc…1361e00`, `git status` limpo.
+- **Suíte de campanha:**
+  - repositório principal: 300 aprovados;
+  - clone com `autocrlf=false`: 300 aprovados, com 26 pulados (arquivos
+    locais fora do Git).
+- **Manifesto e gerador:**
+  - manifesto em Dart: 27 aprovados;
+  - gerador: 10 aprovados;
+  - `gerar_manifesto.py --verificar`: OK.
+- **App:** suíte Flutter completa com 1.753 aprovados e 1 pulado;
+  `flutter analyze` sem problemas.
+- **Hashes:** os 6 CSVs, a planta e o manifesto ficaram iguais antes e
+  depois, e o índice do Git não mudou.
+
+### Problemas encontrados e como foram resolvidos
+- **Configuração local gravada por engano:** na medição da rodada
+  anterior, um `git config core.autocrlf false` executado dentro de uma
+  worktree temporária gravou a chave no `.git/config` compartilhado do
+  repositório. Por isso o ADR e o log apareceram como totalmente
+  alterados. A chave foi removida (`git config --local --unset`), e o
+  valor efetivo voltou a vir do sistema (`true`). Nenhum arquivo foi
+  alterado. Os checkouts desta rodada usaram clones isolados, que têm
+  configuração própria.
+
+### Pendências / próximos passos
+- **Fase 2** (leitura espacial pelo pacote): não iniciada.
+- **Verificação histórica de ids entre revisões (D3):** fica para a
+  Fase 5.
+- **Migração do pacote para LF:** opcional, como tarefa própria (ADR §12).

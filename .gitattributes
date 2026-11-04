@@ -1,0 +1,14 @@
+# Pacote espacial da ABCasa (ADR-F53-001, §12). Bytes certificados no
+# checkout, em qualquer valor de core.autocrlf (Windows, Linux, CI):
+# - os 6 CSVs em CRLF: os hashes do manifesto e dos lotes de campanha são
+#   dos arquivos em CRLF, e tool/geometry_campaign exige CRLF;
+# - o manifesto em LF (o gerador grava LF);
+# - a planta é binária (nunca convertida).
+assets/base_espacial/arestas.csv text eol=crlf
+assets/base_espacial/arestas_geometria.csv text eol=crlf
+assets/base_espacial/expositores.csv text eol=crlf
+assets/base_espacial/nos.csv text eol=crlf
+assets/base_espacial/pois.csv text eol=crlf
+assets/base_espacial/referencias_ponto.csv text eol=crlf
+assets/base_espacial/manifest.json text eol=lf
+assets/map/*.png -text

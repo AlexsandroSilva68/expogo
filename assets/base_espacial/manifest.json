@@ -1,0 +1,70 @@
+{
+  "formatoPacote": 1,
+  "editionId": "abcasa-2026",
+  "packageVersion": 1,
+  "publicadoEm": "2026-10-20",
+  "nomes": {
+    "evento": "ABCasa Fair",
+    "edicao": "ABCasa 2026"
+  },
+  "compatibilidade": {
+    "schemaBase": 4,
+    "appMinimo": 1
+  },
+  "arquivos": [
+    {
+      "caminho": "assets/base_espacial/arestas.csv",
+      "bytes": 147200,
+      "sha256": "c58d92ef56caebc81af696a728a7af36bcf1bca478160939156f99e1950a2533"
+    },
+    {
+      "caminho": "assets/base_espacial/arestas_geometria.csv",
+      "bytes": 578,
+      "sha256": "fd11dfa78ed8111790025d1dd28e43bddf9f13e4a05c014e2f856ffb73277061"
+    },
+    {
+      "caminho": "assets/base_espacial/expositores.csv",
+      "bytes": 31603,
+      "sha256": "265a3f88246fd11e7ac4c84e4001efb54a9cd742e81a27514cb7a924061b6ef8"
+    },
+    {
+      "caminho": "assets/base_espacial/nos.csv",
+      "bytes": 108224,
+      "sha256": "36663124a98284ad736b2a6e865fe68c6251a0d73e258febc11968c91710c1bb"
+    },
+    {
+      "caminho": "assets/base_espacial/pois.csv",
+      "bytes": 7829,
+      "sha256": "e7a37c7361a41ff833dba32dfee8cd87b61bdfdf92b12ff86d2ff89976423da1"
+    },
+    {
+      "caminho": "assets/base_espacial/referencias_ponto.csv",
+      "bytes": 103345,
+      "sha256": "79e2cf7cca554c19a1295d3dae244ec662f51bfb3fdcaaebbdaa6a47d582da4d"
+    }
+  ],
+  "planta": {
+    "arquivo": "assets/map/planta_abcasa_2026.png",
+    "largura": 2918,
+    "altura": 3040,
+    "bytes": 1198655,
+    "sha256": "29eaa2b9871f6e7e56bffa5edbb9a4351bf86052b310906d80c78e77ecc81e08"
+  },
+  "convencaoEspacial": {
+    "eixoY": "imagem_y_para_baixo",
+    "unidade": "unidade_da_planta",
+    "transformacao": "yApp = maxImageY - yCsv",
+    "maxImageY": 2795
+  },
+  "idsRetirados": [],
+  "idsReativados": [],
+  "regrasLocais": {
+    "pontosLadoNaoConfirmado": [
+      "P|PA0029",
+      "P|PA0309",
+      "P|PA0391",
+      "P|PA0668",
+      "P|PA0790"
+    ]
+  }
+}
