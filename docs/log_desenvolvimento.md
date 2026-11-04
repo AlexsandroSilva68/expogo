@@ -17653,3 +17653,85 @@ conexão do controlador. O helper passou a abrir conexões independentes.
   - pendentes da estabilização: a planta em clone limpo e no CI, e o custo
     do boot.
 - **Fases 5 a 7:** não iniciadas.
+
+## [F5.3 / ADR-F53-001 Fase 5] — Montagem e certificação de pacotes — 2026-11-04
+
+### O que foi implementado
+- **`tool/package/montar_pacote.py`** (novo): montagem e certificação de um
+  pacote completo.
+  - A montagem lê os 6 CSVs e a planta, gera o manifesto e monta a
+    estrutura dos assets numa pasta temporária, renomeada só depois de
+    certificada.
+  - A certificação (`--certificar DIR`) cobre integridade, regras espaciais
+    e referências, histórico de ids e compatibilidade.
+  - A comparação D3 com `--anterior` cobre ids que somem, histórico
+    cumulativo, reativação e mudança de nome com confirmação.
+- **`tool/package/gerar_manifesto.py`:** a construção do manifesto foi
+  extraída para `construir_manifesto`, compartilhada com a montagem. O
+  manifesto do repositório continua byte a byte igual (`--verificar` OK).
+- **`tool/geometry_campaign/conferir_apk.py`:** passou a conferir também o
+  pacote pelo `manifest.json`. As opções `--pacote` e `--sem-lote` foram
+  acrescentadas, e um APK sem manifesto (anterior à Fase 1) continua sendo
+  conferido só pelo lote.
+- **Testes:**
+  - `tool/package/test_montar_pacote.py`: 19 testes;
+  - `test/data/package/package_tool_compat_test.dart`: 1 teste.
+- **Documentação:** adendo §13 do ADR-F53-001.
+
+### Decisões técnicas e por quê
+- **Ferramenta em Python,** como as demais de `tool/`, e com o mesmo
+  construtor de manifesto do gerador da Fase 1: um só formato, os mesmos
+  bytes.
+- **Duas camadas de certificação:** a ferramenta reprova cedo, com mensagens
+  para quem monta o pacote. A conferência definitiva continua sendo a do
+  app (`PackageStore.prepare`, com o mesmo validador do boot e a base
+  reprocessada pelo carregador do app). O teste de compatibilidade exige as
+  duas.
+- **CRLF exigido, não convertido:** preserva os bytes de entrada e o formato
+  canônico (§12 do ADR).
+- **Histórico cumulativo de ids retirados;** a mudança de nome exige
+  confirmação explícita na linha de comando (D3).
+- **`conferir_apk`, regra do pacote condicional:** o pacote é exigido
+  quando o APK traz o manifesto, ou quando pedido. Isso preserva a
+  conferência das campanhas históricas, cujo teste monta um APK só com os 4
+  arquivos espaciais.
+
+### Como testar
+- `python -m unittest discover -s tool/package -p "test_*.py"`
+- `python -m unittest discover -s tool/geometry_campaign -p "test_campaign_f51*.py" -k apk`
+- `flutter test --no-pub test/data/package/`
+- `python tool/package/montar_pacote.py --entrada assets/base_espacial --planta assets/map/planta_abcasa_2026.png --saida <dir> --regras <regras.json>`
+
+### Resultados dos testes
+- **`tool/package`:** 31 aprovados (12 do gerador e 19 novos).
+  - a revisão 1 é reproduzida byte a byte, e a montagem é determinística;
+  - é recusado: LF, saída existente, regras ausentes e histórico sem
+    anterior;
+  - integridade, planta, compatibilidade e regras espaciais;
+  - D3: versão, retirada, reativação, histórico cumulativo e renome;
+  - `conferir_apk`: o pacote e o lote, e o comportamento da opção `main`.
+- **Testes de APK da campanha** (`f51b1`, `f51c1`, `f51c2`): 5 aprovados.
+- **Testes Dart de pacote:** 63 aprovados. No teste de compatibilidade:
+  - a revisão 1 montada é igual à embutida;
+  - a revisão 2, com o POI001 renomeado e confirmado, é montada pela
+    ferramenta, preparada pelo `PackageStore` e ativada no boot.
+- **`flutter analyze`:** sem problemas.
+- **APK debug real:** conforme ao lote `f51c2` e ao pacote.
+
+### Problemas encontrados e como foram resolvidos
+- **APK sem manifesto:** tornar a conferência do pacote obrigatória sempre
+  quebrava o teste histórico da campanha. A regra passou a ser condicional,
+  como descrito acima.
+- **Nomes repetidos nos testes novos:** a pasta de entrada e o APK falso
+  usavam nomes fixos. Corrigido.
+
+### Pendências / próximos passos (Fase 6)
+- A exportação pela retaguarda precisa produzir esta mesma estrutura e
+  passar pela mesma certificação. O teste de aceitação será a revisão 1
+  exportada igual à embutida.
+- Pré-requisito já identificado: `Exhibitor.external_code` obrigatório e
+  único por edição, além dos dados hoje ignorados pela cópia do grafo no
+  backend.
+- A certificação Python não reproduz o cruzamento do `modelo_wc`
+  (`pois.csv` × `nos.csv`). Ele continua coberto pela conferência do app no
+  `prepare`.

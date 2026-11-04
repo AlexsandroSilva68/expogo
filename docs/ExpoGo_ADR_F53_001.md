@@ -710,3 +710,63 @@ a **Fase 1 está concluída**: o contrato do manifesto e a revisão 1.
 - **Migração futura para LF:** se for desejada, é uma tarefa própria. Ela
   exige adaptar a ferramenta de campanha, os lotes históricos (com um
   registro de equivalência entre CRLF e LF) e o `conferir_apk.py`.
+
+## 13. Adendo — Fase 5: montagem e certificação de pacotes (2026-11-04)
+
+**Ferramenta:** `tool/package/montar_pacote.py`. O contrato completo está no
+cabeçalho do arquivo.
+
+**Entrada:**
+- os 6 CSVs, em CRLF (um arquivo em LF é recusado, nunca convertido);
+- a planta PNG, obrigatória;
+- as declarações (edição, versão, data, nomes);
+- `--regras`, ou as regras herdadas da `--anterior`;
+- opcionalmente: `--historico` (`idsRetirados`/`idsReativados`), `--anterior`
+  (o pacote da revisão anterior) e `--confirmar-renome ID`.
+
+**Saída:** a estrutura dos assets do app
+(`assets/base_espacial/{6 CSVs, manifest.json}`, `assets/map/<planta>`), a
+mesma que `FilePackageSource` e `PackageStore.prepare` leem.
+- Os arquivos são copiados byte a byte.
+- O manifesto é o do gerador (`gerar_manifesto.construir_manifesto`).
+- A saída é determinística, e só aparece se a certificação passar.
+
+**Certificação** (`--certificar DIR`; roda sempre na montagem). Reprova:
+- arquivo ausente ou a mais;
+- hash ou tamanho divergente;
+- CSV fora de CRLF;
+- planta inválida ou com dimensões diferentes;
+- `maxImageY` divergente;
+- nó fora do quadro;
+- id duplicado;
+- aresta, geometria, referência ou expositor ligados a nó inexistente;
+- id retirado reutilizado sem reativação;
+- reativação incoerente;
+- esquema ou `appMinimo` incompatível com o app.
+
+A conferência definitiva no app continua sendo a do `PackageStore.prepare`.
+
+**Comparação com a revisão anterior (D3, com `--anterior`):**
+- a mesma edição, com `packageVersion` maior;
+- um id de lugar que sumiu precisa estar em `idsRetirados`;
+- o histórico é cumulativo: os retirados antes continuam listados;
+- a reativação exige retirada anterior, justificativa e presença no
+  catálogo;
+- uma mudança de nome além de acento, caixa e espaços exige
+  `--confirmar-renome`.
+
+A revisão 1 não tem anterior: sem `--anterior`, o histórico precisa ser
+vazio.
+
+**Referência:** a revisão 1 montada pela ferramenta a partir dos assets
+reproduz o `manifest.json` certificado byte a byte.
+
+**`conferir_apk.py`:**
+- confere também o pacote: o manifesto do APK precisa ser igual ao da
+  working tree, e os 6 CSVs e a planta precisam bater com ele;
+- APK sem manifesto (anterior à Fase 1, como os das campanhas): só o lote,
+  com aviso;
+- `--pacote` exige o manifesto;
+- `--sem-lote` confere só o pacote.
+
+Os lotes históricos não mudaram.

@@ -122,22 +122,28 @@ def regras_locais(raiz: Path) -> dict:
     return {k: sorted(regras[k]) for k in REGRAS_REVISAO_1}
 
 
-def gerar(raiz: Path = RAIZ, **declarados) -> bytes:
+def construir_manifesto(
+    csvs: dict[str, bytes],
+    planta: bytes,
+    *,
+    planta_caminho: str,
+    declarados: dict,
+    schema: int,
+    app_min: int,
+    regras: dict,
+    ids_retirados: list[str] | None = None,
+    ids_reativados: list[dict] | None = None,
+) -> bytes:
+    """Os bytes do manifesto D8 (determinísticos) para [csvs] (nome →
+    bytes, os 6 de [CSVS]) e [planta]. Compartilhado por este gerador e pela
+    montagem de pacotes (`montar_pacote.py`): mesmos dados, mesmos bytes."""
     valores = {**PADRAO, **{k: v for k, v in declarados.items() if v is not None}}
     arquivos = []
-    nos = None
     for nome in CSVS:
-        caminho = raiz / PASTA / nome
-        if not caminho.is_file():
+        if nome not in csvs:
             raise ErroGeracao(f"arquivo ausente: {PASTA}/{nome}")
-        dados = caminho.read_bytes()
-        if nome == "nos.csv":
-            nos = dados
+        dados = csvs[nome]
         arquivos.append({"caminho": f"{PASTA}/{nome}", "bytes": len(dados), "sha256": _sha256(dados)})
-    planta_caminho = raiz / PLANTA
-    if not planta_caminho.is_file():
-        raise ErroGeracao(f"planta ausente: {PLANTA} (obrigatória no manifesto oficial)")
-    planta = planta_caminho.read_bytes()
     largura, altura = dimensoes_png(planta)
     manifesto = {
         "formatoPacote": 1,
@@ -145,10 +151,10 @@ def gerar(raiz: Path = RAIZ, **declarados) -> bytes:
         "packageVersion": valores["package_version"],
         "publicadoEm": valores["publicado_em"],
         "nomes": {"evento": valores["evento"], "edicao": valores["edicao"]},
-        "compatibilidade": {"schemaBase": schema_base(raiz), "appMinimo": app_minimo(raiz)},
+        "compatibilidade": {"schemaBase": schema, "appMinimo": app_min},
         "arquivos": arquivos,
         "planta": {
-            "arquivo": PLANTA,
+            "arquivo": planta_caminho,
             "largura": largura,
             "altura": altura,
             "bytes": len(planta),
@@ -158,14 +164,35 @@ def gerar(raiz: Path = RAIZ, **declarados) -> bytes:
             "eixoY": "imagem_y_para_baixo",
             "unidade": "unidade_da_planta",
             "transformacao": "yApp = maxImageY - yCsv",
-            "maxImageY": max_image_y(nos),
+            "maxImageY": max_image_y(csvs["nos.csv"]),
         },
-        "idsRetirados": [],
-        "idsReativados": [],
-        "regrasLocais": regras_locais(raiz),
+        "idsRetirados": sorted(ids_retirados or []),
+        "idsReativados": sorted(ids_reativados or [], key=lambda r: r["id"]),
+        "regrasLocais": {k: sorted(v) for k, v in regras.items()},
     }
     texto = json.dumps(manifesto, ensure_ascii=False, indent=2) + "\n"
     return texto.encode("utf-8")
+
+
+def gerar(raiz: Path = RAIZ, **declarados) -> bytes:
+    csvs = {}
+    for nome in CSVS:
+        caminho = raiz / PASTA / nome
+        if not caminho.is_file():
+            raise ErroGeracao(f"arquivo ausente: {PASTA}/{nome}")
+        csvs[nome] = caminho.read_bytes()
+    planta_caminho = raiz / PLANTA
+    if not planta_caminho.is_file():
+        raise ErroGeracao(f"planta ausente: {PLANTA} (obrigatória no manifesto oficial)")
+    return construir_manifesto(
+        csvs,
+        planta_caminho.read_bytes(),
+        planta_caminho=PLANTA,
+        declarados=declarados,
+        schema=schema_base(raiz),
+        app_min=app_minimo(raiz),
+        regras=regras_locais(raiz),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
