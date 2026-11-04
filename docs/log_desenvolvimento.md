@@ -17835,3 +17835,106 @@ conexão do controlador. O helper passou a abrir conexões independentes.
   app para a compatibilidade, o que vale no monorepo e não numa implantação
   isolada.
 - **Planta fora do git:** os testes que a usam são pulados num clone limpo.
+
+## [F5.3 / ADR-F53-001 Fase 7] — Criação e publicação de revisões — 2026-11-04
+
+### O que foi implementado
+- **Migração `0015_publicacao_de_revisoes`:**
+  - índices únicos parciais de revisão publicada e em preparação por edição;
+  - `package_exports.published_at`;
+  - tabela `revision_id_changes` (`RevisionIdChange`, `IdChangeKind`).
+- **`backend/app/publication.py`:**
+  - `create_revision`: só a partir da publicada, uma em preparação por vez,
+    versão + 1, dados copiados e origem igual ao pacote publicado;
+  - `publish_revision`: confere, monta de novo com `publicadoEm`, compara
+    com a exportação aprovada, substitui a anterior e publica;
+  - `publication_problems`.
+  - As duas operações travam a edição (`FOR NO KEY UPDATE`).
+- **`package_export.py`:**
+  - a comparação D3 passa a ser feita contra o pacote publicado da revisão
+    de origem (`published_base`), com o histórico acumulado e as mudanças
+    do painel (`_history`, `add_id_change`, `remove_id_change`);
+  - `published_export_of`;
+  - `exports_of` deixa de listar o pacote publicado.
+- **`editions.py`:**
+  - `GENERAL_BLOCKER` removido;
+  - pendências por revisão (`revision_issues`);
+  - a troca manual de estado não publica mais.
+- **`revision_data.is_editable`:** revisão em preparação de edição não
+  arquivada.
+- **Painel:**
+  - "Criar a revisão N+1" na edição;
+  - na página Pacote: publicar, histórico de ids (registrar e remover),
+    pacote publicado e pendências.
+- **`backend/app/api_packages.py`:** a consulta pública somente leitura
+  (índice, manifesto e arquivos por hash).
+- **Testes:**
+  - `backend/tests/test_publication.py`: 15 testes;
+  - `tests/exportar_para_app.py` passa a publicar e a baixar pela API
+    pública, e o teste Dart de compatibilidade usa esse resultado.
+
+### Decisões técnicas e por quê
+- **Origem da revisão nova = pacote publicado da anterior.** Base espacial e
+  histórico seguem do que está oficialmente no ar, e a comparação D3 é
+  sempre contra o publicado, não contra uma origem antiga.
+- **Publicação monta o pacote de novo e compara com o exportado.**
+  `publicadoEm` precisa ser a data da publicação, mas o pacote certificado
+  não pode mudar. Montar de novo e exigir igualdade (só a data pode variar)
+  cumpre os dois requisitos e detecta qualquer alteração feita depois da
+  exportação, sem uma impressão digital separada para manter.
+- **Retirada sem remoção de nós.** Todos os 885 nós de aproximação têm
+  `id_expositor`. Retirar um expositor exigiria desfazer a associação em
+  `nos.csv`, que pelo ADR (D9) exige validação espacial. Por isso o painel
+  registra e valida a retirada de um id que uma origem espacial nova já não
+  tem, e a reativação (com justificativa) de um id que volta.
+- **Testes antigos ajustados à regra nova:**
+  - sem o `GENERAL_BLOCKER`, a pendência final passa a ser a do pacote;
+  - a edição publicada agora aceita revisão em preparação;
+  - criar uma segunda revisão exige a primeira publicada (índice).
+
+  Num deles, a associação copiada da revisão 1 passa a ser recusada já por
+  "revisão não editável".
+
+### Como testar
+- `cd backend`:
+  - `.venv/Scripts/python -m pytest -q tests/test_publication.py tests/test_package_export.py tests/test_migrations.py`
+  - PostgreSQL: as mesmas variáveis do banco descartável (porta 58433). A
+    concorrência só roda nele.
+- `flutter test --no-pub test/data/package/`
+
+### Resultados dos testes
+- **SQLite, suíte completa do backend:** 551 aprovados e 1 falha (o texto
+  do bloqueio geral em `test_interface`), corrigida. Depois disso, os
+  testes da Fase 7 passaram: 13 aprovados e 2 pulados (concorrência).
+- **PostgreSQL, testes direcionados:** 154 aprovados. Inclui publicação,
+  exportação, migrações, edições, acesso dos expositores, administração dos
+  espaços, interface e as duas concorrências:
+  - na publicação dupla, a segunda espera a trava e é recusada;
+  - na criação dupla, só uma revisão nova é criada.
+- **PostgreSQL, corridas e concorrência da F6.2:** 109 aprovados.
+- **Dart:** 64 aprovados. O pacote da revisão 2 publicado e baixado pela API
+  pública é preparado e ativado; a revisão 1, substituída, ainda servida
+  pelo hash, é igual ao embutido.
+- **Ferramenta:** 31 aprovados. `flutter analyze`, `compileall` e
+  `git diff --check` sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **Atalho dos testes da Fase 6:** o índice de uma revisão em preparação
+  barrou o atalho que criava a revisão 2 direto no banco. Os testes
+  passaram a usar o fluxo real (publicar a 1, criar a 2).
+- **Heredoc quebrado:** um heredoc com aspas triplas quebrou no shell; o
+  script foi gravado em arquivo e executado.
+
+### Pendências / próximos passos (sincronização Flutter ↔ FastAPI)
+- **Cliente no app:**
+  - consultar `/publicada` sob demanda, baixar os arquivos por hash e
+    conferir SHA-256 e tamanho;
+  - entregar ao `PackageStore.prepare` (por exemplo, um `PackageSource`
+    remoto ou uma pasta baixada);
+  - ativar só no boot seguro, que já existe.
+- **Endereço do servidor e HTTPS:** a origem autenticada do pacote (D10) e
+  o HTTPS em produção.
+- **Retirada de expositores com nós associados:** depende de uma revisão
+  espacial validada (D9), fora do painel.
+- **Implantação:** o backend depende de `tool/package/` e da raiz do app
+  para a compatibilidade, o que vale no monorepo.

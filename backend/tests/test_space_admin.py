@@ -26,6 +26,7 @@ from app.models import (
     ExhibitorSpaceEvent,
     ExhibitorSpaceLink,
     MembershipRole,
+    RevisionStatus,
     SpaceEventKind,
     SpaceStatus,
 )
@@ -287,13 +288,15 @@ def test_associacao_exige_mesma_edicao_e_cadastro_livre(db):
 
 
 def test_revisao_nao_editavel_bloqueia_associacao(db):
-    """Edição publicada (ou revisão fora de rascunho): associar e
-    desassociar são recusados, sem novo estado inventado."""
+    """Revisão fora de preparação (publicada): associar e desassociar são
+    recusados, sem novo estado inventado. Desde a Fase 7, uma edição
+    publicada recebe alterações numa revisão nova, em preparação."""
     w = world(db)
     rev1 = w.edition.revisions[0]
     novo = Exhibitor(revision_id=rev1.id, name="NOVO")
     db.add(novo)
     w.edition.status = EditionStatus.PUBLICADA
+    rev1.status = RevisionStatus.PUBLICADA
     db.commit()
     for acao in (
         lambda: access.unlink_exhibitor(db, w.space_a, rev1, w.admin),
@@ -329,6 +332,9 @@ def test_edicao_arquivada_e_so_leitura(db, mailer):
 def test_associacao_copiada_nao_e_desfeita(db):
     w = world(db)
     rev1 = w.edition.revisions[0]
+    # Fase 7: a revisão nova parte sempre da publicada.
+    w.edition.revisions[0].status = RevisionStatus.PUBLICADA
+    db.flush()
     rev2 = EditionRevision(edition_id=w.edition.id, package_version=2)
     db.add(rev2)
     db.flush()
@@ -339,7 +345,9 @@ def test_associacao_copiada_nao_e_desfeita(db):
     db.commit()
     with pytest.raises(AccessError) as e:
         access.unlink_exhibitor(db, w.space_a, rev1, w.admin)
-    assert e.value.code == "link_copied"
+    # A revisão 1 foi publicada antes da cópia (Fase 7): a associação dela
+    # continua intocável, agora já pela revisão não editável.
+    assert e.value.code == "revision_not_editable"
     db.rollback()
     assert db.scalar(select(func.count(ExhibitorSpaceLink.id))) == 4
 

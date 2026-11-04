@@ -135,6 +135,14 @@ class EditionRevision(Base):
     __table_args__ = (
         UniqueConstraint("edition_id", "package_version",
                          name="uq_revision_version"),
+        # ADR-F53-001, Fase 7: no máximo uma revisão publicada e uma em
+        # preparação por edição, garantido também pelo banco.
+        Index("uq_revisao_publicada", "edition_id", unique=True,
+              sqlite_where=text("status = 'publicada'"),
+              postgresql_where=text("status = 'publicada'")),
+        Index("uq_revisao_em_preparacao", "edition_id", unique=True,
+              sqlite_where=text("status = 'rascunho'"),
+              postgresql_where=text("status = 'rascunho'")),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -447,6 +455,46 @@ class PackageExport(Base):
     package_version: Mapped[int] = mapped_column(Integer)
     package_hash: Mapped[str] = mapped_column(String(64))
     files: Mapped[dict] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    #: Preenchido só no pacote **publicado** da revisão (Fase 7): o que foi
+    #: montado no momento da publicação, com `publicadoEm` desse dia.
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+
+class IdChangeKind(enum.StrEnum):
+    RETIRADO = "retirado"
+    REATIVADO = "reativado"
+
+
+class RevisionIdChange(Base):
+    """Mudança no histórico de ids de lugar registrada numa revisão (D3,
+    Fase 7): a retirada de um id que saiu da base espacial, ou a reativação
+    (com justificativa) de um id retirado numa revisão publicada. O
+    histórico acumulado vem do pacote publicado anterior; aqui ficam só as
+    mudanças desta revisão."""
+
+    __tablename__ = "revision_id_changes"
+    __table_args__ = (
+        UniqueConstraint("revision_id", "place_id", name="uq_id_change"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    revision_id: Mapped[int] = mapped_column(
+        ForeignKey("edition_revisions.id"), index=True
+    )
+    place_id: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[IdChangeKind] = mapped_column(
+        Enum(IdChangeKind, native_enum=False, length=20,
+             values_callable=lambda e: [m.value for m in e]),
+    )
+    justification: Mapped[str | None] = mapped_column(Text, default=None)
+    created_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("admin_users.id"), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )

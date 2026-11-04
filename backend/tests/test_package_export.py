@@ -103,7 +103,7 @@ def test_alteracao_na_revisao_da_origem_exige_revisao_nova(db, storage, rev1, ad
 def test_revisao_2_com_expositor_alterado_preserva_os_dados_espaciais(
     db, storage, rev1, admin, origem
 ):
-    rev2 = next_revision(db, rev1)
+    rev2 = next_revision(db, storage, rev1)
     assert pkg.source_of(db, rev2).package_hash == pkg.source_of(db, rev1).package_hash
     _expositor(db, rev2, NOVO_NOME, "EXP001", category="Utilidades e Casa")
     files = _export(db, storage, rev2, admin)
@@ -135,7 +135,7 @@ def test_revisao_2_com_expositor_alterado_preserva_os_dados_espaciais(
 
 
 def test_categoria_vazia_no_painel_nao_apaga_a_da_origem(db, storage, rev1, admin, origem):
-    rev2 = next_revision(db, rev1)
+    rev2 = next_revision(db, storage, rev1)
     _expositor(db, rev2, NOVO_NOME, "EXP001")
     linha = _export(db, storage, rev2, admin)[EXP].split(b"\r\n")[1]
     assert linha.decode().split(",")[2] == "Utilidades"
@@ -145,7 +145,7 @@ def test_categoria_vazia_no_painel_nao_apaga_a_da_origem(db, storage, rev1, admi
 
 
 def test_ids_ausentes_duplicados_e_fora_da_base_bloqueiam(db, storage, rev1, admin):
-    rev2 = next_revision(db, rev1)
+    rev2 = next_revision(db, storage, rev1)
     _expositor(db, rev2, "Sem código com estande", None)
     _expositor(db, rev2, "Novo", "EXP999", stand="A-2")
     _expositor(db, rev2, "Primeiro", "EXP003", stand="A-3")
@@ -153,24 +153,25 @@ def test_ids_ausentes_duplicados_e_fora_da_base_bloqueiam(db, storage, rev1, adm
     db.add(Exhibitor(revision_id=rev2.id, name="Segundo", external_code="exp003"))
     db.flush()
     db.expire(rev2, ["exhibitors"])
+    antes = _exports(db)
     with pytest.raises(pkg.PackageError) as e:
         pkg.export_package(db, storage, rev2, created_by=admin)
     texto = " ".join(e.value.problems)
     assert "código EXP003 usado por mais de um expositor" in texto
     assert "'Sem código com estande' tem estande, mas não tem código" in texto
     assert "EXP999 (Novo) não existe na base espacial" in texto
-    assert _exports(db) == 0
+    assert _exports(db) == antes
 
 
 def test_cadastro_incompleto_nao_exige_codigo(db, storage, rev1, admin):
-    rev2 = next_revision(db, rev1)
+    rev2 = next_revision(db, storage, rev1)
     _expositor(db, rev2, "Ainda sem estande", None, stand=None)
     _expositor(db, rev2, "Futuro", "EXP998", stand=None)
     pkg.export_package(db, storage, rev2, created_by=admin)
 
 
-def test_codigo_retirado_nao_volta_sem_reativacao(db, rev1, origem):
-    rev2 = next_revision(db, rev1)
+def test_codigo_retirado_nao_volta_sem_reativacao(db, storage, rev1, origem):
+    rev2 = next_revision(db, storage, rev1)
     _expositor(db, rev2, "Outro", "EXP001")
     with pytest.raises(pkg.PackageError, match="EXP001 .* foi retirado"):
         pkg.apply_exhibitors(rev2, origem[EXP], {"EXP001"})

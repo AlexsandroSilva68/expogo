@@ -4,9 +4,10 @@
 Uma planta ou um estande de outra revisão (ou de outra edição) nunca é
 aceito, nem para associar.
 
-**Versionamento:** só uma revisão em **rascunho**, de uma edição em
-rascunho ou em teste, pode ser alterada. Revisões publicadas (no futuro) e
-edições arquivadas ficam somente leitura.
+**Versionamento:** só uma revisão em **rascunho** (em preparação), de uma
+edição não arquivada, pode ser alterada. Revisões publicadas ou
+substituídas e edições arquivadas ficam somente leitura (ADR-F53-001,
+Fase 7: uma edição publicada recebe alterações numa revisão nova).
 """
 
 from __future__ import annotations
@@ -39,17 +40,17 @@ class RevisionDataError(ValueError):
 
 
 def is_editable(revision: EditionRevision) -> bool:
-    return revision.status == RevisionStatus.RASCUNHO and (
-        revision.edition.status
-        in (EditionStatus.RASCUNHO, EditionStatus.EM_TESTE)
+    return (
+        revision.status == RevisionStatus.RASCUNHO
+        and revision.edition.status != EditionStatus.ARQUIVADA
     )
 
 
 def _require_editable(revision: EditionRevision) -> None:
     if not is_editable(revision):
         raise RevisionDataError(
-            "Esta revisão não pode ser alterada: só revisões em rascunho, de "
-            "edições em rascunho ou em teste, são editáveis."
+            "Esta revisão não pode ser alterada: só revisões em preparação, de "
+            "edições não arquivadas, são editáveis."
         )
 
 

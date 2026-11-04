@@ -197,6 +197,9 @@ def test_cadastro_de_revisao_anterior_ou_de_outra_edicao(logged, db):
     w = world(db)
     novo = access.create_space(db, w.edition, "Nova", w.admin)
     antigo = livre(db, w, "ANTIGO")
+    # Fase 7: a revisão nova parte sempre da publicada.
+    w.edition.revisions[0].status = RevisionStatus.PUBLICADA
+    db.flush()
     db.add(EditionRevision(edition_id=w.edition.id, package_version=2))
     outra = editions.create_edition(db, slug="outra-2026", name="Outra", created_by=w.admin)
     db.commit()
@@ -256,6 +259,9 @@ def test_desassociar_so_na_revisao_atual_e_associacao_copiada(logged, db):
     desfeita (D7 e a regra `link_copied` da E1); a da revisão 2, sim."""
     w = world(db)
     rev1 = w.edition.revisions[0]
+    # Fase 7: a revisão nova parte sempre da publicada.
+    w.edition.revisions[0].status = RevisionStatus.PUBLICADA
+    db.flush()
     rev2 = EditionRevision(edition_id=w.edition.id, package_version=2)
     db.add(rev2)
     db.flush()

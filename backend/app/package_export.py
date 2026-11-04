@@ -54,7 +54,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .graph_copy import GraphFileError, graph_of, parse_graph, save_graph_copy
-from .models import AdminUser, EditionRevision, PackageExport, PackageSource
+from .models import (
+    AdminUser,
+    EditionRevision,
+    IdChangeKind,
+    PackageExport,
+    PackageSource,
+    RevisionIdChange,
+)
 from .revision_data import RevisionDataError, _require_editable
 from .storage import PlanStorage
 
@@ -395,7 +402,10 @@ def exports_of(session: Session, revision: EditionRevision) -> list[PackageExpor
     return list(
         session.scalars(
             select(PackageExport)
-            .where(PackageExport.revision_id == revision.id)
+            .where(
+                PackageExport.revision_id == revision.id,
+                PackageExport.published_at.is_(None),
+            )
             .order_by(PackageExport.id.desc())
         )
     )
@@ -435,15 +445,35 @@ def build_package(
         raise PackageError([
             f"a revisão {version} é anterior ao pacote de origem ({origin_version})"
         ])
-    retired = set(origin.get("idsRetirados", [])) - {
-        r["id"] for r in origin.get("idsReativados", [])
-    } if same_edition else set()
-    csvs = {name: files[f"{FOLDER}/{name}"] for name in CSVS}
+    # Revisão anterior para D3: o pacote publicado da revisão de onde esta
+    # veio; sem ele, a origem, se for uma versão anterior da mesma edição.
+    previous = published_base(session, storage, revision)
+    if previous is None and same_edition and version > origin_version:
+        previous = files
+    csvs = _csvs_of(files)
+    tool = _tool()
+    changes = id_changes_of(session, revision)
+    if previous is None:
+        if changes:
+            raise PackageError([
+                "esta revisão não tem revisão anterior publicada: não há "
+                "histórico de ids a alterar"
+            ])
+        history = {}
+    else:
+        history = _history(
+            _manifest_of(previous), changes,
+            before=set(tool._lugares(_csvs_of(previous))),
+            now=set(tool._lugares(csvs)),
+        )
+    retired = set(history.get("idsRetirados", [])) - {
+        r["id"] for r in history.get("idsReativados", [])
+    }
     csvs["expositores.csv"], renamed = apply_exhibitors(
         revision, csvs["expositores.csv"], retired
     )
 
-    if same_edition and version == origin_version:
+    if previous is None and same_edition and version == origin_version:
         if csvs["expositores.csv"] != files[f"{FOLDER}/expositores.csv"]:
             raise PackageError([
                 f"a revisão {version} é o próprio pacote de origem: as "
@@ -461,24 +491,15 @@ def build_package(
         "evento": names.get("evento"),
         "edicao": revision.edition.name,
     }
-    history = (
-        {
-            "idsRetirados": origin.get("idsRetirados", []),
-            "idsReativados": origin.get("idsReativados", []),
-        }
-        if same_edition
-        else {}
-    )
-    tool = _tool()
     with tempfile.TemporaryDirectory(prefix="expogo_pacote_") as tmp:
         entry = Path(tmp) / "entrada"
         _write(entry, csvs)
         plan = Path(tmp) / "planta" / PurePosixPath(plan_path).name
         _write(plan.parent, {plan.name: files[plan_path]})
-        previous = None
-        if same_edition:
-            previous = Path(tmp) / "anterior"
-            _write(previous, files)
+        before = None
+        if previous is not None:
+            before = Path(tmp) / "anterior"
+            _write(before, previous)
         output = Path(tmp) / "saida"
         try:
             tool.montar(
@@ -488,13 +509,142 @@ def build_package(
                 declarados=declared,
                 regras=origin.get("regrasLocais"),
                 historico=history,
-                anterior=previous,
+                anterior=before,
                 renomes_confirmados=frozenset(renamed),
                 app_raiz=APP_ROOT,
             )
         except tool.Reprovado as e:
             raise PackageError(_clean(e.problemas, tmp)) from None
         return _read(output)
+
+
+def _csvs_of(files: dict[str, bytes]) -> dict[str, bytes]:
+    return {name: files[f"{FOLDER}/{name}"] for name in CSVS}
+
+
+def _history(previous: dict, changes, *, before: set[str], now: set[str]) -> dict:
+    """O histórico de ids desta revisão: o acumulado da anterior mais as
+    mudanças registradas no painel, validadas (D3). Lança [PackageError]."""
+    retired = set(previous.get("idsRetirados", []))
+    reactivated = list(previous.get("idsReativados", []))
+    already = {r["id"] for r in reactivated}
+    problems = []
+    for c in changes:
+        i = c.place_id
+        if c.kind == IdChangeKind.RETIRADO:
+            if i in retired:
+                problems.append(f"{i} já foi retirado numa revisão anterior")
+            elif i not in before:
+                problems.append(f"{i} não existe na revisão anterior")
+            elif i in now:
+                problems.append(
+                    f"{i} ainda está na base espacial desta revisão: a retirada "
+                    "exige uma origem espacial sem ele (o painel não remove nós)"
+                )
+            else:
+                retired.add(i)
+        else:
+            if i not in retired:
+                problems.append(f"{i} não foi retirado numa revisão publicada")
+            elif i in already:
+                problems.append(f"{i} já foi reativado")
+            elif i not in now:
+                problems.append(f"{i} não está na base espacial desta revisão")
+            else:
+                reactivated.append({"id": i, "justificativa": c.justification})
+    if problems:
+        raise PackageError(problems)
+    return {"idsRetirados": sorted(retired), "idsReativados": reactivated}
+
+
+# ------------------------------------------------- histórico de ids (D3)
+
+#: Ids de lugar do pacote: expositores, POIs e banheiros.
+PLACE_ID_PATTERN = re.compile(r"^(EXP|POI|WC)[0-9]{1,6}$")
+MAX_JUSTIFICATION = 500
+
+
+def id_changes_of(session: Session, revision: EditionRevision) -> list[RevisionIdChange]:
+    return list(
+        session.scalars(
+            select(RevisionIdChange)
+            .where(RevisionIdChange.revision_id == revision.id)
+            .order_by(RevisionIdChange.place_id)
+        )
+    )
+
+
+def add_id_change(
+    session: Session,
+    revision: EditionRevision,
+    *,
+    place_id: str,
+    kind: IdChangeKind,
+    justification: str | None,
+    created_by: AdminUser | None,
+) -> RevisionIdChange:
+    """Registra a retirada ou a reativação de um id nesta revisão. A
+    validação contra a revisão anterior e a base espacial é feita na
+    exportação (o mesmo caminho da certificação)."""
+    _require_editable(revision)
+    place_id = (place_id or "").strip().upper()
+    if not PLACE_ID_PATTERN.fullmatch(place_id):
+        raise PackageError(["id inválido: use um id de lugar (ex.: EXP001, POI001, WC001)"])
+    justification = " ".join((justification or "").split()) or None
+    if kind == IdChangeKind.REATIVADO and not justification:
+        raise PackageError(["a reativação exige uma justificativa"])
+    if justification and len(justification) > MAX_JUSTIFICATION:
+        raise PackageError([f"a justificativa pode ter no máximo {MAX_JUSTIFICATION} caracteres"])
+    if any(c.place_id == place_id for c in id_changes_of(session, revision)):
+        raise PackageError([f"{place_id} já tem uma mudança registrada nesta revisão"])
+    change = RevisionIdChange(
+        revision_id=revision.id,
+        place_id=place_id,
+        kind=kind,
+        justification=justification,
+        created_by_id=created_by.id if created_by else None,
+    )
+    session.add(change)
+    session.flush()
+    return change
+
+
+def remove_id_change(
+    session: Session, revision: EditionRevision, change: RevisionIdChange
+) -> None:
+    _require_editable(revision)
+    if change.revision_id != revision.id:
+        raise PackageError(["mudança de outra revisão"])
+    session.delete(change)
+    session.flush()
+
+
+# ---------------------------------------------------------- publicados
+
+
+def published_export_of(
+    session: Session, revision: EditionRevision
+) -> PackageExport | None:
+    return session.scalar(
+        select(PackageExport).where(
+            PackageExport.revision_id == revision.id,
+            PackageExport.published_at.is_not(None),
+        )
+    )
+
+
+def published_base(
+    session: Session, storage: PlanStorage, revision: EditionRevision
+) -> dict[str, bytes] | None:
+    """O pacote publicado da revisão de onde [revision] veio, na mesma
+    edição (a revisão anterior para D3), ou None."""
+    if revision.source_revision_id is None:
+        return None
+    base = session.get(EditionRevision, revision.source_revision_id)
+    if base is None or base.edition_id != revision.edition_id:
+        return None
+    export = published_export_of(session, base)
+    return load_files(storage, export.files) if export is not None else None
 
 
 def export_package(

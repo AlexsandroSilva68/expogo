@@ -6,8 +6,8 @@ Mesmas regras de `app/revision_data.py`:
   Os estandes são informados pela identificação ("A-12") e resolvidos só
   dentro da revisão — a identificação de outra edição simplesmente não
   existe aqui.
-- **Versionamento:** só revisões em rascunho (de edições em rascunho ou em
-  teste) aceitam alterações.
+- **Versionamento:** só revisões em preparação (de edições não arquivadas)
+  aceitam alterações.
 
 **Preparação para a importação por planilha** (não implementada): toda
 entrada passa por [ExhibitorInput] e [_validate], o mesmo caminho que a

@@ -73,8 +73,9 @@ def test_visao_geral_com_dados_e_pendencias_com_link(logged, db):
     # Indicadores e miniatura do mapa.
     assert "Expositores com estande" in pagina and "de 2" in pagina
     assert f'href="{base(e)}/plantas/{azul}/imagem"' in pagina
-    # O bloqueio geral continua na área de publicação.
-    assert "planta, estandes, expositores e grafo" in pagina
+    # A área de publicação aponta para o pacote da revisão (Fase 7).
+    assert "ainda não tem pacote exportado e certificado" in pagina
+    assert f'href="{base(e)}/pacote">Pacote da revisão 1' in pagina
 
     posicionar(logged, e, azul, estande(db, "A-12").id, 0.5, 0.5)
     pagina = logged.get(f"/admin/edicoes/{e.id}").text
@@ -88,7 +89,7 @@ def test_publication_blockers_mantem_os_textos(logged, db):
     expositor(logged, e, "BONATTO", code="EXP001", stands="A-12")
     e = edicao(db)
     textos = svc.publication_blockers(e)
-    assert textos[-1] == svc.GENERAL_BLOCKER
+    assert textos[-1] == "A revisão 1 ainda não tem pacote exportado e certificado."
     assert [i.text for i in svc.publication_issues(e)] == textos[:-1]
     assert all(i.url for i in svc.publication_issues(e))
 

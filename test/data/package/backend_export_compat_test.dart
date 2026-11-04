@@ -11,11 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// ADR-F53-001, Fase 6: os pacotes exportados pela retaguarda
-/// (`backend/tests/exportar_para_app.py`) são os que o app aceita. A
-/// revisão 1 sai igual ao pacote embutido; a revisão 2 (EXP001 renomeado no
-/// painel) é preparada pelo `PackageStore` e ativada no boot. Só pastas
-/// temporárias.
+/// ADR-F53-001, Fases 6 e 7: os pacotes publicados pela retaguarda e
+/// baixados pela consulta pública (`backend/tests/exportar_para_app.py`)
+/// são os que o app aceita. A revisão 1 (publicada, depois substituída) sai
+/// igual ao pacote embutido; a revisão 2 (criada a partir da publicada, com
+/// o EXP001 renomeado no painel e publicada) é preparada pelo
+/// `PackageStore` e ativada no boot. Só pastas temporárias.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
@@ -34,7 +35,7 @@ void main() {
           ? 'planta local ausente (fora do git)'
           : null;
 
-  test('pacote exportado pela retaguarda: revisão 1 = embutida; revisão 2 ativada', () async {
+  test('pacote publicado pela retaguarda: revisão 1 = embutida; revisão 2 ativada', () async {
     final dir = await Directory.systemTemp.createTemp('expogo_fase6_');
     addTearDown(() => dir.delete(recursive: true));
     final saida = p.join(dir.path, 'exportado');

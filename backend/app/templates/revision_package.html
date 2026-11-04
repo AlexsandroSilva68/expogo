@@ -3,14 +3,26 @@
 {% block content %}
 <p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
 <div class="heading">
-  <h1>Pacote espacial <span class="sub">revisão {{ revision.package_version }}</span></h1>
+  <h1>Pacote espacial <span class="sub">revisão {{ revision.package_version }} · {{ revision_label(revision.status)|lower }}</span></h1>
   <span><a class="button" href="{{ base }}/grafo">Grafo e alinhamento</a></span>
 </div>
 {% if problems %}
 <div class="error" role="alert">
-  <p>O pacote não foi exportado: a certificação recusou.</p>
+  <p>Operação recusada:</p>
   <ul>{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul>
 </div>
+{% endif %}
+
+{% if published %}
+<section class="card">
+  <h2>Pacote publicado</h2>
+  <dl class="facts">
+    <dt>Revisão</dt><dd>{{ published.package_version }} ({{ revision_label(revision.status)|lower }})</dd>
+    <dt>Hash do pacote</dt><dd><code>{{ published.package_hash }}</code></dd>
+    <dt>Publicado em</dt><dd>{{ published.published_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
+  </dl>
+  <p class="hint">É este pacote, byte a byte, que a consulta pública entrega ao aplicativo enquanto esta revisão estiver publicada.</p>
+</section>
 {% endif %}
 
 <section class="card">
@@ -32,13 +44,49 @@
   {% else %}
   <p class="empty">Esta revisão ainda não tem pacote de origem registrado.</p>
   {% endif %}
-  <p class="hint">A origem é um pacote certificado completo, guardado byte a byte. A exportação aplica sobre ele só o cadastro de expositores do painel (nome e categoria, pelo código oficial) e certifica o resultado com o mesmo contrato que o aplicativo lê.</p>
-  {% if source %}
+  <p class="hint">A origem é um pacote certificado completo, guardado byte a byte (numa revisão nova, o pacote publicado da anterior). A exportação aplica sobre ele só o cadastro de expositores do painel (nome e categoria, pelo código oficial) e o histórico de ids desta revisão, e certifica o resultado com o mesmo contrato que o aplicativo lê.</p>
+  {% if source and editable %}
   <form method="post" action="{{ base }}/pacote/exportar" class="spaced">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button type="submit" class="primary">Exportar e certificar</button>
   </form>
   {% endif %}
+</section>
+
+<section class="card">
+  <h2>Histórico de ids desta revisão</h2>
+  {% if changes %}
+  <table class="list">
+    <thead><tr><th>Id</th><th>Mudança</th><th>Justificativa</th><th></th></tr></thead>
+    <tbody>
+    {% for c in changes %}
+      <tr>
+        <td><code>{{ c.place_id }}</code></td>
+        <td>{{ 'Retirado' if c.kind.value == 'retirado' else 'Reativado' }}</td>
+        <td>{{ c.justification or '' }}</td>
+        <td>{% if editable %}<form method="post" action="{{ base }}/pacote/historico/{{ c.id }}/remover"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Remover</button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Nenhuma retirada ou reativação nesta revisão.</p>
+  {% endif %}
+  {% if editable %}
+  <form method="post" action="{{ base }}/pacote/historico" class="spaced">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Id <input type="text" name="place_id" maxlength="32" required placeholder="EXP001"></label>
+    <label>Mudança
+      <select name="kind">
+        <option value="retirado">Retirar (saiu da base espacial)</option>
+        <option value="reativado">Reativar (volta, como a mesma entidade)</option>
+      </select>
+    </label>
+    <label>Justificativa <input type="text" name="justification" maxlength="500"></label>
+    <button type="submit">Registrar</button>
+  </form>
+  {% endif %}
+  <p class="hint">O histórico acumulado vem do pacote publicado anterior. Um id só sai do catálogo com a retirada registrada e só volta com reativação justificada; nada é reutilizado em silêncio. A retirada não remove nós: ela registra a saída de um id que a base espacial desta revisão já não tem.</p>
 </section>
 
 <section class="card">
@@ -55,6 +103,18 @@
   {% else %}
   <p class="empty">Nenhum pacote exportado.</p>
   {% endif %}
-  <p class="hint">A publicação ainda não existe: o pacote exportado fica guardado para ela.</p>
+  {% if editable %}
+    {% if pending %}
+    <p class="hint">Ainda não pode ser publicada:</p>
+    <ul class="hint">{% for p in pending %}<li>{{ p }}</li>{% endfor %}</ul>
+    {% elif exports %}
+    <form method="post" action="{{ base }}/pacote/publicar" class="spaced">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="export_id" value="{{ exports[0].id }}">
+      <button type="submit" class="primary">Publicar a revisão {{ revision.package_version }}</button>
+      <small class="hint">Publica o pacote exportado mais recente. Na publicação ele é montado de novo e precisa ser igual ao exportado; se algo mudou depois da exportação, exporte de novo.</small>
+    </form>
+    {% endif %}
+  {% endif %}
 </section>
 {% endblock %}

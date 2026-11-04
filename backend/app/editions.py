@@ -34,15 +34,12 @@ class EditionError(ValueError):
     """Operação recusada; a mensagem é mostrada ao administrador."""
 
 
-#: Transições permitidas pelo painel. A publicação tem, além disso, as
-#: condições de [publication_blockers].
+#: Transições manuais permitidas pelo painel. A edição passa a publicada
+#: pela publicação de uma revisão (`app/publication.py`, Fase 7), nunca por
+#: aqui.
 TRANSITIONS: dict[EditionStatus, set[EditionStatus]] = {
     EditionStatus.RASCUNHO: {EditionStatus.EM_TESTE, EditionStatus.ARQUIVADA},
-    EditionStatus.EM_TESTE: {
-        EditionStatus.RASCUNHO,
-        EditionStatus.PUBLICADA,
-        EditionStatus.ARQUIVADA,
-    },
+    EditionStatus.EM_TESTE: {EditionStatus.RASCUNHO, EditionStatus.ARQUIVADA},
     EditionStatus.PUBLICADA: {EditionStatus.ARQUIVADA},
     EditionStatus.ARQUIVADA: set(),
 }
@@ -136,14 +133,6 @@ def duplicate_edition(
     return edition
 
 
-#: Enquanto a publicação não existir no painel, ela fica sempre bloqueada.
-GENERAL_BLOCKER = (
-    "A edição ainda não tem planta, estandes, expositores e grafo "
-    "validados. A publicação será liberada quando esses dados puderem "
-    "ser importados e testados no painel."
-)
-
-
 def load_stand_links(revision: EditionRevision) -> None:
     """Carrega de uma vez os vínculos expositor ↔ estande da revisão
     (`Exhibitor.stands` e `Stand.exhibitors`), para que percorrê-los não
@@ -174,14 +163,19 @@ def load_stand_links(revision: EditionRevision) -> None:
 
 
 def publication_issues(edition: Edition) -> list[Issue]:
-    """Pendências da revisão mais recente, com o endereço de cada tela que
-    as resolve: expositores sem estande; estandes com expositores (destinos
-    de rota) sem posição na planta, sem nó de chegada ou numa planta sem
-    alinhamento válido com o grafo."""
-    issues: list[Issue] = []
+    """Pendências da revisão mais recente (ver [revision_issues])."""
     revision = latest_revision(edition)
     if revision is None:
-        return issues
+        return []
+    return revision_issues(object_session(edition), revision)
+
+
+def revision_issues(session: Session, revision: EditionRevision) -> list[Issue]:
+    """Pendências de publicação de [revision], com o endereço de cada tela
+    que as resolve: expositores sem estande; estandes com expositores
+    (destinos de rota) sem posição na planta, sem nó de chegada ou numa
+    planta sem alinhamento válido com o grafo."""
+    issues: list[Issue] = []
     load_stand_links(revision)
     base = revision_base(revision)
     sem_estande = [e for e in revision.exhibitors if not e.stands]
@@ -205,15 +199,20 @@ def publication_issues(edition: Edition) -> list[Issue]:
         ))
     from .arrival import navigation_blockers  # evita import circular
 
-    issues.extend(navigation_blockers(object_session(edition), revision))
+    issues.extend(navigation_blockers(session, revision))
     return issues
 
 
 def publication_blockers(edition: Edition) -> list[str]:
-    """Por que a edição ainda não pode ser publicada (vazio = pode): as
-    pendências da revisão mais recente e, enquanto a publicação não existir
-    no painel, o bloqueio geral."""
-    return [i.text for i in publication_issues(edition)] + [GENERAL_BLOCKER]
+    """Por que a revisão mais recente ainda não pode ser publicada (vazio =
+    pode, sujeita à conferência do pacote na publicação; ver
+    `publication.publication_problems`)."""
+    from .publication import publication_problems  # evita import circular
+
+    revision = latest_revision(edition)
+    if revision is None:
+        return ["A edição não tem revisões."]
+    return publication_problems(object_session(edition), revision)
 
 
 def change_status(
@@ -224,10 +223,6 @@ def change_status(
             f"Não é possível passar de {edition.status.value} para "
             f"{target.value}."
         )
-    if target == EditionStatus.PUBLICADA:
-        blockers = publication_blockers(edition)
-        if blockers:
-            raise EditionError(" ".join(blockers))
     edition.status = target
     session.flush()
 

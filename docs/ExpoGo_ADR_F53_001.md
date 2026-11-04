@@ -817,3 +817,69 @@ página Pacote da revisão, ou `package-export`):
   sem histórico.
 
 A criação de revisões novas na mesma edição fica para a publicação.
+
+## 15. Adendo — Fase 7: criação e publicação de revisões (2026-11-04)
+
+**Estados da revisão:** em preparação (`rascunho`), publicada e
+substituída. Por edição há no máximo uma publicada e uma em preparação,
+garantidas também por índices únicos parciais (`uq_revisao_publicada` e
+`uq_revisao_em_preparacao`, migração 0015). A edição passa a publicada
+**pela publicação de uma revisão**: a troca manual de estado não publica
+mais.
+
+Uma revisão é editável quando está em preparação e a edição não está
+arquivada. A revisão publicada e as substituídas são somente leitura.
+
+**Criação** (botão "Criar a revisão N+1" na edição):
+- parte sempre da revisão publicada e só existe se não houver outra em
+  preparação;
+- recebe `packageVersion` = maior + 1 e uma cópia dos dados da publicada;
+- sua origem espacial é o **pacote publicado** da anterior, de onde vêm a
+  base e o histórico de ids;
+- uma origem espacial nova pode ser registrada sobre ela (`package-source`).
+
+**Comparação D3:** a exportação compara com o pacote publicado da revisão
+de onde a atual veio. O histórico acumulado vem desse pacote, somado às
+mudanças registradas na revisão (`revision_id_changes`):
+- **retirar** um id exige que ele exista na anterior e já não esteja na base
+  desta revisão. O painel não remove nós: todo nó de aproximação tem
+  `id_expositor`, e desfazer essa associação exige validação espacial (D9);
+- **reativar** exige uma retirada publicada antes, uma justificativa e a
+  presença do id na base.
+
+Sem o registro, a ferramenta reprova: um id que some ou volta nunca passa em
+silêncio.
+
+**Publicação** (página Pacote da revisão). Exige:
+- a revisão em preparação;
+- nenhuma pendência;
+- a exportação certificada **mais recente**.
+
+No momento da publicação, o pacote é montado e certificado de novo, com
+`publicadoEm` desse dia, e precisa ser igual ao exportado: os arquivos byte
+a byte e o manifesto igual, salvo `publicadoEm`. Uma alteração feita depois
+da exportação (cadastro, histórico ou origem) bloqueia a publicação até uma
+nova exportação.
+
+O pacote publicado fica guardado (`package_exports.published_at`). A
+anterior passa a substituída na mesma transação, com a edição travada
+(`FOR NO KEY UPDATE`): publicações e criações da mesma edição são
+serializadas, e uma falha desfaz tudo.
+
+A revisão 1 que é o próprio pacote de origem mantém o `publicadoEm` dela,
+porque o pacote já está no APK.
+
+**Consulta pública** (somente leitura, sem autenticação):
+- `GET /api/v1/edicoes/{editionId}/publicada`: versão, hash, data e
+  inventário com URLs;
+- `GET /api/v1/edicoes/{editionId}/publicada/manifest.json`;
+- `GET /api/v1/pacotes/{packageHash}/{caminho}`: arquivo endereçado pelo
+  hash, imutável. Serve pacotes publicados, inclusive substituídos, para um
+  download em andamento terminar.
+
+Revisões em preparação, pacotes só exportados e edições arquivadas
+respondem 404.
+
+**`GENERAL_BLOCKER`:** removido. As pendências de publicação são as da
+revisão: integridade do painel, rotas, existência do pacote e a
+conferência do pacote na publicação.

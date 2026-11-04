@@ -178,12 +178,15 @@ def test_rascunho_em_teste_e_volta(logged, db):
 
 
 def test_publicar_fica_bloqueado_sem_dados_validados(logged, db):
+    """Fase 7: a edição não é publicada pela troca de estado, só pela
+    publicação de uma revisão com pacote certificado (página Pacote)."""
     criar(logged)
     e = edicao(db, "abcasa-2026")
     mudar(logged, e.id, "em_teste")
     page = mudar(logged, e.id, "publicada")
     assert edicao(db, "abcasa-2026").status == EditionStatus.EM_TESTE
-    assert "planta, estandes, expositores e grafo" in page.text
+    assert "Não é possível passar" in page.text
+    assert "ainda não tem pacote exportado e certificado" in page.text
 
 
 def test_transicao_invalida_e_recusada(logged, db):

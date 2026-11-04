@@ -380,8 +380,8 @@ def _require_editable_revision(revision: EditionRevision) -> None:
     if not is_editable(revision):
         raise AccessError(
             409, "revision_not_editable",
-            "Esta revisão não pode ser alterada: só revisões em rascunho, de "
-            "edições em rascunho ou em teste, são editáveis.",
+            "Esta revisão não pode ser alterada: só revisões em preparação, de "
+            "edições não arquivadas, são editáveis.",
         )
 
 

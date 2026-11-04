@@ -15,6 +15,7 @@ from app.authz import Principal, exhibitor_context
 from app.exhibitor_access import Permission
 from app.mailer import MailKind
 from app.models import (
+    RevisionStatus,
     AppUser,
     EditionRevision,
     Exhibitor,
@@ -61,6 +62,9 @@ def test_associacao_copiada_para_o_expositor_correspondente(db):
     homonimo = Exhibitor(revision_id=rev1.id, name="EMPRESA A", external_code="EXP900")
     db.add(homonimo)
     db.flush()
+    # Fase 7: a revisão nova parte sempre da publicada.
+    w.edition.revisions[0].status = RevisionStatus.PUBLICADA
+    db.flush()
     rev2 = EditionRevision(edition_id=w.edition.id, package_version=2,
                            source_revision_id=rev1.id)
     db.add(rev2)
@@ -99,6 +103,9 @@ def test_cadastro_sem_codigo_tambem_e_copiado_pela_correspondencia(db):
     db.flush()
     space_c = access.create_space(db, w.edition, "Empresa C", w.admin)
     access.link_exhibitor(db, space_c, sem_codigo, w.admin)
+    # Fase 7: a revisão nova parte sempre da publicada.
+    w.edition.revisions[0].status = RevisionStatus.PUBLICADA
+    db.flush()
     rev2 = EditionRevision(edition_id=w.edition.id, package_version=2)
     db.add(rev2)
     db.flush()
@@ -112,6 +119,9 @@ def test_cadastro_sem_codigo_tambem_e_copiado_pela_correspondencia(db):
 def test_falha_na_correspondencia_desfaz_a_copia_inteira(db):
     w = world(db)
     rev1 = w.edition.revisions[0]
+    # Fase 7: a revisão nova parte sempre da publicada.
+    w.edition.revisions[0].status = RevisionStatus.PUBLICADA
+    db.flush()
     rev2 = EditionRevision(edition_id=w.edition.id, package_version=2)
     db.add(rev2)
     db.flush()

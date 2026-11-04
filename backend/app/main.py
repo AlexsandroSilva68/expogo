@@ -15,6 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import (
     api_auth,
     api_exhibitors,
+    api_packages,
     web,
     web_graph,
     web_package,
@@ -75,6 +76,9 @@ def create_app(
     app.include_router(web_positions.router)
     app.include_router(web_graph.router)
     app.include_router(web_package.router)
+    app.include_router(web_package.edition_router)
+    # Consulta pública do pacote publicado (Fase 7), somente leitura.
+    app.include_router(api_packages.router)
     app.include_router(web_routes.router)
     app.include_router(web_spaces.router)
     # API JSON das contas externas (F6.1), separada do painel.

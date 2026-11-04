@@ -155,8 +155,8 @@
       <form method="post" action="/admin/edicoes/{{ edition.id }}/status">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="target" value="{{ t.value }}">
-        <button type="submit"{% if t.value == 'publicada' and blockers %} disabled title="{{ blockers|join(' ') }}"{% endif %}>
-          {% if t.value == 'publicada' %}Publicar{% elif t.value == 'arquivada' %}Arquivar{% else %}Mover para {{ status_labels[t] }}{% endif %}
+        <button type="submit">
+          {% if t.value == 'arquivada' %}Arquivar{% else %}Mover para {{ status_labels[t] }}{% endif %}
         </button>
       </form>
       {% endfor %}
@@ -164,8 +164,16 @@
     {% else %}
     <p class="hint">Edição arquivada: nenhuma alteração disponível.</p>
     {% endif %}
-    {% if blockers and edition.status.value in ['rascunho', 'em_teste'] %}
-    <p class="hint">{{ blockers[-1] }}</p>
+    {% set latest = edition.revisions[-1] if edition.revisions else None %}
+    {% if latest and latest.status.value == 'rascunho' and edition.status.value != 'arquivada' %}
+    <p class="hint">A publicação é feita por revisão, na página <a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ latest.id }}/pacote">Pacote da revisão {{ latest.package_version }}</a>.</p>
+    {% if blockers %}<ul class="hint">{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+    {% elif latest and latest.status.value == 'publicada' and edition.status.value != 'arquivada' %}
+    <p class="hint">Revisão {{ latest.package_version }} publicada. As alterações são feitas numa revisão nova, que parte dela; a publicada não muda.</p>
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/revisoes">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="primary">Criar a revisão {{ latest.package_version + 1 }}</button>
+    </form>
     {% endif %}
   </div>
 </section>
@@ -180,7 +188,7 @@
       <tr>
         <td>{{ r.package_version }}</td>
         <td>{{ revision_label(r.status) }}</td>
-        <td>{{ 'Duplicada de outra edição' if r.source_revision_id else 'Criada vazia' }}</td>
+        <td>{% if r.source_revision_id and r.package_version > 1 %}Revisão anterior{% elif r.source_revision_id %}Duplicada de outra edição{% else %}Criada vazia{% endif %}</td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/plantas">{{ r.floor_plans|length }}</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/estandes">{{ r.stands|length }}</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/expositores">{{ r.exhibitors|length }}</a></td>

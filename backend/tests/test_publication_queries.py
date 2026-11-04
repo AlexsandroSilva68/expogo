@@ -158,7 +158,7 @@ def test_publicacao_continua_bloqueada(logged, db, app):
     e = cenario(logged, db)
     with app.state.session_factory() as s:
         textos = svc.publication_blockers(s.get(Edition, e.id))
-    assert textos[-1] == svc.GENERAL_BLOCKER
+    assert textos[-1] == "A revisão 1 ainda não tem pacote exportado e certificado."
     for alvo in ("em_teste", "publicada"):
         logged.post(f"/admin/edicoes/{e.id}/status",
                     data={"csrf": csrf_of(logged), "target": alvo})
