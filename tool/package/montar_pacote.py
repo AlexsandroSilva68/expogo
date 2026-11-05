@@ -122,7 +122,7 @@ def _lugares(csvs: dict[str, bytes]) -> dict[str, str]:
 
 _HASH = re.compile(r"^[0-9a-f]{64}$")
 _EDICAO = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-_DATA = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_DATA = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _ID_LUGAR = re.compile(r"^(EXP|POI|WC)[0-9]+$")
 _PONTO = re.compile(r"^P\|PA[0-9]+$")
 #: Caminho da planta no pacote: só `assets/map/<nome>.png` (o mesmo de
@@ -139,6 +139,18 @@ def _inteiro(v) -> bool:
 
 def _texto(v) -> bool:
     return isinstance(v, str) and v != ""
+
+
+def _data_valida(v) -> bool:
+    """`AAAA-MM-DD` de uma data que existe no calendário (proléptico
+    gregoriano, anos 0000 a 9999), como `PackageManifest._isDate` no app:
+    `2026-02-31` não existe; `2024-02-29` existe."""
+    if not _texto(v) or not _DATA.fullmatch(v):
+        return False
+    ano, mes, dia = int(v[:4]), int(v[5:7]), int(v[8:10])
+    bissexto = ano % 4 == 0 and (ano % 100 != 0 or ano % 400 == 0)
+    dias = (31, 29 if bissexto else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    return 1 <= mes <= 12 and 1 <= dia <= dias[mes - 1]
 
 
 def validar_estrutura(m) -> list[str]:
@@ -178,8 +190,8 @@ def validar_estrutura(m) -> list[str]:
           "editionId fora do formato")
     exige(_inteiro(raiz.get("packageVersion")) and raiz["packageVersion"] >= 1,
           "packageVersion precisa ser um inteiro ≥ 1")
-    exige(_texto(raiz.get("publicadoEm")) and bool(_DATA.match(raiz["publicadoEm"])),
-          "publicadoEm precisa ser uma data AAAA-MM-DD")
+    exige(_data_valida(raiz.get("publicadoEm")),
+          "publicadoEm precisa ser uma data AAAA-MM-DD existente")
     nomes = objeto(raiz.get("nomes"), "nomes", {"evento", "edicao"})
     if nomes is not None:
         for k in ("evento", "edicao"):

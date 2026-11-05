@@ -89,15 +89,44 @@ _ADAM7 = ((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), 
 _CRITICOS = {b"IHDR", b"PLTE", b"IDAT", b"IEND"}
 
 
-def _bytes_brutos(largura: int, altura: int, bits_por_pixel: int, entrelacado: bool) -> int:
-    """Tamanho exato dos dados descompactados (com o byte de filtro de cada linha)."""
-    def linhas(colunas: int, quantidade: int) -> int:
-        return 0 if colunas == 0 or quantidade == 0 else quantidade * (1 + (colunas * bits_por_pixel + 7) // 8)
+def _segmentos(largura: int, altura: int, bits_por_pixel: int, entrelacado: bool) -> list[tuple[int, int]]:
+    """As linhas dos dados descompactados, em ordem: (tamanho da linha com o
+    byte de filtro, quantidade de linhas), uma entrada por passada."""
+    def linha(colunas: int) -> int:
+        return 1 + (colunas * bits_por_pixel + 7) // 8
     if not entrelacado:
-        return linhas(largura, altura)
-    return sum(linhas(-(-(largura - x) // px) if largura > x else 0,
-                      -(-(altura - y) // py) if altura > y else 0)
-               for x, y, px, py in _ADAM7)
+        return [(linha(largura), altura)]
+    segmentos = []
+    for x, y, px, py in _ADAM7:
+        colunas = -(-(largura - x) // px) if largura > x else 0
+        quantidade = -(-(altura - y) // py) if altura > y else 0
+        if colunas and quantidade:
+            segmentos.append((linha(colunas), quantidade))
+    return segmentos
+
+
+class _Filtros:
+    """Confere, no fluxo descompactado, o byte de filtro de cada linha
+    (0 a 4), sem guardar os dados."""
+
+    def __init__(self, segmentos: list[tuple[int, int]]):
+        self.linhas = [t for t, q in segmentos for _ in range(q)]
+        self.i = 0
+        self.resto = 0
+
+    def receber(self, parte: bytes) -> None:
+        pos = 0
+        while pos < len(parte):
+            if self.resto == 0:
+                if self.i >= len(self.linhas):
+                    raise ErroGeracao("planta: dados da imagem maiores que as dimensões")
+                if parte[pos] > 4:
+                    raise ErroGeracao(f"planta: filtro de linha inválido ({parte[pos]})")
+                self.resto = self.linhas[self.i]
+                self.i += 1
+            passo = min(self.resto, len(parte) - pos)
+            self.resto -= passo
+            pos += passo
 
 
 def dimensoes_png(dados: bytes) -> tuple[int, int]:
@@ -105,9 +134,11 @@ def dimensoes_png(dados: bytes) -> tuple[int, int]:
 
     Não basta o cabeçalho: os blocos são percorridos até o `IEND` (sem
     nada depois), com o CRC de cada um conferido; `IDAT` consecutivos,
-    blocos críticos conhecidos, paleta quando exigida; e os dados da imagem
-    são descompactados (sem guardar) até o tamanho exato que as dimensões
-    exigem, nem um byte a mais. Um PNG truncado ou corrompido é recusado
+    blocos críticos conhecidos; paleta (`PLTE`) única, antes dos dados, com
+    entradas RGB inteiras, ao menos uma e no máximo as que a profundidade
+    endereça, e só nos tipos de cor que a admitem; e os dados da imagem são
+    descompactados (sem guardar) até o tamanho exato que as dimensões
+    exigem, nem um byte a mais, com o filtro de cada linha (0 a 4) válido. Um PNG truncado ou corrompido é recusado
     mesmo que o manifesto declare o tamanho e o hash dele.
     """
     if len(dados) < 33 or dados[:8] != b"\x89PNG\r\n\x1a\n":
@@ -116,6 +147,7 @@ def dimensoes_png(dados: bytes) -> tuple[int, int]:
     idat_aberto = idat_fechado = False
     descompactador = zlib.decompressobj()
     produzido = esperado = 0
+    filtros = None
     while pos < len(dados):
         if fim:
             raise ErroGeracao("planta: dados depois do IEND")
@@ -123,7 +155,7 @@ def dimensoes_png(dados: bytes) -> tuple[int, int]:
             raise ErroGeracao("planta: bloco PNG truncado")
         (tamanho,) = struct.unpack(">I", dados[pos:pos + 4])
         tipo = dados[pos + 4:pos + 8]
-        if pos + 12 + tamanho > len(dados):
+        if tamanho > 0x7FFFFFFF or pos + 12 + tamanho > len(dados):
             raise ErroGeracao("planta: bloco PNG truncado")
         corpo = dados[pos + 8:pos + 8 + tamanho]
         (crc,) = struct.unpack(">I", dados[pos + 8 + tamanho:pos + 12 + tamanho])
@@ -144,13 +176,28 @@ def dimensoes_png(dados: bytes) -> tuple[int, int]:
                     or compressao != 0 or filtro != 0 or entrelace not in (0, 1):
                 raise ErroGeracao("planta: parâmetros do IHDR inválidos")
             ihdr = (largura, altura)
-            esperado = _bytes_brutos(largura, altura, _CANAIS[cor] * profundidade, entrelace == 1)
+            segmentos = _segmentos(largura, altura, _CANAIS[cor] * profundidade, entrelace == 1)
+            esperado = sum(t * q for t, q in segmentos)
+            filtros = _Filtros(segmentos)
             exige_paleta = cor == 3
         elif tipo == b"PLTE":
+            # Uma paleta só, antes dos dados, proibida em cinza (com ou sem
+            # alfa); entradas RGB de 3 bytes, ao menos uma e no máximo 2^bits
+            # (indexado) ou 256.
+            if paleta or idat_aberto:
+                raise ErroGeracao("planta: PLTE repetido ou depois do IDAT")
+            if cor in (0, 4):
+                raise ErroGeracao("planta: PLTE não é permitido neste tipo de cor")
+            entradas, sobra = divmod(tamanho, 3)
+            limite = 2 ** profundidade if cor == 3 else 256
+            if entradas == 0 or sobra or entradas > limite:
+                raise ErroGeracao(f"planta: paleta inválida ({tamanho} bytes)")
             paleta = True
         elif tipo == b"IDAT":
             if idat_fechado:
                 raise ErroGeracao("planta: blocos IDAT não consecutivos")
+            if exige_paleta and not paleta:
+                raise ErroGeracao("planta: PNG de paleta sem PLTE antes do IDAT")
             idat_aberto = True
             try:
                 parte = descompactador.decompress(corpo, esperado - produzido + 1)
@@ -159,7 +206,10 @@ def dimensoes_png(dados: bytes) -> tuple[int, int]:
             produzido += len(parte)
             if produzido > esperado or descompactador.unconsumed_tail:
                 raise ErroGeracao("planta: dados da imagem maiores que as dimensões")
+            filtros.receber(parte)
         elif tipo == b"IEND":
+            if tamanho != 0:
+                raise ErroGeracao("planta: IEND inválido")
             fim = True
         if idat_aberto and tipo != b"IDAT":
             idat_fechado = True

@@ -98,6 +98,11 @@ void main() {
         ((m['arquivos'] as List).first as Map)['caminho'] = 'assets/base_espacial/../fora.csv'));
     cenarios['planta fora de assets/map'] =
         (f, manifesto(f, (m) => (m['planta'] as Map)['arquivo'] = 'assets/map/../../fora.png'));
+    // Correção final: PNG indexado do tamanho da planta, com PLTE vazio
+    // (CRC e dados coerentes; manifesto com tamanho e hash dele).
+    final indexada = {...f, planPath: pngIndexado(2918, 3040, plte: const [])};
+    cenarios['planta indexada com paleta vazia'] = (indexada, manifesto(indexada));
+    cenarios['publicadoEm 2026-02-31'] = (f, manifesto(f, (m) => m['publicadoEm'] = '2026-02-31'));
   }
 
   for (final MapEntry(key: nome, value: (files, manifest)) in cenarios.entries) {
@@ -130,6 +135,33 @@ void main() {
     });
   }
 
+  test('PNG indexado: paleta, posição, tipo de cor e filtros conferidos', () async {
+    final casos = <String, (Uint8List, bool)>{
+      'paleta válida': (pngIndexado(8, 4), true),
+      'paleta vazia': (pngIndexado(8, 4, plte: const []), false),
+      'paleta com bytes soltos': (pngIndexado(8, 4, plte: const [0, 0, 0, 255]), false),
+      'paleta acima de 2^bits': (pngIndexado(8, 4, plte: List.filled(9, 7)), false),
+      'PLTE depois do IDAT': (pngIndexado(8, 4, plteAfterIdat: true), false),
+      'PLTE em tons de cinza': (pngIndexado(8, 4, color: 0), false),
+      'filtro de linha inválido': (pngIndexado(8, 4, filter: 7), false),
+    };
+    final dir = await Directory.systemTemp.createTemp('expogo_png_');
+    addTearDown(() => dir.delete(recursive: true));
+    for (final MapEntry(key: nome, value: (png, valido)) in casos.entries) {
+      expect(pngIntegrityProblem(png) == null, valido, reason: 'Dart: $nome');
+      final arquivo = File(p.join(dir.path, '${casos.keys.toList().indexOf(nome)}.png'))
+        ..writeAsBytesSync(png);
+      final py = await Process.run('python', [
+        '-I', '-c',
+        'import sys; sys.path.insert(0, "tool/package"); import gerar_manifesto as g\n'
+            'try:\n    g.dimensoes_png(open(sys.argv[1], "rb").read()); print("ok")\n'
+            'except g.ErroGeracao as e:\n    print("recusado", e)',
+        arquivo.path,
+      ]);
+      expect('${py.stdout}'.trim() == 'ok', valido, reason: 'Python: $nome ${py.stdout}${py.stderr}');
+    }
+  }, skip: temPython ? null : 'python indisponível');
+
   test('o pacote embutido continua aceito pelas duas validações', () async {
     final dir = await Directory.systemTemp.createTemp('expogo_valido_');
     addTearDown(() => dir.delete(recursive: true));
@@ -149,6 +181,41 @@ void main() {
     await store.prepare(FilePackageSource(root),
         appVersionCode: AppConstants.versionCode, supportedSchema: AppDatabase.schemaVersion);
   }, skip: pular);
+}
+
+/// PNG indexado de 1 bit [w] × [h], todo no índice 0, com a paleta [plte]
+/// (bytes RGB), filtro [filter] em todas as linhas e, com [plteAfterIdat],
+/// a paleta depois dos dados. [color]/[depth] mudam o IHDR.
+Uint8List pngIndexado(int w, int h,
+    {List<int> plte = const [0, 0, 0, 255, 255, 255], int filter = 0,
+    bool plteAfterIdat = false, int color = 3, int depth = 1}) {
+  final out = BytesBuilder()..add([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+  void chunk(String type, List<int> body) {
+    final head = ByteData(4)..setUint32(0, body.length);
+    final data = [...type.codeUnits, ...body];
+    final crc = ByteData(4)..setUint32(0, _crc(data));
+    out
+      ..add(head.buffer.asUint8List())
+      ..add(data)
+      ..add(crc.buffer.asUint8List());
+  }
+
+  final ihdr = ByteData(13)
+    ..setUint32(0, w)
+    ..setUint32(4, h)
+    ..setUint8(8, depth)
+    ..setUint8(9, color);
+  final rowBytes = (w * depth + 7) ~/ 8;
+  final raw = Uint8List((1 + rowBytes) * h);
+  for (var r = 0; r < h; r++) {
+    raw[r * (1 + rowBytes)] = filter;
+  }
+  chunk('IHDR', ihdr.buffer.asUint8List());
+  if (!plteAfterIdat) chunk('PLTE', plte);
+  chunk('IDAT', zlib.encode(raw));
+  if (plteAfterIdat) chunk('PLTE', plte);
+  chunk('IEND', const []);
+  return out.takeBytes();
 }
 
 int _crc(List<int> bytes) {

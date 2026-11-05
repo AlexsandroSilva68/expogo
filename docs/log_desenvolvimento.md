@@ -18186,3 +18186,76 @@ conexão do controlador. O helper passou a abrir conexões independentes.
 - **Duração do `prepare`:** a validação completa do PNG (descompactar cerca
   de 35 MB) aumenta o tempo do `prepare` e da certificação. O tempo no
   aparelho não foi medido.
+
+## [Correções] — Correção final INT-A e INT-C — 2026-11-04
+
+### O que foi implementado
+- **INT-A, validação do PNG** (`tool/package/gerar_manifesto.py` e
+  `lib/data/package/package_manifest.dart`, com as mesmas regras):
+  - **`PLTE`:**
+    - um só, antes do primeiro `IDAT`;
+    - proibido nos tipos de cor 0 e 4 (cinza, com ou sem alfa);
+    - tamanho múltiplo de 3, com ao menos uma entrada;
+    - no máximo 2^profundidade entradas no indexado, ou 256 nos demais;
+  - o `IDAT` de um PNG indexado exige o `PLTE` antes dele;
+  - o byte de filtro de cada linha descompactada precisa estar entre 0 e 4,
+    conferido no fluxo, passada a passada no entrelaçamento, sem guardar os
+    dados;
+  - `IEND` vazio e tamanho de bloco de até 2^31 − 1;
+  - mantidos os limites de dimensão e pixels e a descompactação limitada.
+- **INT-C, data do manifesto** (`tool/package/montar_pacote.py`):
+  - `publicadoEm` precisa existir no calendário gregoriano proléptico
+    (meses de 1 a 12, dias do mês, bissexto por 4/100/400), como
+    `PackageManifest._isDate` no app;
+  - a expressão passou a ser `[0-9]` com `fullmatch`: `\d` aceitava
+    dígitos Unicode, e `$` aceitava uma quebra de linha final, coisas que o
+    Dart recusa.
+- **Testes:**
+  - `test/data/package/package_validation_shared_test.dart`:
+    - dois cenários compartilhados novos: planta indexada de 2918 × 3040 com
+      `PLTE` vazio e manifesto coerente; `publicadoEm` `2026-02-31`;
+    - variantes de PNG conferidas nos dois validadores;
+  - `tool/package/test_montar_pacote.py`: `TestValidadores` (PNG indexado e
+    datas).
+
+### Decisões técnicas e por quê
+- **Causa do INT-A:** os validadores registravam só a presença do `PLTE`.
+  Não conferiam o conteúdo, a posição, o tipo de cor nem os filtros das
+  linhas, de modo que uma imagem não decodificável passava com CRC e
+  tamanho coerentes.
+- **Causa do INT-C:** o Python conferia só o formato textual da data.
+- **Sem dependência nova:** o Python usa `zlib` e `struct`; o Dart, o
+  `ZLibDecoder` do `dart:io`. Os filtros são conferidos no fluxo
+  descompactado, contando linhas: a memória extra é a lista do tamanho das
+  linhas, uma entrada por linha.
+- **Fora da regra:** a validação não decodifica os pixels. Um índice de
+  paleta acima do número de entradas não é conferido, porque exigiria
+  desfazer os filtros linha a linha. A planta oficial é RGBA, sem paleta.
+
+### Como testar
+- `python -m unittest discover -s tool/package -p "test_*.py"`
+- `flutter test --no-pub test/data/package/`
+
+### Resultados dos testes
+- **Reprodução contra o commit `8e3ad53`:**
+  - o validador Python aceitava o PNG indexado de paleta vazia como
+    2918 × 3040;
+  - aceitava todas as datas testadas, inclusive `2026-02-31`, `2023-02-29`,
+    `1900-02-29`, a data com quebra de linha final e a de dígitos arábicos.
+  - Depois da correção, esse PNG é recusado ("paleta inválida (0 bytes)"),
+    e só `2024-02-29`, `2000-02-29` e `2026-10-20` são aceitas.
+- **`tool/package`:** 35 aprovados.
+- **`test/data/package`:** 78 aprovados.
+  - Os cenários compartilhados, com o mesmo pacote no Python e no app,
+    passaram.
+  - O pacote oficial continua aceito pelos dois e preparado pelo
+    `PackageStore`.
+- **`flutter analyze`** e **`git diff --check`:** sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **Divergência de expressão regular:** `\d` e `$` no Python divergiam do
+  Dart. Trocados por `[0-9]` e `fullmatch`.
+
+### Pendências / próximos passos
+- **Índices de paleta:** a validação dos índices de paleta (pixel a pixel)
+  continua fora, pelo custo de desfazer os filtros.

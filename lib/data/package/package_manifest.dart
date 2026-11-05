@@ -438,24 +438,30 @@ int _crc32(List<int> bytes, int start, int end) {
   return c ^ 0xFFFFFFFF;
 }
 
-int _rawImageBytes(int width, int height, int bitsPerPixel, bool interlaced) {
-  int rows(int columns, int count) =>
-      columns == 0 || count == 0 ? 0 : count * (1 + (columns * bitsPerPixel + 7) ~/ 8);
-  if (!interlaced) return rows(width, height);
-  var total = 0;
+/// Tamanho de cada linha dos dados descompactados (com o byte de filtro),
+/// em ordem, passada a passada no entrelaçamento.
+List<int> _rowLengths(int width, int height, int bitsPerPixel, bool interlaced) {
+  int row(int columns) => 1 + (columns * bitsPerPixel + 7) ~/ 8;
+  if (!interlaced) return List.filled(height, row(width));
+  final rows = <int>[];
   for (final (x, y, dx, dy) in _adam7) {
-    total += rows(width > x ? (width - x + dx - 1) ~/ dx : 0, height > y ? (height - y + dy - 1) ~/ dy : 0);
+    final columns = width > x ? (width - x + dx - 1) ~/ dx : 0;
+    final count = height > y ? (height - y + dy - 1) ~/ dy : 0;
+    if (columns > 0 && count > 0) rows.addAll(List.filled(count, row(columns)));
   }
-  return total;
+  return rows;
 }
 
 /// O problema de integridade da planta PNG [bytes], ou `null` se ela é
 /// íntegra (a mesma regra de `dimensoes_png` na ferramenta Python).
 ///
 /// Percorre os blocos até o `IEND` (sem nada depois) conferindo o CRC de
-/// cada um, a ordem (IHDR primeiro, IDAT consecutivos), os blocos críticos
-/// e os limites de dimensão. Com [inflate], descompacta também os dados da
-/// imagem (sem guardá-los) e exige o tamanho exato que as dimensões pedem:
+/// cada um, a ordem (IHDR primeiro, IDAT consecutivos), os blocos críticos,
+/// os limites de dimensão e a paleta (`PLTE` única, antes dos dados, com
+/// entradas RGB inteiras, ao menos uma e no máximo as que a profundidade
+/// endereça, só nos tipos de cor que a admitem). Com [inflate], descompacta
+/// também os dados da imagem (sem guardá-los), confere o filtro de cada
+/// linha e exige o tamanho exato que as dimensões pedem:
 /// uma planta truncada ou corrompida reprova mesmo com tamanho e hash
 /// iguais aos do manifesto. Sem [inflate] (o boot, que já confere o
 /// SHA-256 contra bytes certificados), só a estrutura.
@@ -469,7 +475,7 @@ String? pngIntegrityProblem(List<int> bytes, {bool inflate = true}) {
   var pos = 8;
   var first = true, ended = false, palette = false, needsPalette = false;
   var idatOpen = false, idatClosed = false, header = false;
-  var expected = 0, produced = 0;
+  var expected = 0, produced = 0, color = -1, depth = 0;
   final counter = _CountingSink();
   final ByteConversionSink? decoder =
       inflate ? ZLibDecoder().startChunkedConversion(counter) : null;
@@ -479,7 +485,7 @@ String? pngIntegrityProblem(List<int> bytes, {bool inflate = true}) {
       if (pos + 12 > bytes.length) return 'bloco PNG truncado';
       final length = be32(pos);
       final type = String.fromCharCodes(bytes.sublist(pos + 4, pos + 8));
-      if (pos + 12 + length > bytes.length) return 'bloco PNG truncado';
+      if (length > 0x7FFFFFFF || pos + 12 + length > bytes.length) return 'bloco PNG truncado';
       if (_crc32(bytes, pos + 4, pos + 8 + length) != be32(pos + 8 + length)) {
         return 'CRC inválido no bloco $type';
       }
@@ -491,7 +497,8 @@ String? pngIntegrityProblem(List<int> bytes, {bool inflate = true}) {
         case 'IHDR':
           if (length != 13) return 'IHDR inválido';
           final width = be32(body), height = be32(body + 4);
-          final depth = bytes[body + 8], color = bytes[body + 9];
+          depth = bytes[body + 8];
+          color = bytes[body + 9];
           if (width <= 0 || height <= 0 || width > kMaxPlanSide || height > kMaxPlanSide ||
               width * height > kMaxPlanPixels) {
             return 'dimensões $width × $height fora dos limites';
@@ -502,16 +509,30 @@ String? pngIntegrityProblem(List<int> bytes, {bool inflate = true}) {
           }
           header = true;
           needsPalette = color == 3;
-          expected = _rawImageBytes(width, height, _pngChannels[color]! * depth, bytes[body + 12] == 1);
+          counter.rows = _rowLengths(width, height, _pngChannels[color]! * depth, bytes[body + 12] == 1);
+          expected = counter.rows.fold(0, (a, b) => a + b);
           counter.limit = expected;
         case 'PLTE':
+          // Uma paleta só, antes dos dados, proibida em cinza (com ou sem
+          // alfa); entradas RGB de 3 bytes, ao menos uma e no máximo 2^bits
+          // (indexado) ou 256.
+          if (palette || idatOpen) return 'PLTE repetido ou depois do IDAT';
+          if (color == 0 || color == 4) return 'PLTE não é permitido neste tipo de cor';
+          final entries = length ~/ 3;
+          final limit = color == 3 ? 1 << depth : 256;
+          if (entries == 0 || length % 3 != 0 || entries > limit) {
+            return 'paleta inválida ($length bytes)';
+          }
           palette = true;
         case 'IDAT':
           if (idatClosed) return 'blocos IDAT não consecutivos';
+          if (needsPalette && !palette) return 'PNG de paleta sem PLTE antes do IDAT';
           idatOpen = true;
           decoder?.add(bytes.sublist(body, body + length));
+          if (counter.problem != null) return counter.problem;
           if (counter.exceeded) return 'dados da imagem maiores que as dimensões';
         case 'IEND':
+          if (length != 0) return 'IEND inválido';
           ended = true;
       }
       if (idatOpen && type != 'IDAT') idatClosed = true;
@@ -523,6 +544,7 @@ String? pngIntegrityProblem(List<int> bytes, {bool inflate = true}) {
     if (decoder != null) {
       decoder.close();
       produced = counter.count;
+      if (counter.problem != null) return counter.problem;
       if (counter.exceeded) return 'dados da imagem maiores que as dimensões';
       if (produced != expected) return 'dados da imagem incompletos';
     }
@@ -532,14 +554,38 @@ String? pngIntegrityProblem(List<int> bytes, {bool inflate = true}) {
   }
 }
 
-/// Conta os bytes descompactados sem guardá-los; marca o excesso.
+/// Conta os bytes descompactados sem guardá-los, marca o excesso e confere
+/// o byte de filtro (0 a 4) no início de cada linha.
 class _CountingSink implements Sink<List<int>> {
   int count = 0;
   int limit = 0;
+  List<int> rows = const [];
+  String? problem;
+  int _row = 0;
+  int _rest = 0;
   bool get exceeded => count > limit;
 
   @override
-  void add(List<int> data) => count += data.length;
+  void add(List<int> data) {
+    count += data.length;
+    var pos = 0;
+    while (problem == null && pos < data.length) {
+      if (_rest == 0) {
+        if (_row >= rows.length) {
+          problem = 'dados da imagem maiores que as dimensões';
+          return;
+        }
+        if (data[pos] > 4) {
+          problem = 'filtro de linha inválido (${data[pos]})';
+          return;
+        }
+        _rest = rows[_row++];
+      }
+      final step = _rest < data.length - pos ? _rest : data.length - pos;
+      _rest -= step;
+      pos += step;
+    }
+  }
 
   @override
   void close() {}

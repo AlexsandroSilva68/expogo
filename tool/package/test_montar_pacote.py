@@ -303,3 +303,43 @@ class TestConferirApk(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _png_indexado(plte: bytes, *, filtro: int = 0, cor: int = 3, depois: bool = False) -> bytes:
+    import struct
+    import zlib
+
+    def bloco(tipo: bytes, corpo: bytes) -> bytes:
+        return (struct.pack(">I", len(corpo)) + tipo + corpo
+                + struct.pack(">I", zlib.crc32(tipo + corpo) & 0xFFFFFFFF))
+
+    dados = b"".join(bytes([filtro, 0]) for _ in range(4))  # 8 × 4, 1 bit
+    paleta = bloco(b"PLTE", plte)
+    return (b"\x89PNG\r\n\x1a\n" + bloco(b"IHDR", struct.pack(">IIBBBBB", 8, 4, 1, cor, 0, 0, 0))
+            + (b"" if depois else paleta) + bloco(b"IDAT", zlib.compress(dados))
+            + (paleta if depois else b"") + bloco(b"IEND", b""))
+
+
+class TestValidadores(unittest.TestCase):
+    """Correção final das auditorias: paleta do PNG e data do manifesto
+    (sem depender da planta local)."""
+
+    def test_png_indexado(self):
+        self.assertEqual(g.dimensoes_png(_png_indexado(b"\0\0\0\xff\xff\xff")), (8, 4))
+        for nome, png in {
+            "paleta vazia": _png_indexado(b""),
+            "bytes soltos": _png_indexado(b"\0\0\0\xff"),
+            "acima de 2^bits": _png_indexado(bytes(27)),
+            "PLTE depois do IDAT": _png_indexado(b"\0\0\0", depois=True),
+            "PLTE em cinza": _png_indexado(b"\0\0\0", cor=0),
+            "filtro inválido": _png_indexado(b"\0\0\0", filtro=7),
+        }.items():
+            with self.subTest(nome), self.assertRaises(g.ErroGeracao):
+                g.dimensoes_png(png)
+
+    def test_data_publicado_em(self):
+        for data in ("2024-02-29", "2000-02-29", "2026-10-20", "2026-12-31"):
+            self.assertTrue(m._data_valida(data), data)
+        for data in ("2026-02-31", "2023-02-29", "1900-02-29", "2026-13-01", "2026-00-10",
+                     "2026-01-00", "2026-1-01", "2026-01-01\n", "٢٠٢٦-٠١-٠١", ""):
+            self.assertFalse(m._data_valida(data), repr(data))
