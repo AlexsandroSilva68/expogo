@@ -30,9 +30,14 @@ from sqlalchemy.orm import Session
 
 from .access_errors import AccessError
 from .authz import ExhibitorContext
-from .exhibitor_access import Permission
+from .exhibitor_access import Permission, effective_permissions
 from .models import (
+    Edition,
+    EditionStatus,
     ExhibitorMembership,
+    ExhibitorSpace,
+    MembershipStatus,
+    SpaceStatus,
     Publication,
     PublicationComment,
     PublicationEvent,
@@ -232,6 +237,50 @@ def engagement(session: Session, publication_ids: Sequence[int]) -> dict[int, En
 # -------------------------------------------------------------- escritas
 
 
+def lock_writer(session: Session, ctx: ExhibitorContext) -> ExhibitorContext:
+    """Revalida, **no momento da escrita**, a empresa, a edição, o vínculo
+    e as permissões de quem escreve, com as linhas travadas (auditoria do
+    painel, P1).
+
+    O contexto da requisição foi conferido antes; uma revogação, suspensão
+    ou retirada de permissão confirmada depois disso não pode deixar a
+    escrita passar. Travas compartilhadas (`FOR SHARE`), relidas do banco,
+    na ordem global das ações de acesso: **espaço → edição → vínculo**;
+    a publicação vem depois, e a conta só no fim da requisição
+    (reconferência da sessão). Toda decisão sobre o espaço ou o vínculo
+    trava o espaço com `FOR NO KEY UPDATE` antes, o que conflita com esta
+    trava: ou a decisão termina antes (e é vista aqui), ou espera esta
+    escrita confirmar. Sem ciclos, porque a ordem é a mesma.
+
+    Devolve um contexto novo, com as permissões relidas."""
+    space = session.scalar(
+        select(ExhibitorSpace).where(ExhibitorSpace.id == ctx.space.id)
+        .with_for_update(read=True).execution_options(populate_existing=True))
+    edition = session.scalar(
+        select(Edition).where(Edition.id == space.edition_id)
+        .with_for_update(read=True).execution_options(populate_existing=True)
+    ) if space is not None else None
+    membership = session.scalar(
+        select(ExhibitorMembership).where(ExhibitorMembership.id == ctx.membership.id)
+        .with_for_update(read=True).execution_options(populate_existing=True))
+    if membership is not None:
+        session.expire(membership, ["permission_rows"])
+    if (space is None or membership is None
+            or membership.status == MembershipStatus.REVOGADO
+            or membership.user_id != ctx.principal.user.id):
+        raise AccessError(404, "not_found", "Expositor não encontrado.")
+    if space.status != SpaceStatus.ATIVO:
+        raise AccessError(403, "space_unavailable", "Este expositor está indisponível.")
+    if membership.status != MembershipStatus.ATIVO:
+        raise AccessError(403, "membership_suspended",
+                          "O seu vínculo com este expositor está suspenso.")
+    if edition is None or edition.status == EditionStatus.ARQUIVADA:
+        raise AccessError(409, "edition_archived",
+                          "A edição está arquivada: os expositores dela são só para consulta.")
+    return ExhibitorContext(ctx.principal, space, membership,
+                            effective_permissions(membership))
+
+
 def _record(session: Session, publication: Publication, kind: PublicationEventKind,
             ctx: ExhibitorContext) -> None:
     session.add(PublicationEvent(publication_id=publication.id, kind=kind,
@@ -239,6 +288,7 @@ def _record(session: Session, publication: Publication, kind: PublicationEventKi
 
 
 def create(session: Session, ctx: ExhibitorContext, title: str, body: str) -> Publication:
+    ctx = lock_writer(session, ctx)
     _require_create(ctx)
     now = utcnow()
     publication = Publication(
@@ -259,6 +309,7 @@ def create(session: Session, ctx: ExhibitorContext, title: str, body: str) -> Pu
 
 
 def _managed(session: Session, ctx: ExhibitorContext, public_id: str) -> Publication:
+    ctx = lock_writer(session, ctx)
     publication = get(session, ctx, public_id, lock=True)
     if not can_manage(ctx, publication):
         raise _forbidden()
