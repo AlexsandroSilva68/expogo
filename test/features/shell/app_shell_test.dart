@@ -6,6 +6,7 @@ import 'package:expogo/features/expositores/expositor_details_screen.dart';
 import 'package:expogo/features/expositores/expositores_screen.dart';
 import 'package:expogo/features/home/home_screen.dart';
 import 'package:expogo/features/minha_feira/minha_feira_screen.dart';
+import 'package:expogo/features/feed/feed_screen.dart';
 import 'package:expogo/features/more/more_screen.dart';
 import 'package:expogo/features/place_selection/destination_selection_screen.dart';
 import 'package:expogo/features/shell/app_shell.dart';
@@ -39,7 +40,7 @@ void main() {
     );
   }
 
-  testWidgets('quatro abas: Início, Minha feira, Expositores e Mais — sem '
+  testWidgets('cinco abas: Início, Minha feira, Expositores, Novidades e Mais — sem '
       'aba Mapa', (tester) async {
     await tester.pumpWidget(
       comApp(AppShell(controller: NavigationSessionController())),
@@ -47,7 +48,7 @@ void main() {
     await tester.pumpAndSettle();
     final shell = tester.state<AppShellState>(find.byType(AppShell));
 
-    for (final aba in ['Início', 'Minha feira', 'Expositores', 'Mais']) {
+    for (final aba in ['Início', 'Minha feira', 'Expositores', 'Novidades', 'Mais']) {
       expect(find.byKey(Key('tab-$aba')), findsOneWidget, reason: aba);
     }
     expect(find.byKey(const Key('tab-Mapa')), findsNothing);
@@ -57,7 +58,8 @@ void main() {
     for (final (i, aba, tela) in [
       (1, 'Minha feira', MinhaFeiraScreen),
       (2, 'Expositores', ExpositoresScreen),
-      (3, 'Mais', MoreScreen),
+      (3, 'Novidades', FeedScreen),
+      (4, 'Mais', MoreScreen),
       (0, 'Início', HomeScreen),
     ]) {
       await tester.tap(find.byKey(Key('tab-$aba')));

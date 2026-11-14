@@ -4,7 +4,9 @@ import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../data/user/minha_feira_store.dart';
 import '../../domain/catalog/place.dart';
+import '../../data/metrics/metrics_queue.dart';
 import '../expositores/expositores_screen.dart';
+import '../feed/feed_screen.dart';
 import '../home/home_screen.dart';
 import '../map/explore_map_screen.dart';
 import '../map/route_planning_map_screen.dart';
@@ -168,7 +170,13 @@ class AppShellState extends State<AppShell> {
   /// escolhido; fecha os detalhes e abre o **mapa em modo de
   /// planejamento**, com o destino preenchido e a origem ("Seu local") a
   /// informar. A aba de onde os detalhes vieram fica intacta por baixo.
-  Future<void> startRouteTo(Place destination) async {
+  Future<void> startRouteTo(Place destination, {bool recordRequest = true}) async {
+    // "Como chegar"/"Criar rota até aqui": solicitação de rota (métrica do
+    // expositor). Quem já registrou com a publicação de origem (feed)
+    // passa `recordRequest: false`.
+    if (recordRequest) {
+      widget.controller.recordMetric(MetricKind.rotaSolicitada, destination);
+    }
     _destinationFromHomeSearch = false;
     widget.controller.finishNavigation();
     await widget.controller.selectDestination(destination);
@@ -238,6 +246,7 @@ class AppShellState extends State<AppShell> {
               root: MinhaFeiraScreen(controller: controller),
             ),
             ExpositoresScreen(controller: controller),
+            FeedScreen(controller: controller),
             MoreScreen(controller: controller),
           ],
         ),
@@ -298,7 +307,7 @@ class AppShellScope extends InheritedWidget {
   bool updateShouldNotify(AppShellScope oldWidget) => state != oldWidget.state;
 }
 
-/// Barra inferior: Início, Minha feira, Expositores e Mais.
+/// Barra inferior: Início, Minha feira, Expositores, Novidades e Mais.
 class ExpoGoBottomBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onSelected;
@@ -313,6 +322,7 @@ class ExpoGoBottomBar extends StatelessWidget {
     (Icons.home_outlined, Icons.home_rounded, 'Início'),
     (Icons.bookmarks_outlined, Icons.bookmarks_rounded, 'Minha feira'),
     (Icons.storefront_outlined, Icons.storefront_rounded, 'Expositores'),
+    (Icons.campaign_outlined, Icons.campaign_rounded, 'Novidades'),
     (Icons.more_vert_rounded, Icons.more_vert_rounded, 'Mais'),
   ];
 

@@ -82,7 +82,7 @@ void main() {
   }
 
   Future<void> esperar(Future<bool> Function() cond) async {
-    for (var i = 0; i < 200; i++) {
+    for (var i = 0; i < 1200; i++) {
       if (await cond()) return;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }

@@ -188,6 +188,28 @@ class MinhaFeiraStore extends ChangeNotifier {
   /// Edição dos dados deste store (fluxo v1), ou `null` no fluxo legado.
   final String? editionId;
 
+  /// Avisado **depois** de uma gravação bem-sucedida de favorito ou de
+  /// visita de um expositor (app do comprador: métricas). Recebe o tipo
+  /// (`favorito_adicionado`, `favorito_removido`, `visita_marcada`,
+  /// `visita_desmarcada`) e o id do expositor. Nunca recebe gastos nem
+  /// orçamento. Uma falha aqui não afeta a gravação.
+  void Function(String kind, String expositorId)? onMetric;
+
+  void _emit(String kind, String expositorId) {
+    try {
+      onMetric?.call(kind, expositorId);
+    } on Object {
+      // métrica nunca atrapalha o Minha Feira
+    }
+  }
+
+  Future<bool> _visitedNow(Database db, String expositorId) async => (await db.query(
+        'visitas',
+        columns: ['visitado'],
+        where: _where('id_expositor = ? AND visitado = 1'),
+        whereArgs: _args([expositorId]),
+      )).isNotEmpty;
+
   bool get _v1 => editionId != null;
 
   /// `where` do fluxo atual; no v1, prefixado pela edição.
@@ -591,6 +613,9 @@ class MinhaFeiraStore extends ChangeNotifier {
         }),
       );
     }
+    if (place.kind == SavedPlaceKind.expositor) {
+      _emit(exists ? 'favorito_removido' : 'favorito_adicionado', place.id);
+    }
   });
 
   /// Adiciona um expositor ao fim dos planejados (se ainda não estiver).
@@ -627,17 +652,25 @@ class MinhaFeiraStore extends ChangeNotifier {
 
   Future<void> setVisited(String expositorId, bool visited) =>
       _write((db) async {
-        await db.update(
+        final before = await _visitedNow(db, expositorId);
+        await _setVisitedRow(db, expositorId, visited);
+        if (before != visited && await _visitedNow(db, expositorId) == visited) {
+          _emit(visited ? 'visita_marcada' : 'visita_desmarcada', expositorId);
+        }
+      });
+
+  Future<void> _setVisitedRow(Database db, String expositorId, bool visited) =>
+        db.update(
           'visitas',
           {'visitado': visited ? 1 : 0},
           where: _where('id_expositor = ?'),
           whereArgs: _args([expositorId]),
         );
-      });
 
   /// Devolve um visitado aos planejados, no **fim** da lista: a posição
   /// passa a ser depois da maior existente (mesma regra de [addVisit]).
   Future<void> returnToPlanned(String expositorId) => _write((db) async {
+    final before = await _visitedNow(db, expositorId);
     final next = await _nextOrder(db);
     await db.update(
       'visitas',
@@ -645,6 +678,7 @@ class MinhaFeiraStore extends ChangeNotifier {
       where: _where('id_expositor = ?'),
       whereArgs: _args([expositorId]),
     );
+    if (before) _emit('visita_desmarcada', expositorId);
   });
 
   /// Restaura status **e** posição de um item ("Desfazer"), com os valores

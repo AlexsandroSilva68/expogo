@@ -33,9 +33,9 @@ class AppBootScreen extends StatefulWidget {
   /// via widget test.
   final bool autoInitialize;
 
-  /// Chamado uma vez, quando o boot fica pronto, com a edição ativa (o
-  /// `main.dart` abre o banco do visitante dessa edição).
-  final void Function(String editionId)? onReady;
+  /// Chamado uma vez, quando o boot fica pronto (o `main.dart` abre o banco
+  /// do visitante da edição ativa e liga as métricas).
+  final void Function(NavigationSessionController controller)? onReady;
 
   const AppBootScreen(
       {super.key, this.controller, this.autoInitialize = true, this.onReady});
@@ -65,15 +65,14 @@ class _AppBootScreenState extends State<AppBootScreen> {
   bool _readyNotified = false;
 
   void _notifyReady() {
-    final edition = _controller.activeEditionId;
     if (_readyNotified || _controller.status != NavigationSessionStatus.ready ||
-        edition == null) {
+        _controller.activeEditionId == null) {
       return;
     }
     _readyNotified = true;
     final onReady = widget.onReady;
     if (onReady != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => onReady(edition));
+      WidgetsBinding.instance.addPostFrameCallback((_) => onReady(_controller));
     }
   }
 

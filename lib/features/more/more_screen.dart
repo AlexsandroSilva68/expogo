@@ -7,7 +7,9 @@ import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
 import '../../data/sync/package_updater.dart';
+import '../account/account_screen.dart';
 import '../common/store_feedback.dart';
+import 'edition_screen.dart';
 import '../shell/app_shell.dart';
 
 /// Mais — recursos auxiliares: como funciona, acessibilidade, orientação
@@ -117,6 +119,20 @@ class MoreScreen extends StatelessWidget {
                       ),
                     if (store != null) const Divider(height: 1),
                     if (controller?.activeRevision != null) ...[
+                      _Item(
+                        icon: Icons.event_rounded,
+                        title: 'Edição da feira',
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => EditionScreen(controller: controller!))),
+                      ),
+                      const Divider(height: 1),
+                      _Item(
+                        icon: Icons.account_circle_outlined,
+                        title: 'Minha conta',
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => AccountScreen(account: controller!.account))),
+                      ),
+                      const Divider(height: 1),
                       _FairData(controller: controller!),
                       const Divider(height: 1),
                     ],

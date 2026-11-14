@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'app/navigation_session_controller.dart';
 import 'core/app_constants.dart';
+import 'data/metrics/metrics_queue.dart';
+import 'domain/catalog/place.dart';
 import 'core/design/expogo_theme.dart';
 import 'data/user/minha_feira_store.dart';
 import 'data/user/minha_feira_v1_activation.dart';
@@ -37,11 +40,20 @@ class _ExpoGoAppState extends State<ExpoGoApp> {
   /// recursos do Minha Feira (escopo com `store` nulo).
   MinhaFeiraStore? _store;
 
-  void _openStore(String editionId) {
+  void _openStore(NavigationSessionController controller) {
     if (_store != null) return;
+    final editionId = controller.activeEditionId!;
     setState(() {
       _store = MinhaFeiraV1Activation.createStore(editionId: editionId)..load();
     });
+    // Favoritos e visitas marcadas viram métricas do expositor (só os
+    // eventos; nunca gastos nem orçamento).
+    _store!.onMetric = (kind, expositorId) {
+      final metric = MetricKind.values.firstWhere((k) => k.wire == kind);
+      controller.recordMetric(metric, Place(
+        id: 'expositor:$expositorId', type: PlaceType.expositor,
+        displayName: expositorId, technicalId: expositorId));
+    };
   }
 
   @override

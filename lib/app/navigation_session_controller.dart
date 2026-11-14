@@ -16,11 +16,14 @@ import '../data/package/spatial_package.dart';
 import '../data/repositories/catalogo_repository.dart';
 import '../data/repositories/graph_repository.dart';
 import '../data/repositories/place_catalog.dart';
+import '../data/account/buyer_account.dart';
 import '../data/api/api_client.dart';
+import '../data/metrics/metrics_queue.dart';
 import '../data/sync/edition_catalog.dart';
 import '../data/sync/package_server_client.dart';
 import '../data/sync/package_updater.dart';
 import '../domain/catalog/place.dart';
+import '../domain/graph/graph_node.dart';
 import '../domain/graph/navigable_graph.dart';
 import '../domain/instructions/route_checkpoint.dart';
 import '../domain/map/map_frame.dart';
@@ -112,6 +115,28 @@ class NavigationSessionController extends ChangeNotifier {
     } on ArgumentError {
       return null;
     }
+  }
+
+  /// Conta do comprador (sessão `mobile`), para curtir, comentar e enviar
+  /// métricas. Ler o feed, navegar e o Minha Feira não exigem conta.
+  late final BuyerAccount account = BuyerAccount(apiClient);
+
+  /// Fila de métricas (configurada pelo app depois do boot; `null` nos
+  /// testes sem arquivo e sem servidor).
+  MetricsQueue? metrics;
+
+  /// Registra um evento de métrica do expositor [place] na edição ativa e
+  /// tenta enviar o que estiver pendente (só com conta). Nunca lança.
+  void recordMetric(MetricKind kind, Place place,
+      {String? publicationId, String? journeyId}) {
+    final queue = metrics;
+    final edition = activeEditionId;
+    if (queue == null || edition == null || place.type != PlaceType.expositor) return;
+    unawaited(() async {
+      await queue.record(kind, editionId: edition, exhibitorCode: place.technicalId,
+          publicationId: publicationId, journeyId: journeyId);
+      await queue.flush();
+    }());
   }
 
   EditionPreference? _preference;
@@ -489,6 +514,13 @@ class NavigationSessionController extends ChangeNotifier {
       _activeRevision = active;
       _packageStore = store;
       _mapFrame = package.frameFor(_spatialTransform!);
+      // Fila de métricas e conta do comprador (app real, banco em arquivo;
+      // os testes com banco em memória ficam sem elas).
+      if (metrics == null && _preference != null) {
+        metrics = MetricsQueue(opener: MetricsQueue.defaultOpen, api: apiClient, account: account);
+        account.addListener(() => unawaited(metrics?.flush()));
+        unawaited(account.restore());
+      }
       _status = NavigationSessionStatus.ready;
       _startUpdateCheck(store, active, appliedPending: appliedPending);
     } catch (e) {
@@ -860,7 +892,107 @@ class NavigationSessionController extends ChangeNotifier {
     if (_checkpointSession != null) return;
 
     _checkpointSession = CheckpointSession.start(current);
+    _blockedEdges.clear();
+    _journeyId = newUuid();
+    recordMetric(MetricKind.navegacaoIniciada, current.destination, journeyId: _journeyId);
     notifyListeners();
+  }
+
+  // ------------------------------------------- recálculo durante a viagem
+
+  final Set<String> _blockedEdges = {};
+  String? _journeyId;
+  bool _rerouting = false;
+
+  /// Trechos que o comprador informou como bloqueados **nesta jornada**:
+  /// só afetam o cálculo dele, nunca o grafo certificado.
+  Set<String> get blockedEdges => Set.unmodifiable(_blockedEdges);
+
+  /// Identificador da jornada de navegação em curso (métricas).
+  String? get journeyId => _journeyId;
+
+  bool get rerouting => _rerouting;
+
+  /// O lugar que representa o último checkpoint confirmado (a posição
+  /// lógica), para recalcular a partir dele.
+  Place? get logicalPositionPlace {
+    final node = _checkpointSession?.logicalPosition.node;
+    if (node == null) return null;
+    return Place(
+      id: 'no:${node.id}',
+      type: node.type == GraphNodeType.crossing ? PlaceType.crossing : PlaceType.referencePoint,
+      displayName: node.name,
+      technicalId: node.id,
+    );
+  }
+
+  /// Recalcula a rota até o **mesmo destino** durante a navegação:
+  ///
+  /// - [newOrigin]: "Corrigir minha localização" (um ponto navegável que o
+  ///   comprador escolheu); sem ele, parte do último checkpoint confirmado;
+  /// - [block]/[unblock]: trechos (ids de aresta) a excluir ou devolver ao
+  ///   cálculo desta jornada.
+  ///
+  /// A rota e o progresso atuais só são trocados se a nova rota for
+  /// encontrada; sem rota, erro ou outro recálculo em andamento, **nada**
+  /// muda (os bloqueios pedidos também são desfeitos) e o resultado diz o
+  /// motivo. Sem GPS nem sensores: a origem é sempre uma escolha do
+  /// comprador.
+  Future<RecommendedRouteResult?> reroute({
+    Place? newOrigin,
+    Set<String> block = const {},
+    Set<String> unblock = const {},
+  }) async {
+    final current = _route;
+    final session = _checkpointSession;
+    final graph = _graph;
+    final catalog = placeCatalog;
+    if (current == null || session == null || graph == null || catalog == null || _rerouting) {
+      return null;
+    }
+    final origin = newOrigin ?? logicalPositionPlace;
+    if (origin == null) return null;
+    final blocked = {..._blockedEdges, ...block}..removeAll(unblock);
+    _rerouting = true;
+    notifyListeners();
+    RecommendedRouteResult result;
+    try {
+      final filtered = blocked.isEmpty
+          ? graph
+          : NavigableGraph(
+              nodes: graph.nodes,
+              edges: [for (final e in graph.edges) if (e.id == null || !blocked.contains(e.id)) e],
+            );
+      result = await routeService.plan(
+        graph: filtered,
+        catalog: catalog,
+        origin: origin,
+        destination: current.destination,
+        unverifiedStandSideNodeIds: standSideUnverifiedNodeIds,
+      );
+    } catch (e) {
+      result = const RecommendedRouteUnavailable(
+          RecommendedRouteUnavailableReason.noRouteFound);
+    } finally {
+      _rerouting = false;
+    }
+    // A viagem pode ter sido encerrada enquanto o cálculo corria.
+    if (!identical(_checkpointSession, session) || !identical(_route, current)) {
+      notifyListeners();
+      return null;
+    }
+    if (result is RecommendedRouteFound) {
+      _blockedEdges
+        ..clear()
+        ..addAll(blocked);
+      _origin = origin;
+      _route = result;
+      _routeStatus = RouteRequestStatus.ready;
+      _checkpointSession = CheckpointSession.start(result);
+      // Mesma jornada: o destino não mudou.
+    }
+    notifyListeners();
+    return result;
   }
 
   /// Confirma que o usuário alcançou [checkpoint] — o "Cheguei aqui".
@@ -880,6 +1012,12 @@ class NavigationSessionController extends ChangeNotifier {
     if (advanced == null) return;
 
     _checkpointSession = advanced;
+    if (advanced.hasArrived && !session.hasArrived) {
+      // Confirmação do comprador no checkpoint final — nunca prova de
+      // presença física no estande.
+      recordMetric(MetricKind.chegadaConfirmada, advanced.route.destination,
+          journeyId: _journeyId);
+    }
     notifyListeners();
   }
 
@@ -928,6 +1066,8 @@ class NavigationSessionController extends ChangeNotifier {
     _selectionGeneration++;
     _origin = null;
     _destination = null;
+    _blockedEdges.clear();
+    _journeyId = null;
     // Incrementa a geração de rota junto: um cálculo em voo da viagem
     // encerrada não pode aterrissar depois e deixar uma rota "pronta" sem
     // origem nem destino.

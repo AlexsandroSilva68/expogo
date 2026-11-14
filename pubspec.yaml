@@ -62,6 +62,7 @@ dependencies:
   # exige xml 7, e o pós-processador do Excel usa xml 6 (o excel 4.0.6
   # exige archive 3). 3.12.x é a última compatível com os dois.
   pdf: ">=3.12.0 <3.13.0"
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:
