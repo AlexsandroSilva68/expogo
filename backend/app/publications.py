@@ -21,6 +21,7 @@ de quantidade. Os arquivos ficam fora do banco, endereçados pelo SHA-256
 
 from __future__ import annotations
 
+import io
 import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -128,8 +129,36 @@ def clean_body(value: str | None) -> str:
     return body
 
 
+_DECODE_ERROR = "A imagem está corrompida ou incompleta: envie outro arquivo."
+
+
+def _decode_fully(data: bytes, info: ImageInfo) -> None:
+    """Decodifica a imagem inteira (auditoria do painel, P2): um arquivo
+    só com o cabeçalho válido, truncado ou com dados corrompidos é
+    recusado. As dimensões já foram limitadas pelo cabeçalho antes daqui,
+    então a decodificação não aloca mais que 6000 × 6000 pixels."""
+    from PIL import Image, UnidentifiedImageError
+
+    expected = {"image/png": "PNG", "image/jpeg": "JPEG"}[info.content_type]
+    try:
+        # `verify` confere a estrutura (no PNG, os CRCs dos blocos); a
+        # imagem é reaberta para a decodificação completa (`load`).
+        with Image.open(io.BytesIO(data)) as img:
+            if img.format != expected or img.size != (info.width, info.height):
+                raise ImageError(_DECODE_ERROR)
+            img.verify()
+        with Image.open(io.BytesIO(data)) as img:
+            img.load()
+    except ImageError:
+        raise
+    except (OSError, SyntaxError, ValueError, EOFError, UnidentifiedImageError,
+            Image.DecompressionBombError) as error:
+        raise ImageError(_DECODE_ERROR) from error
+
+
 def inspect_publication_image(data: bytes) -> ImageInfo:
-    """Tipo e dimensões de uma imagem de publicação, ou [ImageError]."""
+    """Tipo e dimensões de uma imagem de publicação, ou [ImageError]. A
+    imagem é decodificada por inteiro antes de ser aceita."""
     if not data:
         raise ImageError("Escolha um arquivo de imagem.")
     if len(data) > MAX_IMAGE_BYTES:
@@ -141,6 +170,7 @@ def inspect_publication_image(data: bytes) -> ImageInfo:
         raise ImageError(
             f"Dimensões inválidas: cada lado pode ter até {MAX_IMAGE_SIDE} pixels."
         )
+    _decode_fully(data, info)
     return info
 
 

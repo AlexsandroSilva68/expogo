@@ -9,3 +9,5 @@ python-multipart==0.0.32
 itsdangerous==2.2.0
 argon2-cffi==25.1.0
 openpyxl==3.1.5
+# Decodificação completa das imagens das publicações (Painel dos Expositores).
+pillow==13.0.0
