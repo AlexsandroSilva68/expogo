@@ -452,10 +452,10 @@ def test_portal_com_varios_espacos_um_suspenso(client, db, mailer):
     assert r.status_code == 403 and r.json()["error"]["code"] == "space_unavailable"
 
 
-def test_portal_continua_fechado_para_funcionario(client, db, mailer):
+def test_portal_continua_fechado_para_funcionario_sem_permissao(client, db, mailer):
     w = world(db)
     portal = owner_with_portal(client, db, mailer, w, w.space_a, "dono@a.com")
-    staff(client, mailer, portal, w.space_a, "f@a.com", ["publicacoes.publicar"])
+    staff(client, mailer, portal, w.space_a, "f@a.com", [])
     assert portal_login(client, "f@a.com").status_code == 403
 
 

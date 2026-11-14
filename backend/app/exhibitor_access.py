@@ -140,6 +140,12 @@ STAFF_GRANTABLE: frozenset[str] = frozenset(p.value for p in Permission)
 #: portal. **Só o responsável** a concede, retira ou altera num vínculo.
 DELEGATION: str = Permission.EQUIPE_GERIR.value
 
+#: Permissões que dão acesso ao Portal do Expositor (Painel dos
+#: Expositores, 2026-11-14): a administração delegada da equipe, as de
+#: publicação e a de estatísticas. Cada página confere a própria permissão;
+#: entrar no portal não concede nada além do que o vínculo já tem.
+PORTAL_PERMISSIONS: frozenset[str] = frozenset(p.value for p in Permission)
+
 
 def effective_permissions(membership: ExhibitorMembership) -> frozenset[str]:
     """Permissões em vigor do vínculo (sem olhar o estado dele nem o do
@@ -155,6 +161,14 @@ def is_delegate(membership: ExhibitorMembership) -> bool:
     return (
         membership.role == MembershipRole.FUNCIONARIO
         and DELEGATION in effective_permissions(membership)
+    )
+
+
+def portal_capable(membership: ExhibitorMembership) -> bool:
+    """O vínculo dá acesso ao portal ([_portal_capable], em Python; sem
+    olhar o estado dele nem o do espaço)."""
+    return membership.role == MembershipRole.RESPONSAVEL or bool(
+        effective_permissions(membership) & PORTAL_PERMISSIONS
     )
 
 
@@ -319,12 +333,14 @@ def _lock_open_edition(session: Session, edition_id: int) -> None:
 
 def _portal_capable():
     """Condição SQL do vínculo que dá acesso ao portal: o acesso principal
-    ou um funcionário com a administração delegada ([DELEGATION])."""
+    ou um funcionário com ao menos uma permissão de [PORTAL_PERMISSIONS]
+    (a administração delegada, publicar, gerir publicações ou ver
+    estatísticas). Funcionário sem nenhuma permissão não entra."""
     return or_(
         ExhibitorMembership.role == MembershipRole.RESPONSAVEL,
         exists().where(
             MembershipPermission.membership_id == ExhibitorMembership.id,
-            MembershipPermission.permission == DELEGATION,
+            MembershipPermission.permission.in_(sorted(PORTAL_PERMISSIONS)),
         ),
     )
 
@@ -1196,7 +1212,7 @@ def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMem
     if membership is not None:
         session.expire(membership, ["permission_rows"])
         was_delegate = (
-            membership.status == MembershipStatus.ATIVO and is_delegate(membership)
+            membership.status == MembershipStatus.ATIVO and portal_capable(membership)
         )
     # 1c. Contas (ordem: vínculos → contas, crescentes): o emissor
     #     empresarial e o destinatário precisam continuar ativos. A
@@ -1292,7 +1308,7 @@ def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMem
     #    encerra o portal, como a alteração direta. Só a conta de quem
     #    aceita é travada (a mesma da sessão da requisição); as sessões
     #    pessoais do app não são tocadas.
-    if was_delegate and not is_delegate(membership):
+    if was_delegate and not portal_capable(membership):
         _revoke_portal_if_not_eligible(session, user.id)
     return membership
 
@@ -1559,7 +1575,7 @@ def set_staff_permissions(
     ativo (contas → sessões, depois do histórico)."""
     actor, target = _staff_target(session, actor, membership_id)
     granted = _grantable(actor, parse_permissions(permissions))
-    was_delegate = is_delegate(target)
+    was_delegate = portal_capable(target)
     _set_permissions(target, granted)
     target.granted_by_user_id = actor.user_id
     _close_pending_invitations(session, target.space_id, target.user.email)
@@ -1567,7 +1583,7 @@ def set_staff_permissions(
     _record(session, target, MembershipEventKind.PERMISSOES,
             actor_user_id=actor.user_id)
     session.flush()
-    if was_delegate and DELEGATION not in granted:
+    if was_delegate and not portal_capable(target):
         _revoke_portal_if_not_eligible(session, target.user_id)
     return target
 
@@ -1585,7 +1601,7 @@ def set_staff_status(
     vínculo revogado continua no banco, e cada mudança fica no histórico.
     """
     actor, target = _staff_target(session, actor, membership_id)
-    was_delegate = is_delegate(target)
+    was_delegate = portal_capable(target)
     now = utcnow()
     target.status = status
     if status == MembershipStatus.SUSPENSO:

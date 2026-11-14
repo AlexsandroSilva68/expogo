@@ -310,11 +310,15 @@ def test_funcionario_aceita_e_usuario_existente_ganha_vinculo_adicional(client, 
 # ================================================== sessão do portal
 
 
-def test_portal_so_para_o_acesso_principal(client, db, mailer):
+def test_portal_so_para_quem_tem_permissao(client, db, mailer):
     w = world(db)
     portal = owner_with_portal(client, db, mailer, w, w.space_a, "dono@a.com")
+    # Painel dos Expositores (2026-11-14): o funcionário com alguma
+    # permissão entra; sem nenhuma, não.
     staff(client, mailer, portal, w.space_a, "f@a.com", [PUBLICAR])
-    r = portal_login(client, "f@a.com")
+    assert portal_login(client, "f@a.com").status_code == 200
+    staff(client, mailer, portal, w.space_a, "zero@a.com", [])
+    r = portal_login(client, "zero@a.com")
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "portal_not_allowed"
     verified_account(client, mailer, "comprador@x.com")

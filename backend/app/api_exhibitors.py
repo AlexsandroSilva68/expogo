@@ -9,8 +9,10 @@
   F6.2/E5), só no portal. As regras de quem altera quem ficam em
   `app/exhibitor_access.py`.
 
-Sem publicações, Feed ou métricas nesta fase. Contratos em
-docs/ExpoGo_F61_Identidade.md.
+Publicações, feed e métricas ficam em `app/publications.py`,
+`app/api_feed.py`, `app/metrics.py` e no portal web (`app/portal_web.py`,
+Painel dos Expositores). Contratos em docs/ExpoGo_F61_Identidade.md e
+docs/ExpoGo_Painel_Expositores.md.
 """
 
 from __future__ import annotations
@@ -84,12 +86,13 @@ def context(ctx: AnyContext):
 
 @router.post("/portal/auth/login")
 def portal_login(body: LoginBody, request: Request, db: ApiDb):
-    """Sessão de portal (8 h). Só para a conta que administra o painel de
-    algum expositor **ativo**: o acesso principal ativo ou um delegado ativo
-    (F6.2/E5). Um espaço suspenso ou pendente não conta, mas também não
-    impede o acesso pelos outros espaços ativos da conta. Revoga a sessão de
-    portal anterior. Funcionários sem a delegação não acessam o portal. Cada
-    operação continua conferida em `app/authz.py`, espaço a espaço."""
+    """Sessão de portal (8 h). Só para a conta com acesso ao painel de algum
+    expositor **ativo**: o acesso principal ativo ou um funcionário ativo com
+    ao menos uma permissão (Painel dos Expositores; antes, só o delegado).
+    Um espaço suspenso ou pendente não conta, mas também não impede o acesso
+    pelos outros espaços ativos da conta. Revoga a sessão de portal anterior.
+    Funcionários sem nenhuma permissão não acessam o portal. Cada operação
+    continua conferida em `app/authz.py`, espaço a espaço."""
     auth = identity.authenticate(db, body.email, body.password, client_ip(request))
     raw, record = open_portal_session(db, auth)
     return session_payload(raw, record)

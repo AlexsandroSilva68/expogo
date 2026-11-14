@@ -133,7 +133,12 @@ def test_delegacao_autorizada_sem_transferir_titularidade(client, db, mailer):
 
 def test_funcionario_comum_nao_administra(client, db, mailer):
     w, dono, delegado, comum_id = _equipe(client, db, mailer)
-    assert portal_login(client, "comum@a.com").json()["error"]["code"] == "portal_not_allowed"
+    # Painel dos Expositores (2026-11-14): quem publica entra no portal,
+    # mas sem a delegação não administra a equipe.
+    r = portal_login(client, "comum@a.com")
+    assert r.status_code == 200, r.text
+    r = client.get(f"{team_url(w.space_a)}/team", headers=auth(r.json()["access_token"]))
+    assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden"
     app_token = login(client, "comum@a.com")
     r = client.get(f"{team_url(w.space_a)}/team", headers=auth(app_token))
     assert r.status_code == 403  # sessão do app não serve para o portal
@@ -198,12 +203,18 @@ def test_revogacao_da_delegacao_encerra_o_portal(client, db, mailer):
     r = client.put(f"{team_url(w.space_a)}/members/{eu}/permissions",
                    json={"permissions": [PUBLICAR]}, headers=auth(dono))
     assert r.status_code == 200
-    # A sessão de portal existente cai; um novo login no portal é recusado.
+    # Sem a delegação, o portal continua (ainda publica), sem a equipe.
+    r = client.get(f"{team_url(w.space_a)}/team", headers=auth(delegado))
+    assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden"
+    # Sem nenhuma permissão, a sessão de portal cai e um novo login é recusado.
+    r = client.put(f"{team_url(w.space_a)}/members/{eu}/permissions",
+                   json={"permissions": []}, headers=auth(dono))
+    assert r.status_code == 200
     assert client.get(f"{team_url(w.space_a)}/team", headers=auth(delegado)).status_code == 401
     assert portal_login(client, "delegado@a.com").json()["error"]["code"] == "portal_not_allowed"
     # A sessão pessoal do app continua, só com o que ficou.
     ctx = client.get(f"{API}/exhibitors/{w.space_a.public_id}/context", headers=auth(app_token))
-    assert ctx.status_code == 200 and ctx.json()["permissions"] == [PUBLICAR]
+    assert ctx.status_code == 200 and ctx.json()["permissions"] == []
 
 
 @pytest.mark.parametrize("acao", ["suspend", "revoke"])
@@ -609,8 +620,10 @@ def test_reconvite_legitimo_do_responsavel_retira_a_delegacao_e_o_portal(client,
     assert accept(client, app_token, raw).status_code == 200
     m = _membro(db, "delegado@a.com", w.space_a)
     assert m.role == MembershipRole.FUNCIONARIO and [p.permission for p in m.permission_rows] == [PUBLICAR]
-    # O portal do ex-delegado cai; a sessão pessoal do app continua.
-    assert client.get(f"{team_url(w.space_a)}/team", headers=auth(delegado)).status_code == 401
+    # O ex-delegado perde a equipe; o portal continua só porque ainda publica
+    # (Painel dos Expositores). A sessão pessoal do app continua.
+    r = client.get(f"{team_url(w.space_a)}/team", headers=auth(delegado))
+    assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden"
     ctx = client.get(f"{API}/exhibitors/{w.space_a.public_id}/context", headers=auth(app_token))
     assert ctx.status_code == 200 and ctx.json()["permissions"] == [PUBLICAR]
 

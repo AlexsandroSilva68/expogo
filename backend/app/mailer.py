@@ -128,14 +128,19 @@ class ManualDelivery:
     available = True
     channel = DeliveryChannel.MANUAL
 
-    def __init__(self) -> None:
+    def __init__(self, role: str = "responsavel") -> None:
+        """[role]: o único papel de convite aceito. O padrão é o acesso
+        principal (painel do administrador e linha de comando); o Portal do
+        Expositor usa ``funcionario`` para o convite da equipe, quando não
+        há provedor de e-mail."""
+        self._role = role
         self._message: OutgoingEmail | None = None
         self._used = False
 
     def send(self, message: OutgoingEmail) -> None:
-        if message.kind != MailKind.INVITATION or message.data.get("role") != "responsavel":
+        if message.kind != MailKind.INVITATION or message.data.get("role") != self._role:
             raise MailerUnavailable(
-                "entrega manual só para o convite de acesso principal"
+                "entrega manual só para o convite do papel previsto"
             )
         if self._message is not None or self._used:
             raise MailerUnavailable("entrega manual de uma única mensagem")
