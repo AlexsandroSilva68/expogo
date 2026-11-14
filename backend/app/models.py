@@ -1202,6 +1202,10 @@ class MetricEvent(Base):
     publication_id: Mapped[int | None] = mapped_column(
         ForeignKey("publications.id"), default=None, index=True
     )
+    #: Jornada de navegação (UUID gerado no aparelho ao iniciar a rota):
+    #: liga `navegacao_iniciada` e `chegada_confirmada` da mesma rota, para
+    #: a taxa de conclusão (auditoria do painel, P2). Opcional.
+    journey_id: Mapped[str | None] = mapped_column(String(36), default=None, index=True)
     #: Momento original no aparelho (UTC) e momento de recebimento.
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(

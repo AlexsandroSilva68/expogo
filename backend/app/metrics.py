@@ -23,6 +23,17 @@ O que **não** é feito, de propósito: não há identificação do visitante
 visitantes únicos; e `chegada_confirmada` é o toque em "Cheguei aqui" no
 checkpoint final, não prova de presença física no estande.
 
+**Taxa de conclusão.** Só com jornadas correlacionadas: a
+`navegacao_iniciada` e a `chegada_confirmada` da mesma rota levam o mesmo
+`journey_id` (UUID gerado no aparelho ao iniciar a rota). A coorte é a das
+jornadas **iniciadas** no período (pelo momento original do início); conta
+como concluída a que tem chegada da mesma jornada, mesmo que a chegada
+tenha ocorrido depois do fim do período ou chegado depois, offline. Por
+isso a taxa de um período pode subir quando eventos atrasados chegam.
+Eventos sem jornada entram nas contagens, nunca na taxa. Com menos de
+[MIN_JOURNEYS] jornadas, não há taxa (ausência de dados, não um
+percentual enganoso).
+
 **Agregação** ([dashboard]). Contagens por tipo e por dia (horário de
 Brasília) no período, mais curtidas, comentários e publicações. Tudo vem
 dos registros gravados; sem registros, o resultado é zero.
@@ -193,9 +204,15 @@ def ingest(session: Session, edition_slug: str, events: list, ip: str,
         ):
             reject("publicacao_invalida")
             continue
+        journey = None
+        if raw.get("journey_id") is not None:
+            journey = _parse_uuid(raw.get("journey_id"))
+            if journey is None:
+                reject("jornada_invalida")
+                continue
         parsed.append({"event_id": event_id, "kind": kind,
                        "code": code.strip().upper(), "occurred_at": occurred,
-                       "publication": publication})
+                       "publication": publication, "journey": journey})
 
     spaces = _spaces_by_code(session, edition, {p["code"] for p in parsed})
     publication_ids = {p["publication"] for p in parsed if p["publication"]}
@@ -233,6 +250,7 @@ def ingest(session: Session, edition_slug: str, events: list, ip: str,
                     event_id=item["event_id"], kind=item["kind"],
                     edition_id=edition.id, space_id=space_id,
                     exhibitor_code=item["code"], publication_id=publication_pk,
+                    journey_id=item["journey"],
                     occurred_at=item["occurred_at"], received_at=now,
                 ))
                 session.flush()
@@ -308,7 +326,11 @@ class PublicationStats:
 class Dashboard:
     period: Period
     totals: dict[str, int]
+    #: Taxa só com jornadas correlacionadas ([completion]); `None` sem
+    #: amostra suficiente.
     completion_rate: float | None
+    journeys_started: int
+    journeys_completed: int
     likes: int
     comments: int
     publications_published: int
@@ -320,6 +342,36 @@ class Dashboard:
     @property
     def has_data(self) -> bool:
         return any(self.totals.values()) or self.likes or self.comments
+
+
+def completion(session: Session, space: ExhibitorSpace, period: Period) -> tuple[int, int]:
+    """(jornadas iniciadas no período, das quais concluídas).
+
+    Coorte: `journey_id` distintos com `navegacao_iniciada` cujo **início**
+    (o primeiro, pelo momento original) cai no período. Concluída: existe
+    `chegada_confirmada` da mesma jornada e do mesmo espaço com momento
+    igual ou posterior ao início, em qualquer data (chegada depois do fim
+    do período, ou recebida depois, offline, conta). Eventos sem jornada
+    ficam de fora. Uma chegada sem início correspondente não conta."""
+    starts = dict(session.execute(
+        select(MetricEvent.journey_id, func.min(MetricEvent.occurred_at))
+        .where(MetricEvent.space_id == space.id,
+               MetricEvent.kind == MetricKind.NAVEGACAO_INICIADA,
+               MetricEvent.journey_id.is_not(None))
+        .group_by(MetricEvent.journey_id)
+    ).all())
+    cohort = {j: as_utc(t) for j, t in starts.items()
+              if period.start_utc <= as_utc(t) < period.end_utc}
+    if not cohort:
+        return 0, 0
+    arrivals = session.execute(
+        select(MetricEvent.journey_id, MetricEvent.occurred_at)
+        .where(MetricEvent.space_id == space.id,
+               MetricEvent.kind == MetricKind.CHEGADA_CONFIRMADA,
+               MetricEvent.journey_id.in_(sorted(cohort)))
+    ).all()
+    done = {j for j, t in arrivals if as_utc(t) >= cohort[j]}
+    return len(cohort), len(done)
 
 
 def dashboard(session: Session, space: ExhibitorSpace, period: Period) -> Dashboard:
@@ -369,12 +421,14 @@ def dashboard(session: Session, space: ExhibitorSpace, period: Period) -> Dashbo
             series["curtidas"][n] += 1
     comments_by_pub = dict(comment_rows)
 
-    started = totals["navegacao_iniciada"]
-    rate = (totals["chegada_confirmada"] / started) if started else None
+    started, completed = completion(session, space, period)
+    rate = completed / started if started >= MIN_JOURNEYS else None
     return Dashboard(
         period=period,
         totals=dict(totals),
-        completion_rate=min(rate, 1.0) if rate is not None else None,
+        completion_rate=rate,
+        journeys_started=started,
+        journeys_completed=completed,
         likes=sum(likes_by_pub.values()),
         comments=sum(comments_by_pub.values()),
         publications_published=sum(

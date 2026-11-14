@@ -56,10 +56,11 @@
   <section class="card kpi"><p class="label"><svg><use href="#i-flag"/></svg>Chegadas confirmadas</p>
     <p class="num">{{ t.chegada_confirmada }}</p><p class="hint">"Cheguei aqui" no checkpoint final.</p></section>
   <section class="card kpi"><p class="label"><svg><use href="#i-check"/></svg>Taxa de conclusão</p>
-    {% if board.completion_rate is none %}<p class="num muted">—</p><p class="hint">Sem navegações iniciadas no período.</p>
+    {% if board.completion_rate is none %}<p class="num muted">—</p>
+    <p class="hint">{% if board.journeys_started == 0 %}Sem jornadas identificadas no período.{% else %}Dados insuficientes: {{ board.journeys_started }} jornada(s), mínimo de {{ min_journeys }}.{% endif %}</p>
     {% else %}<p class="num">{{ '%.0f' | format(board.completion_rate * 100) }}<small>%</small></p>
     <div class="bar"><i style="width: {{ '%.0f' | format(board.completion_rate * 100) }}%"></i></div>
-    <p class="hint">Chegadas confirmadas ÷ navegações iniciadas.</p>{% endif %}</section>
+    <p class="hint">{{ board.journeys_completed }} de {{ board.journeys_started }} jornadas iniciadas no período chegaram ao destino.</p>{% endif %}</section>
   <section class="card kpi"><p class="label"><svg><use href="#i-pin"/></svg>Favoritos</p>
     <p class="num">{{ t.favorito_adicionado }}</p><p class="hint">Adicionados no período{% if t.favorito_removido %} · {{ t.favorito_removido }} removidos{% endif %}.</p></section>
   <section class="card kpi"><p class="label"><svg><use href="#i-check"/></svg>Marcados como visitados</p>

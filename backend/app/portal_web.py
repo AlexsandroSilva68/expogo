@@ -454,7 +454,7 @@ def dashboard(
         first = identity.as_utc(ctx.space.created_at).astimezone(metrics.BRT).date()
         period = metrics.period_from(periodo, inicio, fim, first)
         board = metrics.dashboard(db, ctx.space, period)
-        data.update(board=board, period=period, charts={
+        data.update(board=board, period=period, min_journeys=metrics.MIN_JOURNEYS, charts={
             key: _chart(values, board.days) for key, values in board.series.items()})
     return _render(request, "portal/inicio.html", data, ctx=ctx, db=db)
 
