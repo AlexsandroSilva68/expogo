@@ -18484,3 +18484,122 @@ Correções dos sete achados da auditoria dos commits `aff4f4c`, `1fa2a05` e
   e-mail, ou seja, de SMTP.
 - **App Flutter:** seguir o contrato de envio autenticado com `journey_id`
   (`docs/ExpoGo_Painel_Expositores.md`, seção 5).
+
+## [Painel Administrativo] — Edições, revisões, catálogo, moderação e indicadores — 2026-11-14
+
+### O que foi implementado
+Conclusão do Painel Administrativo sobre o que já existia (edições,
+revisões, plantas, estandes, grafo, alinhamento, chegadas, rotas,
+importação, pacote certificado, publicação e acesso dos expositores).
+Documentação em `docs/ExpoGo_Painel_Administrativo.md`.
+
+- **Preparar nova edição** (`app/edition_admin.py`, `duplicate_selective`):
+  - duplicação seletiva, escolhendo plantas, estandes, posições,
+    expositores, associações e grafo;
+  - posições e associações ficam desmarcadas por padrão;
+  - chegadas copiadas voltam marcadas "a conferir";
+  - acessos dos expositores nunca passam de uma edição para outra.
+- **Edição padrão do aplicativo** (`set_default_edition`, coluna
+  `editions.is_default` com índice único parcial):
+  - mais de uma edição pode estar publicada ao mesmo tempo;
+  - a troca é explícita, travada, auditada e reversível.
+- **Catálogo** `GET /api/v1/edicoes`: edições publicadas, padrão, revisão
+  ativa, hash e URLs do manifesto e do inventário.
+- **Restauração** (`publication.create_revision(from_revision=...)`):
+  cria uma revisão nova com os dados de uma revisão já publicada; o
+  `packageVersion` continua crescente.
+- **Diferenças da revisão** (`app/revision_diff.py`):
+  - estandes, expositores, pontos de interesse, nós, corredores e outras
+    arestas;
+  - marcas na planta.
+- **Trilha administrativa** (`admin_audit_events`) e página de histórico
+  da edição.
+- **Moderação do feed** (`app/moderation.py`, `publication_moderations`):
+  - retirar e liberar, sempre com justificativa;
+  - publicação moderada não volta ao feed por ação do expositor.
+- **Indicadores da edição** (`app/admin_dashboard.py`): cadastro, feed e
+  navegação, com período, gráficos diários e taxa por jornada.
+- **Importação assistida** (`app/exhibitor_import.py`):
+  - sugestões de correspondência por nome, com confiança, para o mesmo
+    cadastro ou para o código da edição anterior, só com aceite;
+  - "você quis dizer" para códigos de estande parecidos;
+  - recusa de duas linhas que aceitem o mesmo cadastro.
+- **Sugestões de posição** (`app/placement_suggestions.py`): só com
+  evidência (mesmo código, posicionado na edição de origem, mesma imagem
+  de planta) e aplicadas por escolha.
+- **Migração** `0018_painel_administrativo`. Telas novas e ajustes:
+  - menu;
+  - detalhe da edição: "No aplicativo", "Restaurar", "Últimas operações",
+    etapa de publicação real;
+  - formulário de nova edição;
+  - lista de edições;
+  - estilos comuns com o portal.
+
+### Decisões técnicas e por quê
+- **Restaurar cria revisão nova:** reativar a revisão antiga quebraria a
+  versão crescente que o app exige e a ordem do histórico. Com uma revisão
+  nova, a restauração passa pela mesma certificação e nada é apagado.
+- **Edição padrão como coluna com índice único parcial:** a garantia de
+  uma só padrão fica no banco. A troca trava as edições envolvidas em
+  ordem de id. O histórico vem da trilha.
+- **Duplicação seletiva por padrão conservadora:** o pedido proíbe copiar
+  automaticamente associações e posições que podem ter mudado. Quem
+  precisa de tudo marca tudo. Os testes antigos da duplicação passaram a
+  marcar as opções que verificam.
+- **Moderação mantém a publicação retirada ao liberar:** quem decide
+  devolvê-la ao feed é a empresa. O administrador só remove o bloqueio.
+- **Sugestões sem visão computacional:** semelhança de nomes (sem acentos,
+  pontuação e termos societários) e evidência espacial objetiva (mesmo
+  hash de planta). Sem evidência, o posicionamento é manual.
+- **CSS:** o painel passou a carregar o CSS do portal (componentes
+  comuns). A regra `.lead` do portal ficou restrita a `.portal`, para não
+  mudar as páginas antigas.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest -q tests/test_painel_administrativo.py`
+- `cd backend && .venv/Scripts/python -m pytest -q` (suíte completa)
+
+### Resultados dos testes
+- **`tests/test_painel_administrativo.py`:** 17 aprovados e 1 pulado (a
+  concorrência da edição padrão, só no PostgreSQL). Cobrem:
+  - 2027 preparada com 2026 publicada e independente;
+  - opções incoerentes;
+  - duas edições publicadas e a troca e o retorno da padrão;
+  - edição arquivada fora do catálogo;
+  - atualização com diferenças, publicação e restauração (versão 3), com
+    os pacotes antigos ainda baixáveis;
+  - restauração só de revisão publicada;
+  - revisão publicada somente leitura;
+  - moderação: retirada, bloqueio no portal, liberação e trilha;
+  - moderação exige administrador;
+  - indicadores com dados reais e sem dados;
+  - importação com e sem aceite, código da edição anterior, "você quis
+    dizer" e aceite duplicado;
+  - sugestões de posição;
+  - páginas novas e isolamento entre edições.
+- **Testes antigos ajustados por mudança intencional:** menu (rótulos
+  novos), redirecionamento da criação de revisão (agora para as
+  diferenças) e 6 testes de duplicação, que passaram a marcar as opções.
+- **Suíte completa do backend:** 636 aprovados, 90 pulados (PostgreSQL, sem o banco descartável) e nenhuma falha; antes desta etapa eram 619 aprovados e 89 pulados.
+- **Inspeção visual:** detalhe da edição, diferenças e indicadores
+  fotografados com dados de exemplo. Isso levou à correção de dois textos
+  antigos da etapa de publicação e do botão "Duplicar".
+
+### Problemas encontrados e como foram resolvidos
+- **Posição das marcas na planta:** as posições dos estandes são
+  relativas à imagem (0 a 1), e a primeira versão da página de diferenças
+  dividia pela largura em pixels. Corrigido antes do commit.
+- **Textos desatualizados:** a página da edição ainda dizia que a
+  publicação "não existe no painel". O texto passou a refletir o estado
+  real das revisões.
+
+### Pendências / próximos passos
+- **App Flutter:** consumir o catálogo (`/api/v1/edicoes`), seguir a
+  edição padrão e trocar de edição com a ativação segura já existente.
+  Hoje o app atualiza uma única edição (Fase 8).
+- **Grafo:** o painel não edita o grafo (cópia somente leitura). Mudança
+  de corredor passa pelo pacote de origem da base espacial.
+- **Concorrência no PostgreSQL:** rodar os testes de concorrência no banco
+  descartável quando disponível.
+- **Migrações no banco do painel:** antes da apresentação, rodar
+  `alembic upgrade head` (`0016` a `0018`). Não foram executadas.
