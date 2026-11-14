@@ -360,9 +360,12 @@ def test_upload_de_imagens(app, cenario, db):
     assert r.status_code == 200 and r.headers["x-content-type-options"] == "nosniff"
     b = enter(app, DONO_B)
     assert b.get(f"{base(w.space_b)}/imagens/{imagens[0].id}").status_code == 404
-    # Exclusão da publicação apaga o arquivo sem uso.
+    # Exclusão da publicação: a imagem deixa de ser servida; o arquivo fica
+    # (pode ser compartilhado por outra publicação; auditoria P1).
+    image_id = imagens[0].id
     post(c, f"{url}/excluir", url, confirmar="sim")
-    assert not caminho.exists()
+    assert caminho.exists()
+    assert c.get(f"{base(w.space_a)}/imagens/{image_id}").status_code == 404
 
 
 def test_limite_de_imagens(app, cenario):
@@ -480,14 +483,23 @@ def evento(kind="rota_solicitada", code="EXP001", **extra):
             "occurred_at": (utcnow() - timedelta(minutes=5)).isoformat(), **extra}
 
 
-def test_eventos_sao_deduplicados_e_validados(client, cenario, db):
+def app_session(client, mailer, email="app@x.com") -> dict[str, str]:
+    """Cabeçalho da sessão do app de uma conta verificada (o envio de
+    métricas exige; auditoria P2)."""
+    verified_account(client, mailer, email, "Visitante")
+    return auth(login(client, email))
+
+
+def test_eventos_sao_deduplicados_e_validados(client, cenario, db, mailer):
     w, _ = cenario
     lote = [evento(), evento("navegacao_iniciada"), evento("chegada_confirmada")]
     path = f"{API}/metricas/abcasa-2026/eventos"
-    r = client.post(path, json={"events": lote + [lote[0]]}).json()
+    assert client.post(path, json={"events": lote}).status_code == 401
+    h = app_session(client, mailer)
+    r = client.post(path, json={"events": lote + [lote[0]]}, headers=h).json()
     assert r == {"accepted": 3, "duplicates": 1, "rejected": []}
     # Reenvio do mesmo lote (offline, nova tentativa): nada novo.
-    assert client.post(path, json={"events": lote}).json()["duplicates"] == 3
+    assert client.post(path, json={"events": lote}, headers=h).json()["duplicates"] == 3
     ruins = [
         {**evento(), "event_id": "nao-e-uuid"},
         evento(kind="inventado"),
@@ -497,15 +509,16 @@ def test_eventos_sao_deduplicados_e_validados(client, cenario, db):
         {**evento(), "occurred_at": "2026-11-10T10:00:00"},  # sem fuso
         evento(publication_id="naoexiste"),
     ]
-    r = client.post(path, json={"events": ruins}).json()
+    r = client.post(path, json={"events": ruins}, headers=h).json()
     assert r["accepted"] == 0
     assert sorted(x["reason"] for x in r["rejected"]) == sorted([
         "event_id_invalido", "tipo_invalido", "expositor_sem_espaco", "momento_no_futuro",
         "momento_antigo", "momento_invalido", "publicacao_invalida"])
     db.expire_all()
     assert db.scalar(select(func.count()).select_from(MetricEvent)) == 3
-    assert client.post(path, json={"events": [], "extra": 1}).status_code == 422
-    assert client.post(f"{API}/metricas/outra/eventos", json={"events": []}).status_code == 404
+    assert client.post(path, json={"events": [], "extra": 1}, headers=h).status_code == 422
+    assert client.post(f"{API}/metricas/outra/eventos", json={"events": []},
+                       headers=h).status_code == 404
 
 
 def test_dashboard_com_dados_reais_e_isolado(app, client, cenario, mailer):
@@ -513,7 +526,7 @@ def test_dashboard_com_dados_reais_e_isolado(app, client, cenario, mailer):
     a = enter(app, DONO_A)
     pid = publish(a, w.space_a, title="Campeã de rotas")
     path = f"{API}/metricas/abcasa-2026/eventos"
-    client.post(path, json={"events": [
+    client.post(path, headers=app_session(client, mailer), json={"events": [
         evento(publication_id=pid), evento(), evento("navegacao_iniciada"),
         evento("navegacao_iniciada"), evento("chegada_confirmada"),
         evento("favorito_adicionado"), evento("visita_marcada"),
@@ -526,7 +539,8 @@ def test_dashboard_com_dados_reais_e_isolado(app, client, cenario, mailer):
     assert kpi["Navegações iniciadas"] == "2"
     assert kpi["Chegadas confirmadas"] == "1"
     assert kpi["Curtidas"] == "1"
-    assert "50<small>%</small>" in page  # 1 chegada ÷ 2 navegações
+    # Sem jornada nos eventos, não há taxa (só as contagens; auditoria P2).
+    assert "Sem jornadas identificadas no período." in page
     # Desempenho individual: a rota veio pelo feed desta publicação.
     linha = re.search(r"Campeã de rotas</a></td>(.*?)</tr>", page, re.S).group(1)
     assert re.findall(r"<td>(\d+)</td>", linha) == ["1", "0", "1"]

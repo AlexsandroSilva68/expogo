@@ -18386,3 +18386,101 @@ duplicação. Documentação e contratos em `docs/ExpoGo_Painel_Expositores.md`.
 - **Produção:** HTTPS e `EXPOGO_INVITE_BASE_URL=https://<host>/portal`.
 - **Fora desta etapa, como pedido:** o painel administrativo geral e o app
   do comprador.
+
+## [Correções] — Auditoria do Painel dos Expositores (3 P1 e 4 P2) — 2026-11-14
+
+### O que foi implementado
+Correções dos sete achados da auditoria dos commits `aff4f4c`, `1fa2a05` e
+`05e0879`, um commit por achado:
+
+- **P1 — verificação indevida de e-mail:**
+  - aceitar o convite no portal não verifica mais o e-mail; a conta criada
+    pelo convite fica provisória;
+  - `identity.authenticate` e `exhibitor_access.accept_invitation` ganharam
+    `allow_unverified`, usado só pelo portal web;
+  - `authz.authenticate_bearer` recusa sessão `mobile` de conta não
+    verificada;
+  - o portal mostra um aviso de e-mail não verificado.
+- **P1 — permissão revogada durante a escrita:**
+  `publications.lock_writer` relê, com `FOR SHARE` e na ordem
+  espaço → edição → vínculo, a empresa, a edição, o vínculo e as permissões
+  antes de toda escrita de publicação.
+- **P1 — imagens compartilhadas:** remover imagem ou excluir publicação
+  apaga só a referência; o arquivo físico nunca é apagado pelo portal.
+- **P2 — métricas arbitrárias:**
+  - `POST /metricas/{edicao}/eventos` exige a sessão do app de conta
+    verificada;
+  - há limite de envios por conta, além do limite por IP;
+  - a conta não é gravada no evento.
+- **P2 — validação de imagens:** decodificação completa com Pillow
+  (`verify` + `load`) depois dos limites de tamanho e de dimensões;
+  `pillow==13.0.0` entrou em `requirements.txt`.
+- **P2 — falso sucesso de curtidas:** só a duplicidade (`IntegrityError`)
+  é tolerada, e a curtida é conferida no banco antes da resposta.
+- **P2 — taxa de conclusão:**
+  - eventos ganham `journey_id` (migração `0017`);
+  - a taxa usa só jornadas com início no período e chegada da mesma
+    jornada;
+  - com menos de 5 jornadas, mostra ausência de dados.
+
+### Decisões técnicas e por quê
+- **Conta provisória em vez de verificada:** o código do convite pode ser
+  repassado por canal manual, que não prova o controle do endereço. O
+  acesso empresarial vem do convite; a identidade global, só da
+  verificação por e-mail. Por isso a exceção ficou restrita ao portal web,
+  e a API de login do portal continua estrita.
+- **Travas compartilhadas na escrita:** `FOR SHARE` na ordem já usada
+  pelas ações de acesso, que travam o espaço com `FOR NO KEY UPDATE`.
+  Com isso, a decisão e a escrita se excluem sem criar ciclos de espera. A
+  conta continua sendo travada só no fim, na reconferência da sessão.
+- **Órfãos em vez de exclusão física:** com arquivos endereçados pelo
+  conteúdo, "conferir que não há uso e apagar" sempre deixa uma janela de
+  corrida com o reuso. O pedido aceitou manter órfãos, que nunca são
+  servidos.
+- **Credencial das métricas = sessão do app:** é o único mecanismo de
+  identidade confiável existente; um token de aparelho gerado sem conta
+  seria igualmente fabricável. Os eventos continuam sem identificar o
+  visitante.
+- **Coorte por início:** a taxa de um período considera as jornadas
+  iniciadas nele, e a chegada pode ter ocorrido ou chegado depois
+  (offline). A regra é estável para qualquer filtro, ao custo de a taxa de
+  um período poder subir com eventos atrasados, o que foi documentado.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest -q tests/test_auditoria_painel.py`
+- `cd backend && .venv/Scripts/python -m pytest -q` (suíte completa)
+
+### Resultados dos testes
+- **`tests/test_auditoria_painel.py`:** 24 aprovados e 2 pulados.
+  - Os pulados são de concorrência real: escritas simultâneas com a
+    suspensão e reuso simultâneo do mesmo arquivo. Só rodam no PostgreSQL
+    descartável, que não estava disponível.
+  - Rodado 3 vezes seguidas, sem variação.
+- **Prova contra o código antigo:** o mesmo arquivo rodado contra o commit
+  `05e0879` deu **21 falhas** dos 24 testes executados, e o teste
+  determinístico das imagens, acrescentado depois, também falha no código
+  antigo. Os testes que passam nos dois são proteções de regressão: a
+  curtida repetida e a exclusão sequencial.
+- **Suíte completa do backend:** 619 aprovados, 89 pulados (PostgreSQL) e nenhuma falha; antes das correções eram 595 aprovados e 87 pulados.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste travado:** o teste de reuso simultâneo com duas threads travou
+  uma vez no SQLite em memória, onde as threads dividem uma conexão.
+  Passou a rodar só no PostgreSQL, como os demais testes de concorrência;
+  no SQLite, o achado é coberto pelo teste determinístico.
+- **Separação dos commits por achado:** a numeração dos trechos muda a
+  cada aplicação ao índice. Quatro commits locais saíram misturados,
+  foram desfeitos (sem push) e refeitos conferindo a numeração a cada
+  passo.
+
+### Pendências / próximos passos
+- **Concorrência no PostgreSQL:** rodar os dois testes de concorrência real
+  quando o banco descartável estiver disponível.
+- **Arquivos órfãos de imagens:** uma limpeza segura exigiria o backend
+  parado. Fica para manutenção.
+- **Conta "sequestrada":** quem cadastrou antes, pela API, uma conta
+  provisória com o e-mail de outra pessoa impede essa pessoa de criar a
+  conta pelo convite. A solução depende da redefinição de senha por
+  e-mail, ou seja, de SMTP.
+- **App Flutter:** seguir o contrato de envio autenticado com `journey_id`
+  (`docs/ExpoGo_Painel_Expositores.md`, seção 5).

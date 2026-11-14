@@ -16,10 +16,15 @@
   link `.../convite#t=<código>`, em que o código vai no fragmento e não é
   enviado ao servidor).
   - Quem já tem conta entra com e-mail e senha.
-  - Quem não tem cria a conta **com o e-mail do convite**, já verificada.
+  - Quem não tem cria uma conta **provisória** com o e-mail do convite.
   - O código é de uso único, tem validade de 7 dias e vale só para aquele
     e-mail. Ele chega por e-mail, quando houver provedor, ou pelo canal
-    seguro de quem o gerou, e é a prova de posse do endereço.
+    seguro de quem o gerou.
+  - **Aceitar o convite não verifica o e-mail** (auditoria, P1): a conta
+    continua não verificada. Ela entra no portal (login web) pelo acesso
+    empresarial, mas o login do app, as sessões `mobile`, a API de login do
+    portal e tudo o que exige identidade verificada continuam recusados
+    (`email_not_verified`) até a verificação pelo próprio e-mail.
 - **Quem entra no portal:** o responsável e todo funcionário com ao menos
   uma permissão (`PORTAL_PERMISSIONS`). Antes, só o responsável e o
   delegado entravam. A regra foi ampliada para que o vendedor publique pelo
@@ -33,6 +38,11 @@
 | `estatisticas.ver` | Painel de indicadores |
 | `equipe.gerir` | Convidar vendedores, definir permissões, suspender, reativar e revogar (delegação, só concedida pelo responsável) |
 
+- **Escritas:** cada escrita de publicação revalida, com as linhas
+  travadas e no momento da gravação, a empresa, a edição, o vínculo e as
+  permissões (`publications.lock_writer`), na ordem espaço → edição →
+  vínculo → publicação. Uma revogação, suspensão ou arquivamento
+  confirmado depois da conferência da página bloqueia a escrita.
 - **Revogação:** quem perde o acesso ao portal tem as sessões de portal
   encerradas na mesma transação. Isso vale para:
   - suspensão ou revogação do vínculo;
@@ -67,10 +77,16 @@ hash. Com provedor configurado, o mesmo fluxo envia o e-mail.
   São servidos com `nosniff`, `Content-Security-Policy: default-src
   'none'; sandbox` e `Content-Disposition: inline`.
 - **Ciclo:** rascunho → publicada ⇄ retirada.
-  - A exclusão é lógica, com confirmação: a publicação some do painel e do
-    feed.
-  - As imagens sem uso são apagadas depois do commit.
+  - A exclusão é lógica, com confirmação: a publicação e as imagens dela
+    somem do painel e do feed.
+  - Os **arquivos** das imagens nunca são apagados pelas operações do
+    portal (auditoria, P1): são compartilhados por conteúdo, e apagar
+    "o que parece sem uso" pode apagar o arquivo que outra publicação
+    acabou de reutilizar. Os órfãos nunca são servidos.
   - O histórico (`publication_events`) fica.
+- **Validação das imagens:** além do tipo e das dimensões pelo cabeçalho,
+  a imagem é decodificada por inteiro (Pillow) antes de ser guardada.
+  Arquivo truncado, só com cabeçalho ou com CRC errado é recusado.
 - **Vínculos de cada publicação:** pertence ao **espaço** da empresa, que é
   estável na edição, e à edição. O estande e o código do expositor vêm da
   revisão de referência: a publicada ou, sem ela, a mais recente.
@@ -108,13 +124,35 @@ prontos no servidor, mas sem uso real.
 
 ## 5. Métricas (contrato para o app)
 
-`POST /api/v1/metricas/{edicao}/eventos` recebe:
+`POST /api/v1/metricas/{edicao}/eventos` exige a **sessão do app**
+(`Authorization: Bearer <token>`, finalidade `mobile`, conta verificada).
+Sem ela, 401; com sessão de portal, 403; conta não verificada, 403. Não há
+envio anônimo: nenhum identificador informado no corpo (e-mail, aparelho)
+vale como credencial.
+
+**Como o Flutter deve enviar (offline):**
+1. Gravar cada evento numa fila local com `event_id` (UUID v4) e
+   `occurred_at` (momento do aparelho, com fuso), no momento em que ele
+   acontece.
+2. Na navegação, gerar um `journey_id` (UUID v4) ao iniciar a rota e
+   enviá-lo em `navegacao_iniciada` e na `chegada_confirmada` dessa mesma
+   rota.
+3. Quando houver rede e sessão válida (renovada por
+   `/api/v1/auth/session/refresh` quando preciso), enviar a fila em lotes
+   de até 200. Repetir o mesmo lote é seguro: `duplicates` em vez de
+   `accepted`. Tirar da fila os `accepted`, os `duplicates` e os
+   `rejected` (recusados não mudam com reenvio).
+4. Sem conta verificada no aparelho, **não** enviar: os eventos ficam na
+   fila (até 90 dias, depois disso o servidor os recusa).
+
+O corpo é:
 
 ```json
 {"events": [{"event_id": "<uuid>", "kind": "rota_solicitada",
              "exhibitor_code": "EXP201",
              "occurred_at": "2026-11-14T15:02:11-03:00",
-             "publication_id": "<opcional: id público da publicação>"}]}
+             "publication_id": "<opcional: id público da publicação>",
+             "journey_id": "<opcional: uuid da jornada de navegação>"}]}
 ```
 
 A resposta é `{"accepted": n, "duplicates": n, "rejected": [{"event_id",
@@ -136,7 +174,8 @@ A resposta é `{"accepted": n, "duplicates": n, "rejected": [{"event_id",
   momento de recebimento.
 - O código do expositor precisa estar associado a **um** espaço da edição.
   A publicação, quando informada, precisa ser da mesma empresa.
-- Até 200 eventos por lote e 120 lotes por IP a cada 10 min.
+- Até 200 eventos por lote; 120 lotes por IP e 60 por conta a cada 10 min.
+- `journey_id`, quando presente, precisa ser um UUID (`jornada_invalida`).
 - Não há identificação do visitante no evento: não se contam visitantes
   únicos.
 - Uma chegada confirmada **não** é prova de presença física.
@@ -150,7 +189,13 @@ horário de Brasília. A troca de edição/empresa é pelo contexto.
 - rotas solicitadas;
 - navegações iniciadas;
 - chegadas confirmadas;
-- taxa de conclusão: chegadas ÷ navegações iniciadas, "—" sem navegações;
+- taxa de conclusão **por jornada** (auditoria, P2): das jornadas com
+  `journey_id` **iniciadas no período** (pelo momento original do início),
+  quantas têm `chegada_confirmada` da mesma jornada, em qualquer data
+  posterior ao início (chegadas offline ou depois do fim do período
+  contam; por isso a taxa de um período pode subir com eventos atrasados).
+  Eventos sem jornada entram nas contagens, nunca na taxa. Com menos de 5
+  jornadas, mostra "—" (dados insuficientes), nunca um percentual;
 - favoritos adicionados (e removidos);
 - marcados como visitados;
 - curtidas e comentários no período;
