@@ -36,6 +36,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import account_throttle as throttle
@@ -255,16 +256,30 @@ def feed_image(image_id: int, request: Request, db: ApiDb):
 @router.post("/feed/publicacoes/{publication_id}/curtida")
 def like(publication_id: str, principal: MobileSession, db: ApiDb):
     publication = _visible_publication(db, publication_id)
-    exists_ = db.get(PublicationLike, (publication.id, principal.user.id))
-    if exists_ is None:
+    if not _liked(db, publication.id, principal.user.id):
         try:
             with db.begin_nested():
                 db.add(PublicationLike(publication_id=publication.id,
                                        user_id=principal.user.id))
                 db.flush()
-        except Exception:  # noqa: BLE001 — curtida simultânea: já existe
+        except IntegrityError:
+            # Só a duplicidade esperada (curtida simultânea da mesma conta)
+            # é tolerada; confirmada abaixo. Outra falha do banco não é
+            # capturada aqui e vira erro (auditoria do painel, P2).
             pass
+        if not _liked(db, publication.id, principal.user.id):
+            raise AccessError(
+                409, "concurrent_change",
+                "Não foi possível registrar a curtida. Tente novamente.",
+            )
     return {"liked": True, "likes": _likes(db, publication.id)}
+
+
+def _liked(db: Session, publication_id: int, user_id: int) -> bool:
+    """Lido do banco (não da memória da sessão)."""
+    return db.scalar(select(PublicationLike.user_id).where(
+        PublicationLike.publication_id == publication_id,
+        PublicationLike.user_id == user_id)) is not None
 
 
 @router.delete("/feed/publicacoes/{publication_id}/curtida")
