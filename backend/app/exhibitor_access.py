@@ -1142,10 +1142,15 @@ def _check_pending_closable(
             raise _owner_only()
 
 
-def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMembership:
+def accept_invitation(
+    session: Session, user: AppUser, raw: str, *, allow_unverified: bool = False
+) -> ExhibitorMembership:
     """Aceita o convite com a conta logada.
 
-    Só a conta **verificada** com o e-mail do convite aceita. O consumo é
+    Só a conta **verificada** com o e-mail do convite aceita. Exceção:
+    [allow_unverified], usada só pelo Portal do Expositor, aceita a conta
+    provisória (e-mail não verificado) do e-mail do convite. O aceite dá o
+    acesso empresarial, mas **não** verifica o e-mail. O consumo é
     atômico: dois aceites simultâneos do mesmo convite, só um vence. Um
     vínculo anterior do mesmo usuário no espaço é reaproveitado (a linha é
     única por usuário e espaço), com o papel e as permissões do convite.
@@ -1162,7 +1167,7 @@ def accept_invitation(session: Session, user: AppUser, raw: str) -> ExhibitorMem
         or as_utc(invitation.expires_at) <= now
     ):
         raise AccessError(400, "invalid_invitation", "Convite inválido ou expirado.")
-    if user.email_verified_at is None:
+    if user.email_verified_at is None and not allow_unverified:
         raise AccessError(403, "email_not_verified", "Confirme o seu e-mail antes.")
     if invitation.email != user.email:
         raise AccessError(

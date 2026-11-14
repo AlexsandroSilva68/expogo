@@ -84,6 +84,10 @@ def authenticate_bearer(
             403, "wrong_session_purpose",
             "Esta sessão não dá acesso a esta operação.",
         )
+    if record.purpose == SessionPurpose.MOBILE and record.user.email_verified_at is None:
+        # Defesa: a sessão do app é a identidade global do comprador e só
+        # vale para conta verificada (contas provisórias do portal não).
+        raise AccessError(403, "email_not_verified", "Confirme o seu e-mail antes.")
     return Principal(user=record.user, session=record)
 
 

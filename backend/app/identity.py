@@ -353,9 +353,15 @@ class Authentication:
 
 
 def authenticate(
-    session: Session, email: str, password: str, ip: str
+    session: Session, email: str, password: str, ip: str,
+    *, allow_unverified: bool = False,
 ) -> Authentication:
     """A conta com essa senha, ativa e verificada; senão, [AccessError].
+
+    [allow_unverified]: aceita a conta com o e-mail ainda **não**
+    verificado. Só o Portal do Expositor usa (acesso empresarial dado por
+    convite); a identidade continua não verificada, e o login do app e as
+    sessões `mobile` seguem exigindo a verificação.
 
     Falhas de senha contam para o limite de tentativas (`persist=True`:
     o registro precisa sobreviver à resposta de erro).
@@ -389,7 +395,7 @@ def authenticate(
     if not user.is_active:
         raise AccessError(403, "account_disabled", "Esta conta está desativada.",
                           persist=True)
-    if user.email_verified_at is None:
+    if user.email_verified_at is None and not allow_unverified:
         raise AccessError(
             403, "email_not_verified",
             "Confirme o seu e-mail antes de entrar.",

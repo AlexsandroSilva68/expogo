@@ -280,7 +280,10 @@ def login(
 ) -> Response:
     _check_csrf(request, csrf)
     try:
-        auth = identity.authenticate(db, email, password, _ip(request))
+        # Conta provisória (e-mail não verificado) entra só no portal, pelo
+        # acesso empresarial do convite aceito; nunca no app.
+        auth = identity.authenticate(db, email, password, _ip(request),
+                                     allow_unverified=True)
     except AccessError as error:
         # A falha conta para o limite de tentativas: a transação é confirmada.
         return _render(request, "portal/entrar.html",
@@ -347,9 +350,14 @@ def accept_invitation(
     password2: Annotated[str, Form(max_length=256)] = "",
 ) -> Response:
     """Aceita o convite. Com conta existente: e-mail e senha. Sem conta:
-    cria a conta **do e-mail do convite**, já verificada. O código, de uso
-    único e entregue a esse endereço (por e-mail ou pelo canal seguro de
-    quem o emitiu), é a prova de posse do endereço."""
+    cria a conta **provisória** do e-mail do convite.
+
+    Aceitar o convite dá o acesso empresarial, mas **não** verifica o
+    e-mail (auditoria do painel, P1): o código pode ter sido repassado por
+    um canal manual, que não prova o controle do endereço. A conta
+    provisória entra só no portal; o login do app, as sessões `mobile` e
+    tudo o que exige identidade verificada continuam fechados até a
+    verificação pelo próprio e-mail."""
     _check_csrf(request, csrf)
     page = {"mode": mode, "email": email, "name": name, "code": code}
     created: list[AppUser] = []
@@ -377,7 +385,7 @@ def accept_invitation(
         except AccessError as error:
             return fail(error.message, error.status)
         user = AppUser(email=invitation.email, name=clean_name,
-                       password_hash=hash_password(password), email_verified_at=utcnow())
+                       password_hash=hash_password(password))
         db.add(user)
         db.flush()
         created.append(user)
@@ -385,20 +393,14 @@ def accept_invitation(
     else:
         login_email = email
     try:
-        auth = identity.authenticate(db, login_email, password, _ip(request))
+        auth = identity.authenticate(db, login_email, password, _ip(request),
+                                     allow_unverified=True)
     except AccessError as error:
-        pending = identity.find_user(db, login_email)
-        if (error.code != "email_not_verified" or pending is None
-                or pending.email != invitation.email):
-            return fail(error.message, error.status)
-        # Senha correta, conta do e-mail do convite ainda não confirmada:
-        # o convite prova a posse do endereço.
-        pending.email_verified_at = utcnow()
-        db.flush()
-        auth = identity.authenticate(db, login_email, password, _ip(request))
+        return fail(error.message, error.status)
     if auth.user.email != invitation.email:
         return fail("Este convite foi enviado para outro e-mail.", 403)
-    _, error = _attempt(db, lambda: access.accept_invitation(db, auth.user, code.strip()))
+    _, error = _attempt(db, lambda: access.accept_invitation(
+        db, auth.user, code.strip(), allow_unverified=True))
     if error is not None:
         return fail(error.message, error.status)
     raw, _ = _attempt_portal_session(db, auth)

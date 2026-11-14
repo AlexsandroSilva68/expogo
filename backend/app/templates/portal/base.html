@@ -41,6 +41,7 @@
   </aside>
   <main class="main">
     {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
+    {% if ctx.principal.user.email_verified_at is none %}<p class="flash flash-error" role="status">E-mail ainda não verificado: o acesso a este painel vem do convite da empresa. Os recursos do aplicativo que exigem conta verificada continuam bloqueados até a verificação.</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
 </div>
