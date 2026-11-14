@@ -1,7 +1,11 @@
 """Métricas de interesse por expositor: recebimento e agregação.
 
 **Recebimento** ([ingest]). O app envia lotes de eventos, inclusive os
-guardados offline e enviados depois. Cada evento traz um `event_id`
+guardados offline e enviados depois, **autenticado** pela sessão do app de
+uma conta verificada (auditoria do painel, P2): envio anônimo é recusado,
+e nada que o cliente informe (e-mail, id de aparelho) vale como prova. A
+conta autentica o envio e limita o volume, mas não é gravada no evento.
+Cada evento traz um `event_id`
 (UUID gerado no aparelho), o tipo, o código do expositor no pacote (ex.:
 ``EXP201``), o momento original (`occurred_at`) e, opcionalmente, a
 publicação de origem. O servidor:
@@ -64,6 +68,9 @@ FUTURE_TOLERANCE = timedelta(minutes=10)
 #: Eventos guardados offline por mais tempo que isso são recusados.
 MAX_AGE = timedelta(days=90)
 INGEST_IP = throttle.Rule("metricas_ip", 120, timedelta(minutes=10))
+INGEST_ACCOUNT = throttle.Rule("metricas_conta", 60, timedelta(minutes=10))
+#: Amostra mínima de jornadas para mostrar a taxa de conclusão.
+MIN_JOURNEYS = 5
 
 _CODE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{0,31}$")
 
@@ -128,11 +135,15 @@ def _spaces_by_code(session: Session, edition: Edition, codes: set[str]) -> dict
     return {code: next(iter(ids)) for code, ids in found.items() if len(ids) == 1}
 
 
-def ingest(session: Session, edition_slug: str, events: list, ip: str) -> IngestResult:
-    if throttle.is_blocked(session, (INGEST_IP, ip)):
+def ingest(session: Session, edition_slug: str, events: list, ip: str,
+           account_id: int) -> IngestResult:
+    """[account_id]: a conta da sessão do app que enviou (já autenticada
+    pela rota). Só limita o volume; não é gravada nos eventos."""
+    account = str(account_id)
+    if throttle.is_blocked(session, (INGEST_IP, ip), (INGEST_ACCOUNT, account)):
         raise AccessError(429, "too_many_requests",
                           "Muitos envios em pouco tempo. Tente mais tarde.", persist=True)
-    throttle.record(session, (INGEST_IP, ip))
+    throttle.record(session, (INGEST_IP, ip), (INGEST_ACCOUNT, account))
     if not isinstance(events, list) or len(events) > MAX_BATCH:
         raise AccessError(422, "invalid_batch",
                           f"Envie uma lista com até {MAX_BATCH} eventos.")

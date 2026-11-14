@@ -15,13 +15,14 @@ será instrumentado numa etapa posterior):
   .../comentarios/{comment_id}``: comentar e apagar o próprio comentário
   (sessão do app obrigatória).
 - ``POST /metricas/{edicao}/eventos``: lote de eventos de navegação e
-  interação ([app/metrics.py]).
+  interação ([app/metrics.py]), com a sessão do app (sem ela, 401).
 
 **Identidade do comprador.** Curtir e comentar exigem a sessão do app
 (`Authorization: Bearer`, finalidade `mobile`) de uma conta verificada,
 o mesmo mecanismo das contas externas (F6.1). Não se aceita e-mail nem
-identificador informado pelo cliente como prova de identidade. As
-métricas são anônimas e não identificam o visitante.
+identificador informado pelo cliente como prova de identidade. O envio de
+métricas também exige essa sessão, mas os eventos gravados não
+identificam o visitante.
 
 Cada item traz o necessário para a ação "Como chegar": o código do
 expositor no pacote (`exhibitor.code`, o mesmo id do catálogo do app) e
@@ -365,6 +366,11 @@ class EventsBody(Body):
 
 
 @router.post("/metricas/{edition_slug}/eventos")
-def ingest_events(edition_slug: str, body: EventsBody, request: Request, db: ApiDb):
-    result = metrics.ingest(db, edition_slug, body.events, client_ip(request))
+def ingest_events(edition_slug: str, body: EventsBody, request: Request, db: ApiDb,
+                  principal: MobileSession):
+    """Exige a sessão do app (`Authorization: Bearer`, finalidade `mobile`,
+    conta verificada). Sem ela, 401: nenhum evento anônimo é aceito como
+    métrica. A conta não é gravada nos eventos."""
+    result = metrics.ingest(db, edition_slug, body.events, client_ip(request),
+                            principal.user.id)
     return result.payload()
