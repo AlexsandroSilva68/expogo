@@ -135,6 +135,18 @@ def _review_page(
     )
 
 
+def _accepted(service: ModuleType, params: dict[str, str]) -> dict:
+    """Linhas cujas sugestões o administrador aceitou na prévia
+    (`aceitar_<linha>`); só a importação de expositores tem sugestões."""
+    if not hasattr(service, "Suggestion"):
+        return {}
+    lines = set()
+    for key, value in params.items():
+        if key.startswith("aceitar_") and value == "1" and key[8:].isdigit():
+            lines.add(int(key[8:]))
+    return {"accepted": lines}
+
+
 def _register(kind: _Kind) -> None:
     seg = kind.segment
     service = kind.service
@@ -261,7 +273,8 @@ def _register(kind: _Kind) -> None:
             return refuse("Revise o mapeamento das colunas.")
 
         # O plano é recalculado na confirmação: o que vale é o estado de agora.
-        plan = service.build_plan(db, revision, item.rows, mapping)
+        plan = service.build_plan(db, revision, item.rows, mapping,
+                                  **_accepted(service, params))
         if plan.errors:
             return refuse(
                 f"A planilha tem {len(plan.errors)} linha(s) com erro. Corrija e "

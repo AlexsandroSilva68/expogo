@@ -4,6 +4,7 @@
 <p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
 <div class="heading">
   <h1>Estandes <span class="sub">revisão {{ revision.package_version }}</span></h1>
+  <p><a href="{{ base }}/sugestoes-posicoes">Sugestões de posição a partir da edição anterior</a></p>
   <span>
     {% if editable %}<a class="button primary" href="{{ base }}/estandes/importar">Importar planilha</a>{% endif %}
     <a class="button" href="{{ base }}/expositores">Expositores</a>

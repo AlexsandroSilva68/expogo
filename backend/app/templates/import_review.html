@@ -61,7 +61,7 @@
     {% if stands %}
     <thead><tr><th>Linha</th><th>Situação</th><th>Estande</th><th>Descrição</th><th>Planta</th><th>Expositores vinculados</th><th>Erros</th></tr></thead>
     {% else %}
-    <thead><tr><th>Linha</th><th>Situação</th><th>Código</th><th>Nome</th><th>Estandes</th><th>Erros</th></tr></thead>
+    <thead><tr><th>Linha</th><th>Situação</th><th>Código</th><th>Nome</th><th>Estandes</th><th>Sugestão</th><th>Erros</th></tr></thead>
     {% endif %}
     <tbody>
     {% for r in plan.rows[:preview_limit] %}
@@ -77,6 +77,11 @@
         <td>{{ r.code or '—' }}</td>
         <td>{{ r.name or '—' }}</td>
         <td>{{ r.stands|join(', ') or '—' }}</td>
+        <td>{% if r.suggestion %}{% set s = r.suggestion %}
+          <label class="inline suggestion"><input type="checkbox" form="confirm-form" name="aceitar_{{ r.line }}" value="1"{% if r.accepted %} checked{% endif %}>
+          <span>{% if s.kind == 'mesmo_cadastro' %}É <b>{{ s.label }}</b>{% if s.code %} ({{ s.code }}){% endif %}, já cadastrado: atualizar em vez de criar{% else %}Usar o código <b>{{ s.code }}</b> de <b>{{ s.label }}</b> na edição anterior{% endif %}
+          <small class="chip {{ 'ok' if s.confidence >= 90 else 'warn' }}">confiança {{ s.confidence }}%</small></span></label>
+        {% else %}—{% endif %}</td>
         {% endif %}
         <td>{{ r.errors|join(' ') }}</td>
       </tr>
@@ -89,7 +94,10 @@
 {% if editable %}
 <section class="card">
   <h2>3. Confirmar</h2>
-  <form method="post" action="{{ base }}/{{ kind.segment }}/importacoes/{{ item.id }}/confirmar">
+  {% if plan and plan.rows | selectattr('suggestion') | list %}
+  <p class="hint">Há sugestões de correspondência na prévia. Nenhuma é aplicada sem o seu aceite: marque as que estão certas antes de gravar; as não marcadas entram como cadastro novo.</p>
+  {% endif %}
+  <form method="post" id="confirm-form" action="{{ base }}/{{ kind.segment }}/importacoes/{{ item.id }}/confirmar">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% for f in fields %}<input type="hidden" name="col_{{ f }}" value="{{ '' if chosen[f] is none else chosen[f] }}">{% endfor %}
     <button type="submit" class="primary"{% if not plan.can_apply %} disabled{% endif %}>Gravar importação</button>

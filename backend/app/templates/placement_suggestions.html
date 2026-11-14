@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sugestões de posição · revisão {{ revision.package_version }}{% endblock %}
+{% block content %}
+<div class="top">
+  <div>
+    <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a> · <a href="{{ base }}/estandes">Estandes</a></div>
+    <h1>Sugestões de posição</h1>
+  </div>
+</div>
+<p class="lead">Só aparecem sugestões com evidência: o estande tem o mesmo código na edição de origem{% if edition.source_edition %} ({{ edition.source_edition.name }}){% endif %}, estava posicionado lá, e a planta é exatamente a mesma imagem. Nada é aplicado sem a sua escolha, e o nó de chegada não é copiado.</p>
+{% if not edition.source_edition %}
+<div class="card empty-state"><svg><use href="#i-pin"/></svg><b>Sem edição de origem</b><p>Esta edição não foi preparada a partir de outra. Posicione os estandes no editor da planta.</p></div>
+{% elif items %}
+<form method="post">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <div class="table-wrap"><table class="list">
+    <thead><tr><th><input type="checkbox" aria-label="Marcar todas" onclick="document.querySelectorAll('input[name=estandes]').forEach(c => c.checked = this.checked)"></th><th>Estande</th><th>Planta</th><th>Posição sugerida</th><th>Evidência</th></tr></thead>
+    <tbody>
+    {% for s in items %}
+      <tr><td><input type="checkbox" name="estandes" value="{{ s.stand.id }}"{% if not editable %} disabled{% endif %}></td>
+        <td><b>{{ s.stand.code }}</b>{% if s.stand.label %} · {{ s.stand.label }}{% endif %}</td>
+        <td>{{ s.plan.name }}</td>
+        <td>{{ '%.1f' | format(100 * s.x) }}% × {{ '%.1f' | format(100 * s.y) }}%</td>
+        <td><span class="chip ok">mesmo código e mesma planta</span><br><small class="hint">{{ s.source_label }}</small></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if editable %}<button type="submit" class="primary">Aplicar as escolhidas</button>{% else %}<p class="hint">Esta revisão não está em preparação.</p>{% endif %}
+</form>
+{% else %}
+<div class="card empty-state"><svg><use href="#i-pin"/></svg><b>Nenhuma sugestão com evidência suficiente</b><p>{{ without | length }} estande(s) sem posição precisam de posicionamento manual no editor da planta.</p></div>
+{% endif %}
+{% endblock %}
