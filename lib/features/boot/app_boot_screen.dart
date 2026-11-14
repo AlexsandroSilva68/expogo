@@ -33,7 +33,12 @@ class AppBootScreen extends StatefulWidget {
   /// via widget test.
   final bool autoInitialize;
 
-  const AppBootScreen({super.key, this.controller, this.autoInitialize = true});
+  /// Chamado uma vez, quando o boot fica pronto, com a edição ativa (o
+  /// `main.dart` abre o banco do visitante dessa edição).
+  final void Function(String editionId)? onReady;
+
+  const AppBootScreen(
+      {super.key, this.controller, this.autoInitialize = true, this.onReady});
 
   @override
   State<AppBootScreen> createState() => _AppBootScreenState();
@@ -47,6 +52,7 @@ class _AppBootScreenState extends State<AppBootScreen> {
     super.initState();
     _controller = widget.controller ?? NavigationSessionController();
     _controller.addListener(_logBootError);
+    _controller.addListener(_notifyReady);
     if (widget.autoInitialize) {
       // Disparado sem `await`: a primeira renderização (estado `loading`)
       // já acontece antes de qualquer I/O de banco/importação terminar.
@@ -56,6 +62,20 @@ class _AppBootScreenState extends State<AppBootScreen> {
 
   /// Último erro já registrado — cada falha vai ao log uma vez só.
   Object? _loggedError;
+  bool _readyNotified = false;
+
+  void _notifyReady() {
+    final edition = _controller.activeEditionId;
+    if (_readyNotified || _controller.status != NavigationSessionStatus.ready ||
+        edition == null) {
+      return;
+    }
+    _readyNotified = true;
+    final onReady = widget.onReady;
+    if (onReady != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onReady(edition));
+    }
+  }
 
   /// O detalhe técnico da falha vai para o log de diagnóstico (logcat),
   /// nunca para a tela: o visitante vê só a mensagem amigável.
@@ -70,6 +90,7 @@ class _AppBootScreenState extends State<AppBootScreen> {
   @override
   void dispose() {
     _controller.removeListener(_logBootError);
+    _controller.removeListener(_notifyReady);
     _controller.dispose();
     super.dispose();
   }

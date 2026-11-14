@@ -140,6 +140,11 @@ enum RevisionDecision {
 
   /// Revisão posterior da mesma edição: registrar a nova.
   upgrade,
+
+  /// Outra edição, escolhida pelo comprador (app do comprador): registrar
+  /// a revisão dela no lugar da ativa. Os dados do visitante são por
+  /// edição; os da edição anterior ficam guardados.
+  switchEdition,
 }
 
 /// Decide a ativação, sem gravar nada. Recusa ([ActiveRevisionConflict]):
@@ -148,12 +153,18 @@ enum RevisionDecision {
 ///   diferem): uma revisão nunca representa dois conteúdos; conteúdo novo
 ///   exige `packageVersion` nova;
 /// - uma versão **anterior** à ativa na mesma edição;
-/// - outra edição (a troca de edição não existe nesta fase).
-RevisionDecision decideActivation(ActiveRevision? active, ActiveRevision candidate) {
+/// - outra edição, salvo quando [switchTo] é exatamente a edição do
+///   pacote: a troca **explícita** escolhida pelo comprador, feita só no
+///   boot seguro e só com o pacote completo e validado dela.
+RevisionDecision decideActivation(ActiveRevision? active, ActiveRevision candidate,
+    {String? switchTo}) {
   if (active == null) return RevisionDecision.register;
   if (active.editionId != candidate.editionId) {
+    if (switchTo != null && switchTo == candidate.editionId) {
+      return RevisionDecision.switchEdition;
+    }
     throw ActiveRevisionConflict('edição ativa ${active.editionId}, pacote '
-        '${candidate.editionId}: a troca de edição não é suportada');
+        '${candidate.editionId}: troca de edição não pedida');
   }
   if (candidate.packageVersion == active.packageVersion) {
     if (candidate == active) return RevisionDecision.unchanged;

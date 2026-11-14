@@ -27,15 +27,26 @@ class _ExpoGoAppState extends State<ExpoGoApp> {
   final AppShellLink _link = AppShellLink();
 
   /// Dados pessoais do visitante (favoritos, visitas, gastos, voz), num
-  /// arquivo SQLite próprio — separado da base espacial. Carregado em
-  /// segundo plano; a navegação não depende dele. Fluxo v1: dados por
-  /// edição, com a preparação (backup e migração de um v0) na primeira
+  /// arquivo SQLite próprio — separado da base espacial. Fluxo v1: dados
+  /// por edição, com a preparação (backup e migração de um v0) na primeira
   /// abertura.
-  final MinhaFeiraStore _store = MinhaFeiraV1Activation.createStore()..load();
+  ///
+  /// Aberto **depois** do boot, na edição ativa (app do comprador: a
+  /// edição pode ter sido trocada no boot seguro). Uma vez por execução:
+  /// a troca de edição só acontece no boot. Até lá, as telas omitem os
+  /// recursos do Minha Feira (escopo com `store` nulo).
+  MinhaFeiraStore? _store;
+
+  void _openStore(String editionId) {
+    if (_store != null) return;
+    setState(() {
+      _store = MinhaFeiraV1Activation.createStore(editionId: editionId)..load();
+    });
+  }
 
   @override
   void dispose() {
-    _store.dispose();
+    _store?.dispose();
     super.dispose();
   }
 
@@ -48,7 +59,7 @@ class _ExpoGoAppState extends State<ExpoGoApp> {
       // navegação, chegada, detalhes) também enxergam as abas e os dados.
       builder: (context, child) =>
           ExpoGoAppScope(link: _link, store: _store, child: child!),
-      home: const AppBootScreen(),
+      home: AppBootScreen(onReady: _openStore),
     );
   }
 }

@@ -41,7 +41,8 @@ void main() {
   test('main.dart usa o fluxo v1 só pelo ponto de entrada preparado', () {
     final main = File('lib/main.dart').readAsStringSync();
     expect(main, contains("import 'data/user/minha_feira_v1_activation.dart';"));
-    expect(main, contains('MinhaFeiraV1Activation.createStore()..load()'));
+    // App do comprador: aberto depois do boot, na edição ativa.
+    expect(main, contains('MinhaFeiraV1Activation.createStore(editionId: editionId)..load()'));
     // O store legado não é mais criado pelo app.
     expect(main.contains('MinhaFeiraStore()'), isFalse);
     // Nada de montar o fluxo por fora da ativação preparada.

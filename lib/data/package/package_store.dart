@@ -107,6 +107,32 @@ class PackageStore {
   }
 
   /// packageHash marcado como pendente, ou `null`.
+  /// O hash da cópia guardada mais nova de [editionId] (maior
+  /// `packageVersion`, sem as recusadas), ou `null`. Lê só os manifestos
+  /// das cópias; a integridade é conferida de novo ao abrir o pacote.
+  Future<String?> latestStoredOf(String editionId) async {
+    final dir = Directory(_revisions);
+    if (!await dir.exists()) return null;
+    String? best;
+    var bestVersion = -1;
+    await for (final entry in dir.list()) {
+      if (entry is! Directory) continue;
+      final hash = p.basename(entry.path);
+      if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(hash) || await wasRejected(hash)) continue;
+      try {
+        final manifest = PackageManifest.parse(
+            await File(p.join(entry.path, kManifestPath)).readAsString());
+        if (manifest.editionId == editionId && manifest.packageVersion > bestVersion) {
+          best = hash;
+          bestVersion = manifest.packageVersion;
+        }
+      } on Object {
+        continue; // cópia ilegível: ignorada (nunca escolhida)
+      }
+    }
+    return best;
+  }
+
   Future<String?> pendingHash() async {
     if (!await _pendingFile.exists()) return null;
     final value = (await _pendingFile.readAsString()).trim();

@@ -6,7 +6,6 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../core/app_constants.dart';
-import '../core/fair_edition.dart';
 import '../data/base_espacial/base_espacial_importer.dart';
 import '../data/base_espacial/base_espacial_loader.dart';
 import '../data/db/app_database.dart';
@@ -17,6 +16,8 @@ import '../data/package/spatial_package.dart';
 import '../data/repositories/catalogo_repository.dart';
 import '../data/repositories/graph_repository.dart';
 import '../data/repositories/place_catalog.dart';
+import '../data/api/api_client.dart';
+import '../data/sync/edition_catalog.dart';
 import '../data/sync/package_server_client.dart';
 import '../data/sync/package_updater.dart';
 import '../domain/catalog/place.dart';
@@ -94,8 +95,63 @@ class NavigationSessionController extends ChangeNotifier {
     this.routeService = const RecommendedRouteService(),
     this.packageSource = const BundledPackageSource(),
     PackageServerClient? updateClient,
+    ApiClient? apiClient,
   })  : _openDatabase = openDatabase ?? _defaultOpenDatabase,
-        _updateClient = updateClient ?? _environmentClient();
+        _updateClient = updateClient ?? _environmentClient(),
+        apiClient = apiClient ?? _environmentApi();
+
+  /// Cliente JSON da API do backend (catálogo, feed, conta, métricas), ou
+  /// `null` (sem servidor configurado: o app funciona só com os dados
+  /// locais).
+  final ApiClient? apiClient;
+
+  static ApiClient? _environmentApi() {
+    try {
+      final config = PackageServerConfig.fromEnvironment();
+      return config == null ? null : ApiClient(config);
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  EditionPreference? _preference;
+
+  /// Último catálogo de edições conhecido (pode vir do arquivo local,
+  /// offline), ou `null`.
+  EditionCatalog? get catalog => _preference?.catalog;
+
+  /// Edição escolhida manualmente pelo comprador (`null` = segue a padrão).
+  String? get manualEditionId => _preference?.manualId;
+
+  /// A edição que o app deve usar (escolhida, senão a padrão do catálogo,
+  /// senão a ativa). Diferente de [activeEditionId] enquanto a troca espera
+  /// o pacote completo dela, que é ativado no próximo boot seguro.
+  String? get targetEditionId =>
+      _activeRevision == null ? null : _preference?.targetEdition(_activeRevision!.editionId) ??
+          _activeRevision!.editionId;
+
+  String? get activeEditionId => _activeRevision?.editionId;
+
+  /// Nome da edição ativa, pelo manifesto do pacote em uso.
+  String? get activeEditionName => _package?.manifest.nomeEdicao;
+
+  /// Escolhe a edição ([editionId] `null` = seguir a padrão do catálogo).
+  /// A troca nunca acontece no meio do uso: o pacote da edição é baixado,
+  /// validado e ativado no próximo boot seguro. Os dados do visitante da
+  /// edição anterior ficam guardados.
+  Future<void> chooseEdition(String? editionId) async {
+    final pref = _preference;
+    if (pref == null) return;
+    pref.manualId = editionId;
+    await pref.save();
+    _packageUpdater = null;
+    notifyListeners();
+    final store = _packageStore;
+    final active = _activeRevision;
+    if (store != null && active != null) {
+      _startUpdateCheck(store, active, appliedPending: false, refreshCatalog: false);
+    }
+  }
 
   /// Cliente da consulta pública de pacotes (Fase 8), ou `null`
   /// (sincronização desligada: só a revisão local). Em produção vem do
@@ -312,6 +368,15 @@ class NavigationSessionController extends ChangeNotifier {
       final store = _storeFor(database);
       await store?.cleanStaging();
       var active = await revisions.read(database);
+      final preference = _preferenceFor(database);
+      await preference?.load();
+      _preference = preference;
+      // Edição que o app deve usar: a escolhida, senão a padrão do último
+      // catálogo, senão a ativa (ou, no primeiro boot, a embutida).
+      final target = preference?.targetEdition(
+              active?.editionId ?? embedded.manifest.editionId) ??
+          active?.editionId ??
+          embedded.manifest.editionId;
 
       // 1. Pacote preparado: ativado só aqui, no boot, sem rota nem sessão
       //    de checkpoints em memória. Falhou? Fica registrado em `falhas/`
@@ -330,9 +395,10 @@ class NavigationSessionController extends ChangeNotifier {
             if (prepared.packageHash != pending) {
               throw const SpatialPackageException(['pacote preparado divergente da marca']);
             }
-            decideActivation(active, prepared.revision);
+            decideActivation(active, prepared.revision, switchTo: target);
             await _retainActive(store, active, embedded);
-            active = await _apply(database, repository, prepared, BaseEspacialLoader(source: source));
+            active = await _apply(database, repository, prepared,
+                BaseEspacialLoader(source: source), switchTo: target);
             await store.clearPending();
             appliedPending = true;
           } catch (e) {
@@ -348,6 +414,29 @@ class NavigationSessionController extends ChangeNotifier {
       //    uma revisão antiga por cima de uma mais nova; sem cópia, erro
       //    controlado.
       SpatialPackage package;
+      // 1b. Troca de edição pedida e ainda não feita: a cópia guardada
+      //     mais nova da edição escolhida, ou o pacote embutido, se for
+      //     dela. Sem nenhum dos dois, a edição ativa continua até o pacote
+      //     da escolhida ser baixado e validado.
+      if (active != null && active.editionId != target && store != null) {
+        final storedHash = await store.latestStoredOf(target);
+        final useEmbedded = embedded.manifest.editionId == target;
+        if (storedHash != null || useEmbedded) {
+          var source = storedHash == null ? null : store.sourceFor(storedHash);
+          var candidate = source == null ? null : await _openPackage(source);
+          if (useEmbedded &&
+              (candidate == null ||
+                  embedded.revision.packageVersion > candidate.revision.packageVersion)) {
+            candidate = embedded;
+            source = null;
+          }
+          await _retainActive(store, active, embedded);
+          active = await _apply(database, repository, candidate!,
+              source == null ? loader : BaseEspacialLoader(source: source),
+              switchTo: target);
+          appliedPending = true;
+        }
+      }
       try {
         final decision = decideActivation(active, embedded.revision);
         if (decision == RevisionDecision.upgrade && store != null) {
@@ -422,23 +511,68 @@ class NavigationSessionController extends ChangeNotifier {
     PackageStore? store,
     ActiveRevision active, {
     required bool appliedPending,
+    bool refreshCatalog = true,
   }) {
     final client = _updateClient;
     if (store == null || client == null) return;
+    // Alvo pelo último catálogo conhecido (guardado, vale offline).
+    final target = targetEditionId ?? active.editionId;
     final updater = _packageUpdater ??= PackageUpdater(
       client: client,
       store: store,
-      editionId: FairEdition.currentId,
+      editionId: target,
+      allowEditionChange: target != active.editionId,
       appVersionCode: AppConstants.versionCode,
       supportedSchema: AppDatabase.schemaVersion,
       initialState:
           appliedPending ? PackageUpdateState.applied : PackageUpdateState.idle,
     );
     // `check` não lança (falha vira estado); o `catchError` é a última defesa.
-    unawaited(updater.check(active).catchError((Object e) {
+    final running = updater.check(active).catchError((Object e) {
       debugPrint('ExpoGo: verificação de atualização falhou: $e');
       return PackageUpdateOutcome.invalid;
-    }));
+    });
+    unawaited(running);
+    if (refreshCatalog && apiClient != null) {
+      // Catálogo novo em paralelo; se ele mudar a edição-alvo (padrão nova,
+      // ou a escolhida deixou de ser publicada), outra verificação começa
+      // depois desta terminar.
+      unawaited(() async {
+        await refreshEditionCatalog();
+        final next = targetEditionId ?? active.editionId;
+        if (next == target) return;
+        await running;
+        if (!identical(_packageUpdater, updater)) return;
+        _packageUpdater = null;
+        _startUpdateCheck(store, active, appliedPending: false, refreshCatalog: false);
+        notifyListeners();
+      }());
+    }
+  }
+
+  /// Consulta o catálogo de edições (`GET /api/v1/edicoes`) e o guarda
+  /// para uso offline. Sem servidor, ou offline, fica o último conhecido.
+  Future<void> refreshEditionCatalog() async {
+    final api = apiClient;
+    final pref = _preference;
+    if (api == null || pref == null) return;
+    try {
+      pref.catalog = await EditionCatalog.fetch(api);
+      await pref.save();
+      notifyListeners();
+    } on ApiException catch (e) {
+      debugPrint('ExpoGo: catálogo de edições indisponível: ${e.message}');
+    } on FormatException catch (e) {
+      debugPrint('ExpoGo: catálogo de edições recusado: ${e.message}');
+    }
+  }
+
+  static EditionPreference? _preferenceFor(Database database) {
+    final path = database.path;
+    if (path.isEmpty || path == inMemoryDatabasePath || path.startsWith('file::memory:')) {
+      return null;
+    }
+    return EditionPreference(p.join(p.dirname(path), 'expogo_edicao.json'));
   }
 
   /// Tenta o boot de novo, a partir do estado de erro (ou de qualquer
@@ -469,10 +603,9 @@ class NavigationSessionController extends ChangeNotifier {
       appVersionCode: AppConstants.versionCode,
       supportedSchema: AppDatabase.schemaVersion,
     );
-    if (package.manifest.editionId != FairEdition.currentId) {
-      throw ActiveRevisionConflict('o pacote é de '
-          '${package.manifest.editionId}, e o app usa ${FairEdition.currentId}');
-    }
+    // Mais de uma edição pode existir (app do comprador): a coerência entre
+    // a edição do pacote e a ativa é decidida em `decideActivation`, que só
+    // aceita outra edição na troca explícita.
     return package;
   }
 
@@ -502,11 +635,13 @@ class NavigationSessionController extends ChangeNotifier {
     Database database,
     GraphRepository repository,
     SpatialPackage package,
-    BaseEspacialLoader packageLoader,
-  ) async {
+    BaseEspacialLoader packageLoader, {
+    String? switchTo,
+  }) async {
     const revisions = ActiveRevisionStore();
     final candidate = package.revision;
-    final decision = decideActivation(await revisions.read(database), candidate);
+    final decision =
+        decideActivation(await revisions.read(database), candidate, switchTo: switchTo);
 
     // Compara o conteúdo dos CSVs do pacote com o que está persistido — não
     // apenas se *alguma* importação já aconteceu. `storedFingerprint ==

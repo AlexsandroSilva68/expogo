@@ -77,6 +77,7 @@ class PackageUpdater extends ChangeNotifier {
     required this.client,
     required this.store,
     required this.editionId,
+    this.allowEditionChange = false,
     required this.appVersionCode,
     required this.supportedSchema,
     PackageUpdateState initialState = PackageUpdateState.idle,
@@ -85,8 +86,14 @@ class PackageUpdater extends ChangeNotifier {
   final PackageServerClient client;
   final PackageStore store;
 
-  /// Edição consultada (`FairEdition.currentId`).
+  /// Edição consultada: a ativa ou, numa troca pedida pelo comprador, a
+  /// escolhida.
   final String editionId;
+
+  /// [editionId] é outra edição, escolhida pelo comprador: o pacote dela é
+  /// preparado para a troca no próximo boot seguro (as versões não são
+  /// comparadas com a ativa, que é de outra edição).
+  final bool allowEditionChange;
   final int appVersionCode;
   final int supportedSchema;
 
@@ -147,12 +154,17 @@ class PackageUpdater extends ChangeNotifier {
       return e.unavailable ? PackageUpdateOutcome.unavailable : PackageUpdateOutcome.invalid;
     }
     if (info == null) return PackageUpdateOutcome.noPublication;
-    if (info.editionId != active.editionId) return PackageUpdateOutcome.otherEdition;
+    final switching = info.editionId != active.editionId;
+    if (switching && !(allowEditionChange && info.editionId == editionId)) {
+      return PackageUpdateOutcome.otherEdition;
+    }
     final stored = await store.stateOf(info.packageHash, activeHash: active.packageHash);
     if (stored == StoredPackageState.active) return PackageUpdateOutcome.upToDate;
     if (stored == StoredPackageState.pending) return PackageUpdateOutcome.alreadyPending;
-    if (info.packageVersion < active.packageVersion) return PackageUpdateOutcome.olderVersion;
-    if (info.packageVersion == active.packageVersion) {
+    if (!switching && info.packageVersion < active.packageVersion) {
+      return PackageUpdateOutcome.olderVersion;
+    }
+    if (!switching && info.packageVersion == active.packageVersion) {
       _detail = 'versão ${info.packageVersion} publicada com outro conteúdo';
       return PackageUpdateOutcome.sameVersionConflict;
     }
