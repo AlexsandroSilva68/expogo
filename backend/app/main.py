@@ -15,6 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import (
     api_auth,
     api_exhibitors,
+    api_feed,
     api_packages,
     web,
     web_graph,
@@ -84,6 +85,8 @@ def create_app(
     # API JSON das contas externas (F6.1), separada do painel.
     app.include_router(api_auth.router)
     app.include_router(api_exhibitors.router)
+    # Feed do comprador e recebimento de métricas (Painel dos Expositores).
+    app.include_router(api_feed.router)
     install_error_handler(app)
 
     @app.get("/health", include_in_schema=False)

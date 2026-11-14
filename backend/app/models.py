@@ -1013,3 +1013,197 @@ class ExhibitorSpaceEvent(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
+
+
+# ============================================ Painel dos Expositores: conteúdo
+
+
+class PublicationStatus(enum.StrEnum):
+    RASCUNHO = "rascunho"
+    PUBLICADA = "publicada"
+    RETIRADA = "retirada"
+
+
+class Publication(Base):
+    """Publicação de um expositor para o feed do comprador.
+
+    Pertence ao **espaço** (identidade estável do expositor na edição),
+    nunca a `Exhibitor.id`, que muda a cada revisão. A edição é a do
+    espaço, gravada também aqui para as consultas do feed. A exclusão é
+    lógica (`deleted_at`): a publicação some de todas as listagens, as
+    imagens são apagadas e o histórico continua legível.
+    """
+
+    __tablename__ = "publications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    #: Identificador público, aleatório (não enumerável), usado nas URLs.
+    public_id: Mapped[str] = mapped_column(String(32), unique=True)
+    space_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_spaces.id"), index=True
+    )
+    edition_id: Mapped[int] = mapped_column(ForeignKey("editions.id"), index=True)
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[PublicationStatus] = mapped_column(
+        _enum(PublicationStatus), default=PublicationStatus.RASCUNHO
+    )
+    #: Vínculo de quem criou (para a permissão de editar só as próprias).
+    author_membership_id: Mapped[int] = mapped_column(
+        ForeignKey("exhibitor_memberships.id")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None, index=True
+    )
+    withdrawn_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+    space: Mapped[ExhibitorSpace] = relationship()
+    author: Mapped[ExhibitorMembership] = relationship()
+    images: Mapped[list[PublicationImage]] = relationship(
+        back_populates="publication", order_by="PublicationImage.position",
+        cascade="all, delete-orphan",
+    )
+
+
+class PublicationImage(Base):
+    """Imagem de uma publicação. O arquivo fica fora do banco, endereçado
+    pelo SHA-256 do conteúdo; aqui só os metadados conferidos no envio."""
+
+    __tablename__ = "publication_images"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("publications.id"), index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    sha256: Mapped[str] = mapped_column(String(64))
+    content_type: Mapped[str] = mapped_column(String(20))
+    byte_size: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    publication: Mapped[Publication] = relationship(back_populates="images")
+
+
+class PublicationEventKind(enum.StrEnum):
+    CRIADA = "criada"
+    EDITADA = "editada"
+    PUBLICADA = "publicada"
+    RETIRADA = "retirada"
+    EXCLUIDA = "excluida"
+
+
+class PublicationEvent(Base):
+    """Histórico de uma publicação: só acrescenta."""
+
+    __tablename__ = "publication_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("publications.id"), index=True
+    )
+    kind: Mapped[PublicationEventKind] = mapped_column(_enum(PublicationEventKind))
+    actor_user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    actor: Mapped[AppUser] = relationship()
+
+
+class PublicationLike(Base):
+    """Curtida de um comprador autenticado (sessão do app). Uma por conta e
+    publicação: a chave primária impede a duplicidade."""
+
+    __tablename__ = "publication_likes"
+
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("publications.id"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+
+
+class PublicationComment(Base):
+    """Comentário de um comprador autenticado. A exclusão é lógica."""
+
+    __tablename__ = "publication_comments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("publications.id"), index=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id"))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+
+    user: Mapped[AppUser] = relationship()
+
+
+# ============================================ Painel dos Expositores: métricas
+
+
+class MetricKind(enum.StrEnum):
+    """Eventos de interesse registrados pelo app, por expositor.
+
+    `chegada_confirmada` é o toque em "Cheguei aqui" no checkpoint final:
+    uma confirmação do visitante, **não** prova de presença física.
+    `visita_marcada` é a marcação manual na lista de visitas, sem relação
+    com a navegação.
+    """
+
+    ROTA_SOLICITADA = "rota_solicitada"
+    NAVEGACAO_INICIADA = "navegacao_iniciada"
+    CHEGADA_CONFIRMADA = "chegada_confirmada"
+    VISITA_MARCADA = "visita_marcada"
+    VISITA_DESMARCADA = "visita_desmarcada"
+    FAVORITO_ADICIONADO = "favorito_adicionado"
+    FAVORITO_REMOVIDO = "favorito_removido"
+
+
+class MetricEvent(Base):
+    """Evento recebido do app. `event_id` é gerado no aparelho e único:
+    reenviar o mesmo lote (offline, nova tentativa) não duplica nada."""
+
+    __tablename__ = "metric_events"
+    __table_args__ = (
+        Index("ix_metric_events_space_kind_time", "space_id", "kind", "occurred_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(36), unique=True)
+    kind: Mapped[MetricKind] = mapped_column(_enum(MetricKind))
+    edition_id: Mapped[int] = mapped_column(ForeignKey("editions.id"))
+    space_id: Mapped[int] = mapped_column(ForeignKey("exhibitor_spaces.id"))
+    #: Código do expositor no pacote (ex.: EXP201), como o app o conhece.
+    exhibitor_code: Mapped[str] = mapped_column(String(32))
+    #: Publicação de origem (ex.: "Como chegar" a partir do feed), se houver.
+    publication_id: Mapped[int | None] = mapped_column(
+        ForeignKey("publications.id"), default=None, index=True
+    )
+    #: Momento original no aparelho (UTC) e momento de recebimento.
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
