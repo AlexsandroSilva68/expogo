@@ -1,0 +1,100 @@
+{% extends "portal/base.html" %}
+{% block title %}Equipe · {{ ctx.space.display_name }}{% endblock %}
+{% block content %}
+{% set base = '/portal/e/' ~ ctx.space.public_id ~ '/equipe' %}
+<div class="heading"><h1>Equipe</h1></div>
+<p class="lead">Cada pessoa tem conta própria. As permissões valem só nesta empresa e podem ser alteradas ou revogadas a qualquer momento.</p>
+
+<section class="card pad">
+  <h2>Convidar vendedor</h2>
+  {% if invite_error %}<p class="error" role="alert">{{ invite_error }}</p>{% endif %}
+  {% if grantable %}
+  <form method="post" action="{{ base }}/convites">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>E-mail do vendedor<input type="email" name="email" value="{{ invite_email or '' }}" required maxlength="320"></label>
+    <div class="perm-grid">
+      {% for p in grantable %}
+      <label><input type="checkbox" name="permissions" value="{{ p }}"{% if p == 'publicacoes.publicar' %} checked{% endif %}>
+        <span>{{ perm[p][0] }}<small>{{ perm[p][1] }}</small></span></label>
+      {% endfor %}
+    </div>
+    <button type="submit" class="primary"><svg><use href="#i-plus"/></svg>Gerar convite</button>
+    <p class="hint spaced">{% if email_available %}O convite é enviado por e-mail.{% else %}Sem envio de e-mail configurado: o código do convite aparece uma única vez para você repassar ao vendedor por um canal seguro.{% endif %}
+      O convite vale por 7 dias, uma única vez, só para esse e-mail.</p>
+  </form>
+  {% else %}
+  <p class="hint">Você não pode conceder permissões a outras pessoas.</p>
+  {% endif %}
+</section>
+
+<h2 class="section-heading"><svg><use href="#i-key"/></svg>Integrantes</h2>
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>Pessoa</th><th>Papel</th><th>Situação</th><th>Permissões</th><th>Ações</th></tr></thead>
+  <tbody>
+  {% for m in members %}
+  <tr>
+    <td><b>{{ m.user.name }}</b>{% if m.id == ctx.membership.id %} <small class="hint">(você)</small>{% endif %}<br><small class="hint">{{ m.user.email }}</small></td>
+    <td>{{ role_labels[m.role] }}</td>
+    <td><span class="chip st-{{ m.status.value }}">{{ status_labels[m.status] }}</span></td>
+    <td>
+      {% if m.role.value == 'responsavel' %}<span class="hint">Todas (acesso principal)</span>
+      {% elif can_edit(m) and m.status.value != 'revogado' %}
+      <form method="post" action="{{ base }}/membros/{{ m.id }}/permissoes">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="perm-grid">
+          {% for p in grantable %}
+          <label><input type="checkbox" name="permissions" value="{{ p }}"{% if p in effective[m.id] %} checked{% endif %}> {{ perm[p][0] }}</label>
+          {% endfor %}
+        </div>
+        <button type="submit">Salvar permissões</button>
+      </form>
+      {% else %}
+      <div class="member-perms">{% for p in perm_order if p in effective[m.id] %}<span class="chip">{{ perm[p][0] }}</span>{% else %}<span class="hint">Nenhuma</span>{% endfor %}</div>
+      {% endif %}
+    </td>
+    <td>
+      {% if can_edit(m) %}
+      <div class="actions">
+        {% if m.status.value == 'ativo' %}
+        <form method="post" action="{{ base }}/membros/{{ m.id }}/suspender" data-confirm="Suspender o acesso de {{ m.user.name }}?"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Suspender</button></form>
+        {% elif m.status.value == 'suspenso' %}
+        <form method="post" action="{{ base }}/membros/{{ m.id }}/reativar"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Reativar</button></form>
+        {% endif %}
+        <form method="post" action="{{ base }}/membros/{{ m.id }}/revogar" data-confirm="Revogar o acesso de {{ m.user.name }}? Para voltar, será preciso um novo convite.">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmar" value="sim">
+          <button type="submit" class="danger">Revogar</button></form>
+      </div>
+      {% else %}<span class="hint">—</span>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<h2 class="section-heading"><svg><use href="#i-upload"/></svg>Convites</h2>
+{% if invitations %}
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>E-mail</th><th>Permissões</th><th>Situação</th><th>Validade</th><th></th></tr></thead>
+  <tbody>
+  {% for inv in invitations %}
+  {% set st = invitation_state(inv) %}
+  <tr>
+    <td>{{ inv.email }}{% if inv.role.value == 'responsavel' %} <small class="hint">(acesso principal)</small>{% endif %}</td>
+    <td><div class="member-perms">{% for row in inv.permission_rows %}<span class="chip">{{ perm[row.permission][0] if row.permission in perm else row.permission }}</span>{% else %}<span class="hint">—</span>{% endfor %}</div></td>
+    <td><span class="chip st-{{ st }}">{{ invitation_states[st] }}</span></td>
+    <td>{{ inv.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td>
+    <td>{% if st == 'pendente' and inv.role.value != 'responsavel' %}
+      <form method="post" action="{{ base }}/convites/{{ inv.id }}/revogar" data-confirm="Revogar o convite para {{ inv.email }}?"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="danger">Revogar</button></form>
+    {% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card empty-state"><svg><use href="#i-upload"/></svg><b>Nenhum convite</b><p>Os convites gerados aparecem aqui, com a situação de cada um.</p></section>
+{% endif %}
+{% endblock %}

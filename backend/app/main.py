@@ -17,6 +17,7 @@ from . import (
     api_exhibitors,
     api_feed,
     api_packages,
+    portal_web,
     web,
     web_graph,
     web_package,
@@ -87,6 +88,9 @@ def create_app(
     app.include_router(api_exhibitors.router)
     # Feed do comprador e recebimento de métricas (Painel dos Expositores).
     app.include_router(api_feed.router)
+    # Portal do Expositor (HTML), com sessão de portal em cookie e CSRF.
+    app.include_router(portal_web.router)
+    portal_web.install(app)
     install_error_handler(app)
 
     @app.get("/health", include_in_schema=False)

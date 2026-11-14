@@ -1,0 +1,58 @@
+{% extends "portal/base.html" %}
+{% block title %}Publicações · {{ ctx.space.display_name }}{% endblock %}
+{% block content %}
+{% set base = '/portal/e/' ~ ctx.space.public_id ~ '/publicacoes' %}
+<div class="heading">
+  <h1>Publicações</h1>
+  {% if can_create %}<span><a class="button primary" href="{{ base }}/nova"><svg><use href="#i-plus"/></svg>Nova publicação</a></span>{% endif %}
+</div>
+<p class="lead">Conteúdos da empresa para o feed do aplicativo. Só as publicações publicadas aparecem para os visitantes.</p>
+
+<nav class="tabs" aria-label="Filtrar por situação">
+  {% set total = counts.rascunho + counts.publicada + counts.retirada %}
+  <a href="{{ base }}{% if q %}?q={{ q | urlencode }}{% endif %}" class="{{ 'on' if not status }}">Todas<span>{{ total }}</span></a>
+  {% for key in ['publicada', 'rascunho', 'retirada'] %}
+  <a href="{{ base }}?status={{ key }}{% if q %}&q={{ q | urlencode }}{% endif %}" class="{{ 'on' if status == key }}">{{ pub_status[PublicationStatus(key)] }}<span>{{ counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+<form class="toolbar" method="get" action="{{ base }}">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <label>Buscar<input type="search" name="q" value="{{ q }}" maxlength="100" placeholder="Título ou descrição"></label>
+  <label class="inline"><input type="checkbox" name="minhas" value="1"{% if minhas %} checked{% endif %}> Só as minhas</label>
+  <button type="submit">Filtrar</button>
+  {% if q or minhas %}<a href="{{ base }}{% if status %}?status={{ status }}{% endif %}">Limpar</a>{% endif %}
+</form>
+
+{% if items %}
+<div class="pub-grid">
+  {% for p in items %}
+  {% set e = engagement.get(p.id) %}
+  <article class="card pub-card">
+    <a class="thumb" href="{{ base }}/{{ p.public_id }}" aria-hidden="true" tabindex="-1">
+      {% if p.images %}<img src="/portal/e/{{ ctx.space.public_id }}/imagens/{{ p.images[0].id }}" alt="" loading="lazy">{% else %}<svg><use href="#i-upload"/></svg>{% endif %}
+    </a>
+    <div class="body">
+      <span><span class="chip st-{{ p.status.value }}">{{ pub_status[p.status] }}</span></span>
+      <h3><a href="{{ base }}/{{ p.public_id }}">{{ p.title }}</a></h3>
+      {% if p.body %}<p>{{ p.body }}</p>{% endif %}
+      <div class="meta">
+        <span>{{ 'Publicada em ' ~ p.published_at.strftime('%d/%m/%Y') if p.published_at and p.status.value == 'publicada' else 'Atualizada em ' ~ p.updated_at.strftime('%d/%m/%Y') }}</span>
+        <span>{{ e.likes if e else 0 }} curtidas</span><span>{{ e.comments if e else 0 }} comentários</span>
+        <span>{{ p.images | length }} {{ 'imagem' if p.images | length == 1 else 'imagens' }}</span>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card empty-state">
+  <svg><use href="#i-list"/></svg>
+  {% if q or status or minhas %}
+  <b>Nada encontrado</b><p>Nenhuma publicação corresponde aos filtros.</p>
+  {% else %}
+  <b>Nenhuma publicação ainda</b><p>Crie um rascunho, adicione imagens e publique quando estiver pronto.</p>
+  {% if can_create %}<a class="button primary" href="{{ base }}/nova">Criar a primeira</a>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

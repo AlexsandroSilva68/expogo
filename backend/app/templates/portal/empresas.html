@@ -1,0 +1,24 @@
+{% extends "portal/base.html" %}
+{% block title %}Escolha a empresa{% endblock %}
+{% block auth %}
+<section class="card auth-card">
+  <h1>Escolha a empresa</h1>
+  {% if memberships %}
+  <p class="hint">A sua conta participa de mais de uma empresa. Escolha com qual vai trabalhar agora; dá para trocar depois.</p>
+  <div class="contexts">
+    {% for m in memberships %}
+    <a class="card" href="/portal/e/{{ m.space.public_id }}">
+      <span><b>{{ m.space.display_name }}</b><small>{{ m.space.edition.name }} · {{ role_labels[m.role] }}</small></span>
+      <svg width="18" height="18"><use href="#i-route"/></svg>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="hint">A sua conta não tem acesso a nenhuma empresa ativa no momento. Se o acesso foi suspenso, fale com o responsável da empresa ou com a organização do evento.</p>
+  {% endif %}
+  <form method="post" action="/portal/sair" class="spaced">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">Sair</button>
+  </form>
+</section>
+{% endblock %}

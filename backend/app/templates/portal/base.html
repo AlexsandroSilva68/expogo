@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <title>{% block title %}Painel{% endblock %} · ExpoGo para Expositores</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+  <link rel="stylesheet" href="/admin/static/portal.css">
+</head>
+<body class="{{ 'with-side portal' if ctx else 'plain portal' }}">
+{% include "_icons.html" %}
+{% if ctx %}
+<div class="app">
+  <aside class="side" aria-label="Menu do painel">
+    <a class="brand" href="/portal/e/{{ ctx.space.public_id }}">
+      <span class="logo"><svg><use href="#i-logo"/></svg></span>
+      <span><b>ExpoGo</b><small>Painel dos Expositores</small></span>
+    </a>
+    <div class="edition-switch company-box">
+      <small>Empresa</small>
+      <strong>{{ ctx.space.display_name }}</strong>
+      <span>{{ ctx.space.edition.name }} · {{ role_labels[ctx.membership.role] | lower }}</span>
+      {% if other_contexts %}
+      <a class="switch-link" href="/portal/empresas">Trocar de empresa ({{ other_contexts | length + 1 }})</a>
+      {% endif %}
+    </div>
+    <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="portal-nav">Menu</button>
+    <nav class="nav" id="portal-nav">
+      {% for item in nav %}
+      <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
+        <svg><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}
+      </a>
+      {% endfor %}
+    </nav>
+    <form method="post" action="/portal/sair" class="side-foot">
+      <span class="who">{{ ctx.principal.user.name }}<br><small>{{ ctx.principal.user.email }}</small></span>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="link" title="Sair"><svg><use href="#i-logout"/></svg>Sair</button>
+    </form>
+  </aside>
+  <main class="main">
+    {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% else %}
+<main class="auth">
+  <a class="brand dark" href="/portal/entrar">
+    <span class="logo"><svg><use href="#i-logo"/></svg></span>
+    <span><b>ExpoGo</b><small>Painel dos Expositores</small></span>
+  </a>
+  {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
+  {% block auth %}{% endblock %}
+</main>
+{% endif %}
+<script>
+  (function () {
+    var toggle = document.querySelector(".menu-toggle");
+    if (toggle) toggle.addEventListener("click", function () {
+      var open = document.body.classList.toggle("menu-open");
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    document.querySelectorAll("form[data-confirm]").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+      });
+    });
+    document.querySelectorAll("button[data-copy]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var text = document.getElementById(button.dataset.copy).textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { button.textContent = "Copiado"; });
+        }
+      });
+    });
+  })();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

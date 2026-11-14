@@ -1,0 +1,66 @@
+{% extends "portal/base.html" %}
+{% block title %}Ativar acesso{% endblock %}
+{% block auth %}
+<section class="card auth-card">
+  {% if mode == "aceito" %}
+  <h1>Convite aceito</h1>
+  <p class="hint">{{ message }}</p>
+  <p><a class="button" href="/portal/entrar">Ir para o login</a></p>
+  {% else %}
+  <h1>Ativar acesso</h1>
+  <p class="hint">Use o código do convite que você recebeu. Ele vale uma única vez, só para o e-mail convidado, e tem validade.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <div class="tabs" role="tablist">
+    <a href="#" data-mode="entrar" class="{{ 'on' if mode != 'criar' }}">Já tenho conta</a>
+    <a href="#" data-mode="criar" class="{{ 'on' if mode == 'criar' }}">Criar conta</a>
+  </div>
+  <form method="post" action="/portal/convite" id="invite-form" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="mode" id="mode" value="{{ 'criar' if mode == 'criar' else 'entrar' }}">
+    <label>Código do convite<input type="text" name="code" id="code" value="{{ code or '' }}" required maxlength="128" spellcheck="false"></label>
+    <div data-for="entrar">
+      <label>E-mail<input type="email" name="email" value="{{ email or '' }}" maxlength="320" autocomplete="username"></label>
+    </div>
+    <div data-for="criar">
+      <label>Seu nome<input type="text" name="name" value="{{ name or '' }}" maxlength="120" autocomplete="name">
+        <small>A conta será criada com o e-mail do convite.</small></label>
+    </div>
+    <label>Senha<input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>
+    <div data-for="criar">
+      <label>Repita a senha<input type="password" name="password2" maxlength="256" autocomplete="new-password">
+        <small>Mínimo de 12 caracteres.</small></label>
+    </div>
+    <button type="submit" class="primary block">Aceitar convite</button>
+  </form>
+  {% endif %}
+  <p class="hint spaced"><a href="/portal/entrar">Voltar ao login</a></p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    // O link do convite leva o código no fragmento (#t=...), que não vai ao servidor.
+    var match = /[#&]t=([^&]+)/.exec(window.location.hash || "");
+    var code = document.getElementById("code");
+    if (match && code && !code.value) {
+      code.value = decodeURIComponent(match[1]);
+      history.replaceState(null, "", window.location.pathname);
+    }
+    var mode = document.getElementById("mode");
+    function show(value) {
+      if (!mode) return;
+      mode.value = value;
+      document.querySelectorAll("[data-for]").forEach(function (el) {
+        el.hidden = el.dataset.for !== value;
+      });
+      document.querySelectorAll("[data-mode]").forEach(function (a) {
+        a.classList.toggle("on", a.dataset.mode === value);
+      });
+    }
+    document.querySelectorAll("[data-mode]").forEach(function (a) {
+      a.addEventListener("click", function (e) { e.preventDefault(); show(a.dataset.mode); });
+    });
+    if (mode) show(mode.value);
+  })();
+</script>
+{% endblock %}

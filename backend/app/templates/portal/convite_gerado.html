@@ -1,0 +1,29 @@
+{% extends "portal/base.html" %}
+{% block title %}Convite gerado · {{ ctx.space.display_name }}{% endblock %}
+{% block content %}
+<p><a href="/portal/e/{{ ctx.space.public_id }}/equipe">← Equipe</a></p>
+<div class="heading"><h1>Convite gerado</h1></div>
+<p class="error" role="alert"><b>Não foi enviado por e-mail.</b> Copie o código (ou o link) e repasse-o ao vendedor por um canal seguro.</p>
+<section class="card pad">
+  <dl class="facts">
+    <dt>Destinatário</dt><dd>{{ invitation.email }}</dd>
+    <dt>Permissões</dt><dd>{% for p in permissions %}{{ perm[p][0] }}{% if not loop.last %}, {% endif %}{% else %}nenhuma{% endfor %}</dd>
+    <dt>Validade</dt><dd>até {{ invitation.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
+    <dt>Uso</dt><dd>Uma única vez, só pela conta do e-mail convidado.</dd>
+  </dl>
+  <h2 class="spaced">Código do convite</h2>
+  <p class="secret"><code id="invite-code">{{ code }}</code> <button type="button" data-copy="invite-code">Copiar código</button></p>
+  {% if link %}
+  <h2 class="spaced">Link</h2>
+  <p class="secret"><code id="invite-link">{{ link }}</code> <button type="button" data-copy="invite-link">Copiar link</button></p>
+  {% endif %}
+  <h2 class="spaced">Como o vendedor ativa o acesso</h2>
+  <ol>
+    <li>Abre <b>/portal/convite</b> (ou o link) e informa o código.</li>
+    <li>Cria a conta com o e-mail convidado, ou entra com a conta que já tem.</li>
+    <li>Entra no Painel dos Expositores com as permissões concedidas.</li>
+  </ol>
+  <p class="hint"><b>Este código não será mostrado de novo.</b> Se ele se perder, gere um novo convite para o mesmo e-mail: o anterior deixa de valer.</p>
+</section>
+<p><a class="button" href="/portal/e/{{ ctx.space.public_id }}/equipe">Voltar à equipe</a></p>
+{% endblock %}

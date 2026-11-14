@@ -1,0 +1,116 @@
+{% extends "portal/base.html" %}
+{% block title %}Início · {{ ctx.space.display_name }}{% endblock %}
+{% macro chart(title, data, total, cls='') -%}
+<section class="card chart {{ cls }}">
+  <h3>{{ title }} <small>{{ total }} no período</small></h3>
+  {% if data.top == 0 %}
+  <div class="nodata">Sem registros no período</div>
+  {% else %}
+  <svg viewBox="0 0 {{ data.width }} {{ data.height }}" preserveAspectRatio="none" role="img" aria-label="{{ title }} por dia">
+    {% for b in data.bars %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="2"><title>{{ b.d }}: {{ b.v }}</title></rect>{% endfor %}
+  </svg>
+  <div class="axis"><span>{{ data.first }}</span><span>máx. {{ data.top }}/dia</span><span>{{ data.last }}</span></div>
+  {% endif %}
+</section>
+{%- endmacro %}
+{% block content %}
+<div class="heading">
+  <h1>Olá, {{ ctx.principal.user.name.split(' ')[0] }}</h1>
+  {% if ctx.has('publicacoes.publicar') or ctx.has('publicacoes.gerir') %}
+  <span><a class="button primary" href="/portal/e/{{ ctx.space.public_id }}/publicacoes/nova"><svg><use href="#i-plus"/></svg>Nova publicação</a></span>
+  {% endif %}
+</div>
+<p class="lead">{{ ctx.space.display_name }} · {{ ctx.space.edition.name }}</p>
+
+{% if board %}
+<form class="toolbar" method="get" action="/portal/e/{{ ctx.space.public_id }}">
+  <label>Período
+    <select name="periodo" onchange="this.form.dataset.custom = this.value; document.getElementById('custom').hidden = this.value !== 'personalizado'">
+      {% for key, label in [('7','Últimos 7 dias'),('30','Últimos 30 dias'),('90','Últimos 90 dias'),('tudo','Desde a habilitação'),('personalizado','Personalizado')] %}
+      <option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <span id="custom" class="inline"{% if period.key != 'personalizado' %} hidden{% endif %}>
+    <label>De<input type="date" name="inicio" value="{{ period.start.isoformat() }}"></label>
+    <label>Até<input type="date" name="fim" value="{{ period.end.isoformat() }}"></label>
+  </span>
+  {% if other_contexts %}
+  <label>Edição / empresa
+    <select onchange="window.location = this.value">
+      <option value="/portal/e/{{ ctx.space.public_id }}" selected>{{ ctx.space.edition.name }} — {{ ctx.space.display_name }}</option>
+      {% for m in other_contexts %}<option value="/portal/e/{{ m.space.public_id }}">{{ m.space.edition.name }} — {{ m.space.display_name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <button type="submit">Aplicar</button>
+  <span class="hint">{{ period.start.strftime('%d/%m/%Y') }} a {{ period.end.strftime('%d/%m/%Y') }} · horário de Brasília</span>
+</form>
+
+{% set t = board.totals %}
+<div class="kpis six">
+  <section class="card kpi"><p class="label"><svg><use href="#i-route"/></svg>Rotas solicitadas</p>
+    <p class="num">{{ t.rota_solicitada }}</p><p class="hint">Toques em "Como chegar".</p></section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-map"/></svg>Navegações iniciadas</p>
+    <p class="num">{{ t.navegacao_iniciada }}</p><p class="hint">Rotas que o visitante começou a seguir.</p></section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-flag"/></svg>Chegadas confirmadas</p>
+    <p class="num">{{ t.chegada_confirmada }}</p><p class="hint">"Cheguei aqui" no checkpoint final.</p></section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-check"/></svg>Taxa de conclusão</p>
+    {% if board.completion_rate is none %}<p class="num muted">—</p><p class="hint">Sem navegações iniciadas no período.</p>
+    {% else %}<p class="num">{{ '%.0f' | format(board.completion_rate * 100) }}<small>%</small></p>
+    <div class="bar"><i style="width: {{ '%.0f' | format(board.completion_rate * 100) }}%"></i></div>
+    <p class="hint">Chegadas confirmadas ÷ navegações iniciadas.</p>{% endif %}</section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-pin"/></svg>Favoritos</p>
+    <p class="num">{{ t.favorito_adicionado }}</p><p class="hint">Adicionados no período{% if t.favorito_removido %} · {{ t.favorito_removido }} removidos{% endif %}.</p></section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-check"/></svg>Marcados como visitados</p>
+    <p class="num">{{ t.visita_marcada }}</p><p class="hint">Marcação manual do visitante{% if t.visita_desmarcada %} · {{ t.visita_desmarcada }} desmarcados{% endif %}.</p></section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-target"/></svg>Curtidas</p>
+    <p class="num">{{ board.likes }}</p><p class="hint">Nas suas publicações, no período.</p></section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-list"/></svg>Comentários</p>
+    <p class="num">{{ board.comments }}</p><p class="hint">Nas suas publicações, no período.</p></section>
+  <section class="card kpi"><p class="label"><svg><use href="#i-upload"/></svg>Publicações</p>
+    <p class="num">{{ board.publications_published }}<small> no ar</small></p><p class="hint">{{ board.publications_total }} no total (rascunhos e retiradas incluídos).</p></section>
+</div>
+<p class="disclaimer">Os números vêm só de registros reais. Sem registros, aparece zero. Os eventos de navegação dependem do envio pelo aplicativo do visitante, que ainda será integrado. Uma chegada confirmada é a confirmação do visitante no último checkpoint, não uma prova de presença no estande. Visitantes não são identificados, então não há contagem de pessoas únicas.</p>
+
+<div class="charts">
+  {{ chart('Rotas solicitadas por dia', charts.rota_solicitada, t.rota_solicitada) }}
+  {{ chart('Navegações iniciadas por dia', charts.navegacao_iniciada, t.navegacao_iniciada, 'c2') }}
+  {{ chart('Chegadas confirmadas por dia', charts.chegada_confirmada, t.chegada_confirmada, 'c3') }}
+  {{ chart('Curtidas por dia', charts.curtidas, board.likes, 'c4') }}
+</div>
+
+<h2 class="section-heading"><svg><use href="#i-list"/></svg>Desempenho das publicações</h2>
+{% if board.per_publication %}
+<div class="table-wrap">
+<table class="list">
+  <thead><tr><th>Publicação</th><th>Situação</th><th>Publicada em</th><th>Curtidas</th><th>Comentários</th><th>Rotas pelo feed</th></tr></thead>
+  <tbody>
+  {% for s in board.per_publication %}
+    <tr>
+      <td><a href="/portal/e/{{ ctx.space.public_id }}/publicacoes/{{ s.publication.public_id }}">{{ s.publication.title }}</a></td>
+      <td><span class="chip st-{{ s.publication.status.value }}">{{ pub_status[s.publication.status] }}</span></td>
+      <td>{{ s.publication.published_at.strftime('%d/%m/%Y') if s.publication.published_at else '—' }}</td>
+      <td>{{ s.likes }}</td><td>{{ s.comments }}</td><td>{{ s.route_requests }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<section class="card empty-state"><svg><use href="#i-list"/></svg><b>Nenhuma publicação ainda</b><p>Quando a empresa publicar no feed, o desempenho de cada conteúdo aparece aqui.</p></section>
+{% endif %}
+
+{% else %}
+<div class="kpis">
+  <section class="card kpi"><p class="label">Publicadas</p><p class="num">{{ counts.publicada }}</p></section>
+  <section class="card kpi"><p class="label">Rascunhos</p><p class="num">{{ counts.rascunho }}</p></section>
+  <section class="card kpi"><p class="label">Retiradas</p><p class="num">{{ counts.retirada }}</p></section>
+</div>
+<section class="card pad">
+  <h2>Seu acesso</h2>
+  <p class="hint">O painel de indicadores é liberado pela permissão "Ver indicadores". Fale com o responsável da empresa se precisar dele.</p>
+  <p><a class="button" href="/portal/e/{{ ctx.space.public_id }}/publicacoes">Ver publicações</a></p>
+</section>
+{% endif %}
+{% endblock %}

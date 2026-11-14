@@ -1,0 +1,48 @@
+{% extends "portal/base.html" %}
+{% block title %}Empresa · {{ ctx.space.display_name }}{% endblock %}
+{% block content %}
+<div class="heading"><h1>Empresa</h1></div>
+<p class="lead">Dados cadastrais mantidos pela organização do evento. Para corrigir algo, fale com a organização.</p>
+<div class="settings">
+  <section class="card pad">
+    <h2>Identificação</h2>
+    <dl class="facts">
+      <dt>Empresa</dt><dd><b>{{ ctx.space.display_name }}</b></dd>
+      <dt>Nome no catálogo</dt><dd>{{ card.name }}</dd>
+      <dt>Categoria</dt><dd>{{ card.category or '—' }}</dd>
+      <dt>Código no aplicativo</dt><dd>{% if card.code %}<code>{{ card.code }}</code>{% else %}<span class="hint">sem cadastro associado</span>{% endif %}</dd>
+      <dt>Situação</dt><dd><span class="chip ok">Habilitada</span>{% if ctx.space.enabled_at %} <small class="hint">desde {{ ctx.space.enabled_at.strftime('%d/%m/%Y') }}</small>{% endif %}</dd>
+    </dl>
+  </section>
+  <section class="card pad">
+    <h2>Edição</h2>
+    <dl class="facts">
+      <dt>Evento</dt><dd>{{ ctx.space.edition.name }}</dd>
+      <dt>Identificador</dt><dd><code>{{ ctx.space.edition.slug }}</code></dd>
+      <dt>Dados</dt><dd>{% if revision %}revisão {{ revision.package_version }}{% else %}—{% endif %}</dd>
+    </dl>
+  </section>
+  <section class="card pad">
+    <h2>Estande</h2>
+    {% if card.stands %}
+    <dl class="facts">
+      {% for s in card.stands %}
+      <dt>Estande</dt><dd><b>{{ s.code }}</b>{% if s.label %} · {{ s.label }}{% endif %}
+        <br><small class="hint">{{ 'Ponto de chegada definido para o "Como chegar".' if s.arrival_node_id else 'Ponto de chegada ainda não definido pela organização.' }}</small></dd>
+      {% endfor %}
+    </dl>
+    {% else %}
+    <p class="hint">Nenhum estande associado ainda.</p>
+    {% endif %}
+  </section>
+  <section class="card pad">
+    <h2>Acesso</h2>
+    <dl class="facts">
+      <dt>Responsável</dt><dd>{% if owner %}{{ owner.user.name }}<br><small class="hint">{{ owner.user.email }}</small>{% else %}—{% endif %}</dd>
+      <dt>Integrantes</dt><dd>{{ members }}</dd>
+      <dt>Você</dt><dd>{{ role_labels[ctx.membership.role] }}</dd>
+      <dt>Suas permissões</dt><dd><div class="member-perms">{% for p in my_permissions %}<span class="chip">{{ perm[p][0] }}</span>{% else %}<span class="hint">nenhuma</span>{% endfor %}</div></dd>
+    </dl>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "portal/base.html" %}
+{% block title %}{{ pub.title if pub else 'Nova publicação' }} · {{ ctx.space.display_name }}{% endblock %}
+{% block content %}
+{% set base = '/portal/e/' ~ ctx.space.public_id ~ '/publicacoes' %}
+{% set editable = (pub is none) or can_manage %}
+<p><a href="{{ base }}">← Publicações</a></p>
+<div class="heading">
+  <h1>{{ pub.title if pub else 'Nova publicação' }}
+    {% if pub %}<span class="chip st-{{ pub.status.value }}">{{ pub_status[pub.status] }}</span>{% endif %}</h1>
+</div>
+{% if pub %}<p class="lead">Criada por {{ author }} · atualizada em {{ pub.updated_at.strftime('%d/%m/%Y %H:%M') }} (UTC){% if pub.published_at and pub.status.value == 'publicada' %} · no ar desde {{ pub.published_at.strftime('%d/%m/%Y') }}{% endif %}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if pub and not can_manage %}<p class="flash">Você pode consultar esta publicação, mas não alterá-la: ela foi criada por outra pessoa da equipe.</p>{% endif %}
+
+<div class="editor">
+  <div>
+    <section class="card pad">
+      <h2>Conteúdo</h2>
+      <form method="post" action="{{ base ~ '/' ~ pub.public_id ~ '/salvar' if pub else base }}" id="pub-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Título <span class="counter" data-count="title">0/{{ limits.title_max }}</span>
+          <input type="text" name="title" id="title" value="{{ title }}" required minlength="3" maxlength="{{ limits.title_max }}"{% if not editable %} disabled{% endif %}></label>
+        <label>Descrição <span class="counter" data-count="body">0/{{ limits.body_max }}</span>
+          <textarea name="body" id="body" maxlength="{{ limits.body_max }}"{% if not editable %} disabled{% endif %}>{{ body }}</textarea>
+          <small>Texto simples. Quebras de linha são mantidas.</small></label>
+        {% if editable %}
+        <div class="actions">
+          <button type="submit" class="{{ '' if pub and pub.status.value != 'rascunho' else 'primary' }}">{{ 'Salvar alterações' if pub else 'Salvar rascunho' }}</button>
+          {% if pub and pub.status.value != 'publicada' %}
+          <button type="submit" name="publicar" value="sim" class="primary">Salvar e publicar</button>
+          {% endif %}
+        </div>
+        {% endif %}
+      </form>
+    </section>
+
+    {% if pub %}
+    <section class="card pad">
+      <h2>Imagens <small class="hint">({{ pub.images | length }}/{{ limits.images }})</small></h2>
+      {% if pub.images %}
+      <div class="images">
+        {% for img in pub.images %}
+        <figure>
+          <img src="/portal/e/{{ ctx.space.public_id }}/imagens/{{ img.id }}" alt="Imagem {{ loop.index }}" loading="lazy">
+          {% if can_manage %}
+          <figcaption>
+            <span class="inline">
+              {% if not loop.first %}<form method="post" action="{{ base }}/{{ pub.public_id }}/imagens/{{ img.id }}/subir"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" title="Mover para antes">↑</button></form>{% endif %}
+              {% if not loop.last %}<form method="post" action="{{ base }}/{{ pub.public_id }}/imagens/{{ img.id }}/descer"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" title="Mover para depois">↓</button></form>{% endif %}
+            </span>
+            <form method="post" action="{{ base }}/{{ pub.public_id }}/imagens/{{ img.id }}/remover" data-confirm="Remover esta imagem?"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="danger">Remover</button></form>
+          </figcaption>
+          {% endif %}
+        </figure>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">Nenhuma imagem. Publicações com imagem chamam mais atenção no feed.</p>
+      {% endif %}
+      {% if can_manage and pub.images | length < limits.images %}
+      <form method="post" action="{{ base }}/{{ pub.public_id }}/imagens" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Adicionar imagem<input type="file" name="imagem" accept="image/png,image/jpeg" required>
+          <small>PNG ou JPEG, até {{ limits.mb }} MB e 6000 px por lado.</small></label>
+        <button type="submit"><svg><use href="#i-upload"/></svg>Enviar imagem</button>
+      </form>
+      {% endif %}
+    </section>
+
+    {% if can_manage %}
+    <section class="card pad">
+      <h2>Situação</h2>
+      <div class="actions">
+        {% if pub.status.value == 'publicada' %}
+        <form method="post" action="{{ base }}/{{ pub.public_id }}/retirar" data-confirm="Retirar esta publicação do feed? Ela continua salva e pode voltar depois.">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Retirar de circulação</button></form>
+        {% else %}
+        <form method="post" action="{{ base }}/{{ pub.public_id }}/publicar">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="primary">Publicar no feed</button></form>
+        {% endif %}
+      </div>
+      <details class="confirm">
+        <summary>Excluir publicação…</summary>
+        <form method="post" action="{{ base }}/{{ pub.public_id }}/excluir">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <p>A exclusão é definitiva: a publicação some do feed e do painel, e as imagens são apagadas. O histórico fica registrado.</p>
+          <label class="inline"><input type="checkbox" name="confirmar" value="sim" required> Confirmo a exclusão</label>
+          <button type="submit" class="danger">Excluir definitivamente</button>
+        </form>
+      </details>
+    </section>
+    {% endif %}
+
+    <section class="card pad">
+      <h2>Histórico</h2>
+      <ul class="timeline">
+        {% for ev in history %}
+        <li><span>{{ event_labels[ev.kind] }} <small>por {{ ev.actor.name }}</small></span><small>{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</small></li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="preview-phone" aria-label="Prévia no feed">
+    <p class="label">Prévia no feed do aplicativo</p>
+    <div class="screen">
+      <article class="feed-item">
+        <div class="head">
+          <span class="avatar">{{ (card.name if card else ctx.space.display_name)[:1] }}</span>
+          <span><b>{{ card.name if card else ctx.space.display_name }}</b>
+            <small>{% if card and card.stands %}Estande {{ card.stands | map(attribute='code') | join(', ') }}{% else %}{{ ctx.space.edition.name }}{% endif %}</small></span>
+        </div>
+        {% if pub and pub.images %}
+        <div class="media">{% for img in pub.images %}<img src="/portal/e/{{ ctx.space.public_id }}/imagens/{{ img.id }}" alt="">{% endfor %}</div>
+        {% endif %}
+        <div class="text">
+          <h4 id="pv-title">{{ title or 'Título da publicação' }}</h4>
+          <p id="pv-body">{{ body or 'A descrição aparece aqui.' }}</p>
+        </div>
+        <div class="acts">
+          <span>♡ {{ engagement.likes if engagement else 0 }}</span>
+          <span>Comentar · {{ engagement.comments if engagement else 0 }}</span>
+          <span class="go">Como chegar</span>
+        </div>
+      </article>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    function bind(id, preview, fallback) {
+      var input = document.getElementById(id);
+      var out = document.getElementById(preview);
+      var counter = document.querySelector('[data-count="' + id + '"]');
+      if (!input) return;
+      function sync() {
+        if (out) out.textContent = input.value.trim() || fallback;
+        if (counter) counter.textContent = input.value.length + "/" + input.maxLength;
+      }
+      input.addEventListener("input", sync);
+      sync();
+    }
+    bind("title", "pv-title", "Título da publicação");
+    bind("body", "pv-body", "A descrição aparece aqui.");
+  })();
+</script>
+{% endblock %}

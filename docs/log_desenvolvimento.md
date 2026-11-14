@@ -18259,3 +18259,130 @@ conexão do controlador. O helper passou a abrir conexões independentes.
 ### Pendências / próximos passos
 - **Índices de paleta:** a validação dos índices de paleta (pixel a pixel)
   continua fora, pelo custo de desfazer os filtros.
+
+## [Painel dos Expositores] — Portal, publicações, feed e indicadores — 2026-11-14
+
+### O que foi implementado
+Painel web para as empresas expositoras, sobre as contas, vínculos,
+permissões e convites da F6.1/F6.2, que foram reaproveitados sem
+duplicação. Documentação e contratos em `docs/ExpoGo_Painel_Expositores.md`.
+
+- **Acesso** (`app/exhibitor_access.py`):
+  - o portal passa a aceitar o responsável e todo funcionário com ao menos
+    uma permissão (`PORTAL_PERMISSIONS`, `portal_capable`);
+  - antes, só o responsável e o delegado entravam;
+  - as três decisões que encerram sessões de portal agora usam
+    `portal_capable`, em vez de "era delegado": permissões alteradas,
+    vínculo suspenso ou revogado, e reconvite.
+- **Portal web** (`app/portal_web.py`, `app/templates/portal/`,
+  `app/static/portal.css`):
+  - login;
+  - ativação por convite, com conta existente ou conta nova do e-mail do
+    convite;
+  - escolha da empresa;
+  - início com indicadores;
+  - publicações;
+  - equipe: convites, permissões, suspender, reativar e revogar;
+  - dados da empresa.
+- **Convite sem e-mail** (`app/mailer.py`): `ManualDelivery` aceita o papel
+  `funcionario`. Sem provedor, o código do convite aparece uma vez a quem o
+  gerou.
+- **Publicações** (`app/publications.py`):
+  - rascunho → publicada ⇄ retirada;
+  - exclusão lógica com confirmação;
+  - até 6 imagens PNG/JPEG, conferidas pelo conteúdo;
+  - histórico em `publication_events`;
+  - busca e filtros.
+- **Feed e interações** (`app/api_feed.py`):
+  - feed público por edição, com paginação e detalhe;
+  - imagens;
+  - curtidas e comentários com a sessão do app;
+  - dados do expositor e do estande para o "Como chegar".
+- **Métricas** (`app/metrics.py`, `POST /api/v1/metricas/{edicao}/eventos`):
+  - recebimento em lote, deduplicado por `event_id`;
+  - agregação do painel por período e por dia.
+- **Banco:** migração `0016_painel_expositores` com seis tabelas novas,
+  sem alterar dados existentes.
+
+### Decisões técnicas e por quê
+- **Portal para vendedores:** o pedido exige que o vendedor crie e publique
+  pelo painel. A regra de acesso foi ampliada com a mesma conferência por
+  página, e cada página exige a sua permissão. Funcionário sem permissão
+  continua de fora.
+- **Ativação pelo convite:** a conta nova é criada já verificada, porque o
+  código de uso único entregue àquele endereço prova a posse dele.
+  - Isso substitui, só neste fluxo, a verificação por e-mail, que hoje
+    depende de SMTP inexistente.
+  - A decisão D-A da F6.2 vetava a verificação manual por comando; aqui não
+    há comando: quem verifica é o próprio código do convite.
+  - Se o aceite falhar, a conta criada é desfeita junto.
+- **Sessão do portal no cookie assinado:**
+  - o token nunca vai para a URL ou a página;
+  - cada requisição resolve a sessão no banco, então a revogação vale na
+    requisição seguinte;
+  - antes do commit, a sessão é reconferida com a conta travada, como na
+    API (E5-B).
+- **Publicação ligada ao espaço:** a publicação pertence ao espaço, que é
+  estável na edição, e não ao cadastro `Exhibitor`, que muda de id a cada
+  revisão.
+- **Métricas anônimas:**
+  - sem dados do visitante, então não há contagem de visitantes únicos;
+  - "chegada confirmada" não é tratada como presença física;
+  - código de expositor sem espaço associado, momento sem fuso, no futuro
+    ou com mais de 90 dias são recusados.
+- **Curtidas e comentários:** exigem a sessão do app de uma conta
+  verificada. A sessão de portal e qualquer e-mail informado pelo cliente
+  são recusados como identidade.
+- **Gráficos:** feitos em SVG gerado no servidor, sem biblioteca externa.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest -q tests/test_painel_expositores.py`
+- `cd backend && .venv/Scripts/python -m pytest -q` (suíte completa)
+
+### Resultados dos testes
+- `tests/test_painel_expositores.py`: 26 aprovados. Cobrem:
+  - login com CSRF;
+  - convite do administrador e da equipe, com e sem e-mail, e uso único;
+  - isolamento entre empresas;
+  - suspensão e revogação encerrando a sessão;
+  - permissões;
+  - ciclo da publicação e validações;
+  - uploads (tipo, tamanho, dimensões e limite de 6);
+  - feed, paginação e imagens;
+  - curtidas sem duplicidade;
+  - comentários;
+  - deduplicação e validação de eventos;
+  - painel com dados reais e isolado;
+  - painel sem dados;
+  - abertura de todas as páginas.
+- **Suíte completa do backend:** 595 aprovados, 87 pulados (os de PostgreSQL, sem o banco descartável) e nenhuma falha; antes da etapa eram 569 aprovados.
+- **Inspeção visual:** telas renderizadas com dados de exemplo e
+  fotografadas com o Edge sem janela. O início, o editor com prévia e a
+  equipe ficaram coerentes com a identidade do painel.
+
+### Problemas encontrados e como foram resolvidos
+- **Testes antigos:** cinco testes da F6.1/F6.2 fixavam que o vendedor não
+  entra no portal. Foram reescritos para a regra nova, mantendo o que
+  protegiam:
+  - quem perde a delegação perde a gestão da equipe (403);
+  - quem fica sem nenhuma permissão perde a sessão de portal e não entra
+    de novo.
+- **Sessão única de portal:** o login no portal web revoga a sessão de
+  portal anterior da API (regra existente). Um teste novo usava um token
+  antigo e foi ajustado.
+- **Largura no celular:** a coluna principal recebeu `min-width: 0`. A foto
+  em 420 px parecia cortada, mas a medição mostrou que o Edge sem janela
+  não desce de 492 px de largura, então era artefato da captura.
+
+### Pendências / próximos passos
+- **App Flutter:**
+  - consumir o feed, curtidas e comentários;
+  - enviar os eventos de métricas com fila offline;
+  - ligar o "Como chegar" ao `exhibitor.code`.
+
+  Até lá, os indicadores de navegação ficam em zero no uso real.
+- **SMTP:** sem ele, convites são repassados manualmente e compradores não
+  criam conta.
+- **Produção:** HTTPS e `EXPOGO_INVITE_BASE_URL=https://<host>/portal`.
+- **Fora desta etapa, como pedido:** o painel administrativo geral e o app
+  do comprador.
