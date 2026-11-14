@@ -83,7 +83,7 @@
         <summary>Excluir publicação…</summary>
         <form method="post" action="{{ base }}/{{ pub.public_id }}/excluir">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <p>A exclusão é definitiva: a publicação some do feed e do painel, e as imagens são apagadas. O histórico fica registrado.</p>
+          <p>A exclusão é definitiva: a publicação e as imagens dela somem do feed e do painel. O histórico fica registrado.</p>
           <label class="inline"><input type="checkbox" name="confirmar" value="sim" required> Confirmo a exclusão</label>
           <button type="submit" class="danger">Excluir definitivamente</button>
         </form>

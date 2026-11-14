@@ -352,36 +352,16 @@ def withdraw(session: Session, ctx: ExhibitorContext, public_id: str) -> Publica
     return publication
 
 
-def delete(session: Session, ctx: ExhibitorContext, public_id: str,
-           storage: PlanStorage) -> list[str]:
-    """Exclusão lógica. Devolve os hashes das imagens que ficaram sem uso,
-    para quem chama apagar os arquivos **depois** do commit."""
+def delete(session: Session, ctx: ExhibitorContext, public_id: str) -> None:
+    """Exclusão lógica. As referências às imagens são apagadas; os
+    **arquivos** ficam (ver [remove_image])."""
     publication = _managed(session, ctx, public_id)
     now = utcnow()
     publication.deleted_at = now
     publication.updated_at = now
-    hashes = [image.sha256 for image in publication.images]
     publication.images.clear()
     _record(session, publication, PublicationEventKind.EXCLUIDA, ctx)
     session.flush()
-    return unused_hashes(session, hashes)
-
-
-def unused_hashes(session: Session, hashes: Sequence[str]) -> list[str]:
-    if not hashes:
-        return []
-    in_use = set(session.scalars(
-        select(PublicationImage.sha256).where(PublicationImage.sha256.in_(hashes))
-    ))
-    return [h for h in set(hashes) if h not in in_use]
-
-
-def remove_files(storage: PlanStorage, hashes: Sequence[str]) -> None:
-    for sha256 in hashes:
-        try:
-            storage.path_for(sha256).unlink(missing_ok=True)
-        except OSError:
-            pass  # arquivo órfão não compromete nada; nunca é servido
 
 
 def add_image(session: Session, ctx: ExhibitorContext, public_id: str,
@@ -408,7 +388,16 @@ def add_image(session: Session, ctx: ExhibitorContext, public_id: str,
 
 
 def remove_image(session: Session, ctx: ExhibitorContext, public_id: str,
-                 image_id: int) -> list[str]:
+                 image_id: int) -> None:
+    """Remove a imagem da publicação: só a referência no banco.
+
+    O arquivo físico **não** é apagado (auditoria do painel, P1). Os
+    arquivos são endereçados pelo conteúdo e compartilhados: conferir "sem
+    uso" e depois apagar deixa uma janela em que outra publicação reutiliza
+    o mesmo conteúdo (o envio encontra o arquivo pronto e só grava a
+    referência), e o arquivo dela seria perdido. Entre um arquivo órfão e
+    uma perda de dados, fica o órfão: ele nunca é servido, porque as rotas
+    de imagem só servem uma referência válida de publicação visível."""
     publication = _managed(session, ctx, public_id)
     image = next((i for i in publication.images if i.id == image_id), None)
     if image is None:
@@ -417,7 +406,6 @@ def remove_image(session: Session, ctx: ExhibitorContext, public_id: str,
     publication.updated_at = utcnow()
     _record(session, publication, PublicationEventKind.EDITADA, ctx)
     session.flush()
-    return unused_hashes(session, [image.sha256])
 
 
 def move_image(session: Session, ctx: ExhibitorContext, public_id: str,

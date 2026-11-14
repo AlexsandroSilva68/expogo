@@ -585,19 +585,10 @@ def publication_delete(
     if confirmar != "sim":
         return _go(request, f"/portal/e/{space_id}/publicacoes/{pub_id}",
                    "Confirme a exclusão marcando a caixa.", error=True)
-    storage = pubs.image_storage(request.app.state.settings.storage_dir)
-    orphans: list[str] = []
-
-    def delete(ctx):
-        orphans.extend(pubs.delete(db, ctx, pub_id, storage))
-
-    response = _pub_action(request, db, me, space_id, pub_id, delete,
-                           "Publicação excluída.", back_to_list=True)
-    if orphans:
-        # Os arquivos só são apagados depois do commit (ver BackgroundTask).
-        from starlette.background import BackgroundTask
-        response.background = BackgroundTask(pubs.remove_files, storage, orphans)
-    return response
+    # Os arquivos das imagens não são apagados (ver pubs.remove_image).
+    return _pub_action(request, db, me, space_id, pub_id,
+                       lambda ctx: pubs.delete(db, ctx, pub_id),
+                       "Publicação excluída.", back_to_list=True)
 
 
 @router.post("/e/{space_id}/publicacoes/{pub_id}/imagens")
@@ -622,17 +613,10 @@ def publication_image_action(
     acao: str, csrf: CsrfField,
 ) -> Response:
     _check_csrf(request, csrf)
-    storage = pubs.image_storage(request.app.state.settings.storage_dir)
-    orphans: list[str] = []
     if acao == "remover":
-        response = _pub_action(
-            request, db, me, space_id, pub_id,
-            lambda ctx: orphans.extend(pubs.remove_image(db, ctx, pub_id, image_id)),
-            "Imagem removida.")
-        if orphans:
-            from starlette.background import BackgroundTask
-            response.background = BackgroundTask(pubs.remove_files, storage, orphans)
-        return response
+        return _pub_action(request, db, me, space_id, pub_id,
+                           lambda ctx: pubs.remove_image(db, ctx, pub_id, image_id),
+                           "Imagem removida.")
     if acao in ("subir", "descer"):
         offset = -1 if acao == "subir" else 1
         return _pub_action(request, db, me, space_id, pub_id,
