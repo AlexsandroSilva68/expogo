@@ -359,6 +359,12 @@ def update(session: Session, ctx: ExhibitorContext, public_id: str,
 
 def publish(session: Session, ctx: ExhibitorContext, public_id: str) -> Publication:
     publication = _managed(session, ctx, public_id)
+    if publication.moderated_at is not None:
+        # Retirada pela moderação: só o administrador libera (Painel
+        # Administrativo); o expositor não a devolve ao feed.
+        raise AccessError(409, "moderated",
+                          "Esta publicação foi retirada pela organização do evento e só "
+                          "pode voltar ao feed depois de liberada por ela.")
     if publication.status == PublicationStatus.PUBLICADA:
         return publication
     now = utcnow()

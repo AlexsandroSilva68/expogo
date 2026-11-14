@@ -77,8 +77,19 @@ def published_revision(edition: Edition) -> EditionRevision | None:
 
 
 def create_revision(
-    session: Session, edition: Edition, *, created_by: AdminUser | None
+    session: Session, edition: Edition, *, created_by: AdminUser | None,
+    from_revision: EditionRevision | None = None,
 ) -> EditionRevision:
+    """Revisão nova em preparação, a partir da publicada ou, numa
+    **restauração**, de [from_revision]: uma revisão anterior que já foi
+    publicada (hoje substituída), com o pacote certificado dela.
+
+    A restauração não reativa a revisão antiga: cria uma revisão nova, com
+    `packageVersion` maior (o app só aceita versões crescentes), com os
+    dados e a base espacial da escolhida. Ela passa pela mesma exportação,
+    certificação e publicação de qualquer revisão. Nada é apagado: a
+    publicada atual continua no ar até a nova ser publicada, e o histórico
+    fica inteiro."""
     edition = _lock_edition(session, edition)
     if edition.status == EditionStatus.ARQUIVADA:
         raise PublicationError(["Uma edição arquivada não recebe revisões novas."])
@@ -90,12 +101,20 @@ def create_revision(
             f"A revisão {draft.package_version} já está em preparação: publique-a "
             "antes de criar outra."
         ])
-    base = published_revision(edition)
+    if from_revision is not None:
+        base = next((r for r in edition.revisions if r.id == from_revision.id), None)
+        if base is None or base.status not in (RevisionStatus.PUBLICADA,
+                                               RevisionStatus.SUBSTITUIDA):
+            raise PublicationError([
+                "Só é possível restaurar uma revisão desta edição que já foi publicada."
+            ])
+    else:
+        base = published_revision(edition)
     export = pkg.published_export_of(session, base) if base else None
     if base is None or export is None:
         raise PublicationError([
             "A edição não tem revisão publicada com pacote: a revisão nova parte "
-            "sempre da publicada."
+            "sempre de uma revisão publicada."
         ])
     target = EditionRevision(
         edition_id=edition.id,

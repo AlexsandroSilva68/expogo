@@ -56,8 +56,10 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
 
     home = NavItem("Edições", "list", "/admin/edicoes",
                    active=path in ("/admin/edicoes", "/admin/edicoes/nova"))
+    moderation = NavItem("Moderação do feed", "flag", "/admin/moderacao",
+                         active=path.startswith("/admin/moderacao"))
     if revision is None or edition is None:
-        return Sidebar(None, None, [NavGroup(None, [home])])
+        return Sidebar(None, None, [NavGroup(None, [home, moderation])])
 
     session = object_session(revision)
     base = revision_base(revision)
@@ -102,7 +104,8 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
                        active=path.startswith(prefix) if prefix else path == url)
 
     groups = [
-        NavGroup(None, [item("Visão geral", "home", edition_url)]),
+        NavGroup(None, [item("Visão geral", "home", edition_url),
+                        item("Indicadores", "target", f"{edition_url}/painel")]),
         NavGroup("Mapa", [
             item("Plantas", "map", f"{base}/plantas", _int(len(plans)),
                  prefix=None),
@@ -125,7 +128,9 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
         ]),
         NavGroup("Edição", [
             item("Publicação", "flag", f"{edition_url}#publicacao", alert=bool(issues)),
-            item("Duplicar edição", "copy", f"{edition_url}/duplicar"),
+            item("Diferenças da revisão", "list", f"{base}/diferencas"),
+            item("Histórico", "settings", f"{edition_url}/historico"),
+            item("Preparar nova edição", "copy", f"{edition_url}/duplicar"),
         ]),
     ]
     # Páginas que não têm item próprio acendem a seção mais próxima.
@@ -137,4 +142,4 @@ def build_sidebar(path: str, context: dict) -> Sidebar:
             by_label["Posições e chegadas"].active = True
         elif path.startswith(f"{base}/plantas"):
             by_label["Plantas"].active = True
-    return Sidebar(edition, revision, [NavGroup(None, [home]), *groups])
+    return Sidebar(edition, revision, [NavGroup(None, [home, moderation]), *groups])

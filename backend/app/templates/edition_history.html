@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Histórico · {{ edition.name }}{% endblock %}
+{% block content %}
+<div class="top">
+  <div>
+    <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a></div>
+    <h1>Histórico da edição</h1>
+  </div>
+</div>
+<p class="lead">Operações administrativas desta edição, da mais recente para a mais antiga, com o responsável. O histórico só cresce: nada é apagado.</p>
+{% if events %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>Quando</th><th>Operação</th><th>Descrição</th><th>Responsável</th></tr></thead>
+  <tbody>
+  {% for ev in events %}
+    <tr><td>{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td>
+      <td><b>{{ labels.get(ev.action, ev.action) }}</b></td>
+      <td>{{ ev.summary }}</td>
+      <td>{{ ev.admin.email if ev.admin else 'sistema' }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<div class="card empty-state"><svg><use href="#i-list"/></svg><b>Nenhuma operação registrada</b>
+  <p>As operações feitas pelo painel (revisões, publicações, restaurações, edição padrão, moderação) aparecem aqui.</p></div>
+{% endif %}
+{% endblock %}

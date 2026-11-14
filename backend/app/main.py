@@ -25,6 +25,7 @@ from . import (
     web_positions,
     web_revision,
     web_routes,
+    web_admin,
     web_spaces,
 )
 from .api_common import install_error_handler
@@ -83,6 +84,8 @@ def create_app(
     app.include_router(api_packages.router)
     app.include_router(web_routes.router)
     app.include_router(web_spaces.router)
+    # Painel Administrativo: edição padrão, revisões, indicadores, moderação.
+    app.include_router(web_admin.router)
     # API JSON das contas externas (F6.1), separada do painel.
     app.include_router(api_auth.router)
     app.include_router(api_exhibitors.router)

@@ -3,6 +3,8 @@
 Somente leitura e sem autenticação: expõe **só** os arquivos certificados
 que o aplicativo usa, com os bytes e hashes da publicação.
 
+- ``GET /api/v1/edicoes``: catálogo das edições publicadas e a edição
+  padrão do aplicativo (Painel Administrativo);
 - ``GET /api/v1/edicoes/{editionId}/publicada``: a revisão oficialmente
   publicada da edição (versão, hash do pacote, data) e o inventário;
 - ``GET /api/v1/edicoes/{editionId}/publicada/manifest.json``: o manifesto
@@ -75,6 +77,43 @@ def _file(request: Request, export: PackageExport, path: str, *, immutable: bool
             "Cache-Control": "public, max-age=31536000, immutable"
             if immutable else "no-cache",
         },
+    )
+
+
+@router.get("/edicoes")
+def catalog(db: Db) -> JSONResponse:
+    """Catálogo das edições disponíveis para o aplicativo (Painel
+    Administrativo): só edições não arquivadas com revisão **publicada** e
+    pacote publicado. `padrao` é a edição que o app abre por padrão (pode
+    ser `null`, se o administrador ainda não escolheu).
+
+    Para cada edição: a revisão ativa (`packageVersion`), o `packageHash`
+    (SHA-256 do manifesto certificado, a identidade do pacote) e os
+    endereços do manifesto e do inventário. O app compara `packageHash` e
+    `packageVersion` com os da revisão ativa local para saber se há
+    atualização; os arquivos são baixados por hash (imutáveis)."""
+    from .edition_admin import catalog_rows
+
+    rows = catalog_rows(db)
+    default = next((e.slug for e, _, _ in rows if e.is_default), None)
+    return JSONResponse(
+        {
+            "padrao": default,
+            "edicoes": [
+                {
+                    "editionId": e.slug,
+                    "nome": e.name,
+                    "padrao": e.is_default,
+                    "packageVersion": p.package_version,
+                    "packageHash": p.package_hash,
+                    "publicadaEm": p.published_at.isoformat(),
+                    "manifesto": f"{API_PREFIX}/pacotes/{p.package_hash}/{MANIFEST}",
+                    "publicada": f"{API_PREFIX}/edicoes/{e.slug}/publicada",
+                }
+                for e, _, p in rows
+            ],
+        },
+        headers={"Cache-Control": "no-cache"},
     )
 
 

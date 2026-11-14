@@ -116,6 +116,11 @@ def publish(
             db, request.app.state.plan_storage, revision, export_id,
             published_by=admin,
         )
+        from .edition_admin import audit
+        audit(db, admin, "revisao_publicada",
+              f"Revisão {revision.package_version} publicada (pacote "
+              f"{published.package_hash[:12]}).", revision=revision,
+              details={"hash": published.package_hash})
     except PublicationError as e:
         db.rollback()
         return _page(
@@ -186,11 +191,16 @@ def new_revision(
     edition = _edition_or_404(db, edition_id)
     try:
         revision = create_revision(db, edition, created_by=admin)
+        from .edition_admin import audit
+        audit(db, admin, "revisao_criada",
+              f"Revisão {revision.package_version} criada a partir da publicada.",
+              edition=edition, revision=revision)
     except PublicationError as e:
         db.rollback()
         return _redirect(f"/admin/edicoes/{edition.id}", str(e), request, error=True)
     return _redirect(
-        f"{_base(revision)}/pacote",
-        f"Revisão {revision.package_version} criada a partir da publicada.",
+        f"{_base(revision)}/diferencas",
+        f"Revisão {revision.package_version} criada a partir da publicada. Faça as "
+        "alterações; esta página mostra o que mudou em relação à publicada.",
         request,
     )

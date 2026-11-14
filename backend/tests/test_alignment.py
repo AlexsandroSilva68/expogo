@@ -457,7 +457,8 @@ def test_duplicacao_copia_grafo_e_pontos_sem_ligar_as_edicoes(logged, db, cenari
         marcar(logged, cenario, plano, node, *onde(node))
     logged.post(f"/admin/edicoes/{cenario.id}/duplicar",
                 data={"csrf": csrf_of(logged), "slug": "abcasa-2027",
-                      "name": "ABCasa 2027"})
+                      "name": "ABCasa 2027",
+              "copiar": ["plantas", "estandes", "posicoes", "expositores", "associacoes", "grafo"]})
     copia = edicao(db, "abcasa-2027")
     plano_copia = planta_id(db, "Pavilhão", "abcasa-2027")
     assert plano_copia != plano

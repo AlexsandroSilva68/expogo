@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Diferenças · revisão {{ revision.package_version }}{% endblock %}
+{% block content %}
+<div class="top">
+  <div>
+    <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a> · revisão {{ revision.package_version }}</div>
+    <h1>O que mudou</h1>
+  </div>
+  <div class="actions"><a class="btn primary" href="{{ base }}/pacote">Validar, certificar e publicar</a></div>
+</div>
+{% if diff.base %}
+<p class="lead">Revisão {{ revision.package_version }} ({{ revision_label(revision.status) | lower }}) comparada com a revisão {{ diff.base.package_version }} ({{ revision_label(diff.base.status) | lower }}). Nenhuma das duas é alterada por esta página.</p>
+{% else %}
+<p class="lead">Não há revisão publicada para comparar: tudo o que está nesta revisão é novo.</p>
+{% endif %}
+
+<section class="kpis">
+  {% for s in diff.sections[:2] %}
+  <div class="card kpi"><p class="label">{{ s.title }}</p>
+    <p class="num">{{ s.changes | length }}</p>
+    <p class="hint">{{ s.count('adicionado') }} adicionado(s) · {{ s.count('removido') }} removido(s) · {{ s.count('alterado') }} alterado(s)</p></div>
+  {% endfor %}
+  <div class="card kpi"><p class="label">Grafo</p>
+    {% set g = diff.sections[2:] %}
+    <p class="num">{{ g | sum(attribute='changes', start=[]) | length }}</p>
+    <p class="hint">pontos de interesse, nós, corredores e acessos</p></div>
+  <div class="card kpi"><p class="label">Total</p><p class="num">{{ diff.total }}</p>
+    <p class="hint">{{ 'Sem diferenças.' if diff.total == 0 else 'Confira antes de publicar.' }}</p></div>
+</section>
+
+{% for plan in plans %}
+<section class="card">
+  <div class="section-title"><h3>Na planta: {{ plan.name }}</h3><span><i class="dot add"></i> adicionado · <i class="dot chg"></i> alterado (posição atual)</span></div>
+  <div class="diff-plan">
+    <img src="{{ base }}/plantas/{{ plan.id }}/imagem" alt="Planta {{ plan.name }}">
+    {% for x, y, c in marks[plan.id] %}
+    <span class="diff-mark {{ 'add' if c.kind == 'adicionado' else 'chg' }}" style="left: {{ '%.3f' | format(100 * x) }}%; top: {{ '%.3f' | format(100 * y) }}%" title="{{ c.label }}: {{ c.details | join('; ') or c.kind }}"></span>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+
+{% for s in diff.sections %}
+<section class="card">
+  <div class="section-title"><h3>{{ s.title }}</h3><span>{{ s.changes | length }} diferença(s)</span></div>
+  {% if s.changes %}
+  <div class="table-wrap"><table class="list">
+    <thead><tr><th>Item</th><th>Mudança</th><th>Detalhes</th></tr></thead>
+    <tbody>
+    {% for c in s.changes[:300] %}
+      <tr><td>{{ c.label }}</td>
+        <td><span class="chip {{ 'ok' if c.kind == 'adicionado' else ('bad' if c.kind == 'removido' else 'warn') }}">{{ c.kind }}</span></td>
+        <td>{{ c.details | join('; ') }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if s.changes | length > 300 %}<p class="note">Mostrando 300 de {{ s.changes | length }}.</p>{% endif %}
+  {% else %}
+  <p class="note">Nenhuma diferença.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

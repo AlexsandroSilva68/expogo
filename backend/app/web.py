@@ -215,6 +215,9 @@ def create_edition(
     _check_csrf(request, csrf)
     try:
         edition = svc.create_edition(db, slug=slug, name=name, created_by=admin)
+        from .edition_admin import audit
+        audit(db, admin, "edicao_criada", f"{edition.name} criada do zero.",
+              edition=edition)
     except svc.EditionError as e:
         return _render(
             request,
@@ -239,6 +242,9 @@ def edition_detail(
     request: Request, edition_id: int, db: Db, admin: Admin
 ) -> Response:
     edition = _edition_or_404(db, edition_id)
+    from . import edition_admin as eadm
+    from .package_export import published_export_of
+
     return _render(
         request,
         "edition_detail.html",
@@ -248,6 +254,14 @@ def edition_detail(
                               key=lambda s: list(EditionStatus).index(s)),
             "blockers": svc.publication_blockers(edition),
             "overview": edition_overview(db, edition),
+            "states": eadm.revision_states(edition),
+            "can_be_default": eadm.has_published_package(db, edition),
+            "current_default": eadm.default_edition(db),
+            "recent": eadm.history(db, edition, limit=5),
+            "action_labels": eadm.ACTION_LABELS,
+            "restorable": {r.id for r in edition.revisions
+                           if r.status.value == "substituida"
+                           and published_export_of(db, r) is not None},
         },
         admin=admin,
     )
@@ -306,8 +320,9 @@ def duplicate_page(
         "edition_form.html",
         {
             "action": f"/admin/edicoes/{source.id}/duplicar",
-            "title": f"Duplicar {source.name}",
+            "title": f"Preparar nova edição a partir de {source.name}",
             "source": source,
+            "options": {"plantas", "estandes", "expositores", "grafo"},
         },
         admin=admin,
     )
@@ -322,21 +337,30 @@ def duplicate(
     csrf: CsrfField,
     slug: Annotated[str, Form()] = "",
     name: Annotated[str, Form()] = "",
+    copiar: Annotated[list[str] | None, Form()] = None,
 ) -> Response:
+    """Duplicação **seletiva** (Painel Administrativo): só as estruturas
+    marcadas. Posições, associações e chegadas ficam de fora por padrão."""
     _check_csrf(request, csrf)
     source = _edition_or_404(db, edition_id)
+    from . import edition_admin as eadm
+
+    chosen = set(copiar or [])
     try:
-        edition = svc.duplicate_edition(
-            db, source, slug=slug, name=name, created_by=admin
+        edition = eadm.duplicate_selective(
+            db, source, slug=slug, name=name,
+            options=eadm.CopyOptions.from_form(chosen), created_by=admin,
         )
-    except svc.EditionError as e:
+    except (svc.EditionError, eadm.EditionAdminError) as e:
+        db.rollback()
         return _render(
             request,
             "edition_form.html",
             {
                 "action": f"/admin/edicoes/{source.id}/duplicar",
-                "title": f"Duplicar {source.name}",
+                "title": f"Preparar nova edição a partir de {source.name}",
                 "source": source,
+                "options": chosen,
                 "error": str(e),
                 "slug": slug,
                 "name": name,
@@ -346,6 +370,7 @@ def duplicate(
         )
     return _redirect(
         f"/admin/edicoes/{edition.id}",
-        f"Edição duplicada de {source.name}, em rascunho.",
+        f"{edition.name} criada a partir de {source.name}, em rascunho. "
+        f"{source.name} continua como estava.",
         request,
     )

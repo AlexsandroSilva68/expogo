@@ -506,3 +506,16 @@ label.check input { margin-top: 3px; }
 
 /* Mensagem de erro (F6.2 / E5): mesma caixa da mensagem, nas cores de erro. */
 .flash.flash-error { background: var(--error-soft); color: var(--error); border-color: #f2c4c4; }
+/* ------------------------------------------- Painel Administrativo (2026-11) */
+.diff-plan { position: relative; display: inline-block; max-width: 100%; margin: 8px 20px 18px; }
+.diff-plan img { display: block; max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+.diff-mark { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+             border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.diff-mark.add, i.dot.add { background: var(--success); }
+.diff-mark.chg, i.dot.chg { background: var(--warning); }
+i.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: middle; }
+.copy-options { border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin: 0 0 16px; }
+.copy-options legend { font-weight: 700; padding: 0 6px; }
+.copy-options label.check { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 10px; }
+.copy-options label.check small { flex-basis: 100%; margin: 0 0 0 24px; }
+.chip.st-retirada { background: #eceff3; color: var(--text-secondary); }

@@ -10,7 +10,7 @@
     <a class="btn primary" href="/admin/edicoes/nova"><svg><use href="#i-plus"/></svg>Nova edição</a>
   </div>
 </div>
-<p class="lead">Cada edição tem seus próprios dados de planta, estandes, expositores e grafo. Para preparar uma edição nova, duplique a anterior.</p>
+<p class="lead">Cada edição tem seus próprios dados de planta, estandes, expositores, grafo e revisões. Para preparar uma edição nova, abra a anterior e use "Preparar nova edição": a anterior continua publicada.</p>
 {% if editions %}
 <div class="edition-cards">
   {% for e in editions %}
@@ -18,9 +18,9 @@
     <span class="edition-icon"><svg><use href="#i-map"/></svg></span>
     <span class="edition-body">
       <b>{{ e.name }}</b>
-      <small><code>{{ e.slug }}</code> · revisão {{ e.revisions[-1].package_version if e.revisions else '—' }}</small>
+      <small><code>{{ e.slug }}</code> · revisão {{ e.revisions[-1].package_version if e.revisions else '—' }}{% set pub = e.revisions | selectattr('status.value', 'equalto', 'publicada') | list %}{% if pub %} · publicada: {{ pub[0].package_version }}{% endif %}{% if e.revisions and e.revisions[-1].status.value == 'rascunho' and pub %} · em preparação: {{ e.revisions[-1].package_version }}{% endif %}</small>
     </span>
-    <span class="chip st-{{ e.status.value }}">{{ status_labels[e.status] }}</span>
+    <span class="actions">{% if e.is_default %}<span class="chip ok">Padrão do app</span>{% endif %}<span class="chip st-{{ e.status.value }}">{{ status_labels[e.status] }}</span></span>
   </a>
   {% endfor %}
 </div>

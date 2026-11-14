@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ pub.title }} · Moderação{% endblock %}
+{% block content %}
+<div class="top">
+  <div>
+    <div class="crumbs"><a href="/admin/moderacao?edicao={{ pub.edition_id }}">Moderação do feed</a></div>
+    <h1>{{ pub.title }} <span class="chip st-{{ pub.status.value }}">{{ pub_status[pub.status] }}</span>{% if pub.moderated_at %} <span class="chip bad">Retirada pela moderação</span>{% endif %}</h1>
+  </div>
+</div>
+<p class="lead">{{ pub.space.display_name }} · {{ edition.name }} · criada por {{ author }} em {{ pub.created_at.strftime('%d/%m/%Y') }}{% if pub.published_at %} · publicada em {{ pub.published_at.strftime('%d/%m/%Y') }}{% endif %}</p>
+<div class="settings">
+  <section class="card pad">
+    <h3>Conteúdo</h3>
+    {% if pub.images %}<div class="images">{% for img in pub.images %}<figure><img src="/admin/moderacao/{{ pub.public_id }}/imagens/{{ img.id }}" alt="Imagem {{ loop.index }}"></figure>{% endfor %}</div>{% endif %}
+    <p style="white-space: pre-line">{{ pub.body or '(sem descrição)' }}</p>
+    <p class="hint">{{ engagement.likes if engagement else 0 }} curtida(s) · {{ engagement.comments if engagement else 0 }} comentário(s)</p>
+  </section>
+  <section class="card pad">
+    <h3>Moderação</h3>
+    {% if pub.moderated_at %}
+    <p class="error">Retirada em {{ pub.moderated_at.strftime('%d/%m/%Y %H:%M') }} (UTC): {{ pub.moderation_reason }}</p>
+    <form method="post" action="/admin/moderacao/{{ pub.public_id }}/liberar">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Justificativa da liberação<textarea name="justificativa" required minlength="5" maxlength="1000"></textarea>
+        <small>A publicação continua retirada; a empresa poderá publicá-la de novo.</small></label>
+      <button type="submit">Liberar</button>
+    </form>
+    {% else %}
+    <form method="post" action="/admin/moderacao/{{ pub.public_id }}/retirar" onsubmit="return confirm('Retirar esta publicação do feed? A empresa não poderá publicá-la de novo até ela ser liberada.')">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Justificativa<textarea name="justificativa" required minlength="5" maxlength="1000"></textarea>
+        <small>Fica registrada com o seu nome e aparece para a empresa.</small></label>
+      <button type="submit" class="danger">Retirar do feed</button>
+    </form>
+    {% endif %}
+    <h3 class="spaced">Histórico de moderação</h3>
+    {% if history %}
+    <ul class="timeline">{% for h in history %}<li><span><b>{{ 'Retirada' if h.action == 'retirada' else 'Liberada' }}</b> · {{ h.reason }}</span><small>{{ h.admin.email }} · {{ h.created_at.strftime('%d/%m/%Y %H:%M') }}</small></li>{% endfor %}</ul>
+    {% else %}<p class="hint">Nenhuma ação de moderação.</p>{% endif %}
+    <h3 class="spaced">Histórico da publicação</h3>
+    <ul class="timeline">{% for ev in events %}<li><span>{{ event_labels[ev.kind] }} <small>por {{ ev.actor.name }}</small></span><small>{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</small></li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

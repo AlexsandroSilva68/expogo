@@ -278,7 +278,8 @@ def test_duplicar_copia_expositores_e_vinculos(logged, db, com_estandes):
     cadastrar(logged, com_estandes, name="Sem lugar")
     logged.post(
         f"/admin/edicoes/{com_estandes.id}/duplicar",
-        data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027"},
+        data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027",
+              "copiar": ["plantas", "estandes", "posicoes", "expositores", "associacoes", "grafo"]},
     )
     rev_copia = edicao(db, "abcasa-2027").revisions[-1]
     rev_origem = edicao(db, "abcasa-2026").revisions[-1]

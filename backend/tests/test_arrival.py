@@ -298,7 +298,8 @@ def test_duplicacao_copia_o_no_de_chegada(logged, db, cenario):
     azul = planta(db, "Azul").id
     escolher(logged, cenario, azul, estande(db, "A-12").id, "P|P1")
     logged.post(f"/admin/edicoes/{cenario.id}/duplicar",
-                data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027"})
+                data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027",
+              "copiar": ["plantas", "estandes", "posicoes", "expositores", "associacoes", "grafo"]})
     copia = edicao(db, "abcasa-2027")
     a12_copia = estande(db, "A-12", "abcasa-2027")
     assert a12_copia.arrival_node_id == "P|P1"
@@ -460,5 +461,6 @@ def test_duplicacao_copia_a_marca_de_revisao(logged, db, cenario):
     escolher(logged, cenario, azul, a12, "P|P1")
     posicionar(logged, cenario, azul, a12, 0.31, 0.31)
     logged.post(f"/admin/edicoes/{cenario.id}/duplicar",
-                data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027"})
+                data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027",
+              "copiar": ["plantas", "estandes", "posicoes", "expositores", "associacoes", "grafo"]})
     assert estande(db, "A-12", "abcasa-2027").arrival_needs_review is True

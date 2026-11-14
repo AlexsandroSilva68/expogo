@@ -106,7 +106,7 @@ def test_criacao_da_revisao_2_pela_interface(logged, db, edicao):
                     data={"csrf": csrf_of(logged)}, follow_redirects=False)
     assert r.status_code == 303
     rev1, rev2 = _rev(db, edicao, 1), _rev(db, edicao, 2)
-    assert r.headers["location"] == f"/admin/edicoes/{edicao.id}/revisoes/{rev2.id}/pacote"
+    assert r.headers["location"] == f"/admin/edicoes/{edicao.id}/revisoes/{rev2.id}/diferencas"  # Painel Administrativo
     assert (rev2.status, rev2.source_revision_id) == (RevisionStatus.RASCUNHO, rev1.id)
     # A origem da 2 é o pacote publicado da 1 (base espacial e histórico).
     origem = pkg.source_of(db, rev2)

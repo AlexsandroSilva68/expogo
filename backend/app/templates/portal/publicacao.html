@@ -10,6 +10,7 @@
 </div>
 {% if pub %}<p class="lead">Criada por {{ author }} · atualizada em {{ pub.updated_at.strftime('%d/%m/%Y %H:%M') }} (UTC){% if pub.published_at and pub.status.value == 'publicada' %} · no ar desde {{ pub.published_at.strftime('%d/%m/%Y') }}{% endif %}</p>{% endif %}
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if pub and pub.moderated_at %}<p class="flash flash-error" role="status">Retirada pela organização do evento em {{ pub.moderated_at.strftime('%d/%m/%Y') }}: {{ pub.moderation_reason }} Ela só volta ao feed depois de liberada pela organização.</p>{% endif %}
 {% if pub and not can_manage %}<p class="flash">Você pode consultar esta publicação, mas não alterá-la: ela foi criada por outra pessoa da equipe.</p>{% endif %}
 
 <div class="editor">

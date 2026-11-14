@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Moderação do feed{% endblock %}
+{% block content %}
+<div class="top">
+  <div>
+    <div class="crumbs">Painel</div>
+    <h1>Moderação do feed</h1>
+  </div>
+</div>
+<p class="lead">Publicações das empresas expositoras. Retirar uma publicação a tira do feed e impede que a empresa a publique de novo até ela ser liberada aqui.</p>
+<form class="toolbar" method="get" action="/admin/moderacao">
+  <label>Edição
+    <select name="edicao" onchange="this.form.submit()">
+      <option value="">Todas</option>
+      {% for e in editions %}<option value="{{ e.id }}"{% if filters.edicao == e.id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if spaces %}
+  <label>Empresa
+    <select name="empresa">
+      <option value="">Todas</option>
+      {% for s in spaces %}<option value="{{ s.id }}"{% if filters.empresa == s.id %} selected{% endif %}>{{ s.display_name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <label>Situação
+    <select name="status">
+      <option value="">Todas</option>
+      {% for key in ['publicada', 'rascunho', 'retirada'] %}<option value="{{ key }}"{% if filters.status == key %} selected{% endif %}>{{ key | capitalize }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Moderação
+    <select name="moderada">
+      <option value="">Todas</option>
+      <option value="sim"{% if filters.moderada == 'sim' %} selected{% endif %}>Retiradas pela moderação</option>
+      <option value="nao"{% if filters.moderada == 'nao' %} selected{% endif %}>Sem moderação</option>
+    </select>
+  </label>
+  <label>Buscar<input type="search" name="q" value="{{ filters.q }}" maxlength="100" placeholder="Título, texto ou empresa"></label>
+  <button type="submit">Filtrar</button>
+</form>
+{% if items %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>Publicação</th><th>Empresa</th><th>Situação</th><th>Atualizada</th><th>Curtidas</th><th>Comentários</th></tr></thead>
+  <tbody>
+  {% for p in items %}{% set e = engagement.get(p.id) %}
+    <tr>
+      <td><a href="/admin/moderacao/{{ p.public_id }}">{{ p.title }}</a>{% if p.images %} <small class="hint">· {{ p.images | length }} imagem(ns)</small>{% endif %}</td>
+      <td>{{ p.space.display_name }}</td>
+      <td><span class="chip st-{{ p.status.value }}">{{ pub_status[p.status] }}</span>{% if p.moderated_at %} <span class="chip bad">Moderada</span>{% endif %}</td>
+      <td>{{ p.updated_at.strftime('%d/%m/%Y') }}</td>
+      <td>{{ e.likes if e else 0 }}</td><td>{{ e.comments if e else 0 }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<div class="card empty-state"><svg><use href="#i-flag"/></svg><b>Nenhuma publicação encontrada</b><p>Ajuste os filtros, ou aguarde as empresas publicarem.</p></div>
+{% endif %}
+{% endblock %}

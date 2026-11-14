@@ -93,6 +93,11 @@ class RevisionStatus(enum.StrEnum):
 
 class Edition(Base):
     __tablename__ = "editions"
+    __table_args__ = (
+        # No máximo uma edição padrão do aplicativo (Painel Administrativo).
+        Index("uq_edicao_padrao", "is_default", unique=True,
+              sqlite_where=text("is_default"), postgresql_where=text("is_default")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     #: `editionId` do app: `[a-z0-9]+(-[a-z0-9]+)*`, imutável (ADR D1).
@@ -119,6 +124,10 @@ class Edition(Base):
     published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    #: A edição que o aplicativo abre por padrão. Só uma edição com revisão
+    #: publicada pode ser a padrão; a troca é explícita e auditada
+    #: (`app/edition_admin.py`).
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
 
     revisions: Mapped[list[EditionRevision]] = relationship(
         back_populates="edition",
@@ -1067,6 +1076,13 @@ class Publication(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    #: Moderação administrativa: retirada pelo administrador. Enquanto
+    #: preenchido, o expositor não consegue publicá-la de novo; só o
+    #: administrador libera (`app/moderation.py`).
+    moderated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
+    moderation_reason: Mapped[str | None] = mapped_column(Text, default=None)
 
     space: Mapped[ExhibitorSpace] = relationship()
     author: Mapped[ExhibitorMembership] = relationship()
@@ -1211,3 +1227,51 @@ class MetricEvent(Base):
     received_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
+
+
+# ============================================ Painel Administrativo
+
+
+class PublicationModeration(Base):
+    """Histórico de moderação de uma publicação: só acrescenta."""
+
+    __tablename__ = "publication_moderations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("publications.id"), index=True
+    )
+    #: ``retirada`` (tirada do feed) ou ``liberada`` (pode voltar ao feed).
+    action: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(Text)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("admin_users.id"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow
+    )
+
+    admin: Mapped[AdminUser] = relationship()
+
+
+class AdminAuditEvent(Base):
+    """Trilha das operações administrativas relevantes (quem, quando, o
+    quê): revisões, publicação, restauração, edição padrão, duplicação e
+    moderação. Só acrescenta; nunca guarda segredos."""
+
+    __tablename__ = "admin_audit_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    admin_id: Mapped[int | None] = mapped_column(ForeignKey("admin_users.id"), default=None)
+    edition_id: Mapped[int | None] = mapped_column(
+        ForeignKey("editions.id"), default=None, index=True
+    )
+    revision_id: Mapped[int | None] = mapped_column(
+        ForeignKey("edition_revisions.id"), default=None
+    )
+    action: Mapped[str] = mapped_column(String(40))
+    summary: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict | None] = mapped_column(JSON, default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+
+    admin: Mapped[AdminUser | None] = relationship()

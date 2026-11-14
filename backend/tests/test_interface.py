@@ -40,7 +40,8 @@ def test_menu_da_revisao_com_contagens_e_item_ativo(logged, db):
     ativo = re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-(\w+)"/></svg>(\w+)', pagina)
     assert ativo.groups() == ("grid", "Estandes")
     for rotulo in ("Plantas", "Grafo", "Alinhamento", "Expositores",
-                   "Posições e chegadas", "Publicação", "Duplicar edição"):
+                   "Posições e chegadas", "Publicação", "Preparar nova edição",
+                   "Indicadores", "Histórico", "Diferenças da revisão"):
         assert rotulo in pagina
     # O editor de posições acende "Posições e chegadas".
     editor = logged.get(f"{base(e)}/plantas/{planta(db, 'Azul').id}/posicionar").text

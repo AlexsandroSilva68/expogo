@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Indicadores · {{ edition.name }}{% endblock %}
+{% macro chart(title, data, total, cls='') -%}
+<section class="card chart {{ cls }}">
+  <h3>{{ title }} <small>{{ total }} no período</small></h3>
+  {% if data.top == 0 %}<div class="nodata">Sem registros no período</div>
+  {% else %}
+  <svg viewBox="0 0 {{ data.width }} {{ data.height }}" preserveAspectRatio="none" role="img" aria-label="{{ title }} por dia">
+    {% for b in data.bars %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="2"><title>{{ b.d }}: {{ b.v }}</title></rect>{% endfor %}
+  </svg>
+  <div class="axis"><span>{{ data.first }}</span><span>máx. {{ data.top }}/dia</span><span>{{ data.last }}</span></div>
+  {% endif %}
+</section>
+{%- endmacro %}
+{% block content %}
+{% set b = board %}{% set t = board.totals %}
+<div class="top">
+  <div>
+    <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a></div>
+    <h1>Indicadores da edição</h1>
+  </div>
+</div>
+<form class="toolbar" method="get">
+  <label>Edição
+    <select onchange="window.location = '/admin/edicoes/' + this.value + '/painel'">
+      {% for e in editions %}<option value="{{ e.id }}"{% if e.id == edition.id %} selected{% endif %}>{{ e.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Período
+    <select name="periodo" onchange="document.getElementById('custom').hidden = this.value !== 'personalizado'">
+      {% for key, label in [('7','Últimos 7 dias'),('30','Últimos 30 dias'),('90','Últimos 90 dias'),('tudo','Desde a criação'),('personalizado','Personalizado')] %}
+      <option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <span id="custom" class="inline"{% if period.key != 'personalizado' %} hidden{% endif %}>
+    <label>De<input type="date" name="inicio" value="{{ period.start.isoformat() }}"></label>
+    <label>Até<input type="date" name="fim" value="{{ period.end.isoformat() }}"></label>
+  </span>
+  <button type="submit">Aplicar</button>
+  <span class="hint">{{ period.start.strftime('%d/%m/%Y') }} a {{ period.end.strftime('%d/%m/%Y') }} · horário de Brasília</span>
+</form>
+
+<h2 class="section-heading"><svg><use href="#i-store"/></svg>Cadastro e preparação</h2>
+<section class="kpis">
+  <div class="card kpi"><p class="label">Expositores cadastrados</p><p class="num">{{ b.exhibitors }}</p><p class="hint">Na revisão mais recente.</p></div>
+  <div class="card kpi"><p class="label">Empresas habilitadas</p><p class="num">{{ b.spaces_active }}<small> de {{ b.spaces_total }}</small></p><p class="hint">Com acesso ao Painel dos Expositores.</p></div>
+  <div class="card kpi"><p class="label">Estandes associados</p><p class="num">{{ b.stands_linked }}<small> de {{ b.stands }}</small></p><p class="hint">Com pelo menos um expositor.</p></div>
+  <div class="card kpi"><p class="label">Pendências</p><p class="num">{{ b.pending_issues }}</p><p class="hint">{{ 'Nenhuma pendência nos dados.' if b.pending_issues == 0 else 'Impedem a publicação da revisão.' }} {{ b.revisions }} revisão(ões).</p></div>
+</section>
+
+<h2 class="section-heading"><svg><use href="#i-list"/></svg>Feed</h2>
+<section class="kpis">
+  <div class="card kpi"><p class="label">Publicações no ar</p><p class="num">{{ b.publications_live }}<small> de {{ b.publications_total }}</small></p><p class="hint">{{ b.publications_moderated }} retirada(s) pela moderação.</p></div>
+  <div class="card kpi"><p class="label">Curtidas</p><p class="num">{{ b.likes }}</p><p class="hint">No período.</p></div>
+  <div class="card kpi"><p class="label">Comentários</p><p class="num">{{ b.comments }}</p><p class="hint">No período.</p></div>
+  <div class="card kpi"><p class="label">Moderação</p><p class="num">{{ b.publications_moderated }}</p><p class="hint"><a href="/admin/moderacao?edicao={{ edition.id }}">Abrir a moderação</a></p></div>
+</section>
+
+<h2 class="section-heading"><svg><use href="#i-route"/></svg>Navegação</h2>
+<section class="kpis">
+  <div class="card kpi"><p class="label">Rotas solicitadas</p><p class="num">{{ t.rota_solicitada }}</p><p class="hint">Toques em "Como chegar".</p></div>
+  <div class="card kpi"><p class="label">Navegações iniciadas</p><p class="num">{{ t.navegacao_iniciada }}</p></div>
+  <div class="card kpi"><p class="label">Chegadas confirmadas</p><p class="num">{{ t.chegada_confirmada }}</p><p class="hint">"Cheguei aqui" no checkpoint final.</p></div>
+  <div class="card kpi"><p class="label">Taxa de conclusão</p>
+    {% if b.completion_rate is none %}<p class="num muted">—</p><p class="hint">{% if b.journeys_started == 0 %}Sem jornadas identificadas no período.{% else %}Dados insuficientes: {{ b.journeys_started }} jornada(s), mínimo de {{ min_journeys }}.{% endif %}</p>
+    {% else %}<p class="num">{{ '%.0f' | format(b.completion_rate * 100) }}<small>%</small></p><p class="hint">{{ b.journeys_completed }} de {{ b.journeys_started }} jornadas iniciadas no período.</p>{% endif %}</div>
+</section>
+<p class="disclaimer">Só registros reais, enviados pelo aplicativo com a sessão de uma conta verificada. A chegada confirmada é a confirmação do visitante no último checkpoint, não comprovação de visita física. Visitantes não são identificados: não há contagem de pessoas únicas. O aplicativo ainda não envia esses eventos; até a integração, os números de navegação ficam em zero.</p>
+
+<div class="charts">
+  {{ chart('Rotas solicitadas por dia', charts.rota_solicitada, t.rota_solicitada) }}
+  {{ chart('Navegações iniciadas por dia', charts.navegacao_iniciada, t.navegacao_iniciada, 'c2') }}
+  {{ chart('Chegadas confirmadas por dia', charts.chegada_confirmada, t.chegada_confirmada, 'c3') }}
+  {{ chart('Curtidas por dia', charts.curtidas, b.likes, 'c4') }}
+</div>
+
+{% if b.top_spaces %}
+<section class="card">
+  <div class="section-title"><h3>Empresas mais procuradas</h3><span>Rotas solicitadas no período</span></div>
+  <div class="table-wrap"><table class="list"><thead><tr><th>Empresa</th><th>Rotas</th></tr></thead><tbody>
+    {% for name, n in b.top_spaces %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

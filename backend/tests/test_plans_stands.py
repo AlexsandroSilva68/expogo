@@ -318,7 +318,8 @@ def test_duplicar_copia_plantas_e_estandes_sem_tocar_na_origem(logged, db, app):
 
     logged.post(
         f"/admin/edicoes/{origem.id}/duplicar",
-        data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027"},
+        data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027",
+              "copiar": ["plantas", "estandes", "posicoes", "expositores", "associacoes", "grafo"]},
     )
     copia = edicao(db, "abcasa-2027")
     rev_copia = copia.revisions[-1]

@@ -4,7 +4,7 @@
 <section class="card narrow">
   <h1>{{ title }}</h1>
   {% if source %}
-  <p class="hint">A nova edição começa em rascunho e registra de qual revisão de <strong>{{ source.name }}</strong> veio. A edição de origem não é alterada.</p>
+  <p class="hint">A nova edição começa em rascunho, com dados próprios, e registra de qual revisão de <strong>{{ source.name }}</strong> veio. {{ source.name }} não é alterada e continua publicada, se estiver.</p>
   {% endif %}
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
   <form method="post" action="{{ action }}">
@@ -16,7 +16,20 @@
       <input type="text" name="slug" value="{{ slug or '' }}" maxlength="64" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="abcasa-2027">
       <small>Letras minúsculas, números e hífens. Não pode ser alterado depois.</small>
     </label>
-    <button type="submit" class="primary">{{ 'Duplicar' if source else 'Criar edição' }}</button>
+    {% if source %}
+    <fieldset class="copy-options">
+      <legend>O que aproveitar de {{ source.name }}</legend>
+      {% set o = options or [] %}
+      <label class="check"><input type="checkbox" name="copiar" value="plantas"{% if 'plantas' in o %} checked{% endif %}> Plantas <small>As imagens são compartilhadas; troque-as se a planta mudou.</small></label>
+      <label class="check"><input type="checkbox" name="copiar" value="estandes"{% if 'estandes' in o %} checked{% endif %}> Estandes (códigos e rótulos)</label>
+      <label class="check"><input type="checkbox" name="copiar" value="posicoes"{% if 'posicoes' in o %} checked{% endif %}> Posições dos estandes na planta <small>Desmarcado por padrão: a planta da edição nova pode ter mudado. As chegadas copiadas voltam marcadas "a conferir".</small></label>
+      <label class="check"><input type="checkbox" name="copiar" value="expositores"{% if 'expositores' in o %} checked{% endif %}> Expositores (cadastro)</label>
+      <label class="check"><input type="checkbox" name="copiar" value="associacoes"{% if 'associacoes' in o %} checked{% endif %}> Associações expositor ↔ estande <small>Desmarcado por padrão: os expositores costumam mudar de estande.</small></label>
+      <label class="check"><input type="checkbox" name="copiar" value="grafo"{% if 'grafo' in o %} checked{% endif %}> Grafo de navegação e base espacial</label>
+      <p class="hint">Acessos dos expositores (empresas habilitadas, vínculos e convites) nunca passam para outra edição: são habilitados de novo, pelo administrador, na edição nova.</p>
+    </fieldset>
+    {% endif %}
+    <button type="submit" class="primary">{{ 'Criar a edição nova' if source else 'Criar edição' }}</button>
     <a class="button" href="/admin/edicoes">Cancelar</a>
   </form>
 </section>

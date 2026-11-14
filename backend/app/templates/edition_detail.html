@@ -10,7 +10,7 @@
     </h1>
   </div>
   <div class="actions">
-    <a class="btn" href="/admin/edicoes/{{ edition.id }}/duplicar"><svg><use href="#i-copy"/></svg>Duplicar</a>
+    <a class="btn" href="/admin/edicoes/{{ edition.id }}/duplicar"><svg><use href="#i-copy"/></svg>Preparar nova edição</a>
     {% if ov and ov.editor_url %}
     <a class="btn primary" href="{{ ov.editor_url }}"><svg><use href="#i-pin"/></svg>Abrir o mapa</a>
     {% elif ov %}
@@ -100,10 +100,12 @@
         <a class="cta" href="{{ s.url }}">{{ s.cta }}{% if s.state == 'doing' %} →{% endif %}</a>
       </li>
       {% endfor %}
-      <li class="step todo">
-        <span class="step-badge">6</span>
-        <span><b>Publicação</b><small>Disponível quando não houver pendências</small></span>
-        <span class="chip warn">Bloqueada</span>
+      {% set draft = states.rascunho %}
+      <li class="step {{ 'done' if not draft and states.publicada else ('doing' if draft and not ov.issues else 'todo') }}">
+        <span class="step-badge">{% if not draft and states.publicada %}<svg><use href="#i-check"/></svg>{% else %}6{% endif %}</span>
+        <span><b>Publicação</b><small>{% if not draft and states.publicada %}Revisão {{ states.publicada.package_version }} publicada{% elif draft and ov.issues %}Resolva as pendências da revisão {{ draft.package_version }}{% elif draft %}Exporte, certifique e publique a revisão {{ draft.package_version }}{% else %}Nenhuma revisão em preparação{% endif %}</small></span>
+        {% if draft %}<a class="cta" href="/admin/edicoes/{{ edition.id }}/revisoes/{{ draft.id }}/pacote">{{ 'Ver pendências' if ov.issues else 'Publicar' }}{% if not ov.issues %} →{% endif %}</a>
+        {% elif states.publicada %}<span class="chip ok">No ar</span>{% endif %}
       </li>
     </ol>
   </div>
@@ -123,7 +125,7 @@
     {% else %}
     <div class="all-good"><svg><use href="#i-check"/></svg>Nenhuma pendência nos dados desta revisão.</div>
     {% endif %}
-    <p class="note">A publicação ainda não existe no painel: ela continua bloqueada mesmo sem pendências.</p>
+    <p class="note">Sem pendências nos dados: a publicação ainda exige o pacote exportado e certificado, na página do pacote da revisão.</p>
   </div>
 </section>
 {% endif %}
@@ -168,21 +170,53 @@
     {% if latest and latest.status.value == 'rascunho' and edition.status.value != 'arquivada' %}
     <p class="hint">A publicação é feita por revisão, na página <a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ latest.id }}/pacote">Pacote da revisão {{ latest.package_version }}</a>.</p>
     {% if blockers %}<ul class="hint">{% for b in blockers %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+    <p class="hint"><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ latest.id }}/diferencas">Ver o que mudou em relação à publicada</a></p>
     {% elif latest and latest.status.value == 'publicada' and edition.status.value != 'arquivada' %}
-    <p class="hint">Revisão {{ latest.package_version }} publicada. As alterações são feitas numa revisão nova, que parte dela; a publicada não muda.</p>
+    <p class="hint">Revisão {{ latest.package_version }} publicada. As alterações são feitas numa revisão nova, que parte dela; a publicada não muda e continua no aplicativo até a nova ser publicada.</p>
     <form method="post" action="/admin/edicoes/{{ edition.id }}/revisoes">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit" class="primary">Criar a revisão {{ latest.package_version + 1 }}</button>
     </form>
     {% endif %}
   </div>
+
+  <div class="card pad" id="aplicativo">
+    <h3>No aplicativo</h3>
+    <dl class="facts">
+      <dt>Publicada</dt><dd>{% if states.publicada %}revisão {{ states.publicada.package_version }}{% if states.publicada.published_at %} · desde {{ states.publicada.published_at.strftime('%d/%m/%Y') }}{% endif %}{% else %}<span class="hint">nenhuma</span>{% endif %}</dd>
+      <dt>Em preparação</dt><dd>{% if states.rascunho %}revisão {{ states.rascunho.package_version }}{% else %}<span class="hint">nenhuma</span>{% endif %}</dd>
+      <dt>Edição padrão</dt><dd>{% if edition.is_default %}<span class="chip ok">Sim</span>{% elif current_default %}Não <small class="hint">(padrão: {{ current_default.name }})</small>{% else %}<span class="hint">nenhuma edição definida</span>{% endif %}</dd>
+    </dl>
+    {% if not edition.is_default and edition.status.value != 'arquivada' %}
+      {% if can_be_default %}
+      <form method="post" action="/admin/edicoes/{{ edition.id }}/padrao" class="spaced" onsubmit="return confirm('Definir {{ edition.name }} como a edição padrão do aplicativo? {{ (current_default.name ~ ' continua publicada e pode voltar a ser a padrão.') if current_default else '' }}')">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit">Definir como edição padrão</button>
+      </form>
+      {% else %}
+      <p class="hint spaced">Só uma edição com revisão publicada pode ser a padrão do aplicativo.</p>
+      {% endif %}
+    {% endif %}
+    <p class="hint">Mais de uma edição pode estar publicada ao mesmo tempo. A padrão é a que o aplicativo abre primeiro.</p>
+  </div>
 </section>
+
+{% if recent %}
+<section class="card">
+  <div class="section-title"><h3>Últimas operações</h3><a href="/admin/edicoes/{{ edition.id }}/historico">Ver o histórico completo</a></div>
+  <ul class="timeline">
+    {% for ev in recent %}
+    <li><span><b>{{ action_labels.get(ev.action, ev.action) }}</b> · {{ ev.summary }}</span><small>{{ ev.admin.email if ev.admin else 'sistema' }} · {{ ev.created_at.strftime('%d/%m/%Y %H:%M') }}</small></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 
 <section class="card">
   <div class="section-title"><h3>Revisões</h3><span>O grafo não é editado pelo painel: a revisão guarda uma cópia somente leitura dele.</span></div>
   <div class="table-wrap">
   <table class="list">
-    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th><th>Grafo</th><th>Pacote</th></tr></thead>
+    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th><th>Grafo</th><th>Pacote</th><th></th></tr></thead>
     <tbody>
     {% for r in edition.revisions %}
       <tr>
@@ -194,6 +228,15 @@
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/expositores">{{ r.exhibitors|length }}</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/grafo">Grafo e alinhamento</a></td>
         <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/pacote">Pacote</a></td>
+        <td>
+          {% if r.status.value == 'rascunho' %}<a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/diferencas">Diferenças</a>
+          {% elif r.id in restorable and not states.rascunho and edition.status.value != 'arquivada' %}
+          <form method="post" action="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/restaurar" onsubmit="return confirm('Criar uma revisão nova com os dados da revisão {{ r.package_version }}? A publicada continua no ar até a nova ser publicada; nada é apagado.')">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit">Restaurar</button>
+          </form>
+          {% endif %}
+        </td>
       </tr>
     {% endfor %}
     </tbody>

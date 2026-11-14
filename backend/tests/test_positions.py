@@ -255,7 +255,8 @@ def test_duplicacao_copia_posicoes_sem_ligar_as_edicoes(logged, db, cenario):
     posicionar(logged, cenario, azul.id, estande(db, "A-12").id, 0.42, 0.58)
     logged.post(
         f"/admin/edicoes/{cenario.id}/duplicar",
-        data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027"},
+        data={"csrf": csrf_of(logged), "slug": "abcasa-2027", "name": "ABCasa 2027",
+              "copiar": ["plantas", "estandes", "posicoes", "expositores", "associacoes", "grafo"]},
     )
     copia = edicao(db, "abcasa-2027")
     a12_copia = estande(db, "A-12", "abcasa-2027")
