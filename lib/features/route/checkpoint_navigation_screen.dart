@@ -20,6 +20,7 @@ import '../map/expo_map_view.dart';
 import '../map/map_assets.dart';
 import '../shell/app_shell.dart';
 import 'instruction_voice.dart';
+import 'navigation_options.dart';
 import 'recommended_route_screen.dart' show routeCheckpointPoints;
 import 'trip_exit.dart';
 
@@ -358,6 +359,8 @@ class _NavigationViewState extends State<_NavigationView> {
           _ProgressCard(
             session: session,
             onClose: _confirmExit,
+            onMore: () => showNavigationOptions(context, widget.controller,
+                onFinish: widget.onFinish),
             onConfirm: () {
               // Retorno tátil da confirmação (acessibilidade); a sessão só
               // avança pelo checkpoint pendente, como sempre.
@@ -511,12 +514,14 @@ class _InstructionHeader extends StatelessWidget {
 class _ProgressCard extends StatelessWidget {
   final CheckpointSession session;
   final VoidCallback onClose;
+  final VoidCallback onMore;
   final VoidCallback onConfirm;
   final VoidCallback onBack;
 
   const _ProgressCard({
     required this.session,
     required this.onClose,
+    required this.onMore,
     required this.onConfirm,
     required this.onBack,
   });
@@ -550,6 +555,13 @@ class _ProgressCard extends StatelessWidget {
                       '${session.currentStepNumber} de ${session.totalSteps}',
                       style: theme.textTheme.bodySmall,
                     ),
+                  ),
+                  IconButton(
+                    key: const Key('navigation-more'),
+                    tooltip: 'Opções: corrigir localização, corredor bloqueado, destino',
+                    icon: const Icon(Icons.more_horiz_rounded,
+                        color: ExpoGoColors.textSecondary),
+                    onPressed: onMore,
                   ),
                   IconButton(
                     key: const Key('navigation-close'),
