@@ -18603,3 +18603,101 @@ Documentação em `docs/ExpoGo_Painel_Administrativo.md`.
   descartável quando disponível.
 - **Migrações no banco do painel:** antes da apresentação, rodar
   `alembic upgrade head` (`0016` a `0018`). Não foram executadas.
+
+## [App do comprador] — Edições, novidades, conta, métricas e recálculo — 2026-11-15
+
+### O que foi implementado
+Integração do app Flutter aos painéis, sobre o que já existia (mapa,
+rotas, checkpoints, Minha Feira, relatórios e sincronização de uma
+edição). Documentação em `docs/ExpoGo_App_Comprador.md`.
+
+- **`ApiClient`** (`lib/data/api/`): cliente JSON da API com as regras do
+  cliente de pacotes (HTTPS em release, sem redirecionamento, prazos e
+  limites).
+- **Edições:**
+  - `EditionCatalog` e `EditionPreference` (`GET /api/v1/edicoes`, guardado
+    para uso offline);
+  - edição escolhida ou padrão;
+  - a troca de edição é preparada pelo `PackageUpdater`
+    (`allowEditionChange`) e ativada só no boot seguinte;
+  - `decideActivation(switchTo:)` com o resultado `switchEdition`;
+  - `PackageStore.latestStoredOf`;
+  - o Minha Feira passou a abrir depois do boot, na edição ativa.
+- **Conta** (`BuyerAccount`): entrar, criar conta, confirmar o e-mail e
+  sair pelos endpoints existentes. O token fica no
+  `flutter_secure_storage`.
+- **Novidades** (`FeedService`, `FeedScreen`):
+  - feed da edição ativa, com detalhe e imagens;
+  - curtidas e comentários com conta;
+  - "Como chegar" pelo catálogo local.
+- **Métricas** (`MetricsQueue`, `expogo_eventos.db`):
+  - eventos de rota solicitada, navegação iniciada e chegada confirmada,
+    com a mesma jornada entre início e chegada;
+  - favoritos e visitas marcadas, ligados ao `MinhaFeiraStore.onMetric`;
+  - envio só com conta.
+- **Navegação** (`reroute`, `navigation_options.dart`): corrigir a
+  localização, informar corredor bloqueado (só nesta jornada, numa cópia
+  do grafo em memória), desfazer, alterar destino e encerrar.
+- **Telas:** aba Novidades; Mais → Edição da feira e Minha conta.
+
+### Decisões técnicas e por quê
+- **Troca de edição só no boot:** preserva a regra de nunca trocar de
+  grafo durante o uso (ADR-F53-001). A regra de ativação aceita outra
+  edição só quando ela é o alvo explícito, o que mantém recusadas as
+  trocas acidentais.
+- **Minha Feira depois do boot:** a edição ativa só é conhecida depois
+  dele. O teste de guarda da ativação foi atualizado para exigir a
+  montagem com `editionId`.
+- **Métricas autenticadas, mas sem identificar o visitante:** segue o
+  contrato aprovado na auditoria. Sem conta, os eventos ficam na fila e
+  não são enviados anonimamente.
+- **Bloqueio local:** o roteador recebe uma cópia do grafo sem as arestas.
+  O grafo certificado, o roteador e o gerador de instruções não mudam.
+- **Sensores:** não entraram. O módulo de confiança continua experimental
+  (CLAUDE.md §23.1), e alertas por sensor exigiriam validação física,
+  que não houve.
+
+### Como testar
+- `flutter analyze --no-pub`
+- `flutter test --no-pub test/data/sync/edition_switch_test.dart test/app/buyer_app_test.dart`
+- `flutter test --no-pub` (suíte completa)
+
+### Resultados dos testes
+- **`edition_switch_test.dart`:** 4 aprovados.
+  - A padrão do catálogo é baixada e ativada no boot seguinte.
+  - A escolha manual funciona, e a volta para a 2026 funciona sem rede.
+  - Um pacote corrompido não substitui a edição em uso.
+  - O catálogo valida o formato.
+- **`buyer_app_test.dart`:** 13 aprovados.
+  - Corredor bloqueado com rota alternativa e desfazer.
+  - Sem alternativa, a rota e o progresso continuam.
+  - Correção de origem e ponto fora do mapa.
+  - Conta: login, 401 e cadastro com 503.
+  - Feed: leitura e curtida só confirmada.
+  - Métricas: sem conta não envia; servidor fora do ar mantém; 401
+    encerra a sessão; jornada e uuid.
+- **Suíte completa e `flutter analyze`:** flutter analyze sem ocorrências; flutter test com 1.840 aprovados e 1 pulado (antes eram 1.823). APK release compilado (63,4 MB), sem servidor configurado no build.
+
+### Problemas encontrados e como foram resolvidos
+- **Atualizador assíncrono:** criar o atualizador depois do catálogo
+  quebrou os testes da Fase 8, que o esperam logo depois do boot. Ele
+  voltou a ser criado na hora, com o alvo do último catálogo guardado; o
+  catálogo novo é consultado em paralelo e, se mudar o alvo, outra
+  verificação começa depois.
+- **Manifesto de teste:** o manifesto do teste usava uma chave
+  inexistente (`nomeEdicao`). O validador recusou o pacote corretamente, e
+  o teste foi corrigido para `nomes.edicao`.
+- **Espera curta:** o teste de troca de edição tinha uma espera de 10 s,
+  curta demais com a suíte inteira em paralelo. Passou para 60 s.
+- **Conflito de dependência:** o `flutter_secure_storage` 9.x conflitava
+  com o `share_plus` (win32). Ficou a 11.2.0.
+
+### Pendências / próximos passos
+- **Teste em aparelho:** o APK de demonstração foi compilado, mas não foi
+  testado em Android físico nesta etapa.
+- **Validação com o backend real:** troca de edição, feed, conta e
+  métricas foram testados contra servidores locais que imitam a API.
+- **SMTP:** sem ele, compradores novos não criam conta, e por isso não há
+  curtidas, comentários nem métricas no uso real.
+- **Sensores auxiliares e correção de origem pela planta:** não
+  implementados.
