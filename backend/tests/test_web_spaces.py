@@ -205,11 +205,12 @@ def test_edicao_arquivada_continua_visivel_so_leitura(logged, db):
 # ============================================================ menu
 
 
-def test_menu_mostra_o_item_com_contagem_e_alerta(logged, db):
+def test_menu_leva_aos_expositores_e_contagem_continua_barata(logged, db):
+    """O menu tem a área Expositores (os acessos ficam na aba dela); a
+    contagem agregada dos acessos continua numa consulta só."""
     w = world(db)
-    pagina = logged.get(f"/admin/edicoes/{w.edition.id}").text
-    assert "Acesso dos expositores" in pagina
-    assert f'href="/admin/edicoes/{w.edition.id}/acessos"' in pagina
+    pagina = logged.get(url(w.edition)).text
+    assert re.search(r'<a href="/admin/expositores"\s+class="active"', pagina)
     assert overview.menu_counts(db, w.edition) == (2, 2)  # 2 ativos sem responsável
     with counting(db.get_bind()) as c:
         overview.menu_counts(db, w.edition)
@@ -304,7 +305,9 @@ def test_menu_mostra_a_situacao_da_edicao_nas_paginas_de_acesso(logged, db):
     w = world(db)
     for path in (url(w.edition), url(w.edition, w.space_a.public_id)):
         pagina = logged.get(path).text
-        assert re.search(r"revisão 1 · rascunho</span>", pagina), path
+        # Barra superior: a situação da edição e a revisão em preparação.
+        assert 'class="chip st-rascunho">Rascunho</span>' in pagina, path
+        assert "Em preparação: revisão 1" in pagina, path
         assert 'class="badge sp-ativo">Ativo</span>' in pagina, path
 
 

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ area }}{% endblock %}
+{% block content %}
+<h1>{{ area }}</h1>
+<section class="card empty-state">
+  <svg><use href="#i-list"/></svg>
+  <b>Nenhuma edição cadastrada</b>
+  <p class="hint">{{ area }} são organizados por edição da feira. Crie a primeira edição para começar.</p>
+  <a class="btn primary" href="/admin/edicoes/nova"><svg><use href="#i-plus"/></svg>Nova edição</a>
+</section>
+{% endblock %}

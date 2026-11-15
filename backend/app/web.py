@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from . import editions as svc
 from . import throttle
@@ -18,7 +18,7 @@ from .admins import authenticate
 from .db import session_scope
 from .models import AdminUser, Edition, EditionStatus
 from .security import csrf_token, csrf_valid
-from .navigation import build_sidebar
+from . import navigation as nav
 from .overview import edition_overview
 
 router = APIRouter(prefix="/admin")
@@ -37,6 +37,9 @@ def _revision_states(edition):
 templates.env.globals["revision_states"] = _revision_states
 
 SESSION_ADMIN_KEY = "admin_id"
+#: Edição em trabalho do administrador (só contexto de navegação: as rotas
+#: continuam conferindo o `edition_id` da URL).
+SESSION_EDITION_KEY = "edicao_atual"
 SESSION_FLASH_KEY = "flash"
 #: A mensagem pendente é de erro (mostrada com o estilo de erro).
 SESSION_FLASH_ERROR_KEY = "flash_error"
@@ -94,8 +97,17 @@ def _render(
     flash = request.session.pop(SESSION_FLASH_KEY, None)
     flash_error = bool(request.session.pop(SESSION_FLASH_ERROR_KEY, False))
     context = context or {}
-    # Menu lateral só para quem está logado.
-    sidebar = build_sidebar(request.url.path, context) if admin else None
+    # Menu lateral e seletor de edição só para quem está logado. Usa a
+    # sessão do banco da própria requisição (a do administrador).
+    sidebar = None
+    session = object_session(admin) if admin is not None else None
+    if session is not None:
+        edition = nav.context_edition(context)
+        if edition is not None:
+            request.session[SESSION_EDITION_KEY] = edition.id
+        else:
+            edition = _session_edition(request, session)
+        sidebar = nav.build_sidebar(request.url.path, edition, nav.choices(session))
     return templates.TemplateResponse(
         request,
         name,
@@ -124,6 +136,25 @@ def _redirect(url: str, flash: str | None = None, request: Request | None = None
         else:
             request.session.pop(SESSION_FLASH_ERROR_KEY, None)
     return RedirectResponse(url, status_code=303)
+
+
+def _session_edition(request: Request, db: Session) -> Edition | None:
+    """A edição em trabalho guardada na sessão, se ainda existir."""
+    selected = request.session.get(SESSION_EDITION_KEY)
+    edition = db.get(Edition, selected) if isinstance(selected, int) else None
+    if edition is None:
+        request.session.pop(SESSION_EDITION_KEY, None)
+    return edition
+
+
+def working_edition(request: Request, db: Session) -> Edition | None:
+    """A edição em trabalho: a escolhida no seletor; senão a padrão do
+    aplicativo; senão a mais recente. `None` sem edições."""
+    return (
+        _session_edition(request, db)
+        or db.scalar(select(Edition).where(Edition.is_default.is_(True)))
+        or db.scalar(select(Edition).order_by(Edition.id.desc()).limit(1))
+    )
 
 
 def _edition_or_404(db: Session, edition_id: int) -> Edition:
@@ -195,6 +226,45 @@ def logout(request: Request, csrf: CsrfField) -> Response:
 
 
 # ---------------------------------------------------------------- edições
+
+
+@router.get("/edicao-atual")
+def choose_edition(
+    request: Request, db: Db, admin: Admin, id: str = "", secao: str = ""
+) -> Response:
+    """Seletor do topo: guarda a edição em trabalho e abre a mesma área
+    nela. Só contexto de navegação; nenhuma permissão muda."""
+    try:
+        edition = _edition_or_404(db, int(id))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Edição não encontrada.") from None
+    request.session[SESSION_EDITION_KEY] = edition.id
+    return RedirectResponse(nav.section_url(secao, edition.id), status_code=303)
+
+
+def _no_edition(request: Request, admin: AdminUser, area: str) -> Response:
+    return _render(request, "no_edition.html", {"area": area}, admin=admin)
+
+
+@router.get("/expositores")
+def exhibitors_home(request: Request, db: Db, admin: Admin) -> Response:
+    """Expositores da edição em trabalho: abre os cadastros da revisão mais
+    recente (aba Cadastros)."""
+    edition = working_edition(request, db)
+    if edition is None:
+        return _no_edition(request, admin, "Expositores")
+    revision = svc.latest_revision(edition)
+    return RedirectResponse(
+        f"/admin/edicoes/{edition.id}/revisoes/{revision.id}/expositores", status_code=303)
+
+
+@router.get("/indicadores")
+def indicators_home(request: Request, db: Db, admin: Admin) -> Response:
+    """Indicadores da edição em trabalho."""
+    edition = working_edition(request, db)
+    if edition is None:
+        return _no_edition(request, admin, "Indicadores")
+    return RedirectResponse(f"/admin/edicoes/{edition.id}/painel", status_code=303)
 
 
 @router.get("/edicoes", response_class=HTMLResponse)

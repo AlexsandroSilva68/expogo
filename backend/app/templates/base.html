@@ -1,51 +1,89 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Painel{% endblock %} · ExpoGo</title>
+  <script>document.documentElement.classList.replace("no-js", "js");</script>
   <link rel="stylesheet" href="/admin/static/admin.css">
-  <link rel="stylesheet" href="/admin/static/portal.css">
 </head>
-<body class="{{ 'with-side' if sidebar else 'plain' }}">
+<body class="{{ 'with-side admin' if sidebar else 'plain' }}">
 {% include "_icons.html" %}
 {% if sidebar %}
-<div class="app">
-  <aside class="side" aria-label="Menu do painel">
+<a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+<div class="app" id="app">
+  <aside class="side" id="menu" aria-label="Menu do painel">
     <a class="brand" href="/admin/edicoes">
       <span class="logo"><svg><use href="#i-logo"/></svg></span>
       <span><b>ExpoGo</b><small>Painel administrativo</small></span>
     </a>
-    {% if sidebar.edition %}
-    <a class="edition-switch" href="/admin/edicoes" title="Trocar de edição">
-      <small>Edição</small>
-      <strong>{{ sidebar.edition.name }}</strong>
-      {% set st = revision_states(sidebar.edition) %}
-      <span>{{ status_labels[sidebar.edition.status] }}{% if st.publicada %} · No ar: revisão {{ st.publicada.package_version }}{% endif %}{% if st.rascunho %} · Em preparação: revisão {{ st.rascunho.package_version }}{% endif %}</span>
-    </a>
-    {% endif %}
-    <nav class="nav">
-      {% for group in sidebar.groups %}
-        {% if group.title %}<div class="nav-title">{{ group.title }}</div>{% endif %}
-        {% for item in group.items %}
-        <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
-          <svg><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}
-          {% if item.alert %}<span class="dot" title="Há pendências"></span>{% elif item.note %}<span class="count">{{ item.note }}</span>{% endif %}
-        </a>
-        {% endfor %}
+    <nav class="nav" aria-label="Áreas do painel">
+      {% for item in sidebar.items %}
+      <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
+        <svg><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}
+      </a>
       {% endfor %}
     </nav>
     <form method="post" action="/admin/logout" class="side-foot">
-      <span class="who">{{ admin.email }}</span>
+      <span class="who" title="Conta administrativa">{{ admin.email }}</span>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit" class="link" title="Sair"><svg><use href="#i-logout"/></svg>Sair</button>
     </form>
   </aside>
-  <main class="main{% block container_class %}{% endblock %}">
-    {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
-    {% block content %}{% endblock %}
-  </main>
+  <button type="button" class="backdrop" aria-label="Fechar o menu" tabindex="-1"></button>
+  <div class="workspace">
+    <header class="topbar">
+      <button type="button" class="menu-toggle" aria-controls="menu" aria-expanded="false">
+        <svg><use href="#i-list"/></svg><span>Menu</span>
+      </button>
+      {% if sidebar.choices %}
+      <form class="edition-picker" method="get" action="/admin/edicao-atual">
+        <label for="edicao-atual">Edição</label>
+        <select id="edicao-atual" name="id" data-autosubmit>
+          {% if not sidebar.edition %}<option value="" selected disabled>Escolha a edição</option>{% endif %}
+          {% for c in sidebar.choices %}
+          <option value="{{ c.id }}"{% if sidebar.edition and c.id == sidebar.edition.id %} selected{% endif %}>{{ c.name }}{% if c.status.value == 'arquivada' %} (arquivada){% endif %}</option>
+          {% endfor %}
+        </select>
+        <input type="hidden" name="secao" value="{{ sidebar.section }}">
+        <button type="submit" class="small js-hide">Abrir</button>
+      </form>
+      {% if sidebar.edition %}{% set e = sidebar.edition %}
+      <p class="edition-state">
+        <span class="chip st-{{ e.status.value }}">{{ status_labels[e.status] }}</span>
+        {% if e.published %}<span class="chip st-publicada">No ar: revisão {{ e.published }}</span>{% else %}<span class="chip st-arquivada">Nenhuma revisão publicada</span>{% endif %}
+        {% if e.draft %}<span class="chip st-rascunho">Em preparação: revisão {{ e.draft }}</span>{% endif %}
+        {% if e.is_default %}<span class="chip ok">Padrão do aplicativo</span>{% endif %}
+      </p>
+      {% endif %}
+      {% else %}
+      <p class="edition-state hint">Nenhuma edição cadastrada.</p>
+      {% endif %}
+    </header>
+    <main class="main{% block container_class %}{% endblock %}" id="conteudo" tabindex="-1">
+      {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </div>
+<script>
+  (function () {
+    var app = document.getElementById("app");
+    var toggle = document.querySelector(".menu-toggle");
+    function setMenu(open) {
+      app.classList.toggle("menu-open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) { var first = document.querySelector("#menu .nav a"); if (first) first.focus(); }
+    }
+    toggle.addEventListener("click", function () { setMenu(!app.classList.contains("menu-open")); });
+    document.querySelector(".backdrop").addEventListener("click", function () { setMenu(false); toggle.focus(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && app.classList.contains("menu-open")) { setMenu(false); toggle.focus(); }
+    });
+    var picker = document.querySelector("[data-autosubmit]");
+    if (picker) picker.addEventListener("change", function () { if (picker.value) picker.form.submit(); });
+  })();
+</script>
 {% else %}
 <main class="auth">
   <a class="brand dark" href="/admin/login">

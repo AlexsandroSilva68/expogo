@@ -1,24 +1,11 @@
 /* Painel dos Expositores — complementos ao admin.css (mesma identidade). */
-.flash-error { background: var(--error-soft); color: var(--error); border-color: #f5c6c4; }
 .company-box .switch-link { display: block; margin-top: 8px; font-size: 12.5px; color: #9cc0ff; text-decoration: none; font-weight: 600; }
 .side-foot .who small { opacity: .7; font-size: 11.5px; }
 .menu-toggle { display: none; }
-textarea {
-  display: block; width: 100%; margin-top: 6px; padding: 10px 12px; min-height: 150px; resize: vertical;
-  border: 1px solid var(--border); border-radius: 10px; font: inherit; font-size: 15px; line-height: 1.5;
-}
-textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px rgba(26, 102, 240, .14); }
-input[type=date], input[type=search] {
-  padding: 9px 11px; border: 1px solid var(--border); border-radius: 10px; font: inherit; background: #fff;
-}
 .portal .lead { color: var(--text-secondary); margin: -10px 0 20px; }
 .counter { float: right; font-weight: 400; font-size: 12.5px; color: var(--text-secondary); }
 
 /* filtros */
-.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 16px; }
-.toolbar form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 0; }
-.toolbar label { margin: 0; font-size: 13px; }
-.toolbar input, .toolbar select { margin-top: 4px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .tabs a { padding: 7px 13px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 13.5px;
           color: var(--text-secondary); background: #fff; border: 1px solid var(--border); }
@@ -26,11 +13,6 @@ input[type=date], input[type=search] {
 .tabs a span { opacity: .75; margin-left: 4px; }
 
 /* status das publicações */
-.chip.st-retirada { background: #eceff3; color: var(--text-secondary); }
-.chip.st-ativo { background: var(--success-soft); color: var(--success); }
-.chip.st-suspenso, .chip.st-pendente { background: var(--warning-soft); color: var(--warning); }
-.chip.st-revogado, .chip.st-expirado { background: #eceff3; color: var(--text-secondary); }
-.chip.st-aceito { background: var(--primary-soft); color: var(--primary); }
 
 /* lista de publicações */
 .pub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
@@ -62,43 +44,13 @@ input[type=date], input[type=search] {
 .feed-item .acts { display: flex; gap: 8px; padding: 12px 14px 16px; }
 .feed-item .acts span { font-size: 12.5px; padding: 7px 10px; border-radius: 10px; background: #f1f5fb; font-weight: 600; color: var(--text-secondary); }
 .feed-item .acts .go { background: var(--primary); color: #fff; margin-left: auto; }
-.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 12px; }
-.images figure { margin: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #fff; }
-.images img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
-.images figcaption { display: flex; gap: 4px; padding: 6px; justify-content: space-between; }
-.images figcaption form { margin: 0; }
-.images figcaption button { padding: 4px 8px; font-size: 12.5px; }
-.danger, button.danger { color: var(--error); border-color: #f2c4c2; }
-.danger:hover { background: var(--error-soft); }
-.timeline { list-style: none; margin: 0; padding: 0; }
-.timeline li { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
-.timeline li:last-child { border-bottom: none; }
-.timeline small { color: var(--text-secondary); }
-details.confirm { margin-top: 10px; }
-details.confirm summary { cursor: pointer; color: var(--error); font-weight: 600; list-style: none; }
-details.confirm[open] { background: var(--error-soft); border-radius: 12px; padding: 12px; }
 
 /* dashboard */
-.kpis.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.kpi .num.muted { color: var(--text-secondary); }
-.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.chart { margin: 0; }
-.chart h3 { display: flex; justify-content: space-between; font-size: 15px; }
-.chart h3 small { font-weight: 400; color: var(--text-secondary); }
-.chart svg { width: 100%; height: 150px; display: block; }
-.chart rect { fill: var(--primary); }
-.chart.c2 rect { fill: var(--cyan); }
-.chart.c3 rect { fill: var(--success); }
-.chart.c4 rect { fill: #e2508f; }
-.chart .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
-.chart .nodata { height: 150px; display: grid; place-items: center; color: var(--text-secondary); font-size: 14px; background: #f8fafd; border-radius: 12px; }
-.disclaimer { font-size: 12.5px; color: var(--text-secondary); margin: 6px 0 18px; line-height: 1.5; }
 .perm-grid { display: grid; gap: 6px; margin: 6px 0 10px; }
 .perm-grid label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; margin: 0; font-size: 14px; }
 .perm-grid label small { margin: 0; }
 .perm-grid input { margin-top: 3px; }
 .member-perms { display: flex; flex-wrap: wrap; gap: 4px; }
-.secret code { font-size: 14px; word-break: break-all; }
 .contexts { display: grid; gap: 12px; }
 .contexts a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px; text-decoration: none; color: var(--text); margin: 0; }
 .contexts a b { font-size: 16px; }

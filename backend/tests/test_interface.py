@@ -30,22 +30,33 @@ def test_lista_de_edicoes_com_menu_e_cartoes(logged, db):
     assert re.search(r'<a href="/admin/edicoes"\s+class="active"', pagina)
 
 
-def test_menu_da_revisao_com_contagens_e_item_ativo(logged, db):
+def _ativo(pagina):
+    return re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-(\w+)"/></svg>([^<\n]+)',
+                     pagina).groups()
+
+
+def _itens(pagina):
+    nav = pagina.split('<nav class="nav"', 1)[1].split("</nav>", 1)[0]
+    return re.findall(r'</svg>([^<\n]+)\n', nav)
+
+
+def test_menu_de_quatro_areas_com_a_area_ativa(logged, db):
     criar_edicao(logged)
     e = edicao(db)
     enviar_planta(logged, e, "Azul", png(40, 30, 1))
     cadastrar(logged, e, "A-12", planta(db, "Azul").id)
+    azul = planta(db, "Azul").id
     pagina = logged.get(f"{base(e)}/estandes").text
-    assert "ABCasa 2026" in pagina and "revisão 1" in pagina
-    ativo = re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-(\w+)"/></svg>(\w+)', pagina)
-    assert ativo.groups() == ("grid", "Estandes")
-    for rotulo in ("Plantas", "Grafo", "Alinhamento", "Expositores",
-                   "Posições e chegadas", "Publicação", "Preparar nova edição",
-                   "Indicadores", "Histórico", "Diferenças da revisão"):
-        assert rotulo in pagina
-    # O editor de posições acende "Posições e chegadas".
-    editor = logged.get(f"{base(e)}/plantas/{planta(db, 'Azul').id}/posicionar").text
-    assert re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-pin"/></svg>Posições', editor)
+    assert "ABCasa 2026" in pagina and "Em preparação: revisão 1" in pagina
+    assert _itens(pagina) == ["Edições", "Expositores", "Moderação do feed", "Indicadores"]
+    # Estandes, posições e chegadas acendem Expositores; plantas, grafo e
+    # rotas acendem Edições; o painel da edição acende Indicadores.
+    assert _ativo(pagina) == ("store", "Expositores")
+    assert _ativo(logged.get(f"{base(e)}/plantas/{azul}/posicionar").text) == ("store", "Expositores")
+    assert _ativo(logged.get(f"{base(e)}/plantas").text) == ("list", "Edições")
+    assert _ativo(logged.get(f"{base(e)}/grafo").text) == ("list", "Edições")
+    assert _ativo(logged.get(f"/admin/edicoes/{e.id}/painel").text) == ("target", "Indicadores")
+    assert _ativo(logged.get("/admin/moderacao").text) == ("flag", "Moderação do feed")
 
 
 def test_visao_geral_vazia_orienta_o_primeiro_passo(logged, db):

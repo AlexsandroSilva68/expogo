@@ -44,3 +44,73 @@ def test_revisao_publicada_e_em_preparacao_nao_se_misturam(logged, db, edicao): 
     # Também nas páginas da revisão em preparação.
     ferramenta = logged.get(f"/admin/edicoes/{edicao.id}/revisoes/{rev2.id}/plantas").text
     assert "No ar: revisão 1" in ferramenta and "Em preparação: revisão 2" in ferramenta
+
+
+# ================================================ 2-3. menu e seletor
+
+
+from .test_import import base, criar_edicao  # noqa: E402
+from .test_import import edicao as edicao_por_slug  # noqa: E402
+
+
+def test_sem_edicoes_expositores_e_indicadores_orientam_a_criar(logged):
+    for area in ("/admin/expositores", "/admin/indicadores"):
+        pagina = logged.get(area).text
+        assert "Nenhuma edição cadastrada" in pagina and 'href="/admin/edicoes/nova"' in pagina
+
+
+def test_seletor_guarda_a_edicao_e_abre_a_mesma_area(logged, db):
+    criar_edicao(logged, "abcasa-2026", "ABCasa 2026")
+    criar_edicao(logged, "abcasa-2027", "ABCasa 2027")
+    e26, e27 = edicao_por_slug(db, "abcasa-2026"), edicao_por_slug(db, "abcasa-2027")
+    # As duas aparecem no seletor do topo.
+    pagina = logged.get("/admin/edicoes").text
+    assert f'<option value="{e26.id}"' in pagina and f'<option value="{e27.id}"' in pagina
+    # Trocar de edição em Expositores abre os cadastros da outra edição.
+    r = logged.get(f"/admin/edicao-atual?id={e26.id}&secao=expositores", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin/expositores"
+    r = logged.get("/admin/expositores", follow_redirects=False)
+    assert r.headers["location"] == f"{base(e26)}/expositores"
+    r = logged.get(f"/admin/edicao-atual?id={e27.id}&secao=indicadores", follow_redirects=False)
+    assert r.headers["location"] == "/admin/indicadores"
+    r = logged.get("/admin/indicadores", follow_redirects=False)
+    assert r.headers["location"] == f"/admin/edicoes/{e27.id}/painel"
+    # Edições e moderação levam à mesma edição.
+    assert logged.get(f"/admin/edicao-atual?id={e26.id}&secao=edicoes",
+                      follow_redirects=False).headers["location"] == f"/admin/edicoes/{e26.id}"
+    assert logged.get(f"/admin/edicao-atual?id={e26.id}&secao=moderacao",
+                      follow_redirects=False).headers["location"] == f"/admin/moderacao?edicao={e26.id}"
+    # Edição inexistente: 404, e a escolha anterior continua.
+    assert logged.get("/admin/edicao-atual?id=999", follow_redirects=False).status_code == 404
+    assert logged.get("/admin/edicao-atual?id=abc", follow_redirects=False).status_code == 404
+
+
+def test_a_pagina_aberta_define_a_edicao_em_trabalho_sem_misturar(logged, db):
+    """A edição da URL manda: abrir uma página de outra edição a torna a
+    edição em trabalho, e os dados mostrados são os dela."""
+    criar_edicao(logged, "abcasa-2026", "ABCasa 2026")
+    criar_edicao(logged, "abcasa-2027", "ABCasa 2027")
+    e26, e27 = edicao_por_slug(db, "abcasa-2026"), edicao_por_slug(db, "abcasa-2027")
+    logged.get(f"/admin/edicao-atual?id={e26.id}&secao=edicoes")
+    pagina = logged.get(f"/admin/edicoes/{e27.id}").text
+    assert re.search(rf'<option value="{e27.id}"\s+selected>ABCasa 2027', pagina)
+    assert logged.get("/admin/expositores", follow_redirects=False).headers["location"] \
+        == f"{base(e27)}/expositores"
+    # Sem login, nada: nem seletor nem entradas.
+    from fastapi.testclient import TestClient
+    anon = TestClient(logged.app)
+    for path in ("/admin/expositores", "/admin/indicadores", f"/admin/edicao-atual?id={e26.id}"):
+        r = anon.get(path, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/admin/login"
+
+
+def test_menu_responsivo_e_css_sem_o_do_portal(logged, client):
+    pagina = logged.get("/admin/edicoes").text
+    assert 'class="menu-toggle" aria-controls="menu" aria-expanded="false"' in pagina
+    assert 'href="#conteudo"' in pagina and 'id="conteudo"' in pagina
+    assert "/admin/static/admin.css" in pagina and "portal.css" not in pagina
+    # O portal continua com os dois arquivos.
+    assert "/admin/static/portal.css" in client.get("/portal/entrar").text
+    css = client.get("/admin/static/admin.css").text
+    for regra in (".timeline", ".toolbar", ".charts", ".chip.st-aceito", "@media (max-width: 860px)"):
+        assert regra in css
