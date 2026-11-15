@@ -122,6 +122,18 @@ completo e validado, mesmo que pareça simples de adiantar.**
 > do escopo original. Os demais itens dela seguem fora e não devem ser
 > implementados sem pedido explícito.
 
+> **Nota (2026-11-15, pedido explícito do autor).** Duas extensões
+> aprovadas no Início, fora do núcleo do MVP:
+>
+> - **Busca por voz:** a fala vira texto na busca que já existe
+>   (`speech_to_text`). É ditado, e não navegação por voz.
+> - **"Pergunte ao ExpoGo":** assistente com IA (Gemini). Regras:
+>   - roda **só no backend**, e a chave fica no servidor;
+>   - responde **só com a base publicada** da edição;
+>   - cada lugar devolvido é conferido contra essa base;
+>   - nunca calcula rota nem afirma posição do visitante;
+>   - precisa de internet, e o resto do app segue offline.
+
 ## 5. Stack decidida
 
 - App: Flutter + Dart. Android como plataforma principal de validação; iOS

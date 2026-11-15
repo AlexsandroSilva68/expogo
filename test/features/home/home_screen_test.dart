@@ -4,6 +4,7 @@ import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/core/design/expogo_wordmark.dart';
 import 'package:expogo/data/voice/voice_input.dart';
 import 'package:expogo/domain/catalog/place.dart';
+import 'package:expogo/features/assistant/ask_screen.dart';
 import 'package:expogo/features/home/home_screen.dart';
 import 'package:expogo/features/place_selection/destination_selection_screen.dart';
 import 'package:expogo/features/search/global_search_panel.dart';
@@ -352,6 +353,9 @@ void main() {
         app(NavigationSessionController(), observers: [observer]),
       );
       await tester.pumpAndSettle();
+      // Os chips rolam na horizontal: o visitante rola até o atalho.
+      await tester.ensureVisible(find.byKey(Key(chave)));
+      await tester.pumpAndSettle();
       final antes = observer.pushes.length;
 
       // Sem `pump()` depois do toque: o `didPush` é síncrono, e não pumpar
@@ -381,6 +385,26 @@ void main() {
     expect(
       novas.single.builder(tester.element(find.byType(HomeScreen))),
       isA<DestinationSelectionScreen>(),
+    );
+  });
+
+  testWidgets('"Pergunte" é o primeiro chip e abre o assistente', (tester) async {
+    final observer = _PushCountingObserver();
+    await tester.pumpWidget(
+      app(NavigationSessionController(), observers: [observer]),
+    );
+    await tester.pumpAndSettle();
+    final pergunte = tester.getRect(find.byKey(const Key('home-pergunte')));
+    final expositores =
+        tester.getRect(find.byKey(const Key('home-shortcut-expositores')));
+    expect(pergunte.left, lessThan(expositores.left));
+    final antes = observer.pushes.length;
+    await tester.tap(find.byKey(const Key('home-pergunte')));
+    final novas = observer.pushes.skip(antes).toList();
+    expect(novas, hasLength(1));
+    expect(
+      novas.single.builder(tester.element(find.byType(HomeScreen))),
+      isA<AskScreen>(),
     );
   });
 

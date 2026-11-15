@@ -11,6 +11,7 @@ import '../../data/voice/voice_input.dart';
 import '../../domain/catalog/place.dart';
 import '../../domain/map/map_diagnostics.dart';
 import '../../domain/map/map_frame.dart';
+import '../assistant/ask_screen.dart';
 import '../map/expo_map_view.dart';
 import '../map/map_assets.dart';
 import '../place_selection/destination_selection_screen.dart';
@@ -365,6 +366,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: ExpoGoSpacing.sm),
                           _Shortcuts(
+                            onAsk: () =>
+                                openAskScreen(context, widget.controller),
                             onSelected: (tab) => _startRoute(context, tab),
                           ),
                         ],
@@ -592,12 +595,14 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-/// Os três atalhos em chips, roláveis na horizontal (como as categorias dos
-/// apps de mapa). Cada um abre a escolha do destino na aba dele.
+/// "Pergunte" e os três atalhos em chips, roláveis na horizontal (como as
+/// categorias dos apps de mapa). Cada atalho abre a escolha do destino na
+/// aba dele; "Pergunte" abre o assistente.
 class _Shortcuts extends StatelessWidget {
+  final VoidCallback onAsk;
   final ValueChanged<DestinationTab> onSelected;
 
-  const _Shortcuts({required this.onSelected});
+  const _Shortcuts({required this.onAsk, required this.onSelected});
 
   @override
   Widget build(BuildContext context) {
@@ -608,6 +613,13 @@ class _Shortcuts extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: _barInset),
         clipBehavior: Clip.none,
         children: [
+          _ShortcutChip(
+            key: const Key('home-pergunte'),
+            icon: Icons.auto_awesome_rounded,
+            label: 'Pergunte',
+            highlighted: true,
+            onTap: onAsk,
+          ),
           _ShortcutChip(
             key: const Key('home-shortcut-expositores'),
             icon: Icons.storefront_rounded,
@@ -638,11 +650,15 @@ class _ShortcutChip extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
+  /// Contorno azul (o "Pergunte", que não é categoria).
+  final bool highlighted;
+
   const _ShortcutChip({
     super.key,
     required this.icon,
     required this.label,
     required this.onTap,
+    this.highlighted = false,
   });
 
   @override
@@ -664,6 +680,9 @@ class _ShortcutChip extends StatelessWidget {
               decoration: BoxDecoration(
                 color: ExpoGoColors.surface,
                 borderRadius: BorderRadius.circular(18),
+                border: highlighted
+                    ? Border.all(color: ExpoGoColors.primary, width: 1.5)
+                    : null,
                 boxShadow: _floatShadow,
               ),
               child: Row(
