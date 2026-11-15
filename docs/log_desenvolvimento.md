@@ -19131,3 +19131,135 @@ convites e acessos").
 - **Banco principal:** continua na 0015 (sem autorização para migrar).
 - **Validação real:** o envio real do convite (SMTP já configurado) e o
   fluxo no Android físico.
+
+## [Painel Administrativo] — Modernização: menu de quatro áreas, abas e revisões corretas — 2026-11-15
+
+### O que foi implementado
+Reorganização do painel sem novas regras de negócio nem migrações. A
+organização final está descrita em `backend/README.md` ("Organização do
+painel").
+
+1. **Identificação das revisões** (`d71786a`): o título e o menu mostravam
+   "Publicada · revisão 2" com a revisão 2 em rascunho, juntando a situação
+   da edição com o número da revisão mais recente. Agora aparece "No ar:
+   revisão 1 · Em preparação: revisão 2", pelo estado de cada revisão.
+2. **Menu de quatro áreas e seletor de edição** (`4f5cc10`):
+   - `navigation.py` reescrito: Edições, Expositores, Moderação do feed e
+     Indicadores, com a área ativa calculada pelo endereço da página;
+   - barra superior com o seletor da edição em trabalho
+     (`/admin/edicao-atual`, guardada na sessão);
+   - entradas `/admin/expositores` e `/admin/indicadores`;
+   - menu recolhível abaixo de 860 px, link para pular ao conteúdo e foco
+     visível;
+   - o painel deixou de carregar o `portal.css`: as regras compartilhadas
+     passaram para o `admin.css`.
+3. **Edição em três abas** (`a5fc49a`):
+   - **Visão geral** compacta: resumo, preparação em 6 etapas verificáveis
+     incluindo a publicação (`overview.roadmap`), próximo passo, pendências
+     e miniatura da planta. Saíram o anel de porcentagem e os cartões
+     repetidos;
+   - **Preparar edição** (página nova): as ferramentas técnicas em grupos
+     (Mapa, Feira, Publicação), com a situação e o link de cada uma, e o
+     alerta de rotas que antes ficava no menu;
+   - **Histórico**: revisões, diferenças, restauração, preparar nova edição
+     e as operações administrativas.
+4. **Expositores em três abas** (`4eaa8e6`):
+   - **Cadastros**: lista, cadastro manual e importação;
+   - **Gerenciar** (página nova): estandes, importação de estandes,
+     associação expositor↔estande, posições e chegadas por planta,
+     sugestões e as pendências relacionadas;
+   - **Acessos**: as telas de convites, validade e equipe.
+
+   As abas foram colocadas sobre as páginas existentes, com as mesmas
+   rotas e serviços.
+5. **Indicadores e moderação** (`8f881f3`):
+   - indicadores principais em destaque, demais números e gráficos diários
+     em "Mais indicadores";
+   - moderação com filtros num bloco, coluna da edição, ação "Revisar" e
+     estados vazios distintos;
+   - o aviso de que o app "ainda não envia" eventos foi corrigido, porque
+     ele já envia.
+6. **Ajustes da validação visual** (`782c435`): a situação das revisões
+   aparece só na barra superior, o menu fechado no celular sai do alcance
+   do teclado (`visibility`) e os botões em linha não quebram.
+7. **Desempenho** (`8e9c931`): as listas de expositores e estandes passaram
+   a carregar os vínculos de uma vez (ver "Problemas").
+
+### Decisões técnicas e por quê
+- **Edição em trabalho na sessão, só como contexto:** o seletor não
+  autoriza nada. Toda rota continua recebendo e conferindo o `edition_id`
+  da URL, e abrir uma página de outra edição a torna a edição em trabalho,
+  para não mostrar uma edição e operar outra.
+- **Menu sem cálculos:** antes, cada página recalculava o grafo, as rotas,
+  o alinhamento e as contagens só para os indicadores do menu. Esses
+  avisos agora ficam na página Preparar edição.
+- **Progresso verificável:** são 6 etapas concluídas ou não, e a
+  publicação só conta com a revisão mais recente publicada. Antes, o anel
+  mostrava uma média de 5 etapas sem a publicação e podia marcar 100% com
+  um rascunho.
+- **Abas sobre as páginas existentes:** nenhuma rota, serviço ou regra
+  mudou. Associação obrigatória, confirmação de e-mail, expiração,
+  publicação e certificação estão preservadas.
+- **Estilos novos só no painel (`.admin`):** o Portal dos Expositores, que
+  usa o mesmo `admin.css` e a mesma estrutura de menu, não muda.
+
+### Como testar
+- `cd backend && .venv\Scripts\python -m pytest tests/test_painel_navegacao.py tests/test_publication_queries.py`
+- `cd backend && .venv\Scripts\python -m pytest` (suíte completa)
+- Validação visual: script Playwright com o Chrome contra o servidor de
+  demonstração (scratchpad, fora do repositório).
+
+### Resultados dos testes
+- **`test_painel_navegacao.py` (novo):** 14 aprovados. Cobrem:
+  - as revisões publicada e em preparação, também no histórico;
+  - o seletor e as entradas novas, com e sem edições;
+  - o isolamento pela URL e o acesso sem login;
+  - o menu responsivo e o CSS;
+  - as abas da edição, com todas as ferramentas acessíveis;
+  - as abas dos expositores sobre as páginas existentes;
+  - indicadores e moderação.
+- **Testes ajustados à nova organização:** `test_interface`, `test_web_spaces`,
+  `test_routes` (o alerta de rotas agora fica em Preparar),
+  `test_plans_stands` (a tabela de revisões agora fica no Histórico) e
+  `test_publication_queries`.
+- **Backend completo:** 680 aprovados e 90 pulados (os de PostgreSQL), sem
+  falhas.
+- **Custo de consultas:** constante com 5 ou 125 cadastros:
+  `[9, 17, 11, 12, 7]` (pendências, visão geral, expositores, estandes,
+  acessos).
+- **Navegador (Chrome, Playwright):** 9 páginas no desktop (1440 px), 3 no
+  celular (390 px) e o portal.
+  - nenhum erro de JavaScript;
+  - nenhuma rolagem horizontal;
+  - nenhum item do menu quebrado;
+  - o menu do celular abre, fecha com Esc e fica fora do teclado quando
+    fechado;
+  - o seletor mantém a área ao trocar de edição.
+- **Flutter:** nenhum arquivo do app mudou nesta etapa.
+
+### Problemas encontrados e como foram resolvidos
+- **Regressão de desempenho escondida:**
+  - **Causa:** o menu antigo chamava `load_stand_links` a cada página, e a
+    lista de expositores se aproveitava disso sem depender explicitamente.
+    Com o menu leve, ela passou a fazer 131 consultas com 125 cadastros.
+  - **Como apareceu:** o teste de custo existente detectou.
+  - **Correção:** as listas de expositores e de estandes passaram a fazer a
+    carga agrupada, e o teste mede também a lista de estandes.
+- **Macros do Jinja sem o contexto da página:** as macros importadas não
+  recebem as variáveis da página (`status_labels`). Resolvido com
+  `import ... with context`.
+- **Menu do celular "fechado" ainda acessível:** o deslocamento para fora da
+  tela não tirava os links do Tab. A validação no navegador acusou, e o
+  menu passou a usar `visibility: hidden` quando fechado.
+- **Commits incompletos ou errados:**
+  - um `git add` falhou depois de `git rm`, e o commit levou só a remoção;
+  - outro commit levou ao log uma entrada antiga duplicada, por causa de um
+    arquivo de mesmo nome no scratchpad.
+
+  Os dois foram emendados localmente, sem push.
+
+### Pendências / próximos passos
+- **Cadastro central de empresas** (`companies`): fica para a próxima etapa,
+  com migração e a definição da chave da empresa (CNPJ ou código estável).
+- **Validação em telas reais:** conferir em monitores e tablets reais;
+  aqui, a validação foi feita pelo Chrome em modo automatizado.

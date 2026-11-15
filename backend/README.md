@@ -43,6 +43,40 @@ dados do app (CSVs, grafo, checkpoints e coordenadas).
 - **Limite de tentativas de login:** 5 falhas por e-mail ou 20 por IP em 15
   minutos.
 
+## Organização do painel (modernização, 2026-11-15)
+
+**Menu fixo, igual em todas as páginas**, com a conta e "Sair" no rodapé:
+
+| Área | O que reúne |
+|---|---|
+| **Edições** | Lista. Em cada edição: **Visão geral**, **Preparar edição** (plantas, grafo, alinhamento, rotas, estandes, expositores, posições, sugestões, pacote, diferenças e estado) e **Histórico** (revisões, diferenças, restauração, preparar nova edição, operações administrativas). |
+| **Expositores** | Na edição em trabalho: **Cadastros** (lista, cadastro manual e importação), **Gerenciar** (estandes, associação expositor↔estande, posições e chegadas, sugestões, pendências) e **Acessos** (responsáveis, convites, validade, equipe e suspensão). |
+| **Moderação do feed** | Global, com filtros por edição, empresa, situação e moderação. |
+| **Indicadores** | Da edição em trabalho. Os principais ficam em destaque; os demais e os gráficos diários, em "Mais indicadores". |
+
+**Edição em trabalho:** fica no seletor da barra superior, junto com a
+situação (no ar: revisão N · em preparação: revisão M · padrão do app). É só
+contexto de navegação, guardado na sessão:
+- abrir uma página de outra edição a torna a edição em trabalho;
+- `/admin/expositores` e `/admin/indicadores` abrem a edição em trabalho
+  (ou a padrão, ou a mais recente);
+- toda rota continua recebendo e conferindo o `edition_id` da URL.
+
+**Progresso da edição:** são 6 etapas verificáveis: planta, cópia do grafo,
+alinhamento, estandes e expositores, posições e chegadas, e **publicação**.
+Esta última só conta concluída com a revisão mais recente publicada.
+
+**Menu leve:** desenhar o menu não calcula mais grafo, rotas nem alinhamento.
+Os alertas aparecem na página Preparar edição.
+
+**Telas pequenas (até 860 px):** o menu é recolhível, abre por cima do
+conteúdo e fecha com Esc ou com um toque fora dele. Fechado, ele sai também
+do alcance do teclado. Há link para pular ao conteúdo e foco visível.
+
+**CSS:** o painel carrega só o `admin.css`. As regras compartilhadas com o
+Portal dos Expositores saíram do `portal.css` para o `admin.css`. O portal
+continua carregando os dois arquivos, sem mudança visual.
+
 ## Modelo de versionamento
 
 ```
