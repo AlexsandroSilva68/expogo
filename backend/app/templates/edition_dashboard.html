@@ -1,91 +1,138 @@
 {% extends "base.html" %}
-{% block title %}Indicadores · {{ edition.name }}{% endblock %}
-{% macro chart(title, data, total, cls='') -%}
-<section class="card chart {{ cls }}">
+{% block title %}Dashboard · {{ edition.name }}{% endblock %}
+{# Gráficos de uma série cada, no mesmo azul (sem cores de status como
+   série); barras finas com dica ao passar o mouse; números também em
+   tabela. #}
+{% macro chart(title, data, total) -%}
+<section class="card chart">
   <h3>{{ title }} <small>{{ total }} no período</small></h3>
   {% if data.top == 0 %}<div class="nodata">Sem registros no período</div>
   {% else %}
-  <svg viewBox="0 0 {{ data.width }} {{ data.height }}" preserveAspectRatio="none" role="img" aria-label="{{ title }} por dia">
+  <svg viewBox="0 0 {{ data.width }} {{ data.height }}" preserveAspectRatio="none" role="img" aria-label="{{ title }}: {{ total }} no período, máximo de {{ data.top }} por dia">
     {% for b in data.bars %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="2"><title>{{ b.d }}: {{ b.v }}</title></rect>{% endfor %}
   </svg>
   <div class="axis"><span>{{ data.first }}</span><span>máx. {{ data.top }}/dia</span><span>{{ data.last }}</span></div>
   {% endif %}
 </section>
 {%- endmacro %}
-{% macro stat(label, value, hint='', small='', muted=false) -%}
-<div class="stat"><p class="label">{{ label }}</p><p class="num{% if muted %} muted{% endif %}">{{ value }}{% if small %}<small>{{ small }}</small>{% endif %}</p>{% if hint %}<p class="hint">{{ hint }}</p>{% endif %}</div>
+{% macro stat(label, value, hint='', small='', muted=false, tone='') -%}
+<div class="stat{% if tone %} {{ tone }}{% endif %}"><p class="label">{{ label }}</p><p class="num{% if muted %} muted{% endif %}">{{ value }}{% if small %}<small>{{ small }}</small>{% endif %}</p>{% if hint %}<p class="hint">{{ hint }}</p>{% endif %}</div>
 {%- endmacro %}
 {% block content %}
 {% set b = board %}{% set t = board.totals %}
 <div class="page-head">
   <div>
-    <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a></div>
-    <h1>Indicadores</h1>
+    <div class="crumbs">{{ edition.name }}</div>
+    <h1>Dashboard</h1>
   </div>
+  <form class="filters dash-filter" method="get">
+    <label>Período
+      <select name="periodo" onchange="document.getElementById('custom').hidden = this.value !== 'personalizado'">
+        {% for key, label in [('7','Últimos 7 dias'),('30','Últimos 30 dias'),('90','Últimos 90 dias'),('tudo','Desde a criação'),('personalizado','Personalizado')] %}
+        <option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <span id="custom" class="inline wrap"{% if period.key != 'personalizado' %} hidden{% endif %}>
+      <label>De<input type="date" name="inicio" value="{{ period.start.isoformat() }}"></label>
+      <label>Até<input type="date" name="fim" value="{{ period.end.isoformat() }}"></label>
+    </span>
+    <button type="submit" class="small">Aplicar</button>
+  </form>
 </div>
-<form class="filters" method="get">
-  <label>Período
-    <select name="periodo" onchange="document.getElementById('custom').hidden = this.value !== 'personalizado'">
-      {% for key, label in [('7','Últimos 7 dias'),('30','Últimos 30 dias'),('90','Últimos 90 dias'),('tudo','Desde a criação'),('personalizado','Personalizado')] %}
-      <option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-  </label>
-  <span id="custom" class="inline wrap"{% if period.key != 'personalizado' %} hidden{% endif %}>
-    <label>De<input type="date" name="inicio" value="{{ period.start.isoformat() }}"></label>
-    <label>Até<input type="date" name="fim" value="{{ period.end.isoformat() }}"></label>
-  </span>
-  <button type="submit" class="small">Aplicar</button>
-  <span class="hint">{{ period.start.strftime('%d/%m/%Y') }} a {{ period.end.strftime('%d/%m/%Y') }} · horário de Brasília</span>
-</form>
+<p class="hint">{{ period.start.strftime('%d/%m/%Y') }} a {{ period.end.strftime('%d/%m/%Y') }} · horário de Brasília</p>
 
-<section class="stats" aria-label="Principais indicadores">
-  {{ stat('Empresas habilitadas', b.spaces_active, 'Com acesso ao Painel dos Expositores.', ' de ' ~ b.spaces_total) }}
-  {{ stat('Publicações no ar', b.publications_live, b.publications_moderated ~ ' retirada(s) pela moderação.', ' de ' ~ b.publications_total) }}
+<h2 class="section-heading"><svg><use href="#i-route"/></svg>Visitantes no aplicativo</h2>
+<section class="stats" aria-label="Visitantes no aplicativo">
   {{ stat('Rotas solicitadas', t.rota_solicitada, 'Toques em "Como chegar".') }}
+  {{ stat('Navegações iniciadas', t.navegacao_iniciada, 'Rotas seguidas no mapa ou na câmera.') }}
   {{ stat('Chegadas confirmadas', t.chegada_confirmada, '"Cheguei aqui" no checkpoint final.') }}
   {% if b.completion_rate is none %}
   {{ stat('Taxa de conclusão', '—', ('Sem jornadas identificadas no período.' if b.journeys_started == 0 else 'Dados insuficientes: ' ~ b.journeys_started ~ ' jornada(s), mínimo de ' ~ min_journeys ~ '.'), '', true) }}
   {% else %}
   {{ stat('Taxa de conclusão', '%.0f' | format(b.completion_rate * 100), b.journeys_completed ~ ' de ' ~ b.journeys_started ~ ' jornadas iniciadas no período.', '%') }}
   {% endif %}
+  {{ stat('Favoritos adicionados', t.favorito_adicionado, 'Expositores salvos no Minha feira.') }}
+  {{ stat('Visitas marcadas', t.visita_marcada, 'Marcação manual na lista de visitas.') }}
 </section>
 
-<section class="card">
-  <div class="section-title"><h3>Empresas mais procuradas</h3><span>Rotas solicitadas no período</span></div>
-  {% if b.top_spaces %}
-  <div class="table-wrap"><table class="list"><thead><tr><th>Empresa</th><th>Rotas</th></tr></thead><tbody>
-    {% for name, n in b.top_spaces %}<tr><td>{{ name }}</td><td>{{ n }}</td></tr>{% endfor %}
-  </tbody></table></div>
-  {% else %}
-  <p class="hint">Nenhuma rota solicitada no período.</p>
-  {% endif %}
-</section>
-
-<details class="more">
-  <summary>Mais indicadores e gráficos diários</summary>
-  <h2 class="section-heading"><svg><use href="#i-store"/></svg>Cadastro e preparação</h2>
-  <section class="stats">
-    {{ stat('Expositores cadastrados', b.exhibitors, 'Na revisão mais recente.') }}
-    {{ stat('Estandes associados', b.stands_linked, 'Com pelo menos um expositor.', ' de ' ~ b.stands) }}
-    {{ stat('Pendências', b.pending_issues, ('Nenhuma pendência nos dados.' if b.pending_issues == 0 else 'Impedem a publicação da revisão.') ~ ' ' ~ b.revisions ~ ' revisão(ões).') }}
-  </section>
-  <h2 class="section-heading"><svg><use href="#i-list"/></svg>Feed</h2>
-  <section class="stats">
-    {{ stat('Curtidas', b.likes, 'No período.') }}
-    {{ stat('Comentários', b.comments, 'No período.') }}
-    <div class="stat"><p class="label">Moderação</p><p class="num">{{ b.publications_moderated }}</p><p class="hint"><a href="/admin/moderacao?edicao={{ edition.id }}">Abrir a moderação</a></p></div>
-  </section>
-  <h2 class="section-heading"><svg><use href="#i-route"/></svg>Navegação</h2>
-  <section class="stats">
-    {{ stat('Navegações iniciadas', t.navegacao_iniciada) }}
-  </section>
-  <div class="charts">
-    {{ chart('Rotas solicitadas por dia', charts.rota_solicitada, t.rota_solicitada) }}
-    {{ chart('Navegações iniciadas por dia', charts.navegacao_iniciada, t.navegacao_iniciada, 'c2') }}
-    {{ chart('Chegadas confirmadas por dia', charts.chegada_confirmada, t.chegada_confirmada, 'c3') }}
-    {{ chart('Curtidas por dia', charts.curtidas, b.likes, 'c4') }}
+<section class="dash-row">
+  <div class="card">
+    <div class="section-title"><h3>Funil da navegação</h3><span>No período</span></div>
+    {% if funnel_top == 0 %}
+    <p class="hint">Nenhuma rota solicitada no período.</p>
+    {% else %}
+    <ul class="hbars" aria-label="Funil da navegação">
+      {% for label, n in funnel %}
+      <li><span class="hb-label">{{ label }}</span>
+        <span class="hb-track"><span class="hb-bar" style="width: {{ (n / funnel_top * 100) | round(1) }}%" title="{{ label }}: {{ n }}"></span></span>
+        <span class="hb-value">{{ n }}{% if loop.index > 1 and funnel[0][1] %} <small>({{ '%.0f' | format(n / funnel[0][1] * 100) }}% das rotas)</small>{% endif %}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
   </div>
+  <div class="card">
+    <div class="section-title"><h3>Empresas mais procuradas</h3><span>Rotas solicitadas no período</span></div>
+    {% if b.top_spaces %}
+    <ul class="hbars" aria-label="Empresas mais procuradas">
+      {% for name, n in b.top_spaces %}
+      <li><span class="hb-label">{{ name }}</span>
+        <span class="hb-track"><span class="hb-bar" style="width: {{ (n / top_max * 100) | round(1) }}%" title="{{ name }}: {{ n }}"></span></span>
+        <span class="hb-value">{{ n }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="hint">Nenhuma rota solicitada no período.</p>
+    {% endif %}
+  </div>
+</section>
+
+<h2 class="section-heading"><svg><use href="#i-list"/></svg>Por dia</h2>
+<div class="charts">
+  {{ chart('Rotas solicitadas por dia', charts.rota_solicitada, t.rota_solicitada) }}
+  {{ chart('Navegações iniciadas por dia', charts.navegacao_iniciada, t.navegacao_iniciada) }}
+  {{ chart('Chegadas confirmadas por dia', charts.chegada_confirmada, t.chegada_confirmada) }}
+  {{ chart('Favoritos adicionados por dia', charts.favorito_adicionado, t.favorito_adicionado) }}
+  {{ chart('Visitas marcadas por dia', charts.visita_marcada, t.visita_marcada) }}
+  {{ chart('Curtidas por dia', charts.curtidas, b.likes) }}
+</div>
+<details class="more">
+  <summary>Ver os números por dia em tabela</summary>
+  <div class="table-wrap"><table class="list">
+    <thead><tr><th>Dia</th><th>Rotas</th><th>Navegações</th><th>Chegadas</th><th>Favoritos</th><th>Visitas</th><th>Curtidas</th></tr></thead>
+    <tbody>
+    {% for d in b.days %}{% set i = loop.index0 %}
+      <tr><td>{{ d.strftime('%d/%m/%Y') }}</td><td>{{ b.series.rota_solicitada[i] }}</td><td>{{ b.series.navegacao_iniciada[i] }}</td><td>{{ b.series.chegada_confirmada[i] }}</td><td>{{ b.series.favorito_adicionado[i] }}</td><td>{{ b.series.visita_marcada[i] }}</td><td>{{ b.series.curtidas[i] }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
 </details>
+
+<h2 class="section-heading"><svg><use href="#i-store"/></svg>Expositores e acessos</h2>
+<section class="stats" aria-label="Expositores e acessos">
+  {{ stat('Empresas habilitadas', b.spaces_active, 'Com acesso ao Painel dos Expositores.', ' de ' ~ b.spaces_total) }}
+  {{ stat('Sem responsável', access.without_owner, 'Acessos sem responsável ativo.', tone=('warn' if access.without_owner else '')) }}
+  {{ stat('Convites pendentes', access.pending_invitations, 'Ainda válidos, aguardando ativação.') }}
+  {{ stat('Acessos expirados', expired, 'Prazo de validade vencido.', tone=('warn' if expired else '')) }}
+  {{ stat('Expositores cadastrados', b.exhibitors, 'Na revisão mais recente.') }}
+  {{ stat('Estandes associados', b.stands_linked, 'Com pelo menos um expositor.', ' de ' ~ b.stands) }}
+</section>
+<p class="hint"><a href="/admin/expositores">Abrir Expositores</a></p>
+
+<h2 class="section-heading"><svg><use href="#i-flag"/></svg>Feed</h2>
+<section class="stats" aria-label="Feed">
+  {{ stat('Publicações no ar', b.publications_live, b.publications_moderated ~ ' retirada(s) pela moderação.', ' de ' ~ b.publications_total) }}
+  {{ stat('Curtidas', b.likes, 'No período.') }}
+  {{ stat('Comentários', b.comments, 'No período.') }}
+  <div class="stat"><p class="label">Moderação</p><p class="num">{{ b.publications_moderated }}</p><p class="hint"><a href="/admin/moderacao?edicao={{ edition.id }}">Abrir a moderação</a></p></div>
+</section>
+
+<h2 class="section-heading"><svg><use href="#i-settings"/></svg>Preparação da feira</h2>
+<section class="card">
+  <div class="progress" role="img" aria-label="{{ roadmap_done }} de {{ roadmap|length }} etapas concluídas">
+    {% for s in roadmap %}<i class="{{ s.state }}" title="{{ s.number }}. {{ s.title }}"></i>{% endfor %}
+  </div>
+  <p class="hint">{{ roadmap_done }} de {{ roadmap|length }} etapas concluídas, incluindo a publicação · {{ issues|length }} pendência(s) para publicar · {{ b.revisions }} revisão(ões). <a href="/admin/edicoes/{{ edition.id }}">Abrir Configurar feira</a></p>
+</section>
 
 <p class="disclaimer">Só registros reais, enviados pelo aplicativo com a sessão de uma conta verificada. A chegada confirmada é a confirmação do visitante no último checkpoint, não comprovação de visita física. Visitantes não são identificados: não há contagem de pessoas únicas. Eventos de visitantes sem conta ficam no aparelho e só chegam quando ele entra com uma conta verificada.</p>
 {% endblock %}

@@ -247,13 +247,24 @@ def exhibitors_home(request: Request, db: Db, admin: Admin) -> Response:
         f"/admin/edicoes/{edition.id}/revisoes/{revision.id}/expositores", status_code=303)
 
 
+@router.get("/dashboard")
 @router.get("/indicadores")
-def indicators_home(request: Request, db: Db, admin: Admin) -> Response:
-    """Indicadores da edição em trabalho."""
+def dashboard_home(request: Request, db: Db, admin: Admin) -> Response:
+    """Dashboard da feira em trabalho (`/admin/indicadores` é o endereço
+    antigo, mantido)."""
     edition = working_edition(request, db)
     if edition is None:
-        return _no_edition(request, admin, "Indicadores")
+        return _no_edition(request, admin, "Dashboard")
     return RedirectResponse(f"/admin/edicoes/{edition.id}/painel", status_code=303)
+
+
+@router.get("/configurar")
+def configure_home(request: Request, db: Db, admin: Admin) -> Response:
+    """Configurar feira: visão geral da feira em trabalho."""
+    edition = working_edition(request, db)
+    if edition is None:
+        return _no_edition(request, admin, "Configurar feira")
+    return RedirectResponse(f"/admin/edicoes/{edition.id}", status_code=303)
 
 
 @router.get("/edicoes", response_class=HTMLResponse)

@@ -703,3 +703,22 @@ form.filters.card { padding: 14px 16px; }
 .inline button, .inline .btn { white-space: nowrap; flex: none; }
 .admin .app { background: linear-gradient(to right, var(--navy) 224px, var(--background) 224px); }
 @media (max-width: 860px) { .admin .app { background: var(--background); } }
+
+/* Dashboard: funil, ranking e gráficos de uma série (mesmo azul) */
+.dash-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.dash-row .card { margin: 0; }
+.dash-filter { margin: 0; }
+.hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hbars li { display: grid; grid-template-columns: minmax(120px, 34%) minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.hb-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.hb-track { height: 10px; background: #eef2f8; border-radius: 4px; overflow: hidden; }
+.hb-bar { display: block; height: 100%; min-width: 2px; background: var(--primary); border-radius: 0 4px 4px 0; }
+.hb-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hb-value small { font-weight: 400; color: var(--text-secondary); }
+.admin .chart rect { fill: var(--primary); }
+.admin .charts { margin-bottom: 4px; }
+.admin .chart rect:hover { fill: #1559d6; }
+@media (max-width: 860px) {
+  .dash-row { grid-template-columns: minmax(0, 1fr); }
+  .hbars li { grid-template-columns: minmax(90px, 40%) minmax(0, 1fr) auto; }
+}

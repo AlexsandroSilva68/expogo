@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_edition_tabs.html" import edition_header with context %}
 {% block title %}Rotas · {{ edition.name }}{% endblock %}
 {% block container_class %} wide{% endblock %}
 {% block content %}
+{{ edition_header(edition|default(revision.edition), 'preparar') }}
 <div class="top">
   <div>
     <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a> / Rotas</div>

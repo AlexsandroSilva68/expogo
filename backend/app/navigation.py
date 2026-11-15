@@ -1,12 +1,14 @@
-"""Menu do painel: quatro áreas fixas, iguais em todas as páginas, e a
+"""Menu do painel: cinco áreas fixas, iguais em todas as páginas, e a
 edição em trabalho para o seletor do topo.
 
-- **Edições:** lista, visão geral, preparação (plantas, grafo, alinhamento,
-  rotas, pacote e publicação) e histórico de cada edição.
+- **Edições:** só escolher (ou criar) a feira em trabalho.
+- **Dashboard:** métricas e gráficos da feira em trabalho.
+- **Configurar feira:** visão geral, preparação (planta, grafo,
+  alinhamento, rotas), publicação (pacote, certificação, publicar) e
+  histórico da feira em trabalho.
 - **Expositores:** cadastros, gestão (estandes, posições e chegadas) e
-  acessos das empresas, na edição em trabalho.
+  convites/acessos das empresas, na feira em trabalho.
 - **Moderação do feed:** global, com filtro por edição.
-- **Indicadores:** da edição em trabalho.
 
 A área ativa vem só do endereço da página. Desenhar o menu não consulta
 grafo, rotas nem alinhamento (antes, cada página recalculava tudo isso só
@@ -26,8 +28,10 @@ from sqlalchemy.orm import Session
 from .models import Edition, EditionRevision, EditionStatus, RevisionStatus
 
 #: Áreas do menu, na ordem.
-EDICOES, EXPOSITORES, MODERACAO, INDICADORES = (
-    "edicoes", "expositores", "moderacao", "indicadores")
+EDICOES, DASHBOARD, CONFIGURAR, EXPOSITORES, MODERACAO = (
+    "edicoes", "dashboard", "configurar", "expositores", "moderacao")
+#: Nome antigo de Dashboard (o endereço `/admin/indicadores` continua valendo).
+INDICADORES = DASHBOARD
 
 _EXPOSITORES = re.compile(
     r"^/admin/expositores"
@@ -35,7 +39,11 @@ _EXPOSITORES = re.compile(
     r"|^/admin/edicoes/\d+/revisoes/\d+/(expositores|estandes|sugestoes-posicoes)(/|$)"
     r"|^/admin/edicoes/\d+/revisoes/\d+/plantas/\d+/(posicionar|posicoes|chegada)(/|$)"
 )
-_INDICADORES = re.compile(r"^/admin/indicadores|^/admin/edicoes/\d+/painel(/|$)")
+_DASHBOARD = re.compile(
+    r"^/admin/(dashboard|indicadores)|^/admin/edicoes/\d+/painel(/|$)")
+#: A lista de edições e a criação de uma edição nova; o resto de
+#: `/admin/edicoes/...` é configuração da feira (ou expositores).
+_EDICOES = re.compile(r"^/admin/edicoes/?$|^/admin/edicoes/nova$")
 
 
 @dataclass
@@ -79,10 +87,14 @@ def section_of(path: str) -> str:
     """A área do menu de uma página, pelo endereço."""
     if path.startswith("/admin/moderacao"):
         return MODERACAO
-    if _INDICADORES.search(path):
-        return INDICADORES
+    if _DASHBOARD.search(path):
+        return DASHBOARD
     if _EXPOSITORES.search(path):
         return EXPOSITORES
+    if _EDICOES.search(path) or not path.startswith("/admin/"):
+        return EDICOES
+    if path.startswith(("/admin/edicoes/", "/admin/configurar")):
+        return CONFIGURAR
     return EDICOES
 
 
@@ -119,9 +131,10 @@ def build_sidebar(path: str, edition: Edition | None,
     section = section_of(path)
     items = [
         NavItem(EDICOES, "Edições", "list", "/admin/edicoes"),
+        NavItem(DASHBOARD, "Dashboard", "target", "/admin/dashboard"),
+        NavItem(CONFIGURAR, "Configurar feira", "settings", "/admin/configurar"),
         NavItem(EXPOSITORES, "Expositores", "store", "/admin/expositores"),
         NavItem(MODERACAO, "Moderação do feed", "flag", "/admin/moderacao"),
-        NavItem(INDICADORES, "Indicadores", "target", "/admin/indicadores"),
     ]
     for item in items:
         item.active = item.key == section
@@ -131,7 +144,9 @@ def build_sidebar(path: str, edition: Edition | None,
 def section_url(section: str, edition_id: int) -> str:
     """Para onde o seletor leva ao trocar de edição, na mesma área."""
     return {
+        EDICOES: "/admin/dashboard",
+        DASHBOARD: "/admin/dashboard",
+        "indicadores": "/admin/dashboard",
         EXPOSITORES: "/admin/expositores",
-        INDICADORES: "/admin/indicadores",
         MODERACAO: f"/admin/moderacao?edicao={edition_id}",
     }.get(section, f"/admin/edicoes/{edition_id}")

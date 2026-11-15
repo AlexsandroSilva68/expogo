@@ -89,8 +89,11 @@ def build(session: Session, edition: Edition, period: metrics.Period) -> Edition
     ).all()
     days = period.days()
     index = {d: n for n, d in enumerate(days)}
+    # Séries diárias. Favoritos e visitas marcadas entram no Dashboard; as
+    # demais são as de antes (mesmo cálculo).
     series = {k: [0] * len(days) for k in (
-        "rota_solicitada", "navegacao_iniciada", "chegada_confirmada", "curtidas")}
+        "rota_solicitada", "navegacao_iniciada", "chegada_confirmada", "curtidas",
+        "favorito_adicionado", "visita_marcada")}
     totals = Counter({k.value: 0 for k in MetricKind})
     routes_by_space: Counter[int] = Counter()
     for kind, occurred, space_id in events:

@@ -1,18 +1,23 @@
-{# Cabeçalho comum das páginas da edição: nome e as três áreas (Visão geral,
-   Preparar edição, Histórico). A situação da edição e das revisões (no ar /
-   em preparação) fica na barra superior, sem repetir aqui. #}
+{# Área "Configurar feira": a feira em trabalho e as quatro abas. A situação
+   da edição e das revisões (no ar / em preparação) fica na barra superior.
+   - Visão geral: estado, pendências e configurações (nome, datas, estado,
+     edição padrão);
+   - Preparar: planta, grafo, alinhamento, rotas e demais ferramentas;
+   - Publicar: pacote, certificação e publicação da revisão em preparação;
+   - Histórico: revisões, diferenças, restauração e nova edição. #}
 {% macro edition_header(edition, tab) -%}
-<div class="page-head">
-  <div>
-    <div class="crumbs"><a href="/admin/edicoes">Edições</a> / {{ edition.name }}</div>
-    <h1>{{ edition.name }}</h1>
-  </div>
+{% set latest = edition.revisions[-1] if edition.revisions else none %}
+<div class="area-head">
+  <span class="area-title"><svg><use href="#i-settings"/></svg>Configurar feira</span>
+  <span class="hint">{{ edition.name }}{% if latest %} · revisão {{ latest.package_version }}{% if latest.status.value == 'rascunho' %} (em preparação){% elif latest.status.value == 'publicada' %} (no ar){% endif %}{% endif %}</span>
 </div>
-<nav class="subnav" aria-label="Seções da edição">
-  {% for key, label, url in [
+<nav class="subnav" aria-label="Configurar feira">
+  {% set tabs = [
       ("geral", "Visão geral", "/admin/edicoes/" ~ edition.id),
-      ("preparar", "Preparar edição", "/admin/edicoes/" ~ edition.id ~ "/preparar"),
-      ("historico", "Histórico", "/admin/edicoes/" ~ edition.id ~ "/historico")] %}
+      ("preparar", "Preparar", "/admin/edicoes/" ~ edition.id ~ "/preparar")] %}
+  {% if latest %}{% set tabs = tabs + [("publicar", "Publicar", "/admin/edicoes/" ~ edition.id ~ "/revisoes/" ~ latest.id ~ "/pacote")] %}{% endif %}
+  {% set tabs = tabs + [("historico", "Histórico", "/admin/edicoes/" ~ edition.id ~ "/historico")] %}
+  {% for key, label, url in tabs %}
   <a href="{{ url }}"{% if key == tab %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>

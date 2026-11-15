@@ -40,7 +40,7 @@ def _itens(pagina):
     return re.findall(r'</svg>([^<\n]+)\n', nav)
 
 
-def test_menu_de_quatro_areas_com_a_area_ativa(logged, db):
+def test_menu_de_cinco_areas_com_a_area_ativa(logged, db):
     criar_edicao(logged)
     e = edicao(db)
     enviar_planta(logged, e, "Azul", png(40, 30, 1))
@@ -48,14 +48,18 @@ def test_menu_de_quatro_areas_com_a_area_ativa(logged, db):
     azul = planta(db, "Azul").id
     pagina = logged.get(f"{base(e)}/estandes").text
     assert "ABCasa 2026" in pagina and "Em preparação: revisão 1" in pagina
-    assert _itens(pagina) == ["Edições", "Expositores", "Moderação do feed", "Indicadores"]
-    # Estandes, posições e chegadas acendem Expositores; plantas, grafo e
-    # rotas acendem Edições; o painel da edição acende Indicadores.
+    assert _itens(pagina) == ["Edições", "Dashboard", "Configurar feira", "Expositores",
+                              "Moderação do feed"]
+    # Estandes, posições e chegadas acendem Expositores; plantas, grafo,
+    # rotas, pacote e a página da edição acendem Configurar feira; a lista
+    # acende Edições; o painel da edição acende Dashboard.
     assert _ativo(pagina) == ("store", "Expositores")
     assert _ativo(logged.get(f"{base(e)}/plantas/{azul}/posicionar").text) == ("store", "Expositores")
-    assert _ativo(logged.get(f"{base(e)}/plantas").text) == ("list", "Edições")
-    assert _ativo(logged.get(f"{base(e)}/grafo").text) == ("list", "Edições")
-    assert _ativo(logged.get(f"/admin/edicoes/{e.id}/painel").text) == ("target", "Indicadores")
+    for path in (f"{base(e)}/plantas", f"{base(e)}/grafo", f"{base(e)}/rotas",
+                 f"{base(e)}/pacote", f"/admin/edicoes/{e.id}"):
+        assert _ativo(logged.get(path).text) == ("settings", "Configurar feira"), path
+    assert _ativo(logged.get("/admin/edicoes").text) == ("list", "Edições")
+    assert _ativo(logged.get(f"/admin/edicoes/{e.id}/painel").text) == ("target", "Dashboard")
     assert _ativo(logged.get("/admin/moderacao").text) == ("flag", "Moderação do feed")
 
 

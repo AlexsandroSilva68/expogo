@@ -10,11 +10,11 @@
     <a class="btn primary" href="/admin/edicoes/nova"><svg><use href="#i-plus"/></svg>Nova edição</a>
   </div>
 </div>
-<p class="lead">Cada edição tem seus próprios dados de planta, estandes, expositores, grafo e revisões. Para preparar uma edição nova, abra a anterior e use "Preparar nova edição": a anterior continua publicada.</p>
+<p class="lead">Escolha a feira para trabalhar: o Dashboard, a configuração e os expositores passam a ser os dela. Cada edição tem seus próprios dados; para preparar uma edição nova a partir de outra, use "Configurar feira › Histórico › Preparar nova edição".</p>
 {% if editions %}
 <div class="edition-cards">
   {% for e in editions %}
-  <a class="card edition-card" href="/admin/edicoes/{{ e.id }}">
+  <a class="card edition-card" href="/admin/edicao-atual?id={{ e.id }}&amp;secao=edicoes" aria-label="Trabalhar na {{ e.name }}">
     <span class="edition-icon"><svg><use href="#i-map"/></svg></span>
     <span class="edition-body">
       <b>{{ e.name }}</b>

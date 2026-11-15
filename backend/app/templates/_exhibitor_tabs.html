@@ -11,7 +11,7 @@
   {% for key, label, url in [
       ("cadastros", "Cadastros", "/admin/edicoes/" ~ ed.id ~ "/revisoes/" ~ rev.id ~ "/expositores"),
       ("gerenciar", "Gerenciar", "/admin/edicoes/" ~ ed.id ~ "/expositores/gerenciar"),
-      ("acessos", "Acessos", "/admin/edicoes/" ~ ed.id ~ "/acessos")] %}
+      ("acessos", "Convites", "/admin/edicoes/" ~ ed.id ~ "/acessos")] %}
   <a href="{{ url }}"{% if key == tab %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>

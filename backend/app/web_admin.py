@@ -148,10 +148,29 @@ def dashboard(request: Request, edition_id: int, db: Db, admin: Admin,
     period = metrics.period_from(periodo, inicio, fim, first)
     board = admin_dashboard.build(db, edition, period)
     editions = list(db.scalars(select(Edition).order_by(Edition.created_at.desc())))
+    # Dashboard: além das métricas do período, a preparação da feira e a
+    # situação dos acessos das empresas (só leitura, cálculos existentes).
+    from . import access_validity as validity
+    from . import space_overview
+    from .overview import edition_overview, roadmap
+
+    ov = edition_overview(db, edition)
+    steps, done = roadmap(edition, ov) if ov else ([], 0)
+    access = space_overview.access_overview(db, edition).counts
+    expired = sum(1 for sp in db.scalars(select(ExhibitorSpace).where(
+        ExhibitorSpace.edition_id == edition.id)) if validity.is_expired(sp))
+    t = board.totals
+    funnel = [("Rotas solicitadas", t.get("rota_solicitada", 0)),
+              ("Navegações iniciadas", t.get("navegacao_iniciada", 0)),
+              ("Chegadas confirmadas", t.get("chegada_confirmada", 0))]
     return _render(request, "edition_dashboard.html", {
         "edition": edition, "board": board, "period": period, "editions": editions,
         "min_journeys": metrics.MIN_JOURNEYS,
         "charts": {k: _chart(v, board.days) for k, v in board.series.items()},
+        "roadmap": steps, "roadmap_done": done, "issues": ov.issues if ov else [],
+        "access": access, "expired": expired,
+        "funnel": funnel, "funnel_top": max((n for _, n in funnel), default=0),
+        "top_max": max((n for _, n in board.top_spaces), default=0),
     }, admin=admin)
 
 

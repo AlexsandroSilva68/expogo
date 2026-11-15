@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_edition_tabs.html" import edition_header with context %}
 {% block title %}Alinhamento · {{ plan.name }}{% endblock %}
 {% block container_class %} wide{% endblock %}
 {% block content %}
+{{ edition_header(edition|default(revision.edition), 'preparar') }}
 <p><a href="{{ base }}/grafo">← Grafo e alinhamento</a></p>
 <div class="heading">
   <h1>Alinhamento: {{ plan.name }} <span class="sub">revisão {{ revision.package_version }} · {{ plan.width }} × {{ plan.height }} px</span></h1>

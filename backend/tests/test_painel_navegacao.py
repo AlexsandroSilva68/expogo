@@ -54,7 +54,8 @@ from .test_import import edicao as edicao_por_slug  # noqa: E402
 
 
 def test_sem_edicoes_expositores_e_indicadores_orientam_a_criar(logged):
-    for area in ("/admin/expositores", "/admin/indicadores"):
+    for area in ("/admin/expositores", "/admin/dashboard", "/admin/indicadores",
+                 "/admin/configurar"):
         pagina = logged.get(area).text
         assert "Nenhuma edição cadastrada" in pagina and 'href="/admin/edicoes/nova"' in pagina
 
@@ -71,12 +72,20 @@ def test_seletor_guarda_a_edicao_e_abre_a_mesma_area(logged, db):
     assert r.status_code == 303 and r.headers["location"] == "/admin/expositores"
     r = logged.get("/admin/expositores", follow_redirects=False)
     assert r.headers["location"] == f"{base(e26)}/expositores"
-    r = logged.get(f"/admin/edicao-atual?id={e27.id}&secao=indicadores", follow_redirects=False)
-    assert r.headers["location"] == "/admin/indicadores"
-    r = logged.get("/admin/indicadores", follow_redirects=False)
-    assert r.headers["location"] == f"/admin/edicoes/{e27.id}/painel"
-    # Edições e moderação levam à mesma edição.
+    r = logged.get(f"/admin/edicao-atual?id={e27.id}&secao=dashboard", follow_redirects=False)
+    assert r.headers["location"] == "/admin/dashboard"
+    for entrada in ("/admin/dashboard", "/admin/indicadores"):
+        r = logged.get(entrada, follow_redirects=False)
+        assert r.headers["location"] == f"/admin/edicoes/{e27.id}/painel"
+    r = logged.get("/admin/configurar", follow_redirects=False)
+    assert r.headers["location"] == f"/admin/edicoes/{e27.id}"
+    # Escolher na lista de Edições abre o Dashboard dela; Configurar e
+    # moderação levam à mesma edição.
+    lista = logged.get("/admin/edicoes").text
+    assert f'href="/admin/edicao-atual?id={e26.id}&amp;secao=edicoes"' in lista
     assert logged.get(f"/admin/edicao-atual?id={e26.id}&secao=edicoes",
+                      follow_redirects=False).headers["location"] == "/admin/dashboard"
+    assert logged.get(f"/admin/edicao-atual?id={e26.id}&secao=configurar",
                       follow_redirects=False).headers["location"] == f"/admin/edicoes/{e26.id}"
     assert logged.get(f"/admin/edicao-atual?id={e26.id}&secao=moderacao",
                       follow_redirects=False).headers["location"] == f"/admin/moderacao?edicao={e26.id}"
@@ -124,8 +133,12 @@ def test_abas_da_edicao_e_ferramentas_a_dois_cliques(logged, db):
     e = edicao_por_slug(db)
     rev = e.revisions[-1]
     geral = logged.get(f"/admin/edicoes/{e.id}").text
-    for aba in ("Visão geral", "Preparar edição", "Histórico"):
+    for aba in ("Visão geral", "Preparar", "Publicar", "Histórico"):
         assert f">{aba}</a>" in geral
+    # Publicar abre o pacote da revisão em preparação, com as mesmas abas.
+    assert f'href="{base(e)}/pacote">Publicar</a>' in geral
+    pacote = logged.get(f"{base(e)}/pacote").text
+    assert 'class="on" aria-current="page">Publicar</a>' in pacote
     assert 'class="on" aria-current="page">Visão geral' in geral
     # Preparar edição: todas as ferramentas técnicas, cada uma com link direto.
     preparar = logged.get(f"/admin/edicoes/{e.id}/preparar").text
@@ -169,13 +182,13 @@ def test_expositores_em_tres_abas_sobre_as_paginas_de_sempre(logged, db):
     abas = {
         "Cadastros": f"{b}/expositores",
         "Gerenciar": f"/admin/edicoes/{e.id}/expositores/gerenciar",
-        "Acessos": f"/admin/edicoes/{e.id}/acessos",
+        "Convites": f"/admin/edicoes/{e.id}/acessos",
     }
     paginas = {
         "Cadastros": [f"{b}/expositores", f"{b}/expositores/importar"],
         "Gerenciar": [abas["Gerenciar"], f"{b}/estandes", f"{b}/estandes/importar",
                       f"{b}/sugestoes-posicoes"],
-        "Acessos": [acessos_url(e), acessos_url(e, w.space_a.public_id)],
+        "Convites": [acessos_url(e), acessos_url(e, w.space_a.public_id)],
     }
     for aba, urls in paginas.items():
         for path in urls:
@@ -199,19 +212,24 @@ def test_expositores_em_tres_abas_sobre_as_paginas_de_sempre(logged, db):
 # ================================================ 9-10. moderação e indicadores
 
 
-def test_indicadores_destacam_os_principais_e_detalham_o_resto(logged, db):
+def test_dashboard_com_metricas_graficos_e_tabela(logged, db):
     criar_edicao(logged)
     e = edicao_por_slug(db)
     pagina = logged.get(f"/admin/edicoes/{e.id}/painel").text
-    principais = pagina.split('aria-label="Principais indicadores"', 1)[1].split("</section>", 1)[0]
-    for rotulo in ("Empresas habilitadas", "Publicações no ar", "Rotas solicitadas",
-                   "Chegadas confirmadas", "Taxa de conclusão"):
-        assert f'<p class="label">{rotulo}</p>' in principais, rotulo
-    assert "Empresas mais procuradas" in pagina and "Nenhuma rota solicitada no período." in pagina
-    detalhes = pagina.split('<details class="more">', 1)[1].split("</details>", 1)[0]
-    for rotulo in ("Expositores cadastrados", "Estandes associados", "Pendências", "Curtidas",
-                   "Comentários", "Moderação", "Navegações iniciadas", "Rotas solicitadas por dia"):
-        assert rotulo in detalhes, rotulo
+    rotulos = re.findall(r'<p class="label">([^<]+)</p>', pagina)
+    for rotulo in ("Rotas solicitadas", "Navegações iniciadas", "Chegadas confirmadas",
+                   "Taxa de conclusão", "Favoritos adicionados", "Visitas marcadas",
+                   "Empresas habilitadas", "Sem responsável", "Convites pendentes",
+                   "Acessos expirados", "Expositores cadastrados", "Estandes associados",
+                   "Publicações no ar", "Curtidas", "Comentários", "Moderação"):
+        assert rotulo in rotulos, rotulo
+    for grafico in ("Rotas solicitadas por dia", "Navegações iniciadas por dia",
+                    "Chegadas confirmadas por dia", "Favoritos adicionados por dia",
+                    "Visitas marcadas por dia", "Curtidas por dia"):
+        assert grafico in pagina, grafico
+    assert "Funil da navegação" in pagina and "Empresas mais procuradas" in pagina
+    assert "Ver os números por dia em tabela" in pagina
+    assert "Preparação da feira" in pagina and f'href="/admin/edicoes/{e.id}">Abrir Configurar feira' in pagina
     assert "ainda não envia" not in pagina
 
 

@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% from "_edition_tabs.html" import edition_header with context %}
 {% block title %}Plantas · {{ edition.name }}{% endblock %}
 {% block content %}
+{{ edition_header(edition|default(revision.edition), 'preparar') }}
 <p><a href="/admin/edicoes/{{ edition.id }}">← {{ edition.name }}</a></p>
 <div class="heading">
   <h1>Plantas <span class="sub">revisão {{ revision.package_version }}</span></h1>
