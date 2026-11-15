@@ -360,7 +360,7 @@ Dentro de `backend/`:
 
    ```powershell
    $env:EXPOGO_GEMINI_API_KEY = "<chave do Google AI Studio>"   # nunca no git
-   $env:EXPOGO_GEMINI_MODEL = "gemini-2.5-flash"                # opcional
+   $env:EXPOGO_GEMINI_MODEL = "gemini-3.5-flash"                # opcional
    ```
 
    - **Sem a chave**, `POST /api/v1/assistente/{edicao}` responde 503

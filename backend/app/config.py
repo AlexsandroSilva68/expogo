@@ -41,7 +41,7 @@ class Settings:
     #: ela, o assistente responde 503 (nunca simula uma resposta).
     gemini_api_key: str = ""
     #: Modelo do Gemini usado pelo assistente.
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash"
 
     def __post_init__(self) -> None:
         if not self.database_url:
@@ -85,7 +85,7 @@ class Settings:
             smtp=_smtp_from_env(),
             gemini_api_key=os.environ.get("EXPOGO_GEMINI_API_KEY", "").strip(),
             gemini_model=os.environ.get("EXPOGO_GEMINI_MODEL", "").strip()
-            or "gemini-2.5-flash",
+            or "gemini-3.5-flash",
         )
 
 
