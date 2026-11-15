@@ -35,6 +35,15 @@ class ExpoGoColors {
   /// Bordas e separadores leves.
   static const Color border = Color(0xFFE1E6EF);
 
+  /// Borda de controles (botão contornado): mais visível que [border]
+  /// sobre a superfície branca.
+  static const Color borderStrong = Color(0xFFC5CDDB);
+
+  /// Fundos suaves das cores semânticas, sempre com ícone e texto.
+  static const Color successSoft = Color(0xFFE6F4EC);
+  static const Color warningSoft = Color(0xFFFFF4E0);
+  static const Color errorSoft = Color(0xFFFCEBEA);
+
   /// Texto principal.
   static const Color textPrimary = Color(0xFF0E1726);
 

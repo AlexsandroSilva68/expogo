@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_constants.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
@@ -62,6 +63,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final soft = Colors.white.withValues(alpha: 0.82);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -70,61 +72,169 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       child: Scaffold(
         backgroundColor: ExpoGoColors.navy,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(ExpoGoSpacing.xl),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Spacer(),
-                const ExpoGoWordmark(fontSize: 44, onDark: true, showSymbol: false),
-                const SizedBox(height: ExpoGoSpacing.md),
-                Text('Navegue pela feira com mais facilidade.',
-                    style: theme.textTheme.titleMedium?.copyWith(color: Colors.white)),
-                const SizedBox(height: ExpoGoSpacing.sm),
-                Text(
-                  'Com a conta, você curte e comenta as novidades dos expositores. '
-                  'Expositores entram com a conta do convite e publicam pelo app.',
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+          // Rolável: em telas baixas ou com fonte ampliada nada é cortado;
+          // em telas normais, a marca fica no alto e as ações embaixo.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Em telas baixas, o símbolo e a lista de benefícios saem
+              // para que "Entrar", "Criar conta" e "Continuar sem conta"
+              // apareçam sem rolar.
+              final roomy = constraints.maxHeight >= 760;
+              return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: ExpoGoSpacing.xl,
+                vertical: ExpoGoSpacing.xl,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 2 * ExpoGoSpacing.xl,
                 ),
-                const Spacer(flex: 2),
-                FilledButton(
-                  key: const Key('boas-vindas-entrar'),
-                  style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white, foregroundColor: ExpoGoColors.navy,
-                      minimumSize: const Size.fromHeight(52)),
-                  onPressed: () => _account(AccountMode.signIn),
-                  child: const Text('Entrar'),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (roomy) ...[
+                        const SizedBox(height: ExpoGoSpacing.lg),
+                        const _BrandMark(),
+                        const SizedBox(height: ExpoGoSpacing.lg),
+                      ],
+                      const ExpoGoWordmark(
+                          fontSize: 44, onDark: true, showSymbol: false),
+                      const SizedBox(height: ExpoGoSpacing.xs),
+                      Text(AppConstants.tagline,
+                          style: theme.textTheme.bodyMedium?.copyWith(color: soft)),
+                      const SizedBox(height: ExpoGoSpacing.lg),
+                      Text('Navegue pela feira com mais facilidade.',
+                          style: theme.textTheme.headlineSmall
+                              ?.copyWith(color: Colors.white, height: 1.25)),
+                      if (roomy) ...[
+                      const SizedBox(height: ExpoGoSpacing.lg),
+                      const _Feature(
+                        icon: Icons.near_me_rounded,
+                        text: 'Rotas até expositores e pontos da feira, '
+                            'acompanhadas pelo mapa ou pela câmera.',
+                      ),
+                      const _Feature(
+                        icon: Icons.bookmarks_rounded,
+                        text: 'Favoritos, visitas e gastos organizados em Minha feira.',
+                      ),
+                      const _Feature(
+                        icon: Icons.campaign_rounded,
+                        text: 'Com a conta, curta e comente as novidades dos expositores.',
+                      ),
+                      ],
+                      const Spacer(),
+                      const SizedBox(height: ExpoGoSpacing.lg),
+                      FilledButton(
+                        key: const Key('boas-vindas-entrar'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: ExpoGoColors.navy,
+                          minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight),
+                        ),
+                        onPressed: () => _account(AccountMode.signIn),
+                        child: const Text('Entrar'),
+                      ),
+                      const SizedBox(height: ExpoGoSpacing.md),
+                      OutlinedButton(
+                        key: const Key('boas-vindas-criar'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: BorderSide(color: Colors.white.withValues(alpha: 0.7)),
+                          minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight),
+                        ),
+                        onPressed: () => _account(AccountMode.register),
+                        child: const Text('Criar conta'),
+                      ),
+                      const SizedBox(height: ExpoGoSpacing.sm),
+                      TextButton.icon(
+                        key: const Key('boas-vindas-sem-conta'),
+                        style: TextButton.styleFrom(foregroundColor: Colors.white),
+                        onPressed: _done,
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+                        label: const Text('Continuar sem conta'),
+                      ),
+                      const SizedBox(height: ExpoGoSpacing.xs),
+                      Text(
+                        'Mapa, rotas e Minha feira funcionam sem conta, inclusive sem '
+                        'internet. Você pode entrar depois pelo ícone de perfil.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.72)),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: ExpoGoSpacing.md),
-                OutlinedButton(
-                  key: const Key('boas-vindas-criar'),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white),
-                      minimumSize: const Size.fromHeight(52)),
-                  onPressed: () => _account(AccountMode.register),
-                  child: const Text('Criar conta'),
-                ),
-                const SizedBox(height: ExpoGoSpacing.sm),
-                TextButton(
-                  key: const Key('boas-vindas-sem-conta'),
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  onPressed: _done,
-                  child: const Text('Continuar sem conta'),
-                ),
-                const SizedBox(height: ExpoGoSpacing.xs),
-                Text(
-                  'Mapa, rotas e Minha Feira funcionam sem conta, inclusive sem internet. '
-                  'Você pode entrar depois pelo ícone de perfil.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: Colors.white.withValues(alpha: 0.75)),
-                ),
-              ],
-            ),
+              ),
+            );
+            },
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Símbolo da marca num quadrado arredondado: o mesmo ícone de navegação
+/// da marca, sem asset gráfico.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ExcludeSemantics(
+        child: Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(
+            color: ExpoGoColors.primary,
+            borderRadius: BorderRadius.circular(ExpoGoRadius.xl),
+          ),
+          child: const Icon(Icons.near_me_rounded, color: Colors.white, size: 30),
+        ),
+      ),
+    );
+  }
+}
+
+/// Linha de benefício: ícone discreto e texto curto.
+class _Feature extends StatelessWidget {
+  const _Feature({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: ExpoGoSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+            ),
+            child: Icon(icon, color: ExpoGoColors.primarySoft, size: 20),
+          ),
+          const SizedBox(width: ExpoGoSpacing.md),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: ExpoGoSpacing.sm),
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.9)),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

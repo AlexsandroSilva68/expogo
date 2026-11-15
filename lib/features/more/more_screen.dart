@@ -8,6 +8,7 @@ import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
 import '../../data/sync/package_updater.dart';
 import '../account/account_screen.dart';
+import '../common/expogo_messages.dart';
 import '../common/store_feedback.dart';
 import '../seller/seller_screens.dart';
 import 'edition_screen.dart';
@@ -49,102 +50,80 @@ class ProfileScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(ExpoGoSpacing.screen),
           children: [
-            if (controller != null) ...[
-              _AccountCard(controller: controller!),
-              const SizedBox(height: ExpoGoSpacing.lg),
-            ],
-            ExpoGoCard(
-              child: Row(
+            if (controller != null) _AccountCard(controller: controller!),
+            if (store != null || controller?.activeRevision != null) ...[
+              const ExpoGoSectionTitle('Aplicativo'),
+              _Group(
                 children: [
-                  const Icon(
-                    Icons.near_me_outlined,
-                    color: ExpoGoColors.primary,
-                    size: 32,
-                  ),
-                  const SizedBox(width: ExpoGoSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const ExpoGoWordmark(fontSize: 24, showSymbol: false),
-                        Text(
-                          'Navegação indoor para feiras e eventos.',
-                          style: theme.textTheme.bodySmall,
+                  if (store != null)
+                    ListenableBuilder(
+                      listenable: store,
+                      builder: (context, _) => SwitchListTile(
+                        key: const Key('mais-orientacao-voz'),
+                        secondary: const _ItemIcon(Icons.volume_up_rounded),
+                        title: const Text('Orientação por voz'),
+                        subtitle: const Text(
+                          'Ler as instruções em voz alta ao navegar',
                         ),
-                      ],
+                        value: store.voiceGuidance,
+                        onChanged: store.isLoaded
+                            ? (on) => saveWithFeedback(
+                                context,
+                                () => store.setVoiceGuidance(on),
+                              )
+                            : null,
+                      ),
                     ),
-                  ),
+                  if (controller?.activeRevision != null) ...[
+                    _Item(
+                      icon: Icons.event_rounded,
+                      title: 'Edição da feira',
+                      subtitle: controller!.activeEditionName,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => EditionScreen(controller: controller!))),
+                    ),
+                    _FairData(controller: controller!),
+                  ],
                 ],
               ),
-            ),
-            const SizedBox(height: ExpoGoSpacing.lg),
-            ExpoGoCard(
-              padding: EdgeInsets.zero,
-              // Material próprio: o efeito de toque dos itens aparece sobre o
-              // cartão.
-              child: Material(
-                type: MaterialType.transparency,
-                child: Column(
-                  children: [
-                    _Item(
-                      icon: Icons.help_outline_rounded,
-                      title: 'Como funciona',
-                      onTap: () =>
-                          _open(context, 'Como funciona', const _HowItWorks()),
-                    ),
-                    const Divider(height: 1),
-                    _Item(
-                      icon: Icons.accessibility_new_rounded,
-                      title: 'Acessibilidade',
-                      onTap: () => _open(
-                        context,
-                        'Acessibilidade',
-                        const _Accessibility(),
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    if (store != null)
-                      ListenableBuilder(
-                        listenable: store,
-                        builder: (context, _) => SwitchListTile(
-                          key: const Key('mais-orientacao-voz'),
-                          secondary: const Icon(
-                            Icons.volume_up_rounded,
-                            color: ExpoGoColors.primary,
-                          ),
-                          title: const Text('Orientação por voz'),
-                          subtitle: const Text(
-                            'Ler as instruções em voz alta ao navegar',
-                          ),
-                          value: store.voiceGuidance,
-                          onChanged: store.isLoaded
-                              ? (on) => saveWithFeedback(
-                                  context,
-                                  () => store.setVoiceGuidance(on),
-                                )
-                              : null,
-                        ),
-                      ),
-                    if (store != null) const Divider(height: 1),
-                    if (controller?.activeRevision != null) ...[
-                      _Item(
-                        icon: Icons.event_rounded,
-                        title: 'Edição da feira',
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => EditionScreen(controller: controller!))),
-                      ),
-                      const Divider(height: 1),
-                      _FairData(controller: controller!),
-                      const Divider(height: 1),
-                    ],
-                    _Item(
-                      icon: Icons.info_outline_rounded,
-                      title: 'Sobre o ExpoGo',
-                      onTap: () =>
-                          _open(context, 'Sobre o ExpoGo', const _About()),
-                    ),
-                  ],
+            ],
+            const ExpoGoSectionTitle('Ajuda e informações'),
+            _Group(
+              children: [
+                _Item(
+                  icon: Icons.help_outline_rounded,
+                  title: 'Como funciona',
+                  onTap: () =>
+                      _open(context, 'Como funciona', const _HowItWorks()),
                 ),
+                _Item(
+                  icon: Icons.accessibility_new_rounded,
+                  title: 'Acessibilidade',
+                  onTap: () => _open(
+                    context,
+                    'Acessibilidade',
+                    const _Accessibility(),
+                  ),
+                ),
+                _Item(
+                  icon: Icons.info_outline_rounded,
+                  title: 'Sobre o ExpoGo',
+                  onTap: () =>
+                      _open(context, 'Sobre o ExpoGo', const _About()),
+                ),
+              ],
+            ),
+            const SizedBox(height: ExpoGoSpacing.xl),
+            Center(
+              child: Column(
+                children: [
+                  const ExpoGoWordmark(fontSize: 20),
+                  const SizedBox(height: ExpoGoSpacing.xs),
+                  Text(
+                    'Navegação indoor para feiras e eventos.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
           ],
@@ -172,30 +151,38 @@ class _AccountCard extends StatelessWidget {
     return ListenableBuilder(
       listenable: account,
       builder: (context, _) {
+        const wide = Size.fromHeight(48);
         if (!account.signedIn) {
           return ExpoGoCard(
             key: const Key('perfil-conta'),
+            padding: const EdgeInsets.all(ExpoGoSpacing.xl),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Icon(Icons.account_circle_outlined, size: 40, color: ExpoGoColors.primary),
+                  const CircleAvatar(
+                    radius: 26,
+                    backgroundColor: ExpoGoColors.primarySoft,
+                    child: Icon(Icons.person_outline_rounded,
+                        size: 28, color: ExpoGoColors.primary),
+                  ),
                   const SizedBox(width: ExpoGoSpacing.md),
                   Expanded(
                     child: Text('Você está usando sem conta',
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   ),
                 ]),
-                const SizedBox(height: ExpoGoSpacing.sm),
+                const SizedBox(height: ExpoGoSpacing.md),
                 Text(account.available
                     ? 'Entre para curtir e comentar as novidades. Expositores entram com a '
                         'conta do convite e publicam pelo app.'
                     : 'Este aplicativo não está ligado a um servidor: a conta não está '
                         'disponível. Mapa, rotas e Minha Feira funcionam sem conta.'),
                 if (account.available) ...[
-                  const SizedBox(height: ExpoGoSpacing.md),
+                  const SizedBox(height: ExpoGoSpacing.lg),
                   FilledButton(
                     key: const Key('perfil-entrar'),
+                    style: FilledButton.styleFrom(minimumSize: wide),
                     onPressed: () => _openAccount(context),
                     child: const Text('Entrar ou criar conta'),
                   ),
@@ -207,17 +194,20 @@ class _AccountCard extends StatelessWidget {
         final sellers = account.sellerLinks(controller.activeEditionId);
         final expired = account.expiredSellerLinks(controller.activeEditionId);
         final name = account.name ?? account.email ?? 'Conta do ExpoGo';
+        final seller = sellers.isNotEmpty;
         return ExpoGoCard(
           key: const Key('perfil-conta'),
+          padding: const EdgeInsets.all(ExpoGoSpacing.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
                 CircleAvatar(
-                  radius: 22,
+                  radius: 26,
                   backgroundColor: ExpoGoColors.navy,
                   child: Text(name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.w800, fontSize: 20)),
                 ),
                 const SizedBox(width: ExpoGoSpacing.md),
                 Expanded(
@@ -225,42 +215,64 @@ class _AccountCard extends StatelessWidget {
                     Text(name, style: theme.textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700)),
                     if (account.email != null)
-                      Text(account.email!, style: theme.textTheme.bodySmall),
+                      Text(account.email!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall),
                   ]),
                 ),
               ]),
-              const SizedBox(height: ExpoGoSpacing.sm),
-              Chip(
+              const SizedBox(height: ExpoGoSpacing.md),
+              Container(
                 key: const Key('perfil-papel'),
-                avatar: Icon(sellers.isEmpty ? Icons.shopping_bag_outlined : Icons.storefront_rounded,
-                    size: 18),
-                label: Text(sellers.isEmpty
-                    ? 'Comprador'
-                    : 'Vendedor · ${sellers.map((l) => l.exhibitorName).join(', ')}'),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: ExpoGoSpacing.md, vertical: ExpoGoSpacing.xs + 2),
+                decoration: BoxDecoration(
+                  color: seller ? ExpoGoColors.primarySoft : ExpoGoColors.background,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: ExpoGoColors.border),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(seller ? Icons.storefront_rounded : Icons.shopping_bag_outlined,
+                      size: 16,
+                      color: seller ? ExpoGoColors.primary : ExpoGoColors.textSecondary),
+                  const SizedBox(width: ExpoGoSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      seller
+                          ? 'Vendedor · ${sellers.map((l) => l.exhibitorName).join(', ')}'
+                          : 'Comprador',
+                      style: theme.textTheme.labelMedium,
+                    ),
+                  ),
+                ]),
               ),
-              if (sellers.isEmpty && expired.isNotEmpty)
+              if (!seller && expired.isNotEmpty)
                 Padding(
                   key: const Key('perfil-acesso-expirado'),
-                  padding: const EdgeInsets.only(top: ExpoGoSpacing.xs),
-                  child: Text(
-                    'O acesso de vendedor (${expired.map((l) => l.exhibitorName).join(', ')}) '
-                    'terminou nesta edição. Fale com a organização do evento para prorrogar.',
-                    style: theme.textTheme.bodySmall,
+                  padding: const EdgeInsets.only(top: ExpoGoSpacing.md),
+                  child: ExpoGoInlineMessage(
+                    tone: MessageTone.warning,
+                    text: 'O acesso de vendedor (${expired.map((l) => l.exhibitorName).join(', ')}) '
+                        'terminou nesta edição. Fale com a organização do evento para prorrogar.',
                   ),
                 ),
-              if (sellers.isNotEmpty) ...[
-                const SizedBox(height: ExpoGoSpacing.sm),
+              const SizedBox(height: ExpoGoSpacing.lg),
+              if (seller) ...[
                 FilledButton.icon(
                   key: const Key('perfil-publicacoes'),
+                  style: FilledButton.styleFrom(minimumSize: wide),
                   onPressed: () => openSellerPublications(context, controller),
                   icon: const Icon(Icons.campaign_rounded),
                   label: const Text('Minhas publicações'),
                 ),
+                const SizedBox(height: ExpoGoSpacing.sm),
               ],
-              const SizedBox(height: ExpoGoSpacing.xs),
-              OutlinedButton(
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: wide),
                 onPressed: () => _openAccount(context),
-                child: const Text('Minha conta'),
+                icon: const Icon(Icons.manage_accounts_outlined),
+                label: const Text('Minha conta'),
               ),
             ],
           ),
@@ -300,7 +312,7 @@ class _FairData extends StatelessWidget {
       final status = _status(updater?.state);
       return ListTile(
         key: const Key('mais-dados-da-feira'),
-        leading: const Icon(Icons.sync_rounded, color: ExpoGoColors.primary),
+        leading: const _ItemIcon(Icons.sync_rounded),
         title: const Text('Dados da feira'),
         subtitle: Text([
           'Revisão ${revision.packageVersion}',
@@ -318,17 +330,74 @@ class _FairData extends StatelessWidget {
 class _Item extends StatelessWidget {
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback onTap;
 
-  const _Item({required this.icon, required this.title, required this.onTap});
+  const _Item({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: ExpoGoColors.primary),
+      leading: _ItemIcon(icon),
       title: Text(title),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: ExpoGoColors.textSecondary,
+      ),
       onTap: onTap,
+    );
+  }
+}
+
+/// Ícone dos itens do Perfil num quadrado suave, como nos atalhos da Home.
+class _ItemIcon extends StatelessWidget {
+  final IconData icon;
+
+  const _ItemIcon(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: ExpoGoColors.primarySoft,
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      ),
+      child: Icon(icon, color: ExpoGoColors.primary, size: 22),
+    );
+  }
+}
+
+/// Grupo de itens num cartão, separados por linhas finas.
+class _Group extends StatelessWidget {
+  final List<Widget> children;
+
+  const _Group({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpoGoCard(
+      padding: const EdgeInsets.symmetric(vertical: ExpoGoSpacing.xs),
+      // Material próprio: o efeito de toque dos itens aparece sobre o
+      // cartão.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const Divider(height: 1, indent: 72),
+              children[i],
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -374,13 +443,13 @@ class _HowItWorks extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, color: ExpoGoColors.primary),
+                _ItemIcon(icon),
                 const SizedBox(width: ExpoGoSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: theme.textTheme.titleSmall),
+                      Text(title, style: theme.textTheme.titleMedium),
                       const SizedBox(height: 2),
                       Text(text, style: theme.textTheme.bodyMedium),
                     ],

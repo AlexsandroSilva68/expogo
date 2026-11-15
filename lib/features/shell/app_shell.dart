@@ -369,7 +369,7 @@ class ExpoGoBottomBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 62,
+          height: 68,
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
@@ -385,13 +385,28 @@ class ExpoGoBottomBar extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            i == currentIndex ? _items[i].$2 : _items[i].$1,
-                            color: i == currentIndex
-                                ? ExpoGoColors.primary
-                                : ExpoGoColors.textSecondary,
+                          // Indicador em pílula atrás do ícone da aba
+                          // atual: a seleção não depende só da cor.
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOut,
+                            width: 56,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: i == currentIndex
+                                  ? ExpoGoColors.primarySoft
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: Icon(
+                              i == currentIndex ? _items[i].$2 : _items[i].$1,
+                              size: 22,
+                              color: i == currentIndex
+                                  ? ExpoGoColors.primary
+                                  : ExpoGoColors.textSecondary,
+                            ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             _items[i].$3,
                             maxLines: 1,
