@@ -152,16 +152,27 @@ void main() {
     expect(painter.route.origin, frame.project(origemNo));
     expect(painter.route.destination, frame.project(destinoNo));
 
-    // Origem, destino, instruções, resumo real e ação principal.
-    expect(find.text('Origem'), findsOneWidget);
-    expect(find.text('3UD PLASTIC'), findsOneWidget);
-    expect(find.text('Destino'), findsOneWidget);
-    expect(find.text('5L TREVISAN'), findsOneWidget);
+    // Origem e destino num cartão só, instruções e ação principal. Sem o
+    // resumo de vias e instruções: a lista de etapas já diz isso.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('trip-origin')),
+        matching: find.text('3UD PLASTIC'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('trip-destination')),
+        matching: find.text('5L TREVISAN'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text(route.instructionTexts[0]), findsOneWidget);
     expect(find.text(route.instructionTexts[1]), findsOneWidget);
-    expect(find.text('2 instruções'), findsOneWidget);
-    expect(find.text('2 vias'), findsOneWidget);
-    expect(find.text('1 mudança de via'), findsOneWidget);
+    expect(find.text('2 instruções'), findsNothing);
+    expect(find.text('2 vias'), findsNothing);
+    expect(find.text('1 mudança de via'), findsNothing);
     expect(find.text('Iniciar navegação'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

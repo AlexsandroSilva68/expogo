@@ -127,17 +127,29 @@ void main() {
 
     // As duas pontas da viagem, rotuladas, com o lado da origem e a
     // categoria do destino — nunca o código interno (PA0883 / EXP001).
-    expect(find.text('Origem'), findsOneWidget);
-    expect(find.text('ZEEK'), findsOneWidget);
-    expect(find.text('Avenida Q'), findsOneWidget);
-    expect(find.text('Destino'), findsOneWidget);
-    expect(find.text('3UD PLASTIC'), findsOneWidget);
-    expect(find.text('Utilidades'), findsOneWidget);
+    final origem = find.byKey(const Key('trip-origin'));
+    final destino = find.byKey(const Key('trip-destination'));
+    for (final (ponta, texto) in [
+      (origem, 'ZEEK'),
+      (origem, 'Avenida Q'),
+      (destino, '3UD PLASTIC'),
+      (destino, 'Utilidades'),
+    ]) {
+      expect(
+        find.descendant(of: ponta, matching: find.text(texto)),
+        findsOneWidget,
+        reason: texto,
+      );
+    }
+    // Rótulos só para leitores de tela.
+    expect(tester.getSemantics(origem).label, contains('Origem'));
+    expect(tester.getSemantics(destino).label, contains('Destino'));
     expect(find.textContaining('PA0883'), findsNothing);
     expect(find.textContaining('EXP001'), findsNothing);
-    // Resumo só com o que a rota diz: instruções e checkpoints.
-    expect(find.text('2 instruções'), findsOneWidget);
-    expect(find.text('2 checkpoints'), findsOneWidget);
+    // Sem resumo de instruções e checkpoints no topo: a lista de etapas
+    // abaixo já mostra cada uma.
+    expect(find.text('2 instruções'), findsNothing);
+    expect(find.text('2 checkpoints'), findsNothing);
 
     // As instruções reais, numeradas.
     expect(find.text('Siga pela Rua 11 até a Avenida P.'), findsOneWidget);

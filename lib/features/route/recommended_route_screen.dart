@@ -395,7 +395,10 @@ List<MapPoint> routeCheckpointPoints(
   ];
 }
 
-/// Origem e destino lado a lado, cada um com o "×" para trocar.
+/// Origem e destino num cartão só, em duas linhas ligadas por um
+/// pontilhado (ponto verde em cima, pino vermelho embaixo), como nos apps de
+/// mapa. Cada linha troca a sua ponta (toque na linha ou no "×"). Sem
+/// resumo de vias ou instruções: a lista "Etapas da rota" já diz isso.
 class _TripHeader extends StatelessWidget {
   final RecommendedRouteFound route;
 
@@ -403,43 +406,36 @@ class _TripHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return ExpoGoCard(
+      padding: const EdgeInsets.symmetric(vertical: ExpoGoSpacing.xs),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
           children: [
-            Expanded(
-              child: _EndpointCard(
-                key: const Key('trip-origin'),
-                label: 'Origem',
-                place: route.origin,
-                marker: const _OriginDot(),
-                changeTooltip: 'Trocar a origem',
-                onChange: () => _changeOrigin(context),
-              ),
+            _EndpointRow(
+              key: const Key('trip-origin'),
+              label: 'Origem',
+              place: route.origin,
+              marker: const _OriginDot(),
+              changeTooltip: 'Trocar a origem',
+              onChange: () => _changeOrigin(context),
             ),
-            const SizedBox(width: ExpoGoSpacing.sm),
-            Expanded(
-              child: _EndpointCard(
-                key: const Key('trip-destination'),
-                label: 'Destino',
-                place: route.destination,
-                marker: const Icon(
-                  Icons.location_on_rounded,
-                  size: 22,
-                  color: RouteOverlayPainter.destinationColor,
-                ),
-                changeTooltip: 'Trocar o destino',
-                onChange: () => _backTo(context, destinationSelectionRouteName),
+            const _Connector(),
+            _EndpointRow(
+              key: const Key('trip-destination'),
+              label: 'Destino',
+              place: route.destination,
+              marker: const Icon(
+                Icons.location_on_outlined,
+                size: 22,
+                color: RouteOverlayPainter.destinationColor,
               ),
+              changeTooltip: 'Trocar o destino',
+              onChange: () => _backTo(context, destinationSelectionRouteName),
             ),
           ],
         ),
-        if (!route.arrivesWithoutMoving) ...[
-          const SizedBox(height: ExpoGoSpacing.sm),
-          _RouteFacts(route: route),
-        ],
-      ],
+      ),
     );
   }
 
@@ -479,14 +475,56 @@ class _OriginDot extends StatelessWidget {
   }
 }
 
-class _EndpointCard extends StatelessWidget {
+/// O pontilhado entre a origem e o destino, alinhado aos marcadores, com a
+/// linha divisória começando no texto.
+class _Connector extends StatelessWidget {
+  const _Connector();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 10,
+      child: Row(
+        children: [
+          SizedBox(
+            width: _markerColumn,
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    Container(
+                      width: 2.5,
+                      height: 2.5,
+                      decoration: const BoxDecoration(
+                        color: ExpoGoColors.textSecondary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const Expanded(child: Divider(height: 1)),
+          const SizedBox(width: ExpoGoSpacing.md),
+        ],
+      ),
+    );
+  }
+}
+
+/// Largura da coluna dos marcadores (ponto, pontilhado e pino).
+const double _markerColumn = 44;
+
+class _EndpointRow extends StatelessWidget {
+  /// Só para leitores de tela: na tela, o marcador já diz qual é a ponta.
   final String label;
   final Place place;
   final Widget marker;
   final String changeTooltip;
   final VoidCallback onChange;
 
-  const _EndpointCard({
+  const _EndpointRow({
     super.key,
     required this.label,
     required this.place,
@@ -498,71 +536,59 @@ class _EndpointCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Categoria, lado ou localização cadastrada — nunca o código interno.
+    // Lado, categoria ou localização cadastrada — nunca o código interno.
     final detail = place.subtitle;
-    return ExpoGoCard(
-      padding: const EdgeInsets.fromLTRB(
-        ExpoGoSpacing.md,
-        ExpoGoSpacing.sm,
-        ExpoGoSpacing.xs,
-        ExpoGoSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Semantics(
+      label: label,
+      container: true,
+      child: InkWell(
+        onTap: onChange,
+        child: Padding(
+          padding: const EdgeInsets.only(right: ExpoGoSpacing.xs),
+          child: Row(
             children: [
+              SizedBox(width: _markerColumn, child: Center(child: marker)),
               Expanded(
-                child: Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: ExpoGoColors.textSecondary,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: Text(
+                          place.displayName,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (detail != null) ...[
+                        const TextSpan(text: '  '),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: Text(detail, style: theme.textTheme.bodySmall),
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-              ),
-              SizedBox(
-                width: 28,
-                height: 28,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  iconSize: 16,
-                  tooltip: changeTooltip,
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: ExpoGoColors.textSecondary,
-                  ),
-                  onPressed: onChange,
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              marker,
-              const SizedBox(width: ExpoGoSpacing.xs),
-              Expanded(
-                child: Text(
-                  place.displayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
                 ),
+              ),
+              IconButton(
+                tooltip: changeTooltip,
+                visualDensity: VisualDensity.compact,
+                iconSize: 18,
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: ExpoGoColors.textSecondary,
+                ),
+                onPressed: onChange,
               ),
             ],
           ),
-          if (detail != null)
-            Padding(
-              padding: const EdgeInsets.only(left: 26),
-              child: Text(
-                detail,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -691,84 +717,6 @@ class _PrimaryAction extends StatelessWidget {
                 icon: const Icon(Icons.play_arrow_rounded, size: 24),
                 label: const Text('Iniciar navegação'),
               ),
-      ),
-    );
-  }
-}
-
-/// Os dois cartões de resumo, só com o que a rota realmente diz: quantas
-/// vias, quantas mudanças de via, quantas instruções e quantos checkpoints
-/// a confirmar. Nada de distância nem tempo (`CLAUDE.md` §7.1, §11.1).
-class _RouteFacts extends StatelessWidget {
-  final RecommendedRouteFound route;
-
-  const _RouteFacts({required this.route});
-
-  @override
-  Widget build(BuildContext context) {
-    final steps = route.instructionTexts.length;
-    final changes = route.plan.viaChanges;
-    final vias = changes + 1;
-
-    return Row(
-      children: [
-        Expanded(
-          child: _Fact(
-            icon: Icons.directions_walk_rounded,
-            title: vias == 1 ? '1 via' : '$vias vias',
-            subtitle: switch (changes) {
-              0 => 'sem mudança de via',
-              1 => '1 mudança de via',
-              _ => '$changes mudanças de via',
-            },
-          ),
-        ),
-        const SizedBox(width: ExpoGoSpacing.sm),
-        Expanded(
-          child: _Fact(
-            icon: Icons.alt_route_rounded,
-            title: steps == 1 ? '1 instrução' : '$steps instruções',
-            subtitle: steps == 1 ? '1 checkpoint' : '$steps checkpoints',
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Fact extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  const _Fact({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ExpoGoCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: ExpoGoSpacing.md,
-        vertical: ExpoGoSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: ExpoGoColors.primary, size: 26),
-          const SizedBox(width: ExpoGoSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.labelLarge),
-                Text(subtitle, style: theme.textTheme.bodySmall),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
