@@ -13,6 +13,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy.orm import Session
 
+from . import editions as svc
 from . import revision_data as data
 from .exhibitors import (
     ExhibitorInput,
@@ -198,6 +199,9 @@ def _stands_page(
     form: dict | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
+    # Vínculos estande ↔ expositor numa consulta agrupada (antes o menu
+    # lateral fazia essa carga; sem ela, a lista buscaria um por um).
+    svc.load_stand_links(revision)
     return _render(
         request,
         "revision_stands.html",
@@ -351,6 +355,9 @@ def _exhibitors_page(
     form: dict | None = None,
     status_code: int = 200,
 ) -> HTMLResponse:
+    # Vínculos expositor ↔ estande numa consulta agrupada (antes o menu
+    # lateral fazia essa carga; sem ela, a lista buscaria um por um).
+    svc.load_stand_links(revision)
     return _render(
         request,
         "revision_exhibitors.html",

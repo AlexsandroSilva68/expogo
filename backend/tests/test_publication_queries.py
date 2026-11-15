@@ -30,7 +30,9 @@ from .test_web_spaces import counting
 def sem_carga_agrupada(monkeypatch):
     """Volta ao comportamento anterior: vínculos carregados um a um."""
     def desligar():
-        for module in (svc, navigation, overview):
+        # O menu não carrega mais vínculos (é leve); as listas de
+        # expositores e estandes usam `svc.load_stand_links`.
+        for module in (svc, overview):
             monkeypatch.setattr(module, "load_stand_links", lambda revision: None)
     return desligar
 
@@ -79,8 +81,8 @@ def calcular(app, edition_id: int):
             visao = replace(visao, map=replace(visao.map, plan=visao.map.plan.id))
     with app.state.session_factory() as s:
         e = s.get(Edition, edition_id)
-        menu = navigation.build_sidebar(f"/admin/edicoes/{e.id}", {"edition": e})
-        menu = (menu.edition.id, menu.revision.id, menu.groups)
+        menu = navigation.build_sidebar(f"/admin/edicoes/{e.id}", e, navigation.choices(s))
+        menu = (menu.section, [i.label for i in menu.items], menu.edition)
     return issues, visao, menu
 
 
@@ -134,7 +136,7 @@ def test_alteracao_ainda_nao_gravada_e_respeitada(logged, db, app, sem_carga_agr
 def test_consultas_nao_crescem_com_os_cadastros(logged, db, app):
     e = cenario(logged, db)
     paginas = (f"/admin/edicoes/{e.id}", f"{base(e)}/expositores",
-               f"/admin/edicoes/{e.id}/acessos")
+               f"{base(e)}/estandes", f"/admin/edicoes/{e.id}/acessos")
 
     def medir():
         with app.state.session_factory() as s, counting(app.state.engine) as n:
@@ -150,7 +152,7 @@ def test_consultas_nao_crescem_com_os_cadastros(logged, db, app):
     em_massa(app, e.revisions[-1].id, 120)
     muitos = medir()
     print(f"\nconsultas com 5 e com 125 cadastros (pendências, visão geral, "
-          f"expositores, acessos): {poucos} -> {muitos}")
+          f"expositores, estandes, acessos): {poucos} -> {muitos}")
     assert muitos == poucos
 
 
