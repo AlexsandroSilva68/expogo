@@ -157,7 +157,8 @@ void main() {
       '"Desfazer" tira; repetir avisa que já está lá', (tester) async {
     final store = await storeEmMemoria(tester);
     await abrirLista(tester, store);
-    expect(find.textContaining('Deslize um expositor'), findsOneWidget);
+    // Sem dica de texto na tela: o gesto é descoberto pela faixa azul.
+    expect(find.textContaining('Deslize um expositor'), findsNothing);
 
     Future<void> deslizar() async {
       final largura = tester.getSize(find.byType(Dismissible).first).width;

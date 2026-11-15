@@ -306,32 +306,6 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
             ],
           ),
         ),
-        if (store != null && store.isLoaded && shown.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              ExpoGoSpacing.screen,
-              0,
-              ExpoGoSpacing.screen,
-              ExpoGoSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.swipe_right_alt_rounded,
-                  size: 16,
-                  color: ExpoGoColors.textSecondary,
-                ),
-                const SizedBox(width: ExpoGoSpacing.xs),
-                Expanded(
-                  child: Text(
-                    'Deslize um expositor para a direita para colocá-lo em '
-                    'Minhas visitas.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-              ],
-            ),
-          ),
         if (shown.isEmpty && _onlyFavorites)
           const ExpoGoEmptyState(
             compact: true,
