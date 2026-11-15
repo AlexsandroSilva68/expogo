@@ -37,6 +37,11 @@ class Settings:
     #: Provedor de e-mail por SMTP (opcional). Sem ele, as operações que
     #: enviam e-mail respondem 503 (nunca simulam o envio).
     smtp: SmtpConfig | None = None
+    #: Chave do Gemini para o assistente "Pergunte" do app (opcional). Sem
+    #: ela, o assistente responde 503 (nunca simula uma resposta).
+    gemini_api_key: str = ""
+    #: Modelo do Gemini usado pelo assistente.
+    gemini_model: str = "gemini-2.5-flash"
 
     def __post_init__(self) -> None:
         if not self.database_url:
@@ -78,6 +83,9 @@ class Settings:
             != "0",
             invite_base_url=os.environ.get("EXPOGO_INVITE_BASE_URL", ""),
             smtp=_smtp_from_env(),
+            gemini_api_key=os.environ.get("EXPOGO_GEMINI_API_KEY", "").strip(),
+            gemini_model=os.environ.get("EXPOGO_GEMINI_MODEL", "").strip()
+            or "gemini-2.5-flash",
         )
 
 

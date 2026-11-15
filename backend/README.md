@@ -355,6 +355,22 @@ Dentro de `backend/`:
    $env:EXPOGO_ADMIN_COOKIE_SECURE = "0"   # só em desenvolvimento, sem HTTPS
    ```
 
+   **Opcional: o assistente "Pergunte" do app.** Coloque estas variáveis
+   no `backend/.env`, que fica fora do git:
+
+   ```powershell
+   $env:EXPOGO_GEMINI_API_KEY = "<chave do Google AI Studio>"   # nunca no git
+   $env:EXPOGO_GEMINI_MODEL = "gemini-2.5-flash"                # opcional
+   ```
+
+   - **Sem a chave**, `POST /api/v1/assistente/{edicao}` responde 503
+     (`assistant_unavailable`) e nunca simula uma resposta.
+   - **Base usada:** só a do pacote publicado da edição (`expositores.csv`
+     e `pois.csv`).
+   - **Conferência:** cada lugar da resposta é conferido contra essa base,
+     e o que não existir nela é descartado.
+   - **Limite:** 30 perguntas por IP por hora.
+
 4. Criar as tabelas e o primeiro administrador. A senha é pedida no
    terminal, e não existe usuário padrão:
 
