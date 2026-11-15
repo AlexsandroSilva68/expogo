@@ -18701,3 +18701,112 @@ edição). Documentação em `docs/ExpoGo_App_Comprador.md`.
   curtidas, comentários nem métricas no uso real.
 - **Sensores auxiliares e correção de origem pela planta:** não
   implementados.
+
+## [App do comprador] — Login com papel, perfil no topo e publicação pelo vendedor — 2026-11-15
+
+### O que foi implementado
+**Backend:**
+- **`SmtpMailer`** (`app/mailer.py`): envio real dos e-mails (verificação,
+  recuperação de senha, convites), configurado por `EXPOGO_SMTP_*`
+  (`app/config.py`, `create_app`). Os textos são em português, e o código
+  vai no corpo do e-mail.
+- **`app/api_publications.py`:** API de publicação pelo app (listar, criar
+  com fotos por multipart, publicar, retirar, excluir), só com a sessão do
+  app e as regras de `app/publications.py`.
+
+**App:**
+- **Boas-vindas** (`WelcomeScreen`) na primeira abertura com servidor e
+  sem conta: Entrar, Criar conta ou Continuar sem conta.
+- **Abas:** a barra de baixo ficou com quatro abas (Início, Minha feira,
+  Expositores, Novidades). A aba "Mais" saiu.
+- **Perfil:** `ProfileButton`, no canto superior direito de cada aba
+  (`NavyHeader.trailing`, cabeçalho da Home, AppBar das Novidades), abre o
+  `ProfileScreen`. Ele é a antiga tela "Mais", com o cartão da conta no
+  topo: comprador ou vendedor, "Minhas publicações".
+- **Vínculos:** `BuyerAccount` lê os vínculos (`/me/exhibitors`,
+  `ExhibitorLink`) e calcula `sellerLinks(edição)`. A marca das
+  boas-vindas fica no armazenamento seguro.
+- **E-mail não confirmado:** no login, a conta não confirmada leva à
+  confirmação com "Enviar código".
+- **Vendedor:** `SellerService` e as telas `SellerPublicationsScreen` e
+  `NewPublicationScreen`, com título, texto, até 6 fotos da galeria ou da
+  câmera (`image_picker`) e "Publicar agora". As Novidades ganharam o botão
+  "Publicar" para o vendedor.
+- **`ApiClient.postMultipart`.**
+- **Build profile:** permite HTTP só para `127.0.0.1`, para testar com o
+  backend do computador via `adb reverse`.
+
+### Decisões técnicas e por quê
+- **Login oferecido, não obrigatório:** o CLAUDE.md exige que a navegação
+  funcione offline e sem backend (§6, §18). Um login obrigatório travaria
+  o mapa sem rede.
+- **Papel decidido pelo backend:** o app só lê os vínculos para montar a
+  interface. Cada chamada de publicação é autorizada de novo no servidor,
+  com as linhas travadas (`lock_writer`), como no portal.
+- **SMTP real em vez de caixa de saída local:** o código precisa provar a
+  posse do e-mail. Sem configuração, nada muda: continua 503, sem simular
+  envio.
+- **Perfil reaproveita a tela "Mais":** as configurações (voz, edição) e as
+  informações continuam acessíveis; só saíram da barra de baixo, a pedido.
+- **Publicação numa transação:** criar, anexar fotos e publicar são uma
+  única operação. Uma foto inválida desfaz tudo. Os arquivos já gravados
+  ficam órfãos e nunca são servidos, como no portal.
+
+### Como testar
+- `cd backend && .venv\Scripts\python -m pytest tests/test_api_publicacoes_app.py`
+- `cd backend && .venv\Scripts\python -m pytest` (suíte completa)
+- `flutter test --no-pub test/app/seller_profile_test.dart test/features/shell/app_shell_test.dart`
+- `flutter test --no-pub` e `flutter analyze --no-pub`
+
+### Resultados dos testes
+- **Backend:** `test_api_publicacoes_app.py` com 11 aprovados. Eles cobrem:
+  - publicar com foto e aparecer no feed;
+  - rascunho, publicar, retirar e excluir;
+  - foto inválida desfaz tudo;
+  - o vendedor só vê e gerencia as próprias publicações;
+  - funcionário sem permissão: 403;
+  - outra empresa: 404;
+  - sessão de portal: 403;
+  - configuração SMTP, texto dos e-mails e falha SMTP como 503.
+
+  Suíte completa: 647 aprovados e 90 pulados (os de PostgreSQL, sem
+  Docker de teste).
+- **App:** `seller_profile_test.dart` com 9 aprovados. Eles cobrem:
+  - o papel por edição, vínculo e permissão;
+  - a falha nos vínculos não impede o login;
+  - as boas-vindas;
+  - o multipart com o token;
+  - o 403 chega à tela, e um 401 encerra a sessão;
+  - o Perfil;
+  - a validação da nova publicação.
+
+  Os testes do shell foram atualizados para as quatro abas e o ícone de
+  perfil. Suíte completa: 1.848 aprovados, 1 pulado e 1 falha no
+  `edition_switch_test`, rodando ao mesmo tempo que a compilação do APK. O
+  arquivo passou sozinho (4 de 4) com a máquina livre: é a instabilidade
+  por carga já registrada.
+- **`flutter analyze`:** sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **Links de convite:** o endereço base estava sem `/portal`, então o link
+  gerado dava 404. A variável `EXPOGO_INVITE_BASE_URL` do servidor de
+  teste foi corrigida.
+- **Conta do convite não confirmada:** o convite aceito no portal não
+  verifica o e-mail (auditoria P1). Por isso o login no app passou a levar
+  à confirmação por código, que depende de SMTP.
+- **Banco de teste sem a edição do app:** o `expogo_admin_demo` só tinha a
+  edição de teste "ab27". A edição `abcasa-2026` foi criada nele a partir
+  do pacote embutido (revisão 1, publicada), com a empresa de teste
+  habilitada numa revisão 2 em rascunho. O banco principal não foi
+  alterado.
+- **Botão de envio fora da tela no teste de widget:** resolvido com
+  `ensureVisible`.
+
+### Pendências / próximos passos
+- **SMTP:** configurar no `backend/.env` a senha de app do Gmail e validar
+  o envio real.
+- **Celular:** testar o fluxo completo no aparelho (o celular desconectou
+  antes da instalação).
+- **Card do feed:** mostra a empresa pelo nome do espaço. O "Como chegar"
+  só funciona quando a empresa estiver associada ao cadastro da revisão
+  publicada.

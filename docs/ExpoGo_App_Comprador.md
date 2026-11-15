@@ -134,3 +134,86 @@ grafo certificado nunca é alterado, e o roteador é o mesmo
   validar com o backend real e em aparelho.
 - **Conta:** sem SMTP, compradores novos não conseguem criar conta, e por
   isso não há curtidas, comentários nem envio de métricas no uso real.
+
+## 8. Login, perfil e vendedor no app (2026-11-15)
+
+### Abertura e perfil
+
+- **Boas-vindas:** na primeira abertura com servidor e sem conta, o app
+  oferece **Entrar**, **Criar conta** ou **Continuar sem conta**. A
+  resposta fica guardada (armazenamento seguro), e a tela não volta. A
+  conta continua opcional: mapa, rotas e Minha Feira funcionam sem ela,
+  também offline (CLAUDE.md §6 e §18).
+- **Abas:** a barra de baixo tem quatro abas: Início, Minha feira,
+  Expositores e Novidades. A aba "Mais" saiu.
+- **Perfil:** o ícone fica no canto superior direito de cada aba e mostra a
+  inicial do nome quando há conta. Ele abre a tela de Perfil, que reúne:
+  - a conta (comprador ou vendedor);
+  - as configurações (orientação por voz, edição da feira);
+  - as informações (como funciona, acessibilidade, dados da feira, sobre).
+
+### Comprador ou vendedor
+
+O papel vem do backend, nunca do app:
+
+- **Vínculos:** depois do login, o app lê `GET /api/v1/me/exhibitors`.
+- **Vendedor:** quem tem vínculo **ativo**, numa empresa ativa da **edição
+  em uso**, com `publicacoes.publicar` ou `publicacoes.gerir`. O Perfil
+  mostra "Vendedor · empresa", e as Novidades mostram o botão
+  **Publicar**.
+- **Comprador:** os demais; podem curtir e comentar.
+- **Autorização:** isso só orienta a interface. O backend confere tudo de
+  novo a cada chamada.
+
+**Expositor com convite:** quem aceitou o convite pelo portal tem a conta
+ainda **não confirmada**. No login do app, o servidor responde
+`email_not_verified`, e o app leva à confirmação com o e-mail preenchido:
+"Enviar código" manda o código por e-mail, e o expositor o cola no app.
+
+### Publicação pelo app
+
+Nova API, `app/api_publications.py`, só com a sessão do app (conta
+verificada) e as regras de `app/publications.py`, as mesmas do portal:
+
+- `GET /api/v1/exhibitors/{space}/publicacoes`: as próprias, ou todas para
+  `publicacoes.gerir`;
+- `POST .../publicacoes` (multipart: `titulo`, `texto`, `publicar`,
+  `imagens`): cria, anexa as fotos e publica numa **única transação**;
+  qualquer erro desfaz tudo;
+- `POST .../{id}/publicar`, `POST .../{id}/retirar`, `DELETE .../{id}`.
+
+**Fotos:** no app, as fotos vêm da galeria ou da câmera (`image_picker`),
+reduzidas a 2000 px e JPEG 85% antes do envio. O servidor confere o
+conteúdo como no portal (PNG/JPEG, 5 MB, 6000 px, até 6 fotos).
+
+### E-mail real (SMTP)
+
+`SmtpMailer` (`app/mailer.py`) envia de verdade a verificação de e-mail, a
+recuperação de senha e os convites, configurado por variáveis de ambiente
+(nunca no git):
+
+```
+EXPOGO_SMTP_HOST=smtp.gmail.com
+EXPOGO_SMTP_PORT=587
+EXPOGO_SMTP_USER=<conta>@gmail.com
+EXPOGO_SMTP_PASSWORD=<senha de app do Google>
+EXPOGO_SMTP_FROM=<opcional>
+EXPOGO_SMTP_SECURITY=starttls   # ou ssl (porta 465)
+```
+
+- **Sem `EXPOGO_SMTP_HOST`:** nada muda; as operações de e-mail continuam
+  respondendo 503.
+- **Falha de envio:** responde 503 `mail_failed` e desfaz a operação, sem
+  detalhes do provedor.
+- **Senha:** não aparece em `repr` nem em mensagens.
+
+### Desenvolvimento com o celular no cabo
+
+O build **profile** aceita HTTP só para `127.0.0.1`/`localhost`
+(`android/app/src/profile/res/xml/network_security_config_dev.xml`). O
+release continua exigindo HTTPS.
+
+```
+flutter build apk --profile --dart-define=EXPOGO_SYNC_URL=http://127.0.0.1:8010
+adb reverse tcp:8010 tcp:8010
+```
