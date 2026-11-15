@@ -6,6 +6,7 @@ import '../../core/design/expogo_dimensions.dart';
 import '../../data/user/minha_feira_store.dart';
 import '../../domain/catalog/place.dart';
 import '../common/favorite_button.dart';
+import '../common/expogo_messages.dart';
 import '../common/navy_header.dart';
 import '../common/pill_tabs.dart';
 import '../common/place_visuals.dart';
@@ -33,7 +34,6 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
   @override
   Widget build(BuildContext context) {
     final store = ExpoGoAppScope.storeOf(context);
-    final theme = Theme.of(context);
     return Scaffold(
       backgroundColor: ExpoGoColors.background,
       body: Column(
@@ -74,15 +74,11 @@ class _FavoritosScreenState extends State<FavoritosScreen> {
                       ),
                       const SizedBox(height: ExpoGoSpacing.lg),
                       if (items.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: ExpoGoSpacing.xl),
-                          child: Text(
-                            'Nenhum favorito ainda. Toque na estrela de um '
-                            'expositor ou ponto de interesse para guardá-lo '
-                            'aqui.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium,
-                          ),
+                        const ExpoGoEmptyState(
+                          icon: Icons.star_outline_rounded,
+                          title: 'Nenhum favorito ainda.',
+                          message: 'Toque na estrela de um expositor ou ponto '
+                              'de interesse para guardá-lo aqui.',
                         )
                       else
                         for (final f in items) ...[

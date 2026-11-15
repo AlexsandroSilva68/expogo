@@ -50,6 +50,11 @@ class ExpoGoColors {
   /// Texto secundário e legendas.
   static const Color textSecondary = Color(0xFF5A6478);
 
+  /// Cores de categoria do Minha feira (favoritos e relatórios), sempre ao
+  /// lado de ícone e rótulo.
+  static const Color favorite = Color(0xFFF5B301);
+  static const Color insight = Color(0xFF7B5CE6);
+
   /// Semânticas — usadas junto de ícone ou texto, nunca como único
   /// portador da informação.
   static const Color success = Color(0xFF1E8E5A);

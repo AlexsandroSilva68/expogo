@@ -4,6 +4,7 @@ import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../data/user/minha_feira_store.dart';
+import '../common/expogo_messages.dart';
 import '../common/navy_header.dart';
 import '../common/pill_tabs.dart';
 import '../common/store_feedback.dart';
@@ -178,13 +179,10 @@ class _Empty extends StatelessWidget {
   const _Empty({required this.text});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(ExpoGoSpacing.xl),
-    child: Text(
-      text,
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodyMedium,
-    ),
+  Widget build(BuildContext context) => ExpoGoEmptyState(
+    compact: true,
+    icon: Icons.event_note_outlined,
+    title: text,
   );
 }
 

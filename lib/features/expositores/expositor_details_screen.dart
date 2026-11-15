@@ -190,9 +190,16 @@ class _Details extends StatelessWidget {
                 vertical: ExpoGoSpacing.sm,
               ),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(icon, color: ExpoGoColors.textSecondary),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: ExpoGoColors.background,
+                      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                    ),
+                    child: Icon(icon, color: ExpoGoColors.primary, size: 22),
+                  ),
                   const SizedBox(width: ExpoGoSpacing.md),
                   Expanded(
                     child: Column(
@@ -217,6 +224,18 @@ class _Details extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // "Criar rota até aqui" é a ação principal: vem primeiro.
+              if (onCreateRoute != null || shell != null) ...[
+                ElevatedButton.icon(
+                  key: const Key('detalhes-criar-rota'),
+                  onPressed: () => onCreateRoute != null
+                      ? onCreateRoute!(context, place)
+                      : shell!.startRouteTo(place),
+                  icon: const Icon(Icons.directions_rounded),
+                  label: const Text('Criar rota até aqui'),
+                ),
+                const SizedBox(height: ExpoGoSpacing.md),
+              ],
               if (store != null)
                 ListenableBuilder(
                   listenable: store,
@@ -225,6 +244,9 @@ class _Details extends StatelessWidget {
                     final planned = store.isInVisits(row.idExpositor);
                     return OutlinedButton.icon(
                       key: const Key('detalhes-visitas'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight),
+                      ),
                       onPressed: planned
                           ? null
                           : () => saveWithFeedback(
@@ -244,17 +266,6 @@ class _Details extends StatelessWidget {
                     );
                   },
                 ),
-              if (onCreateRoute != null || shell != null) ...[
-                const SizedBox(height: ExpoGoSpacing.md),
-                ElevatedButton.icon(
-                  key: const Key('detalhes-criar-rota'),
-                  onPressed: () => onCreateRoute != null
-                      ? onCreateRoute!(context, place)
-                      : shell!.startRouteTo(place),
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Criar rota até aqui'),
-                ),
-              ],
               const SizedBox(height: ExpoGoSpacing.xl),
             ],
           ),

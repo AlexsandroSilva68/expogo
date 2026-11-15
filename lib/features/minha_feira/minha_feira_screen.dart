@@ -56,7 +56,7 @@ class MinhaFeiraScreen extends StatelessWidget {
                           _EntryCard(
                             key: const Key('minha-feira-favoritos'),
                             icon: Icons.star_rounded,
-                            iconColor: const Color(0xFFF5B301),
+                            iconColor: ExpoGoColors.favorite,
                             title: 'Favoritos',
                             description:
                                 'Seus expositores e pontos de interesse '
@@ -97,7 +97,7 @@ class MinhaFeiraScreen extends StatelessWidget {
                           _EntryCard(
                             key: const Key('minha-feira-relatorios'),
                             icon: Icons.insights_rounded,
-                            iconColor: const Color(0xFF7B5CE6),
+                            iconColor: ExpoGoColors.insight,
                             title: 'Relatórios',
                             description:
                                 'Analise sua participação na feira e exporte '
@@ -115,35 +115,42 @@ class MinhaFeiraScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: ExpoGoSpacing.md),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _Counter(
-                                  icon: Icons.star_rounded,
-                                  color: const Color(0xFFF5B301),
-                                  value: store.favorites.length,
-                                  label: 'Favoritos',
-                                ),
+                          ExpoGoCard(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: ExpoGoSpacing.lg,
+                            ),
+                            child: IntrinsicHeight(
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: _Counter(
+                                      icon: Icons.star_rounded,
+                                      color: ExpoGoColors.favorite,
+                                      value: store.favorites.length,
+                                      label: 'Favoritos',
+                                    ),
+                                  ),
+                                  const VerticalDivider(width: 1),
+                                  Expanded(
+                                    child: _Counter(
+                                      icon: Icons.event_note_rounded,
+                                      color: ExpoGoColors.primary,
+                                      value: store.planned.length,
+                                      label: 'Planejados',
+                                    ),
+                                  ),
+                                  const VerticalDivider(width: 1),
+                                  Expanded(
+                                    child: _Counter(
+                                      icon: Icons.check_circle_rounded,
+                                      color: ExpoGoColors.success,
+                                      value: store.visited.length,
+                                      label: 'Visitados',
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: ExpoGoSpacing.sm),
-                              Expanded(
-                                child: _Counter(
-                                  icon: Icons.event_note_rounded,
-                                  color: ExpoGoColors.primary,
-                                  value: store.planned.length,
-                                  label: 'Planejados',
-                                ),
-                              ),
-                              const SizedBox(width: ExpoGoSpacing.sm),
-                              Expanded(
-                                child: _Counter(
-                                  icon: Icons.check_circle_rounded,
-                                  color: ExpoGoColors.success,
-                                  value: store.visited.length,
-                                  label: 'Visitados',
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ],
                       ],
@@ -177,7 +184,10 @@ class _EntryCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       color: ExpoGoColors.surface,
-      borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
+        side: const BorderSide(color: ExpoGoColors.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
         onTap: onTap,
@@ -236,21 +246,18 @@ class _Counter extends StatelessWidget {
     return Semantics(
       label: '$value $label',
       excludeSemantics: true,
-      child: ExpoGoCard(
-        padding: const EdgeInsets.symmetric(vertical: ExpoGoSpacing.md),
-        child: Column(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: ExpoGoSpacing.xs),
-            Text(
-              '$value',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: ExpoGoSpacing.xs),
+          Text(
+            '$value',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
             ),
-            Text(label, style: theme.textTheme.bodySmall),
-          ],
-        ),
+          ),
+          Text(label, style: theme.textTheme.bodySmall),
+        ],
       ),
     );
   }

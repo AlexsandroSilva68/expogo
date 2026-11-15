@@ -11,6 +11,7 @@ import '../../domain/catalog/place.dart';
 import '../common/favorite_button.dart';
 import '../common/navy_header.dart';
 import '../common/place_visuals.dart';
+import '../shell/app_shell.dart';
 import 'expositor_details_screen.dart';
 
 /// Ordenações oferecidas ao visitante. Não há ordenação por código: o
@@ -437,20 +438,24 @@ class _ExpositorCard extends StatelessWidget {
       subtitle: row.categoria,
       technicalId: row.idExpositor,
     );
+    final shell = AppShellScope.maybeOf(context);
+    final reference = row.referenciaProxima?.trim();
     return Material(
       color: ExpoGoColors.surface,
-      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        side: const BorderSide(color: ExpoGoColors.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(ExpoGoRadius.md),
         onTap: onTap,
         child: Padding(
-          // Duas linhas de texto (nome e categoria): margem vertical menor,
-          // cartão proporcional ao conteúdo.
+          // Nome, categoria e referência: cartão proporcional ao conteúdo.
           padding: const EdgeInsets.fromLTRB(
             ExpoGoSpacing.md,
-            ExpoGoSpacing.sm,
+            ExpoGoSpacing.md,
             ExpoGoSpacing.xs,
-            ExpoGoSpacing.sm,
+            ExpoGoSpacing.md,
           ),
           child: Row(
             children: [
@@ -462,19 +467,55 @@ class _ExpositorCard extends StatelessWidget {
                   children: [
                     Text(
                       row.nome,
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: ExpoGoColors.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     // Só o que ajuda o visitante: o código interno
                     // (`EXP001`) e a região ficam fora do cartão — a região
-                    // continua no filtro da lista.
+                    // continua no filtro da lista. A referência próxima
+                    // (rua e avenida) ajuda a localizar o estande.
                     if (row.categoria != null &&
                         row.categoria!.trim().isNotEmpty)
                       Text(row.categoria!, style: theme.textTheme.bodySmall),
+                    if (reference != null && reference.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.place_outlined,
+                              size: 14,
+                              color: ExpoGoColors.textSecondary,
+                            ),
+                            const SizedBox(width: 2),
+                            Flexible(
+                              child: Text(
+                                reference,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
+              // "Como chegar" direto da lista: o mesmo fluxo de rota dos
+              // detalhes (a escolha da origem vem a seguir).
+              if (shell != null)
+                IconButton(
+                  key: Key('expositor-rota-${row.idExpositor}'),
+                  tooltip: 'Como chegar',
+                  icon: const Icon(
+                    Icons.directions_rounded,
+                    color: ExpoGoColors.primary,
+                  ),
+                  onPressed: () => shell.startRouteTo(place),
+                ),
               FavoriteButton(
                 place: SavedPlace(
                   kind: SavedPlaceKind.expositor,

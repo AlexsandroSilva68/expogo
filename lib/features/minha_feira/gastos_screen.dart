@@ -6,6 +6,7 @@ import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../data/user/minha_feira_store.dart';
 import '../../domain/catalog/place.dart';
+import '../common/expogo_messages.dart';
 import '../common/navy_header.dart';
 import '../common/place_visuals.dart';
 import '../common/store_feedback.dart';
@@ -101,88 +102,117 @@ class _GastosBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(ExpoGoSpacing.screen),
       children: [
+        // Resumo num cartão só: orçamento, barra de consumo, gasto e
+        // restante. Os cálculos e as faixas são os de sempre
+        // ([budgetLevel]); aqui só muda a apresentação.
         ExpoGoCard(
-          child: Row(
+          padding: const EdgeInsets.all(ExpoGoSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: ExpoGoColors.primarySoft,
-                  borderRadius: BorderRadius.circular(ExpoGoRadius.md),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: ExpoGoColors.primary,
-                ),
-              ),
-              const SizedBox(width: ExpoGoSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Orçamento da feira',
-                      style: theme.textTheme.bodySmall,
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: ExpoGoColors.primarySoft,
+                      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
                     ),
-                    Text(
-                      budget == null ? 'Não definido' : formatBrl(budget),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
+                    child: const Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: ExpoGoColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: ExpoGoSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Orçamento da feira',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        Text(
+                          budget == null ? 'Não definido' : formatBrl(budget),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('gastos-editar-orcamento'),
+                    tooltip: 'Definir orçamento',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _editBudget(context),
+                  ),
+                ],
+              ),
+              if (budget != null && budget > 0) ...[
+                const SizedBox(height: ExpoGoSpacing.lg),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+                  child: LinearProgressIndicator(
+                    key: const Key('gastos-barra-orcamento'),
+                    // Acima de 100% a barra fica cheia; a cor mostra o excesso.
+                    value: (spent / budget).clamp(0.0, 1.0),
+                    minHeight: 10,
+                    backgroundColor: ExpoGoColors.border,
+                    color: budgetLevelColor(budgetLevel(spent, budget)!),
+                  ),
+                ),
+                const SizedBox(height: ExpoGoSpacing.xs),
+                Text(
+                  '${(spent * 100 / budget).floor()}% do orçamento usado',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              const SizedBox(height: ExpoGoSpacing.lg),
+              const Divider(height: 1),
+              const SizedBox(height: ExpoGoSpacing.md),
+              IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _Amount(label: 'Gasto', value: formatBrl(spent)),
+                    ),
+                    const VerticalDivider(width: ExpoGoSpacing.xl),
+                    Expanded(
+                      child: _Amount(
+                        label: 'Restante',
+                        value: remaining == null ? '—' : formatBrl(remaining),
+                        color: remaining == null
+                            ? null
+                            : remaining < 0
+                            ? ExpoGoColors.error
+                            : ExpoGoColors.success,
                       ),
                     ),
                   ],
                 ),
               ),
-              IconButton(
-                key: const Key('gastos-editar-orcamento'),
-                tooltip: 'Definir orçamento',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () => _editBudget(context),
-              ),
             ],
           ),
         ),
-        const SizedBox(height: ExpoGoSpacing.md),
-        Row(
-          children: [
-            Expanded(
-              child: _Amount(label: 'Gasto', value: formatBrl(spent)),
-            ),
-            const SizedBox(width: ExpoGoSpacing.md),
-            Expanded(
-              child: _Amount(
-                label: 'Restante',
-                value: remaining == null ? '—' : formatBrl(remaining),
-                color: remaining == null
-                    ? null
-                    : remaining < 0
-                    ? ExpoGoColors.error
-                    : ExpoGoColors.success,
-              ),
-            ),
-          ],
-        ),
-        if (budget != null && budget > 0) ...[
-          const SizedBox(height: ExpoGoSpacing.md),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
-            child: LinearProgressIndicator(
-              key: const Key('gastos-barra-orcamento'),
-              // Acima de 100% a barra fica cheia; a cor mostra o excesso.
-              value: (spent / budget).clamp(0.0, 1.0),
-              minHeight: 8,
-              backgroundColor: ExpoGoColors.border,
-              color: budgetLevelColor(budgetLevel(spent, budget)!),
-            ),
+        const SizedBox(height: ExpoGoSpacing.lg),
+        FilledButton.icon(
+          key: const Key('gastos-adicionar'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight),
           ),
-        ],
-        const SizedBox(height: ExpoGoSpacing.xl),
+          onPressed: () => _addExpense(context),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Adicionar gasto'),
+        ),
+        const ExpoGoSectionTitle('Gastos registrados'),
         if (store.expenses.isEmpty)
-          Text(
-            'Nenhum gasto registrado.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium,
+          const ExpoGoEmptyState(
+            compact: true,
+            icon: Icons.receipt_long_outlined,
+            title: 'Nenhum gasto registrado.',
+            message: 'Registre o que comprar na feira para acompanhar o orçamento.',
           )
         else
           for (final e in store.expenses)
@@ -207,13 +237,6 @@ class _GastosBody extends StatelessWidget {
                 child: _ExpenseTile(expense: e, store: store),
               ),
             ),
-        const SizedBox(height: ExpoGoSpacing.md),
-        OutlinedButton.icon(
-          key: const Key('gastos-adicionar'),
-          onPressed: () => _addExpense(context),
-          icon: const Icon(Icons.add_rounded),
-          label: const Text('Adicionar gasto'),
-        ),
       ],
     );
   }
@@ -292,24 +315,22 @@ class _Amount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ExpoGoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: theme.textTheme.bodySmall),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: color,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -329,7 +350,10 @@ class _ExpenseTile extends StatelessWidget {
         '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
     return Material(
       color: ExpoGoColors.surface,
-      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        side: const BorderSide(color: ExpoGoColors.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(ExpoGoSpacing.md),
         child: Row(
@@ -367,7 +391,8 @@ class _ExpenseTile extends StatelessWidget {
                   // vínculo do gasto, mas não aparece na tela.
                   Text(
                     ex?.name ?? expense.description,
-                    style: theme.textTheme.titleSmall?.copyWith(
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: ExpoGoColors.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -379,7 +404,8 @@ class _ExpenseTile extends StatelessWidget {
               children: [
                 Text(
                   formatBrl(expense.valueCents),
-                  style: theme.textTheme.titleSmall?.copyWith(
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: ExpoGoColors.textPrimary,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

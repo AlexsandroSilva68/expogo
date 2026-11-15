@@ -49,7 +49,7 @@ class FavoriteButton extends StatelessWidget {
               : 'Adicionar ${place.name} aos favoritos',
           icon: Icon(
             on ? Icons.star_rounded : Icons.star_outline_rounded,
-            color: on ? const Color(0xFFF5B301) : ExpoGoColors.textSecondary,
+            color: on ? ExpoGoColors.favorite : ExpoGoColors.textSecondary,
           ),
           onPressed: () =>
               saveWithFeedback(context, () => store.toggleFavorite(place)),
