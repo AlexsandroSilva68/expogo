@@ -19703,3 +19703,47 @@ de funções.
   disso, testar as perguntas reais e ajustar o prompt, se for preciso.
 - **Voz no aparelho:** testar o reconhecimento de nomes de expositores e o
   uso sem internet.
+
+## [Backend] — Assistente ativado com a chave real do Gemini — 2026-11-15
+
+### O que foi implementado
+- **Chave do Gemini:** o autor colocou a chave no `backend/.env`, fora do
+  git. Em nenhum momento ela foi exibida ou registrada.
+- **Modelo padrão:** passou de `gemini-2.5-flash` para `gemini-3.5-flash`
+  (`fa05737`).
+
+### Decisões técnicas e por quê
+- **Troca de modelo:** o `gemini-2.5-flash` respondeu 404 ("no longer
+  available to new users"). Entre os modelos Flash que a chave lista, o
+  `gemini-3.5-flash` respondeu em cerca de 1 s, e outros dois estouraram o
+  prazo.
+
+### Como testar
+- Servidor local com a chave e
+  `POST /api/v1/assistente/abcasa-2026 {"pergunta": "..."}`.
+
+### Resultados dos testes
+- **Perguntas reais**, com 5 a 7 s por resposta:
+  - **"onde tem expositores de flores?":** 8 expositores da categoria
+    Flores;
+  - **"quero comprar panelas e utensílios de cozinha":** expositores de
+    Utilidades;
+  - **"onde fica a praça de alimentação?":** "Ruas 14 e 15, entre as
+    Avenidas H e I", com os pontos de alimentação;
+  - **"qual o expositor mais perto de mim?":** o assistente explicou que o
+    app não conhece a localização do visitante, como a regra pede.
+- **`tests/test_assistente.py`:** 13 aprovados.
+
+### Problemas encontrados e como foram resolvidos
+- **Aspa sobrando:** a linha da chave começava com uma aspa sem
+  fechamento. Ela foi removida.
+- **Script do servidor local:** o script de demonstração não lia a última
+  linha do `.env`, que não termina com quebra de linha. O laço de leitura
+  foi corrigido.
+
+### Pendências / próximos passos
+- **Testar no celular:** perguntas digitadas e faladas, e o "Como chegar"
+  dos cartões.
+- **Base sem produtos:** a base só tem nome e categoria dos expositores,
+  então perguntas por produto específico ("panelas") são respondidas pela
+  categoria mais próxima.
