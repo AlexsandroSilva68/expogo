@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:expogo/data/account/buyer_account.dart';
 import 'package:expogo/data/api/api_client.dart';
@@ -7,6 +8,7 @@ import 'package:expogo/data/sync/package_server_client.dart';
 import 'package:expogo/features/account/welcome_screen.dart';
 import 'package:expogo/features/seller/seller_screens.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Auditoria (P2): toques repetidos sem quadro entre eles, fechamento
@@ -112,6 +114,95 @@ void main() {
     });
   });
 
+  group('nova publicação: foto sendo escolhida', () {
+    late Completer<SellerImage?> picked;
+    late int pickerCalls;
+
+    Future<void> openWithPicker(WidgetTester tester) async {
+      picked = Completer<SellerImage?>();
+      pickerCalls = 0;
+      await openOver(tester, NewPublicationScreen(
+        service: service,
+        link: link,
+        picker: (_) {
+          pickerCalls++;
+          return picked.future;
+        },
+      ));
+      await tester.enterText(find.byKey(const Key('nova-titulo')), 'Coleção de verão');
+      await tester.ensureVisible(find.byKey(const Key('nova-enviar')));
+      await tester.pumpAndSettle();
+    }
+
+    final enviar = find.byKey(const Key('nova-enviar'));
+    final galeria = find.byKey(const Key('nova-galeria'));
+    final jpeg = SellerImage(base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), 'image/png');
+
+    testWidgets('publicar com a seleção pendente não envia; depois envia com a foto',
+        (tester) async {
+      await openWithPicker(tester);
+      // A galeria abre e, antes de ela responder (sem quadro), o callback de
+      // "Publicar" ainda capturado é acionado.
+      final submitAntigo = tester.widget<ButtonStyleButton>(enviar).onPressed!;
+      press(tester, galeria);
+      submitAntigo();
+      expect(service.calls, isEmpty, reason: 'nada é enviado com a foto pendente');
+      expect(pickerCalls, 1);
+
+      // O estado visual reflete a seleção: envio e fotos desabilitados.
+      await tester.pump();
+      expect(tester.widget<ButtonStyleButton>(enviar).onPressed, isNull);
+      expect(tester.widget<ButtonStyleButton>(galeria).onPressed, isNull);
+      submitAntigo();
+      expect(service.calls, isEmpty);
+
+      picked.complete(jpeg);
+      await tester.pump();
+      expect(find.text('Fotos (1/6)'), findsOneWidget);
+      expect(tester.widget<ButtonStyleButton>(enviar).onPressed, isNotNull);
+      press(tester, enviar);
+      expect(service.calls, ['create']);
+      expect(service.sentImages, [1], reason: 'a foto escolhida vai na publicação');
+    });
+
+    testWidgets('seleção cancelada libera o envio, sem foto', (tester) async {
+      await openWithPicker(tester);
+      press(tester, galeria);
+      await tester.pump();
+      expect(tester.widget<ButtonStyleButton>(enviar).onPressed, isNull);
+      picked.complete(null);
+      await tester.pump();
+      expect(find.text('Fotos (0/6)'), findsOneWidget);
+      press(tester, enviar);
+      expect(service.calls, ['create']);
+      expect(service.sentImages, [0]);
+    });
+
+    testWidgets('falha do seletor mostra o erro e libera o envio, sem foto', (tester) async {
+      await openWithPicker(tester);
+      press(tester, galeria);
+      await tester.pump();
+      picked.completeError(PlatformException(code: 'photo_access_denied'));
+      await tester.pump();
+      expect(find.text('Não foi possível abrir a galeria.'), findsOneWidget);
+      expect(find.text('Fotos (0/6)'), findsOneWidget);
+      press(tester, enviar);
+      expect(service.calls, ['create']);
+      expect(service.sentImages, [0]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('dois toques na galeria abrem um único seletor', (tester) async {
+      await openWithPicker(tester);
+      press(tester, galeria);
+      press(tester, galeria);
+      expect(pickerCalls, 1);
+      picked.complete(jpeg);
+      await tester.pump();
+      expect(find.text('Fotos (1/6)'), findsOneWidget);
+    });
+  });
+
   group('publicações do vendedor', () {
     Future<void> openList(WidgetTester tester) async {
       await openOver(tester, SellerPublicationsScreen(service: service, link: link));
@@ -167,6 +258,60 @@ void main() {
       service.completeList(const []);
       await tester.pumpAndSettle();
       expect(service.calls, ['delete', 'list']);
+      expect(find.byType(SellerPublicationsScreen), findsOneWidget);
+    });
+
+    Future<VoidCallback> openDeleteDialog(WidgetTester tester) async {
+      await openList(tester);
+      press(tester, find.byKey(const Key('excluir-p1')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      // O callback de "Excluir" capturado com o diálogo aberto: é ele que
+      // chega atrasado depois do fechamento externo.
+      return tester.widget<ButtonStyleButton>(find.byKey(const Key('excluir-confirmar')))
+          .onPressed!;
+    }
+
+    Future<void> expectListOpenAndNothingDeleted(WidgetTester tester) async {
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SellerPublicationsScreen), findsOneWidget,
+          reason: 'a tela de publicações continua aberta');
+      expect(find.text('Tela de baixo'), findsNothing);
+      expect(service.calls, isEmpty, reason: 'nenhuma exclusão');
+      expect(tester.takeException(), isNull);
+      // As ações ficam liberadas de novo.
+      press(tester, find.byKey(const Key('publicar-p1')));
+      expect(service.calls, ['publish']);
+    }
+
+    testWidgets('Voltar do Android e "Excluir" antes do próximo quadro: nada é excluído e '
+        'a lista não fecha', (tester) async {
+      final confirmar = await openDeleteDialog(tester);
+      final route = ModalRoute.of(tester.element(find.byType(AlertDialog)))!;
+      await tester.binding.handlePopRoute();
+      expect(route.isActive, isFalse, reason: 'o Voltar fechou o diálogo');
+      confirmar();
+      confirmar();
+      await expectListOpenAndNothingDeleted(tester);
+    });
+
+    testWidgets('toque fora do diálogo e "Excluir" atrasado: nada é excluído e a lista '
+        'não fecha', (tester) async {
+      final confirmar = await openDeleteDialog(tester);
+      final route = ModalRoute.of(tester.element(find.byType(AlertDialog)))!;
+      await tester.tapAt(const Offset(4, 4));
+      expect(route.isActive, isFalse, reason: 'o toque fora fechou o diálogo');
+      confirmar();
+      await expectListOpenAndNothingDeleted(tester);
+    });
+
+    testWidgets('confirmar normalmente continua excluindo uma vez', (tester) async {
+      final confirmar = await openDeleteDialog(tester);
+      confirmar();
+      confirmar();
+      await tester.pumpAndSettle();
+      expect(service.calls, ['delete']);
       expect(find.byType(SellerPublicationsScreen), findsOneWidget);
     });
 
@@ -261,6 +406,9 @@ class _FakeSeller extends SellerService {
 
   final List<String> calls = [];
   final List<Completer<void>> pending = [];
+
+  /// Quantas fotos cada `create` enviou.
+  final List<int> sentImages = [];
   final List<Completer<SellerPage>> _lists = [];
 
   void completeList(List<SellerPost> items) {
@@ -294,6 +442,7 @@ class _FakeSeller extends SellerService {
   Future<SellerPost> create(String spaceId,
       {required String title, required String body, required bool publish,
       List<SellerImage> images = const []}) async {
+    sentImages.add(images.length);
     await _wait('create');
     return _post;
   }

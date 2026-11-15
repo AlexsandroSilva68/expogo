@@ -18903,3 +18903,74 @@ Correções pontuais apontadas pelo Codex na auditoria dos commits `944624c`,
 - **Android físico:** validar no aparelho o comportamento com toques reais
   rápidos e animações de navegação. Os testes cobrem o caso de dois
   acionamentos no mesmo quadro.
+
+## [Auditoria] — Correção final das duas pendências P2 (seleção de foto e fechamento do diálogo) — 2026-11-15
+
+### O que foi implementado
+Correções pontuais da segunda verificação do Codex sobre `b78275e`, em
+`lib/features/seller/seller_screens.dart`:
+
+- **Envio durante a seleção de foto:**
+  - `_submit` passa a recusar o envio enquanto `_picking` estiver ativo,
+    na primeira linha, antes de qualquer `await`;
+  - enquanto a galeria ou a câmera está aberta, os botões "Publicar",
+    "Galeria" e "Câmera" ficam desabilitados;
+  - `_add` também recusa com a tela ocupada ou fechando;
+  - cancelamento (`null`), falha da plataforma (`PlatformException`) ou
+    qualquer outro erro liberam a trava no `finally` e não acrescentam
+    foto. A falha mostra a mensagem.
+- **Fechamento externo do diálogo de exclusão:**
+  - `answer` só fecha o diálogo se a rota dele ainda estiver ativa e for a
+    atual;
+  - se o diálogo já saiu (Voltar do Android ou toque fora), a resposta é
+    consumida e nada é fechado;
+  - depois do `showDialog`, a resposta é marcada como consumida em qualquer
+    caso, então um callback atrasado de "Excluir" nunca faz `pop` na tela
+    de publicações nem exclui.
+
+### Decisões técnicas e por quê
+- **A rota do diálogo, e não só a flag, decide o fechamento:** o Voltar e
+  o toque fora fecham o diálogo sem passar pelos botões. Conferir
+  `isActive`/`isCurrent` da rota do próprio diálogo garante que um `pop`
+  atrasado não atinja a rota de baixo.
+- **Trava refletida na interface:** além da trava no handler, o botão
+  desabilitado deixa claro que a foto ainda está sendo escolhida.
+
+### Como testar
+- `flutter test --no-pub test/features/seller/seller_reentry_test.dart`
+- `flutter analyze --no-pub` e `flutter test --no-pub`
+
+### Resultados dos testes
+- **`seller_reentry_test.dart`:** 18 aprovados, 7 deles novos.
+  - Seleção pendente: o callback de "Publicar" acionado antes de a galeria
+    responder não envia nada, e os botões ficam desabilitados. Ao concluir,
+    a publicação sai com 1 foto.
+  - Seleção cancelada: libera o envio, sem foto.
+  - Falha do seletor: mostra o erro, libera o envio sem foto e não gera
+    exceção.
+  - Dois toques na galeria: abrem um único seletor.
+  - Voltar do Android → "Excluir" duas vezes antes do próximo quadro: a
+    lista continua aberta, nada é excluído e as ações voltam a funcionar.
+  - Toque fora → "Excluir" atrasado: mesmo resultado.
+  - Confirmação normal repetida: exclui uma vez.
+- **Validade dos testes:** com as duas correções desfeitas
+  temporariamente, 4 dos testes novos falharam (publicar com a seleção
+  pendente, seleção cancelada, Voltar + Excluir, toque fora + Excluir).
+- **Testes de toque:** os testes acionam o callback capturado do botão, e
+  não só o toque na tela. Assim o cenário chega de fato ao handler, sem
+  ser barrado antes pelo Navigator.
+- **Suíte completa:** 1.867 aprovados e 1 pulado, sem falhas.
+- **`flutter analyze`:** sem problemas.
+- **Correções anteriores:** as proteções de `b78275e` e a correção do
+  `edition_switch_test` foram mantidas sem alteração.
+
+### Problemas encontrados e como foram resolvidos
+- **Bytes de imagem no teste:** o primeiro teste da seleção usava bytes que
+  não formam uma imagem, e a pré-visualização (`Image.memory`) falhava.
+  Foi trocado por um PNG 1×1 válido.
+
+### Pendências / próximos passos
+- **Android físico:** validar o seletor real (`image_picker`) com galeria e
+  câmera, o Voltar do aparelho e o toque fora do diálogo durante as
+  animações. Os testes cobrem a ordem dos eventos, mas não o comportamento
+  do sistema e do plugin.

@@ -148,14 +148,22 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
 
   Future<void> _confirmDelete(SellerPost post) async {
     if (!_claim()) return;
-    // A resposta do diálogo é consumida uma única vez: toques repetidos em
-    // "Excluir" (ou "Excluir" e "Cancelar") durante a animação de
-    // fechamento não fecham outra tela.
+    // A resposta do diálogo é consumida uma única vez, por qualquer forma de
+    // fechamento: os botões, o Voltar do Android ou o toque fora dele. Um
+    // callback atrasado (ex.: "Excluir" acionado depois do Voltar, antes do
+    // próximo quadro) só fecha o diálogo se a rota dele ainda for a atual;
+    // nunca fecha a tela de publicações.
     var answered = false;
     void answer(BuildContext dialog, bool value) {
       if (answered) return;
+      final route = ModalRoute.of(dialog);
+      if (route == null || !route.isActive || !route.isCurrent) {
+        // O diálogo já saiu (Voltar ou toque fora): a resposta não vale.
+        answered = true;
+        return;
+      }
       answered = true;
-      Navigator.pop(dialog, value);
+      Navigator.of(dialog).pop(value);
     }
 
     bool? ok;
@@ -178,9 +186,12 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
         ),
       );
     } on Object {
+      answered = true;
       _release();
       rethrow;
     }
+    // Fechado de qualquer forma: nenhum callback posterior vale.
+    answered = true;
     if (ok != true || !mounted) {
       _release();
       return;
@@ -381,28 +392,37 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     return SellerImage(bytes, png ? 'image/png' : 'image/jpeg');
   }
 
+  /// Escolha de uma foto. Enquanto a galeria ou a câmera estiver aberta,
+  /// nada é enviado ([_submit] confere [_picking]) e os botões de envio e de
+  /// foto ficam desabilitados. Cancelar ou falhar libera tudo, sem foto
+  /// nova.
   Future<void> _add(ImageSource source) async {
-    if (_picking || _busy) return;
+    if (_picking || _busy || _closed) return;
     _picking = true;
+    setState(() => _error = null);
     try {
       final image = await (widget.picker ?? _pick)(source);
       if (image != null && mounted && _images.length < widget.maxImages) {
-        setState(() => _images.add(image));
+        _images.add(image);
       }
     } on PlatformException {
       if (mounted) {
-        setState(() => _error = source == ImageSource.camera
+        _error = source == ImageSource.camera
             ? 'Não foi possível abrir a câmera. Confira a permissão do app ou use a galeria.'
-            : 'Não foi possível abrir a galeria.');
+            : 'Não foi possível abrir a galeria.';
       }
+    } on Object {
+      if (mounted) _error = 'Não foi possível usar esta foto. Tente outra.';
     } finally {
       _picking = false;
+      if (mounted) setState(() {});
     }
   }
 
   Future<void> _submit() async {
-    // Trava síncrona: nenhum `await` antes desta linha.
-    if (_busy || _closed) return;
+    // Trava síncrona: nenhum `await` antes desta linha. Com uma foto ainda
+    // sendo escolhida, não envia (a publicação sairia sem ela).
+    if (_busy || _closed || _picking) return;
     if (_title.text.trim().length < 3) {
       setState(() => _error = 'O título precisa ter pelo menos 3 caracteres.');
       return;
@@ -498,7 +518,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
             Expanded(
               child: OutlinedButton.icon(
                 key: const Key('nova-galeria'),
-                onPressed: _busy || full ? null : () => _add(ImageSource.gallery),
+                onPressed: _busy || _picking || full ? null : () => _add(ImageSource.gallery),
                 icon: const Icon(Icons.photo_library_outlined),
                 label: const Text('Galeria'),
               ),
@@ -506,7 +526,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
             const SizedBox(width: ExpoGoSpacing.sm),
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: _busy || full ? null : () => _add(ImageSource.camera),
+                onPressed: _busy || _picking || full ? null : () => _add(ImageSource.camera),
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: const Text('Câmera'),
               ),
@@ -529,7 +549,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
           const SizedBox(height: ExpoGoSpacing.md),
           FilledButton(
             key: const Key('nova-enviar'),
-            onPressed: _busy ? null : _submit,
+            onPressed: _busy || _picking ? null : _submit,
             child: _busy
                 ? const SizedBox(
                     width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
