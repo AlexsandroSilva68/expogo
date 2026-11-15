@@ -19792,3 +19792,71 @@ mostrou "O assistente não respondeu agora" (`fd1f4bf`).
 
 ### Pendências / próximos passos
 - **Nova validação no celular:** repetir os testes do autor com a correção.
+
+## [Aplicativo] — Abas no visual claro do Início e ajustes do autor — 2026-11-15
+
+### O que foi implementado
+Pedido do autor depois de usar o app: as outras abas não pareciam o mesmo
+app do Início (`85e3496`).
+
+- **Cabeçalho das abas e das telas internas** (`NavyHeader`, nome mantido
+  por compatibilidade):
+  - fundo claro com linha fina, título grande escuro e voltar escuro;
+  - ícones escuros na barra de status.
+  - Vale para Minha feira, Favoritos, Visitas, Gastos, Relatórios,
+    Expositores e Novidades.
+- **Barra superior do tema** (`AppBarTheme`): também clara, com texto
+  escuro, linha fina e ícones escuros na barra de status. Vale para Conta,
+  Perfil, Edição, Pergunte, rota recomendada, publicações e as demais
+  telas com `AppBar`.
+- **Detalhes do expositor:** a faixa azul-marinho virou uma faixa azul
+  clara.
+- **Busca de Expositores:** pílula clara, como a do Início.
+- **Continuam escuros:** a abertura do app, as boas-vindas e o cabeçalho
+  da navegação por etapas, que é o modo "seguindo a rota".
+- **Início:** o selo do mapa mostra só "ExpoGo", sem o nome da feira, para
+  nunca ficar desatualizado quando a edição trocar.
+- **"Marcado como visitado":** o aviso com "Desfazer" some sozinho em 4 s
+  (`persist: false`). Antes, ele ficava na tela até ser arrastado.
+- **Filtros de Expositores:**
+  - saiu o filtro de quantidade (3, 5, 10, Todos), que só escondia
+    resultados;
+  - entrou "Favoritos", que mostra só os expositores favoritados e
+    acompanha a estrela;
+  - Região, Ordenar e categorias continuam.
+
+### Decisões técnicas e por quê
+- **Unificação pelo tema e pelo cabeçalho comum:** resolve todas as telas
+  de uma vez, sem mexer em lógica.
+- **Filtro de quantidade:** o autor questionou o filtro, que tinha entrado
+  na F5.2 ("3 expositores de flores"). A lista já mostra quantos foram
+  encontrados e rola até o fim. "Favoritos" usa dados que o app já tem.
+- **Aviso que não sumia:** nas versões novas do Flutter, um SnackBar com
+  ação fica na tela até ser arrastado. `persist: false` com duração de 4 s
+  devolve o comportamento esperado.
+
+### Como testar
+- `flutter test test/features/expositores test/features/minha_feira test/features/home`
+- `flutter analyze` e `flutter test`
+
+### Resultados dos testes
+- **Suíte completa:** 1888 aprovados e 1 pulado. `flutter analyze` sem
+  problemas.
+- **Testes novos:**
+  - o aviso de visitado some sozinho;
+  - o filtro "Favoritos" mostra só os favoritos e acompanha a estrela;
+  - o selo do Início só tem a marca.
+- **Teste de quantidade:** virou o de categoria Flores com todos os 18 e
+  sem o antigo filtro.
+- **Celular:** APK instalado. A captura do Início mostrou o selo só com
+  "ExpoGo".
+
+### Problemas encontrados e como foram resolvidos
+- **Teste de deslizar em Visitas:** falhou de forma intermitente com a
+  suíte inteira rodando. Passou nas repetições isoladas. A espera pela
+  gravação real no banco subiu de 4 × 60 ms para 10 × 60 ms.
+
+### Pendências / próximos passos
+- **Conferência visual no celular:** as abas Minha feira, Expositores e
+  Novidades e as telas internas. O HyperOS bloqueia toques simulados pelo
+  computador, então essa conferência é manual.
