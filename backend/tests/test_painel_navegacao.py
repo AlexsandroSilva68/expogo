@@ -194,3 +194,34 @@ def test_expositores_em_tres_abas_sobre_as_paginas_de_sempre(logged, db):
     detalhe = logged.get(acessos_url(e, w.space_a.public_id)).text
     for trecho in ("/suspender", "Validade do acesso", "Convites de acesso principal"):
         assert trecho in detalhe, trecho
+
+
+# ================================================ 9-10. moderação e indicadores
+
+
+def test_indicadores_destacam_os_principais_e_detalham_o_resto(logged, db):
+    criar_edicao(logged)
+    e = edicao_por_slug(db)
+    pagina = logged.get(f"/admin/edicoes/{e.id}/painel").text
+    principais = pagina.split('aria-label="Principais indicadores"', 1)[1].split("</section>", 1)[0]
+    for rotulo in ("Empresas habilitadas", "Publicações no ar", "Rotas solicitadas",
+                   "Chegadas confirmadas", "Taxa de conclusão"):
+        assert f'<p class="label">{rotulo}</p>' in principais, rotulo
+    assert "Empresas mais procuradas" in pagina and "Nenhuma rota solicitada no período." in pagina
+    detalhes = pagina.split('<details class="more">', 1)[1].split("</details>", 1)[0]
+    for rotulo in ("Expositores cadastrados", "Estandes associados", "Pendências", "Curtidas",
+                   "Comentários", "Moderação", "Navegações iniciadas", "Rotas solicitadas por dia"):
+        assert rotulo in detalhes, rotulo
+    assert "ainda não envia" not in pagina
+
+
+def test_moderacao_global_com_filtro_e_estado_vazio(logged, db):
+    criar_edicao(logged)
+    e = edicao_por_slug(db)
+    pagina = logged.get("/admin/moderacao").text
+    assert "Nenhuma publicação encontrada" in pagina and "assim que as empresas publicarem" in pagina
+    filtrada = logged.get(f"/admin/moderacao?edicao={e.id}&q=nada").text
+    assert "Nenhuma publicação com esses filtros" in filtrada
+    assert 'href="/admin/moderacao">Limpar filtros' in filtrada
+    # O filtro por edição alinha o seletor do topo.
+    assert re.search(rf'<option value="{e.id}"\s+selected>ABCasa 2026', filtrada)

@@ -687,3 +687,9 @@ details.more[open] > summary::before { content: "▾"; }
 .area-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
 .area-title { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text-secondary); }
 .area-title svg { width: 16px; height: 16px; }
+
+/* filtros dentro de cartão e indicadores compactos */
+form.filters.card { padding: 14px 16px; }
+.stat .num.muted { color: var(--text-secondary); }
+.stat p { margin: 0; }
+.stat p.num { margin-top: 2px; }
