@@ -627,6 +627,14 @@ class _RouteDetails extends StatelessWidget {
                         ),
                       ]
                     : [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Etapas da rota',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                        const SizedBox(height: ExpoGoSpacing.xs),
                         for (var i = 0; i < route.instructionTexts.length; i++)
                           _InstructionRow(
                             number: i + 1,
@@ -782,8 +790,8 @@ class _InstructionRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 24,
-            height: 24,
+            width: 26,
+            height: 26,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: ExpoGoColors.primary,
@@ -798,7 +806,14 @@ class _InstructionRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: ExpoGoSpacing.md),
-          Expanded(child: Text(text, style: theme.textTheme.bodyMedium)),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: ExpoGoColors.textPrimary,
+              ),
+            ),
+          ),
         ],
       ),
     );

@@ -170,7 +170,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Próximo checkpoint'), findsOneWidget);
-      expect(find.text('1 de 2'), findsOneWidget);
+      expect(find.text('Etapa 1 de 2'), findsOneWidget);
       expect(
         find.text('Siga pela Avenida K até o próximo cruzamento.'),
         findsOneWidget,
@@ -187,7 +187,7 @@ void main() {
       await tester.tap(find.text('Cheguei aqui'));
       await tester.pumpAndSettle();
 
-      expect(find.text('2 de 2'), findsOneWidget);
+      expect(find.text('Etapa 2 de 2'), findsOneWidget);
       expect(
         find.text('Vire à direita na Rua 9 e siga até 3UD PLASTIC.'),
         findsOneWidget,
@@ -203,7 +203,7 @@ void main() {
       // Só o nome: o código interno do stand não aparece (F5.2).
       expect(find.textContaining('EXP001'), findsNothing);
       expect(find.text('Cheguei aqui'), findsNothing);
-      expect(find.text('2 de 2'), findsNothing);
+      expect(find.text('Etapa 2 de 2'), findsNothing);
       expect(controller.checkpointSession!.hasArrived, isTrue);
       // Encerramento explícito, nova rota — e correção ainda possível.
       expect(find.text('Finalizar rota'), findsOneWidget);
@@ -226,7 +226,7 @@ void main() {
         MaterialApp(home: CheckpointNavigationScreen(controller: controller)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('1 de 2'), findsOneWidget);
+      expect(find.text('Etapa 1 de 2'), findsOneWidget);
 
       // Sem `pump()` entre os toques: a árvore ainda não foi reconstruída,
       // então o segundo toque usa o botão que aponta para o checkpoint já
@@ -241,7 +241,7 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      expect(find.text('2 de 2'), findsOneWidget);
+      expect(find.text('Etapa 2 de 2'), findsOneWidget);
     },
   );
 
@@ -259,12 +259,12 @@ void main() {
 
     await tester.tap(find.text('Cheguei aqui'));
     await tester.pumpAndSettle();
-    expect(find.text('2 de 2'), findsOneWidget);
+    expect(find.text('Etapa 2 de 2'), findsOneWidget);
 
     await tester.tap(find.text('Voltar uma etapa'));
     await tester.pumpAndSettle();
 
-    expect(find.text('1 de 2'), findsOneWidget);
+    expect(find.text('Etapa 1 de 2'), findsOneWidget);
     expect(controller.checkpointSession!.confirmedSteps, 0);
     expect(find.text('Voltar uma etapa'), findsNothing);
   });
@@ -421,7 +421,7 @@ void main() {
     await tester.tap(find.text('Voltar uma etapa'));
     await tester.pumpAndSettle();
 
-    expect(find.text('2 de 2'), findsOneWidget);
+    expect(find.text('Etapa 2 de 2'), findsOneWidget);
     expect(find.text('Você chegou a'), findsNothing);
     expect(find.text('Finalizar rota'), findsNothing);
     expect(controller.checkpointSession!.confirmedSteps, 1);

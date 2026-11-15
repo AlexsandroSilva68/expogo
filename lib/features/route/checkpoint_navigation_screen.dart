@@ -551,9 +551,12 @@ class _ProgressCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
+                    // Progresso por etapa, nunca por distância (§14).
                     child: Text(
-                      '${session.currentStepNumber} de ${session.totalSteps}',
-                      style: theme.textTheme.bodySmall,
+                      'Etapa ${session.currentStepNumber} de ${session.totalSteps}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: ExpoGoColors.primaryDark,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -583,7 +586,7 @@ class _ProgressCard extends StatelessWidget {
                       restantes == 1
                           ? '1 etapa restante'
                           : '$restantes etapas restantes',
-                      style: theme.textTheme.titleSmall,
+                      style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: ExpoGoSpacing.sm),
                     Semantics(
@@ -594,7 +597,7 @@ class _ProgressCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
                         child: LinearProgressIndicator(
                           value: session.confirmedSteps / session.totalSteps,
-                          minHeight: 5,
+                          minHeight: 8,
                           backgroundColor: ExpoGoColors.border,
                         ),
                       ),
@@ -606,6 +609,9 @@ class _ProgressCard extends StatelessWidget {
                       // reconstruído) passa a apontar para um checkpoint já
                       // confirmado, e o controller ignora — sem avanço duplo.
                       onPressed: onConfirm,
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                      ),
                       icon: const Icon(Icons.check_circle_rounded, size: 22),
                       label: const Text('Cheguei aqui'),
                     ),

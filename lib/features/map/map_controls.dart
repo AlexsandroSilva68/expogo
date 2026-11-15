@@ -27,8 +27,12 @@ class MapControls extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: ExpoGoColors.surface,
-      elevation: 2,
-      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      elevation: 3,
+      shadowColor: const Color(0x330B2545),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.lg),
+        side: const BorderSide(color: ExpoGoColors.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(ExpoGoSpacing.xs),
         child: Column(
@@ -37,19 +41,19 @@ class MapControls extends StatelessWidget {
             IconButton(
               key: const Key('map-zoom-in'),
               tooltip: 'Aproximar',
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.add_rounded, color: ExpoGoColors.textPrimary),
               onPressed: onZoomIn,
             ),
             IconButton(
               key: const Key('map-zoom-out'),
               tooltip: 'Afastar',
-              icon: const Icon(Icons.remove),
+              icon: const Icon(Icons.remove_rounded, color: ExpoGoColors.textPrimary),
               onPressed: onZoomOut,
             ),
             IconButton(
               key: const Key('map-fit'),
               tooltip: fitTooltip,
-              icon: const Icon(Icons.fit_screen_outlined),
+              icon: const Icon(Icons.fit_screen_outlined, color: ExpoGoColors.primary),
               onPressed: onFit,
             ),
             if (extra.isNotEmpty) const Divider(height: ExpoGoSpacing.sm),
