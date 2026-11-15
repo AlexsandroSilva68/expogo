@@ -19747,3 +19747,48 @@ de funções.
 - **Base sem produtos:** a base só tem nome e categoria dos expositores,
   então perguntas por produto específico ("panelas") são respondidas pela
   categoria mais próxima.
+
+## [Backend] — Assistente: tempo de resposta e modelo de reserva — 2026-11-15
+
+### O que foi implementado
+Correção depois do primeiro teste do autor no celular, em que o app
+mostrou "O assistente não respondeu agora" (`fd1f4bf`).
+
+- **Raciocínio reduzido:** o modelo principal (`gemini-3.5-flash`) passou
+  a usar `thinkingLevel: low`.
+- **Modelo de reserva:** se o principal falhar, ficar sobrecarregado (503)
+  ou estourar o prazo, há uma única nova tentativa no
+  `gemini-3.5-flash-lite`.
+- **Prazos:** 8 s no principal e 5 s na reserva. Somados, ficam abaixo dos
+  15 s de espera do app.
+- **Log:** o motivo de cada falha passa a ir para o log do servidor, com o
+  modelo e o tipo do erro, sem a chave nem a pergunta.
+
+### Decisões técnicas e por quê
+- **Medição antes de mudar:** o diagnóstico chamou o Gemini direto com a
+  base real.
+  - **Sem raciocínio reduzido:** as respostas levaram de 8 a 24 s, acima
+    do prazo de 12 s da versão anterior.
+  - **Erros 503:** duas chamadas receberam "high demand" do Google.
+  - **Com `thinkingLevel: low`:** de 2,7 a 3,2 s.
+  - **No modelo lite:** de 1,3 a 2,0 s.
+
+### Como testar
+- `cd backend && .venv\Scripts\python -m pytest tests/test_assistente.py`
+
+### Resultados dos testes
+- **Testes do assistente:** 14 aprovados. O teste novo confere o
+  raciocínio baixo no principal, a queda para a reserva no 503 e os prazos
+  somados abaixo de 15 s.
+- **Perguntas reais:**
+  - **diagnóstico direto no Gemini:** 4 perguntas de 1,8 a 3,9 s, inclusive
+    as duas que tinham falhado antes;
+  - **pelo servidor local:** uma pergunta respondida em 4,0 s.
+
+### Problemas encontrados e como foram resolvidos
+- **Lentidão e sobrecarga do Gemini:** as respostas estouravam o prazo ou
+  vinham com 503. A solução foi o raciocínio reduzido e o modelo de
+  reserva.
+
+### Pendências / próximos passos
+- **Nova validação no celular:** repetir os testes do autor com a correção.
