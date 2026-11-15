@@ -152,3 +152,124 @@ class ManualDelivery:
             raise LookupError("nenhuma mensagem para entregar")
         message, self._message, self._used = self._message, None, True
         return message
+
+
+# ------------------------------------------------------------------ SMTP
+
+
+@dataclass(frozen=True)
+class SmtpConfig:
+    """Provedor de e-mail real por SMTP (ex.: Gmail com senha de app).
+
+    A senha nunca aparece em `repr` nem em mensagens de erro."""
+
+    host: str
+    port: int
+    user: str
+    password: str = field(repr=False)
+    sender: str = ""
+    #: ``starttls`` (porta 587) ou ``ssl`` (porta 465).
+    security: str = "starttls"
+    timeout: float = 20.0
+
+
+_SUBJECTS = {
+    MailKind.VERIFY_EMAIL: "ExpoGo: confirme o seu e-mail",
+    MailKind.ACCOUNT_EXISTS: "ExpoGo: tentativa de cadastro com o seu e-mail",
+    MailKind.RESET_PASSWORD: "ExpoGo: redefinição de senha",
+    MailKind.INVITATION: "ExpoGo: convite para o Painel dos Expositores",
+}
+
+
+def compose_text(message: OutgoingEmail, invite_base_url: str = "") -> str:
+    """Texto do e-mail, em português. O token aparece só aqui (o banco
+    guarda o hash)."""
+    if message.kind == MailKind.VERIFY_EMAIL:
+        return (
+            "Olá!\n\n"
+            "Para confirmar o seu e-mail no ExpoGo, abra o aplicativo em "
+            "Perfil → Minha conta → Confirmar e cole este código:\n\n"
+            f"{message.token}\n\n"
+            "O código vale por 24 horas e só pode ser usado uma vez.\n"
+            "Se você não pediu isso, ignore esta mensagem."
+        )
+    if message.kind == MailKind.ACCOUNT_EXISTS:
+        return (
+            "Olá!\n\n"
+            "Alguém tentou criar uma conta no ExpoGo com este e-mail, mas ele "
+            "já tem conta. Se foi você, use \"Entrar\" no aplicativo.\n"
+            "Se não foi você, ignore esta mensagem: nada foi alterado."
+        )
+    if message.kind == MailKind.RESET_PASSWORD:
+        return (
+            "Olá!\n\n"
+            "Para redefinir a sua senha do ExpoGo, use este código:\n\n"
+            f"{message.token}\n\n"
+            "O código vale por 1 hora e só pode ser usado uma vez.\n"
+            "Se você não pediu isso, ignore esta mensagem."
+        )
+    exhibitor = message.data.get("exhibitor", "um expositor")
+    role = message.data.get("role", "")
+    papel = "responsável" if role == "responsavel" else "integrante da equipe"
+    link = manual_invitation_link(invite_base_url, message.token or "")
+    text = (
+        "Olá!\n\n"
+        f"Você foi convidado(a) como {papel} de {exhibitor} no Painel dos "
+        "Expositores do ExpoGo.\n\n"
+        f"Código do convite:\n{message.token}\n\n"
+    )
+    if link:
+        text += f"Ou abra o link:\n{link}\n\n"
+    return text + (
+        "O convite vale por 7 dias, só para este e-mail, e pode ser usado "
+        "uma única vez."
+    )
+
+
+class SmtpMailer:
+    """Envia de verdade, por SMTP. Uma falha de envio responde 503 e
+    desfaz a operação (nada fica gravado como enviado)."""
+
+    available = True
+    channel = DeliveryChannel.EMAIL
+
+    def __init__(self, config: SmtpConfig, invite_base_url: str = "") -> None:
+        self._config = config
+        self._invite_base_url = invite_base_url
+
+    def build(self, message: OutgoingEmail):
+        from email.message import EmailMessage
+
+        mail = EmailMessage()
+        mail["Subject"] = _SUBJECTS[message.kind]
+        mail["From"] = self._config.sender or self._config.user
+        mail["To"] = message.to
+        mail.set_content(compose_text(message, self._invite_base_url))
+        return mail
+
+    def send(self, message: OutgoingEmail) -> None:
+        import smtplib
+        import ssl
+
+        from .access_errors import AccessError
+
+        mail = self.build(message)
+        c = self._config
+        context = ssl.create_default_context()
+        try:
+            if c.security == "ssl":
+                server = smtplib.SMTP_SSL(c.host, c.port, timeout=c.timeout, context=context)
+            else:
+                server = smtplib.SMTP(c.host, c.port, timeout=c.timeout)
+            with server:
+                if c.security != "ssl":
+                    server.starttls(context=context)
+                if c.user:
+                    server.login(c.user, c.password)
+                server.send_message(mail)
+        except (OSError, smtplib.SMTPException) as error:
+            # Sem detalhes do provedor na resposta (nem credenciais).
+            raise AccessError(
+                503, "mail_failed",
+                "Não foi possível enviar o e-mail agora. Tente novamente em instantes.",
+            ) from error

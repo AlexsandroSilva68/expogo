@@ -17,6 +17,7 @@ from . import (
     api_exhibitors,
     api_feed,
     api_packages,
+    api_publications,
     portal_web,
     web,
     web_graph,
@@ -31,7 +32,7 @@ from . import (
 from .api_common import install_error_handler
 from .config import Settings
 from .db import make_engine, make_session_factory
-from .mailer import Mailer, UnconfiguredMailer
+from .mailer import Mailer, SmtpMailer, UnconfiguredMailer
 from .storage import PlanStorage
 
 
@@ -58,6 +59,9 @@ def create_app(
     storage_root = Path(settings.storage_dir)
     storage_root.mkdir(parents=True, exist_ok=True)
     app.state.plan_storage = PlanStorage(storage_root)
+    if mailer is None and settings.smtp is not None:
+        # Provedor real (EXPOGO_SMTP_*). Os testes passam o próprio carteiro.
+        mailer = SmtpMailer(settings.smtp, settings.invite_base_url)
     app.state.mailer = mailer or UnconfiguredMailer()
 
     app.add_middleware(
@@ -91,6 +95,8 @@ def create_app(
     app.include_router(api_exhibitors.router)
     # Feed do comprador e recebimento de métricas (Painel dos Expositores).
     app.include_router(api_feed.router)
+    # Publicações do vendedor pelo aplicativo (mesmas regras do portal).
+    app.include_router(api_publications.router)
     # Portal do Expositor (HTML), com sessão de portal em cookie e CSRF.
     app.include_router(portal_web.router)
     portal_web.install(app)

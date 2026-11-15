@@ -10,6 +10,8 @@ import os
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from .mailer import SmtpConfig
+
 #: Tamanho mínimo do segredo que assina o cookie de sessão.
 MIN_SECRET_LENGTH = 32
 
@@ -32,6 +34,9 @@ class Settings:
     #: no fragmento (`<base>/convite#t=<token>`), que o navegador não envia
     #: ao servidor. Sem ele, só o código do convite é mostrado.
     invite_base_url: str = ""
+    #: Provedor de e-mail por SMTP (opcional). Sem ele, as operações que
+    #: enviam e-mail respondem 503 (nunca simulam o envio).
+    smtp: SmtpConfig | None = None
 
     def __post_init__(self) -> None:
         if not self.database_url:
@@ -57,6 +62,11 @@ class Settings:
                     "EXPOGO_INVITE_BASE_URL precisa ser um endereço https "
                     "(http só em localhost), sem consulta nem fragmento"
                 )
+        if self.smtp is not None:
+            if self.smtp.security not in ("starttls", "ssl"):
+                raise ConfigError("EXPOGO_SMTP_SECURITY precisa ser starttls ou ssl")
+            if not self.smtp.user or not self.smtp.password:
+                raise ConfigError("EXPOGO_SMTP_USER e EXPOGO_SMTP_PASSWORD são obrigatórios")
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -67,4 +77,25 @@ class Settings:
             cookie_secure=os.environ.get("EXPOGO_ADMIN_COOKIE_SECURE", "1")
             != "0",
             invite_base_url=os.environ.get("EXPOGO_INVITE_BASE_URL", ""),
+            smtp=_smtp_from_env(),
         )
+
+
+def _smtp_from_env() -> SmtpConfig | None:
+    """`EXPOGO_SMTP_HOST`, `_PORT` (587), `_USER`, `_PASSWORD`, `_FROM` e
+    `_SECURITY` (`starttls` ou `ssl`). Sem `EXPOGO_SMTP_HOST`, sem SMTP."""
+    host = os.environ.get("EXPOGO_SMTP_HOST", "").strip()
+    if not host:
+        return None
+    try:
+        port = int(os.environ.get("EXPOGO_SMTP_PORT", "587"))
+    except ValueError as error:
+        raise ConfigError("EXPOGO_SMTP_PORT inválida") from error
+    return SmtpConfig(
+        host=host,
+        port=port,
+        user=os.environ.get("EXPOGO_SMTP_USER", "").strip(),
+        password=os.environ.get("EXPOGO_SMTP_PASSWORD", ""),
+        sender=os.environ.get("EXPOGO_SMTP_FROM", "").strip(),
+        security=os.environ.get("EXPOGO_SMTP_SECURITY", "starttls").strip().lower(),
+    )
