@@ -568,8 +568,9 @@ class NavigationSessionController extends ChangeNotifier {
     if (refreshCatalog && apiClient != null) {
       // Catálogo novo em paralelo; se ele mudar a edição-alvo (padrão nova,
       // ou a escolhida deixou de ser publicada), outra verificação começa
-      // depois desta terminar.
-      unawaited(() async {
+      // depois desta terminar. Guardado em [_catalogWork] para quem precisa
+      // esperar essa gravação terminar ([backgroundWork]).
+      unawaited(_catalogWork = () async {
         await refreshEditionCatalog();
         final next = targetEditionId ?? active.editionId;
         if (next == target) return;
@@ -581,6 +582,16 @@ class NavigationSessionController extends ChangeNotifier {
       }());
     }
   }
+
+  /// A consulta do catálogo em segundo plano (e a verificação que ela
+  /// possa ter disparado ao mudar a edição-alvo), se houver.
+  Future<void>? _catalogWork;
+
+  /// Termina quando o trabalho de catálogo em segundo plano terminar,
+  /// inclusive a gravação de `expogo_edicao.json`. Para quem vai encerrar o
+  /// controller e apagar ou fechar os arquivos dele (testes).
+  @visibleForTesting
+  Future<void> backgroundWork() async => await _catalogWork;
 
   /// Consulta o catálogo de edições (`GET /api/v1/edicoes`) e o guarda
   /// para uso offline. Sem servidor, ou offline, fica o último conhecido.

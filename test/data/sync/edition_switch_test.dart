@@ -91,7 +91,11 @@ void main() {
   }
 
   Future<void> fechar(NavigationSessionController c) async {
-    // Espera a verificação em andamento terminar antes de fechar o banco.
+    // Espera o catálogo em segundo plano (que grava expogo_edicao.json e
+    // pode iniciar outra verificação) e a verificação em andamento terminarem
+    // antes de fechar o banco: sem isso, o tearDown podia apagar a pasta no
+    // meio da gravação do catálogo (falha intermitente, errno 32).
+    await c.backgroundWork();
     await c.packageUpdater?.check(c.activeRevision!);
     await c.database?.close();
   }
@@ -141,6 +145,7 @@ void main() {
     await c3.initialize();
     expect(c3.status, NavigationSessionStatus.ready, reason: '${c3.error}');
     expect(c3.activeEditionId, 'abcasa-2026', reason: 'cópia guardada ou embutida');
+    await c3.backgroundWork();
     await c3.database?.close();
     server = await _Api.start(); // para o tearDown
   }, skip: semPlanta);

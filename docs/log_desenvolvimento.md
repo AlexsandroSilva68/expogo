@@ -18810,3 +18810,96 @@ edição). Documentação em `docs/ExpoGo_App_Comprador.md`.
 - **Card do feed:** mostra a empresa pelo nome do espaço. O "Como chegar"
   só funciona quando a empresa estiver associada ao cadastro da revisão
   publicada.
+
+## [Auditoria] — Correções P2 do Codex: reentrância e respostas após o descarte — 2026-11-15
+
+### O que foi implementado
+Correções pontuais apontadas pelo Codex na auditoria dos commits `944624c`,
+`4d5eea0` e `f29ccd5`, sem funcionalidade nova:
+
+- **Ações repetidas e fechamento duplo** (`lib/features/seller/seller_screens.dart`):
+  - **Lista de publicações:** a trava `_busy` agora é marcada de forma
+    síncrona (`_claim`), antes de qualquer `await`, em publicar, retirar,
+    excluir e abrir a nova publicação. Uma ação por vez: toques repetidos e
+    ações diferentes no mesmo quadro iniciam uma única requisição.
+  - **Diálogo de exclusão:** a resposta é consumida uma única vez
+    (`answer`). "Excluir" repetido, ou "Excluir" e "Cancelar" juntos, fecham
+    só o diálogo e excluem uma vez.
+  - **Nova publicação:** `_submit` verifica a trava na entrada. Depois do
+    sucesso, a tela continua ocupada até fechar. `_close` fecha uma única
+    vez e só se a tela ainda for a rota atual. A escolha de foto também
+    ficou protegida contra abertura dupla.
+- **Respostas após o descarte:** `_load` verifica `mounted` na entrada.
+  `_run`/`_perform` verificam `mounted` antes de mensagem, recarga e
+  `setState`.
+- **Boas-vindas** (`lib/features/account/welcome_screen.dart`): virou
+  `StatefulWidget`. O fechamento ("Continuar sem conta", Voltar do Android
+  ou login concluído) é consumido uma única vez e nunca fecha a rota de
+  baixo; "Entrar"/"Criar conta" não abrem duas telas de conta.
+- **`edition_switch_test`:** a causa da falha intermitente foi encontrada e
+  corrigida (ver "Problemas").
+
+### Decisões técnicas e por quê
+- **Trava síncrona, e não só o botão desabilitado:** o botão só fica
+  desabilitado no quadro seguinte. Dois toques no mesmo quadro chamam o
+  mesmo callback duas vezes, então a trava precisa estar no início do
+  handler.
+- **Fechamento condicionado à rota atual:** evita que um `pop` atrasado
+  feche a tela de baixo.
+- **`backgroundWork()` no controller (`@visibleForTesting`):** torna
+  observável a consulta do catálogo em segundo plano, que já existia. Não
+  muda o comportamento do app: só permite que quem encerra o controller
+  espere essa gravação.
+
+### Como testar
+- `flutter test --no-pub test/features/seller/seller_reentry_test.dart`
+- `flutter test --no-pub test/data/sync/edition_switch_test.dart` (repetido)
+- `flutter analyze --no-pub` e `flutter test --no-pub`
+
+### Resultados dos testes
+- **`seller_reentry_test.dart` (novo):** 11 aprovados.
+  - Nova publicação: dois acionamentos no mesmo quadro geram 1 envio e
+    fecham só a tela; um toque durante a animação de saída não faz nada; a
+    falha libera para tentar de novo; resposta depois de sair não causa
+    erro.
+  - Lista: toques repetidos e ações diferentes no mesmo quadro geram 1
+    requisição; "Excluir" confirmado repetidamente e "Cancelar" no mesmo
+    quadro geram 1 exclusão, e a lista não fecha; cancelar libera as
+    ações; respostas tardias da ação e da lista depois de sair não causam
+    erro.
+  - Boas-vindas: "Continuar" repetido, ou Voltar junto com "Continuar",
+    fecha só as boas-vindas, uma vez; "Entrar" duplo abre uma tela de
+    conta.
+- **`edition_switch_test.dart`:**
+  - antes da correção: 2 falhas em 10 execuções seguidas com a máquina
+    livre;
+  - depois: 30 de 30 aprovadas.
+- **Suíte completa:** 1.860 aprovados e 1 pulado, sem falhas.
+- **`flutter analyze`:** sem problemas.
+- **Backend:** nenhum arquivo do backend mudou, então contratos,
+  permissões e moderação são os mesmos.
+
+### Problemas encontrados e como foram resolvidos
+- **Falha intermitente do `edition_switch_test`:** antes, ela tinha sido
+  atribuída à carga da máquina. Em execuções repetidas com a máquina
+  livre, falhou em 2 de 10, então a carga não era a causa.
+  - **Erro real:** estava no `tearDown`, e não numa expectativa:
+    `PathAccessException ... errno 32` ao apagar a pasta temporária.
+  - **Diagnóstico:** com o `tearDown` instrumentado, a pasta tinha
+    `expogo_edicao.json.<n>.tmp`, a gravação atômica do catálogo disparada
+    em segundo plano na segunda abertura. O `fechar()` do teste esperava só
+    a verificação do pacote, e não essa gravação.
+  - **Correção:** o teste passa a esperar `backgroundWork()` antes de
+    fechar. Prazos e expectativas não mudaram.
+- **Testes de toque duplo mais fracos que o esperado:** depois do primeiro
+  `pop`, o próprio Navigator ignora toques na rota que sai, então o segundo
+  toque nem chegava à trava. Os testes passaram a acionar o callback do
+  botão diretamente, simulando dois toques no mesmo quadro.
+- **Validade dos testes:** com as travas desligadas temporariamente, 4 dos
+  testes novos falharam (envio duplo, ações simultâneas, exclusão repetida
+  e "Entrar" duplo).
+
+### Pendências / próximos passos
+- **Android físico:** validar no aparelho o comportamento com toques reais
+  rápidos e animações de navegação. Os testes cobrem o caso de dois
+  acionamentos no mesmo quadro.

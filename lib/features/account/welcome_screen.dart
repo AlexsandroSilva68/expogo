@@ -10,20 +10,53 @@ import 'account_screen.dart';
 /// criar conta ou continuar sem conta. A conta é opcional: o mapa, as
 /// rotas e o Minha Feira funcionam sem ela, também offline. Respondida uma
 /// vez, não volta (a conta continua no Perfil).
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key, required this.account});
 
   final BuyerAccount account;
 
-  Future<void> _account(BuildContext context, AccountMode mode) async {
-    await Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => AccountScreen(account: account, initialMode: mode, closeOnSignIn: true)));
-    if (account.signedIn && context.mounted) await _done(context);
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  BuyerAccount get account => widget.account;
+
+  /// A tela de conta (entrar ou criar) está aberta: outro toque não abre a
+  /// segunda.
+  bool _opening = false;
+
+  /// O fechamento já começou: "Continuar sem conta", o Voltar do Android e
+  /// o login concluído fecham a tela **uma única vez**, sem nunca fechar a
+  /// rota de baixo. Marcado de forma síncrona, antes de qualquer `await`.
+  bool _closing = false;
+
+  Future<void> _account(AccountMode mode) async {
+    if (_opening || _closing) return;
+    _opening = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) =>
+              AccountScreen(account: account, initialMode: mode, closeOnSignIn: true)));
+    } finally {
+      _opening = false;
+    }
+    if (account.signedIn && mounted) await _done();
   }
 
-  Future<void> _done(BuildContext context) async {
+  Future<void> _done() async {
+    if (_closing) return;
+    _closing = true;
     await account.markWelcomeSeen();
-    if (context.mounted) Navigator.of(context).pop();
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      // Outra tela está por cima (ex.: a conta ainda fechando): fecha esta
+      // rota pelo próprio objeto, sem tirar a de cima.
+      Navigator.of(context).removeRoute(route);
+      return;
+    }
+    Navigator.of(context).pop();
   }
 
   @override
@@ -32,7 +65,7 @@ class WelcomeScreen extends StatelessWidget {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _done(context);
+        if (!didPop) _done();
       },
       child: Scaffold(
         backgroundColor: ExpoGoColors.navy,
@@ -60,7 +93,7 @@ class WelcomeScreen extends StatelessWidget {
                   style: FilledButton.styleFrom(
                       backgroundColor: Colors.white, foregroundColor: ExpoGoColors.navy,
                       minimumSize: const Size.fromHeight(52)),
-                  onPressed: () => _account(context, AccountMode.signIn),
+                  onPressed: () => _account(AccountMode.signIn),
                   child: const Text('Entrar'),
                 ),
                 const SizedBox(height: ExpoGoSpacing.md),
@@ -70,14 +103,14 @@ class WelcomeScreen extends StatelessWidget {
                       foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white),
                       minimumSize: const Size.fromHeight(52)),
-                  onPressed: () => _account(context, AccountMode.register),
+                  onPressed: () => _account(AccountMode.register),
                   child: const Text('Criar conta'),
                 ),
                 const SizedBox(height: ExpoGoSpacing.sm),
                 TextButton(
                   key: const Key('boas-vindas-sem-conta'),
                   style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  onPressed: () => _done(context),
+                  onPressed: _done,
                   child: const Text('Continuar sem conta'),
                 ),
                 const SizedBox(height: ExpoGoSpacing.xs),

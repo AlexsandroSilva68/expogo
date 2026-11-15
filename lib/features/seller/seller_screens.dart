@@ -67,6 +67,11 @@ class SellerPublicationsScreen extends StatefulWidget {
 class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
   SellerPage? _page;
   String? _error;
+
+  /// Uma ação por vez (publicar, retirar, excluir, abrir a nova
+  /// publicação ou o diálogo de exclusão). Marcado de forma **síncrona**,
+  /// antes de qualquer `await`: dois toques seguidos, sem quadro entre
+  /// eles, não iniciam duas requisições.
   bool _busy = false;
 
   @override
@@ -75,7 +80,10 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
     _load();
   }
 
+  /// Relê a lista. Pode terminar depois que a tela foi fechada: só atualiza
+  /// o estado com a tela montada.
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() => _error = null);
     try {
       final page = await widget.service.list(widget.link.spaceId);
@@ -85,46 +93,101 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
     }
   }
 
+  /// Marca a tela como ocupada, se estiver livre. `false`: já há uma ação
+  /// em andamento, e esta é ignorada.
+  bool _claim() {
+    if (_busy || !mounted) return false;
+    _busy = true;
+    setState(() {});
+    return true;
+  }
+
+  void _release() {
+    _busy = false;
+    if (mounted) setState(() {});
+  }
+
   Future<void> _run(Future<void> Function() action, String done) async {
-    setState(() => _busy = true);
+    if (!_claim()) return;
+    await _perform(action, done);
+  }
+
+  /// A ação com a tela já marcada como ocupada ([_claim]). Mensagens e
+  /// recarga só com a tela montada: a resposta pode chegar depois que o
+  /// vendedor saiu.
+  Future<void> _perform(Future<void> Function() action, String done) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await action();
+      if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(done)));
       await _load();
     } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(_apiMessage(e))));
+      if (mounted) messenger.showSnackBar(SnackBar(content: Text(_apiMessage(e))));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _release();
     }
   }
 
   Future<void> _new() async {
-    final created = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => NewPublicationScreen(
-        service: widget.service,
-        link: widget.link,
-        maxImages: _page?.maxImages ?? 6,
-      ),
-    ));
+    if (!_claim()) return;
+    bool? created;
+    try {
+      created = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => NewPublicationScreen(
+          service: widget.service,
+          link: widget.link,
+          maxImages: _page?.maxImages ?? 6,
+        ),
+      ));
+    } finally {
+      _release();
+    }
     if (created == true) await _load();
   }
 
   Future<void> _confirmDelete(SellerPost post) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Excluir publicação?'),
-        content: Text('"${post.title}" sai do feed e da sua lista. Não dá para desfazer.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Excluir')),
-        ],
-      ),
-    );
-    if (ok == true) {
-      await _run(() => widget.service.delete(widget.link.spaceId, post.id), 'Publicação excluída.');
+    if (!_claim()) return;
+    // A resposta do diálogo é consumida uma única vez: toques repetidos em
+    // "Excluir" (ou "Excluir" e "Cancelar") durante a animação de
+    // fechamento não fecham outra tela.
+    var answered = false;
+    void answer(BuildContext dialog, bool value) {
+      if (answered) return;
+      answered = true;
+      Navigator.pop(dialog, value);
     }
+
+    bool? ok;
+    try {
+      ok = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Excluir publicação?'),
+          content: Text('"${post.title}" sai do feed e da sua lista. Não dá para desfazer.'),
+          actions: [
+            TextButton(
+                key: const Key('excluir-cancelar'),
+                onPressed: () => answer(dialog, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                key: const Key('excluir-confirmar'),
+                onPressed: () => answer(dialog, true),
+                child: const Text('Excluir')),
+          ],
+        ),
+      );
+    } on Object {
+      _release();
+      rethrow;
+    }
+    if (ok != true || !mounted) {
+      _release();
+      return;
+    }
+    // A tela continua marcada como ocupada até a exclusão terminar.
+    await _perform(
+        () => widget.service.delete(widget.link.spaceId, post.id), 'Publicação excluída.');
   }
 
   @override
@@ -199,6 +262,7 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                           Wrap(spacing: ExpoGoSpacing.sm, children: [
                             if (!post.published && !post.moderated)
                               TextButton.icon(
+                                key: Key('publicar-${post.id}'),
                                 onPressed: _busy
                                     ? null
                                     : () => _run(
@@ -209,6 +273,7 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                               ),
                             if (post.published)
                               TextButton.icon(
+                                key: Key('retirar-${post.id}'),
                                 onPressed: _busy
                                     ? null
                                     : () => _run(
@@ -218,6 +283,7 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                                 label: const Text('Retirar do feed'),
                               ),
                             TextButton.icon(
+                              key: Key('excluir-${post.id}'),
                               onPressed: _busy ? null : () => _confirmDelete(post),
                               icon: const Icon(Icons.delete_outline_rounded),
                               label: const Text('Excluir'),
@@ -284,7 +350,17 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
   final _body = TextEditingController();
   final List<SellerImage> _images = [];
   bool _publish = true;
+
+  /// Envio em andamento. Marcado de forma **síncrona** na entrada de
+  /// [_submit], antes de qualquer `await`: dois toques seguidos, sem quadro
+  /// entre eles, enviam uma única publicação.
   bool _busy = false;
+
+  /// Galeria ou câmera aberta: um segundo toque não abre outra.
+  bool _picking = false;
+
+  /// A tela já pediu o próprio fechamento: nunca fecha outra rota.
+  bool _closed = false;
   String? _error;
 
   @override
@@ -306,39 +382,63 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
   }
 
   Future<void> _add(ImageSource source) async {
+    if (_picking || _busy) return;
+    _picking = true;
     try {
       final image = await (widget.picker ?? _pick)(source);
-      if (image != null && mounted) setState(() => _images.add(image));
+      if (image != null && mounted && _images.length < widget.maxImages) {
+        setState(() => _images.add(image));
+      }
     } on PlatformException {
       if (mounted) {
         setState(() => _error = source == ImageSource.camera
             ? 'Não foi possível abrir a câmera. Confira a permissão do app ou use a galeria.'
             : 'Não foi possível abrir a galeria.');
       }
+    } finally {
+      _picking = false;
     }
   }
 
   Future<void> _submit() async {
+    // Trava síncrona: nenhum `await` antes desta linha.
+    if (_busy || _closed) return;
     if (_title.text.trim().length < 3) {
       setState(() => _error = 'O título precisa ter pelo menos 3 caracteres.');
       return;
     }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    _busy = true;
+    setState(() => _error = null);
+    var created = false;
     try {
       await widget.service.create(widget.link.spaceId,
-          title: _title.text, body: _body.text, publish: _publish, images: _images);
+          title: _title.text, body: _body.text, publish: _publish,
+          images: List.of(_images));
+      created = true;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(_publish ? 'Publicada no feed da feira.' : 'Rascunho salvo.')));
-      Navigator.of(context).pop(true);
+      _close();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = _apiMessage(e));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      // Depois de criada, a tela continua ocupada até fechar: um toque
+      // durante a animação de saída não envia outra publicação.
+      if (!created) {
+        _busy = false;
+        if (mounted) setState(() {});
+      }
     }
+  }
+
+  /// Fecha esta tela uma única vez, e só se ela ainda for a rota atual
+  /// (nunca a tela de baixo).
+  void _close() {
+    if (_closed || !mounted) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _closed = true;
+    Navigator.of(context).pop(true);
   }
 
   @override
