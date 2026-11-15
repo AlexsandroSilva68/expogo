@@ -19860,3 +19860,56 @@ app do Início (`85e3496`).
 - **Conferência visual no celular:** as abas Minha feira, Expositores e
   Novidades e as telas internas. O HyperOS bloqueia toques simulados pelo
   computador, então essa conferência é manual.
+
+## [Aplicativo] — Expositores: quantidade de 1 a 5 e deslizar para Minhas visitas — 2026-11-15
+
+### O que foi implementado
+Pedido do autor depois de usar a versão anterior (`9d4a660`).
+
+- **Filtro de quantidade de volta:**
+  - opções 1, 2, 3, 4, 5 ou Todos (antes eram 3, 5, 10 ou Todos);
+  - com o filtro ligado, a contagem mostra "Mostrando N de M
+    expositores";
+  - o filtro "Favoritos" continua.
+- **Deslizar para Minhas visitas:**
+  - arrastar o cartão de um expositor para a direita revela a faixa azul
+    "Adicionar às visitas";
+  - ao soltar, o expositor entra no fim dos planejados de Minhas visitas
+    (`MinhaFeiraStore.addVisit`), e o cartão volta ao lugar;
+  - aparece o aviso "... adicionado às suas visitas.", com "Desfazer"
+    (`removeVisit`), que some sozinho em 4 s;
+  - se o expositor já estiver nas visitas, o aviso diz isso e nada é
+    duplicado;
+  - uma dica do gesto aparece acima da lista.
+
+### Decisões técnicas e por quê
+- **Mesmo gesto e mesma linguagem de Minhas visitas:** o app já usa
+  `Dismissible`, a faixa colorida com ícone e o aviso com "Desfazer" para
+  marcar visitado. O cartão não sai da lista (`confirmDismiss` devolve
+  `false`), porque a lista de expositores não muda.
+- **Sem armazenamento local:** o gesto não existe, já que não haveria onde
+  guardar.
+
+### Como testar
+- `flutter test test/features/expositores`
+
+### Resultados dos testes
+- **Expositores:** 12 aprovados.
+  - O teste de quantidade confere as opções de 1 a 5 (sem 10) e "Mostrando
+    3 de 18".
+  - O teste novo do gesto cobre adicionar, "Desfazer", não duplicar, o
+    aviso de quem já está nas visitas e o aviso sumindo sozinho.
+- **Suíte completa:** 1889 aprovados e 1 pulado. `flutter analyze` sem
+  problemas.
+- **Celular:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste travado no encerramento:** o teste novo passava, mas travava ao
+  fechar o banco em memória. As gravações disparadas pela tela entram na
+  fila do store dentro do relógio simulado, e um `runAsync(close)` simples
+  espera para sempre. O auxiliar passou a fechar o store conduzindo
+  quadros, como o teste de Minhas visitas já faz.
+
+### Pendências / próximos passos
+- **Gesto no celular:** conferir o arraste em convivência com a rolagem da
+  lista.
