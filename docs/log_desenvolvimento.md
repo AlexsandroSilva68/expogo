@@ -19454,3 +19454,53 @@ Foram 4 commits de código: `12a4f64`, `d08fb70`, `3ae5f9b` e `7d65493`.
   publicação do vendedor e navegação.
 - **Teste de deslizar em Visitas:** acompanhar se a falha intermitente se
   repete.
+
+## [Aplicativo] — Login mais simples e edição automática — 2026-11-15
+
+### O que foi implementado
+Ajuste pedido pelo autor depois de ver a modernização no celular
+(`b076076`).
+
+- **Conta:**
+  - saíram as três abas do topo (Entrar, Criar conta, Confirmar); cada
+    modo é uma tela simples;
+  - a troca entre modos é feita por links abaixo do botão: "Não tem conta?
+    Criar conta", "Recebeu um código por e-mail? Confirmar e-mail" e "Já
+    tem conta? Entrar";
+  - a linha inteira do link é o alvo de toque;
+  - saiu a nota de rodapé, que repetia o que a tela de boas-vindas e o
+    Perfil já dizem.
+- **Edição da feira:**
+  - saiu a lista "Edições publicadas" com a escolha manual;
+  - a tela só mostra a edição em uso e, quando houver, o aviso de que a
+    organização passou a usar outra, que vale na próxima abertura.
+- **Início:** o chip da edição ficou só informativo, sem toque e sem a
+  seta que sugeria um menu.
+
+### Decisões técnicas e por quê
+- **A escolha manual saiu só da interface.** No controlador, ela continua
+  existindo (`chooseEdition`, `manualEditionId`) e é usada pelos testes de
+  troca de edição. Sem a tela, o app segue sempre a edição padrão definida
+  pela organização no painel, ou a ativa quando não há padrão.
+- **O celular do autor já estava em "Seguir a edição padrão"**, então
+  nenhum dado mudou com o ajuste.
+
+### Como testar
+- `flutter test test/features/account`
+- `flutter analyze`
+
+### Resultados dos testes
+- **Conta:** 8 testes aprovados. Há um novo que confere os links de troca
+  e outro que confere a ausência das abas.
+- **Testes relacionados** (seller, app, home, shell, sync): aprovados.
+- **`flutter analyze`:** nenhum problema.
+- **Celular:** o APK de perfil foi reinstalado no aparelho.
+
+### Problemas encontrados e como foram resolvidos
+- **Toque no link caía fora do botão:** no teste, o toque caía no texto da
+  pergunta, e não no botão. A solução foi tornar a linha inteira tocável,
+  o que também ajuda no celular.
+
+### Pendências / próximos passos
+- **Edição padrão no painel:** a organização precisa marcar a edição
+  padrão. Hoje a tela informa que ainda não há uma, e o app segue a ativa.
