@@ -49,17 +49,19 @@ dados do app (CSVs, grafo, checkpoints e coordenadas).
 
 | Área | O que reúne |
 |---|---|
-| **Edições** | Lista. Em cada edição: **Visão geral**, **Preparar edição** (plantas, grafo, alinhamento, rotas, estandes, expositores, posições, sugestões, pacote, diferenças e estado) e **Histórico** (revisões, diferenças, restauração, preparar nova edição, operações administrativas). |
-| **Expositores** | Na edição em trabalho: **Cadastros** (lista, cadastro manual e importação), **Gerenciar** (estandes, associação expositor↔estande, posições e chegadas, sugestões, pendências) e **Acessos** (responsáveis, convites, validade, equipe e suspensão). |
+| **Edições** | Só escolher (ou criar) a feira em trabalho: escolher abre o Dashboard dela. |
+| **Dashboard** | Métricas e gráficos da feira em trabalho: visitantes no app (rotas, navegações, chegadas, taxa de conclusão, favoritos, visitas), funil da navegação, empresas mais procuradas, gráficos diários (com tabela), expositores e acessos, feed e preparação. |
+| **Configurar feira** | **Visão geral** (estado, pendências, nome, datas, estado e edição padrão), **Preparar** (planta, grafo, alinhamento, rotas, estandes, posições, sugestões), **Publicar** (pacote, certificação e publicação da revisão em preparação) e **Histórico** (revisões, diferenças, restauração, nova edição, operações). |
+| **Expositores** | Na feira em trabalho: **Cadastros** (lista, cadastro manual e importação), **Gerenciar** (estandes, associação expositor↔estande, posições e chegadas, sugestões, pendências) e **Convites** (responsáveis, convites por e-mail, validade, equipe e suspensão). |
 | **Moderação do feed** | Global, com filtros por edição, empresa, situação e moderação. |
-| **Indicadores** | Da edição em trabalho. Os principais ficam em destaque; os demais e os gráficos diários, em "Mais indicadores". |
 
 **Edição em trabalho:** fica no seletor da barra superior, junto com a
 situação (no ar: revisão N · em preparação: revisão M · padrão do app). É só
 contexto de navegação, guardado na sessão:
 - abrir uma página de outra edição a torna a edição em trabalho;
-- `/admin/expositores` e `/admin/indicadores` abrem a edição em trabalho
-  (ou a padrão, ou a mais recente);
+- `/admin/dashboard` (ou `/admin/indicadores`), `/admin/configurar` e
+  `/admin/expositores` abrem a edição em trabalho (ou a padrão, ou a mais
+  recente);
 - toda rota continua recebendo e conferindo o `edition_id` da URL.
 
 **Progresso da edição:** são 6 etapas verificáveis: planta, cópia do grafo,

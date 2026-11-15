@@ -19263,3 +19263,66 @@ painel").
   com migração e a definição da chave da empresa (CNPJ ou código estável).
 - **Validação em telas reais:** conferir em monitores e tablets reais;
   aqui, a validação foi feita pelo Chrome em modo automatizado.
+
+## [Painel Administrativo] — Dashboard, Configurar feira com Publicar e Convites — 2026-11-15
+
+### O que foi implementado
+Ajuste pedido pelo autor depois da modernização, porque o painel tinha
+ficado simples demais e a área de publicar tinha sumido do menu
+(`97a49ea`).
+
+- **Menu:** Edições, **Dashboard**, **Configurar feira**, Expositores e
+  Moderação do feed.
+- **Edições:** serve só para escolher (ou criar) a feira. O cartão
+  seleciona a edição e abre o Dashboard dela.
+- **Dashboard** (`/admin/dashboard`, antes "Indicadores"; o endereço
+  antigo continua valendo):
+  - visitantes no app: rotas solicitadas, navegações iniciadas, chegadas
+    confirmadas, taxa de conclusão, favoritos adicionados e visitas
+    marcadas;
+  - funil da navegação e empresas mais procuradas (barras horizontais);
+  - seis gráficos diários, com a tabela dos números por dia;
+  - expositores e acessos: habilitadas, sem responsável, convites
+    pendentes, expirados, expositores cadastrados e estandes associados;
+  - feed e preparação da feira (6 etapas).
+- **Configurar feira:** abas Visão geral, Preparar, **Publicar** (o pacote
+  da revisão em preparação: exportar, certificar e publicar) e Histórico.
+  As páginas técnicas (plantas, grafo, alinhamento, rotas, diferenças,
+  pacote) também mostram essas abas.
+- **Expositores:** abas Cadastros, Gerenciar e **Convites** (antes
+  "Acessos").
+
+### Decisões técnicas e por quê
+- **Séries novas sem mudar o resto:** só foram acrescentadas as séries
+  diárias de `favorito_adicionado` e `visita_marcada`, eventos que o app já
+  enviava. Os demais cálculos são os mesmos.
+- **Gráficos de uma série cada, no mesmo azul:** seguindo as boas práticas
+  de visualização, cada gráfico tem uma única série, as cores de status
+  (verde e vermelho) não são usadas como cor de série, há dica ao passar o
+  mouse e os números ficam disponíveis em tabela.
+- **Dados de acesso e preparação:** reaproveitam serviços existentes
+  (`space_overview.access_overview`, `access_validity.is_expired`,
+  `overview.roadmap`), só para leitura.
+
+### Como testar
+- `cd backend && .venv\Scripts\python -m pytest tests/test_painel_navegacao.py tests/test_interface.py tests/test_painel_administrativo.py`
+- `cd backend && .venv\Scripts\python -m pytest`
+
+### Resultados dos testes
+- **Testes direcionados:** 87 aprovados e 3 pulados.
+- **Backend completo:** 680 aprovados e 90 pulados (os de PostgreSQL), sem
+  falhas.
+- **Navegador (Chrome, Playwright):** sem erros de JavaScript, sem rolagem
+  horizontal e sem quebra no menu, também no celular.
+- **Banco de demonstração:** o Dashboard aparece com zeros, porque a feira
+  ainda não tem eventos de visitantes; os gráficos se preenchem quando o
+  app enviar eventos.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum novo. Os testes da organização anterior (4 áreas, aba "Acessos",
+  Indicadores) foram atualizados para a nova.
+
+### Pendências / próximos passos
+- **Dashboard com dados reais:** validar com eventos reais, quando o app
+  for usado na feira ou num teste com celulares.
+- **Cadastro central de empresas:** continua pendente.
