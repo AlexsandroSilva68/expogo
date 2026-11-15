@@ -19550,3 +19550,62 @@ Pedido do autor depois de avaliar a usabilidade da tela no celular
 
 ### Pendências / próximos passos
 - **Conferir a tela no celular** com nomes longos de origem e destino.
+
+## [Aplicativo] — Início no formato de app de mapa — 2026-11-15
+
+### O que foi implementado
+Pedido do autor, com o Google Maps como referência de formato, sem copiar
+a identidade visual.
+
+- **A planta da feira ocupa o Início inteiro:**
+  - usa o mesmo `ExpoMapView` das outras telas de mapa, com arrastar,
+    pinça para zoom e os botões de aproximar, afastar e enquadrar;
+  - não mostra rota, posição nem "você está aqui".
+- **Saíram** o texto "ExpoGo", a frase "Navegue pela feira com mais
+  facilidade" e o cartão "Explore a planta da feira".
+- **Busca:**
+  - pílula branca flutuante no topo, com o avatar do perfil dentro dela;
+  - a área de toque ocupa a altura toda da barra;
+  - as sugestões continuam presas logo abaixo da barra.
+- **Atalhos** (Expositores, Ruas e avenidas, Pontos de interesse): chips
+  logo abaixo da busca, roláveis na horizontal.
+- **Edição em uso:** selo discreto no canto inferior esquerdo do mapa.
+- **`ProfileButton`:** ganhou a variante para fundo claro (`onDark:
+  false`).
+
+### Decisões técnicas e por quê
+- **Sem rolagem no Início:** o mapa é fixo e as peças flutuam sobre ele.
+  Por isso o teclado não encolhe a tela (`resizeToAvoidBottomInset:
+  false`), e as sugestões continuam terminando acima do teclado, pela
+  medição que já existia.
+- **Ícones da barra de status escuros:** o Início agora tem fundo claro
+  (`AnnotatedRegion`).
+- **Sem planta no build:** o mapa mostra o traçado dos corredores,
+  calculado uma vez por referencial. Antes de a base carregar, uma frase
+  explica que o mapa aparece depois.
+- **`AppShellState.openMap`:** deixou de ser chamado pelo Início, mas
+  continua disponível.
+
+### Como testar
+- `flutter test test/features/home`
+- `flutter test`
+
+### Resultados dos testes
+- **Testes do Início:** atualizados, 16 aprovados.
+  - O teste de rolagem das sugestões e o do cartão da planta saíram,
+    porque não existem mais.
+  - Entraram testes que conferem a ausência da marca e do cartão, os
+    atalhos logo abaixo da barra e o aviso de mapa ainda não carregado.
+- **Suíte completa:** 1876 aprovados e 1 pulado.
+- **`flutter analyze`:** nenhum problema.
+- **Celular:** APK de perfil instalado. A captura do Início mostrou o mapa
+  em tela cheia, a busca com o avatar, os atalhos, o selo da edição e os
+  controles de zoom.
+
+### Problemas encontrados e como foram resolvidos
+- **Área de toque da busca:** ocupava só a altura do texto. Foi esticada
+  para a altura toda da barra.
+
+### Pendências / próximos passos
+- **Usar o Início no celular:** conferir o zoom com os dedos e a busca com
+  o teclado aberto.
