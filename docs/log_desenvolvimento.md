@@ -19326,3 +19326,131 @@ ficado simples demais e a área de publicar tinha sumido do menu
 - **Dashboard com dados reais:** validar com eventos reais, quando o app
   for usado na feira ou num teste com celulares.
 - **Cadastro central de empresas:** continua pendente.
+
+## [Aplicativo] — Modernização visual e de usabilidade do app — 2026-11-15
+
+### O que foi implementado
+Evolução visual do aplicativo Flutter, sem mudar funcionalidades, regras,
+contratos de API, roteamento, checkpoints nem sincronização. O Painel
+Administrativo e o Portal dos Expositores ficaram congelados nesta etapa.
+Foram 4 commits de código: `12a4f64`, `d08fb70`, `3ae5f9b` e `7d65493`.
+
+- **Tema e componentes** (`lib/core/design/`,
+  `lib/features/common/expogo_messages.dart`):
+  - O tema passou a definir `FilledButton`, `OutlinedButton`,
+    `SegmentedButton`, `Card`, `Dialog`, `BottomSheet`, `Switch`, FAB e os
+    campos (ajuda, erro, ícones, espaçamento).
+  - Novas cores no tema: `borderStrong`, fundos suaves de sucesso, aviso e
+    erro, e as cores de favoritos e relatórios (antes repetidas nas telas).
+  - Três componentes comuns: `ExpoGoEmptyState` (estado vazio),
+    `ExpoGoInlineMessage` (aviso com ícone, anunciado ao leitor de tela) e
+    `ExpoGoSectionTitle`.
+- **Boas-vindas:**
+  - símbolo, marca, assinatura e três benefícios reais do app;
+  - "Entrar", "Criar conta" e "Continuar sem conta" sempre visíveis sem
+    rolar. Em telas baixas, o símbolo e os benefícios saem;
+  - as travas de fechamento único continuam iguais.
+- **Conta (entrar, criar, confirmar):**
+  - título e explicação para cada modo; ícones nos campos;
+    mostrar/ocultar senha; foco que passa do e-mail para a senha; envio
+    pelo teclado; indicador de carregamento no botão;
+  - erros e sucessos em aviso com ícone;
+  - validação local antes de enviar: e-mail com "@", senha preenchida, 12
+    caracteres no cadastro e código preenchido;
+  - um formulário por modo, para que trocar de modo limpe os avisos e
+    mantenha o que foi digitado;
+  - conta aberta: avatar com a inicial, selo "Conta confirmada" e "Sair"
+    destacado.
+- **Perfil:**
+  - seções Conta, Aplicativo (voz, edição com o nome, dados da feira) e
+    Ajuda e informações;
+  - papel (comprador ou vendedor) em selo com ícone; acesso de vendedor
+    expirado em aviso.
+- **Barra inferior:** indicador em pílula atrás do ícone da aba atual. As
+  quatro abas são as mesmas.
+- **Início:** a edição em uso aparece sob a mensagem e abre a tela "Edição
+  da feira".
+- **Expositores:**
+  - o cartão mostra o nome em destaque, a categoria e a referência do
+    estande (rua e avenida);
+  - o cartão ganhou o atalho "Como chegar", que segue o mesmo fluxo de
+    rota dos detalhes;
+  - nos detalhes, "Criar rota até aqui" virou a ação principal.
+- **Minha feira:**
+  - o resumo virou um cartão só, e continua depois de Relatórios;
+  - Meus gastos: orçamento, barra, porcentagem usada, gasto e restante num
+    cartão; "Adicionar gasto" acima da lista;
+  - favoritos e visitas usam o estado vazio comum.
+- **Novidades:** cabeçalho igual ao das outras abas, com a edição; cartões
+  mais limpos; estados vazio e de erro com "Tentar de novo"; comentários
+  com avatar e contagem.
+- **Publicações do vendedor:** estado com ícone, contagens discretas, aviso
+  de moderação, ações compactas, formulário com ajuda no título, erro em
+  linha e envio em largura total.
+- **Navegação:**
+  - o progresso aparece como "Etapa X de Y", com barra mais visível e
+    "Cheguei aqui" maior;
+  - a rota recomendada tem o título "Etapas da rota" e instruções em texto
+    escuro;
+  - os controles do mapa seguem o tema.
+
+### Decisões técnicas e por quê
+- **Tema antes das telas:** padronizar botões, campos e cartões no tema
+  melhora todas as telas de uma vez e evita estilos duplicados.
+- **`FilledButton` e `OutlinedButton` sem largura total no tema:** eles
+  aparecem lado a lado em linhas. A largura total é pedida tela a tela.
+- **Validação local só como atalho:** ela não substitui as regras do
+  servidor, só evita viagens inúteis. O mínimo de 12 caracteres é o mesmo
+  do backend.
+- **Ordem do Minha feira mantida:** um teste existente fixa Relatórios
+  abaixo de Meus gastos e antes do resumo. Essa decisão anterior foi
+  respeitada; só o visual do resumo mudou.
+- **"Etapa X de Y":** deixa explícito o progresso por etapa (CLAUDE.md
+  §14). Os testes que conferiam "X de Y" foram atualizados para o novo
+  texto.
+- **Formulário de publicação com rolagem simples:** o formulário ficou mais
+  alto, e a lista preguiçosa deixava de montar o botão de envio fora da
+  tela. Com `SingleChildScrollView`, todos os campos e botões ficam
+  montados. As travas de reentrância (`b78275e`, `249d3ad`) não mudaram.
+- **Sem mudanças no backend, nas migrações, nos bancos, no roteador, nos
+  checkpoints ou na sincronização.**
+
+### Como testar
+- `flutter analyze`
+- `flutter test test/features/account` (testes novos)
+- `flutter test`
+
+### Resultados dos testes
+- **`flutter analyze`:** nenhum problema.
+- **Suíte completa:** 1875 aprovados e 1 pulado, sem falhas.
+- **Testes novos** (`test/features/account/account_screen_test.dart`, 7
+  casos):
+  - validações de entrar e criar conta;
+  - mostrar/ocultar senha;
+  - troca de modo mantendo o e-mail;
+  - conta indisponível sem servidor;
+  - boas-vindas com as três opções visíveis em 360×560 e 360×900.
+- **Celular (Android físico, HyperOS):**
+  - o APK de perfil foi instalado e a tela Início foi conferida por
+    captura, com o chip da edição e a barra nova;
+  - o HyperOS bloqueia toques simulados pelo computador (`INJECT_EVENTS`),
+    então as demais telas não foram percorridas automaticamente.
+
+### Problemas encontrados e como foram resolvidos
+- **Boas-vindas na altura de 900 px com 360 de largura:** "Continuar sem
+  conta" passava 28 px da tela. A solução foi reduzir os espaçamentos e
+  esconder os benefícios abaixo de 760 px de altura.
+- **Minha feira:** o primeiro arranjo (resumo no topo) quebrou um teste que
+  fixa a ordem. A ordem anterior foi restaurada.
+- **Formulário de publicação:** com mais espaço entre os campos, o botão de
+  envio saiu da área montada pela `ListView` nos testes. A solução foi
+  trocar por `SingleChildScrollView`.
+- **Teste de deslizar em Visitas:** falhou uma vez dentro da pasta, sob
+  carga. Passou isolado e em duas novas execuções completas da pasta.
+
+### Pendências / próximos passos
+- **Conferência visual no celular:** percorrer manualmente boas-vindas
+  (aparece só na primeira abertura), conta, Minha feira, Novidades,
+  publicação do vendedor e navegação.
+- **Teste de deslizar em Visitas:** acompanhar se a falha intermitente se
+  repete.
