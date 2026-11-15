@@ -61,6 +61,20 @@ void main() {
       expect(a.sellerLinks('abcasa-2026'), isEmpty);
     });
 
+    test('acesso expirado na edição: sem "Publicar", e explicado; outra edição segue',
+        () async {
+      loginAs(links: [
+        {...link('A'), 'access_expired': true, 'access_ends_at': '2026-03-19T03:00:00+00:00'},
+        {...link('B', edition: 'abcasa-2027'), 'access_expired': false},
+      ]);
+      final a = BuyerAccount(client, store: MemoryTokenStore());
+      await a.signIn('v@a.com', 'senha-forte-123');
+      expect(a.sellerLinks('abcasa-2026'), isEmpty);
+      expect(a.expiredSellerLinks('abcasa-2026').map((l) => l.spaceId), ['A']);
+      expect(a.sellerLinks('abcasa-2027').map((l) => l.spaceId), ['B']);
+      expect(a.expiredSellerLinks('abcasa-2027'), isEmpty);
+    });
+
     test('comprador: sem vínculos, nenhum acesso de vendedor', () async {
       loginAs(links: []);
       final a = BuyerAccount(client, store: MemoryTokenStore());

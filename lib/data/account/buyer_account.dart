@@ -71,6 +71,7 @@ class ExhibitorLink {
     required this.role,
     required this.active,
     required this.permissions,
+    this.expired = false,
   });
 
   final String spaceId;
@@ -78,9 +79,13 @@ class ExhibitorLink {
   final String edition;
   final String role;
 
-  /// Empresa habilitada e vínculo ativo.
+  /// Empresa habilitada, vínculo ativo e acesso dentro da validade.
   final bool active;
   final Set<String> permissions;
+
+  /// O prazo do acesso empresarial nesta edição terminou (o servidor
+  /// recusa as operações de vendedor com `access_expired`).
+  final bool expired;
 
   bool get canPublish =>
       permissions.contains('publicacoes.publicar') || permissions.contains('publicacoes.gerir');
@@ -90,13 +95,15 @@ class ExhibitorLink {
     final space = raw['space_id'], name = raw['exhibitor_name'], edition = raw['edition'];
     if (space is! String || name is! String || edition is! String) return null;
     final perms = raw['permissions'];
+    final expired = raw['access_expired'] == true;
     return ExhibitorLink(
       spaceId: space,
       exhibitorName: name,
       edition: edition,
       role: raw['role'] is String ? raw['role'] as String : '',
-      active: raw['status'] == 'ativo' && raw['space_status'] == 'ativo',
+      active: raw['status'] == 'ativo' && raw['space_status'] == 'ativo' && !expired,
       permissions: {if (perms is List) ...perms.whereType<String>()},
+      expired: expired,
     );
   }
 }
@@ -143,6 +150,13 @@ class BuyerAccount extends ChangeNotifier {
   List<ExhibitorLink> sellerLinks(String? editionId) => [
         for (final l in _links)
           if (l.active && l.canPublish && l.edition == editionId) l,
+      ];
+
+  /// Empresas da [editionId] em que a conta publicava, mas o prazo do
+  /// acesso terminou (para explicar por que o "Publicar" sumiu).
+  List<ExhibitorLink> expiredSellerLinks(String? editionId) => [
+        for (final l in _links)
+          if (l.expired && l.canPublish && l.edition == editionId) l,
       ];
 
   /// A tela de boas-vindas deve aparecer: há servidor, ninguém entrou e

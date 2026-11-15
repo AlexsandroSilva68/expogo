@@ -205,6 +205,7 @@ class _AccountCard extends StatelessWidget {
           );
         }
         final sellers = account.sellerLinks(controller.activeEditionId);
+        final expired = account.expiredSellerLinks(controller.activeEditionId);
         final name = account.name ?? account.email ?? 'Conta do ExpoGo';
         return ExpoGoCard(
           key: const Key('perfil-conta'),
@@ -237,6 +238,16 @@ class _AccountCard extends StatelessWidget {
                     ? 'Comprador'
                     : 'Vendedor · ${sellers.map((l) => l.exhibitorName).join(', ')}'),
               ),
+              if (sellers.isEmpty && expired.isNotEmpty)
+                Padding(
+                  key: const Key('perfil-acesso-expirado'),
+                  padding: const EdgeInsets.only(top: ExpoGoSpacing.xs),
+                  child: Text(
+                    'O acesso de vendedor (${expired.map((l) => l.exhibitorName).join(', ')}) '
+                    'terminou nesta edição. Fale com a organização do evento para prorrogar.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
               if (sellers.isNotEmpty) ...[
                 const SizedBox(height: ExpoGoSpacing.sm),
                 FilledButton.icon(
