@@ -268,17 +268,6 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
     };
     return [
-      SegmentedButton<_Mode>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(value: _Mode.signIn, label: Text('Entrar')),
-          ButtonSegment(value: _Mode.register, label: Text('Criar conta')),
-          ButtonSegment(value: _Mode.verify, label: Text('Confirmar')),
-        ],
-        selected: {_mode},
-        onSelectionChanged: (s) => _switchMode(s.first),
-      ),
-      const SizedBox(height: ExpoGoSpacing.xl),
       Semantics(
         header: true,
         child: Text(title, style: theme.textTheme.headlineSmall),
@@ -329,21 +318,36 @@ class _AccountScreenState extends State<AccountScreen> {
           child: const Text('Enviar código'),
         ),
       ],
-      const SizedBox(height: ExpoGoSpacing.xl),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.lock_outline_rounded, size: 18, color: ExpoGoColors.textSecondary),
-          const SizedBox(width: ExpoGoSpacing.sm),
-          Expanded(
-            child: Text(
-              'A conta é opcional: serve para curtir e comentar. O mapa, a busca, as rotas '
-              'e o Minha Feira funcionam sem conta.',
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-        ],
-      ),
+      const SizedBox(height: ExpoGoSpacing.lg),
+      // Uma tela por vez; os outros caminhos ficam como links simples.
+      ...switch (_mode) {
+        _Mode.signIn => [
+            _ModeLink(
+                key: const Key('conta-ir-criar'),
+                question: 'Não tem conta?',
+                action: 'Criar conta',
+                onTap: () => _switchMode(_Mode.register)),
+            _ModeLink(
+                key: const Key('conta-ir-confirmar'),
+                question: 'Recebeu um código por e-mail?',
+                action: 'Confirmar e-mail',
+                onTap: () => _switchMode(_Mode.verify)),
+          ],
+        _Mode.register => [
+            _ModeLink(
+                key: const Key('conta-ir-entrar'),
+                question: 'Já tem conta?',
+                action: 'Entrar',
+                onTap: () => _switchMode(_Mode.signIn)),
+          ],
+        _Mode.verify => [
+            _ModeLink(
+                key: const Key('conta-ir-entrar'),
+                question: 'Já confirmou?',
+                action: 'Entrar',
+                onTap: () => _switchMode(_Mode.signIn)),
+          ],
+      },
     ];
   }
 
@@ -429,6 +433,52 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
       ],
     ];
+  }
+}
+
+/// "Não tem conta? **Criar conta**": troca de modo por um link discreto.
+class _ModeLink extends StatelessWidget {
+  const _ModeLink({
+    super.key,
+    required this.question,
+    required this.action,
+    required this.onTap,
+  });
+
+  final String question;
+  final String action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // A linha inteira é o alvo de toque (pergunta + ação).
+    return Semantics(
+      button: true,
+      label: '$question $action',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            child: Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '$question '),
+                TextSpan(
+                  text: action,
+                  style: const TextStyle(
+                      color: ExpoGoColors.primary, fontWeight: FontWeight.w700),
+                ),
+              ]),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

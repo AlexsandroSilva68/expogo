@@ -64,7 +64,11 @@ void main() {
     expect(find.text('Informe a senha.'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextFormField, 'E-mail'), 'vera@exemplo.com');
 
-    await tester.tap(find.text('Confirmar'));
+    // Sem abas no topo: só os links de troca de modo.
+    expect(find.byType(SegmentedButton<AccountMode>), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('conta-ir-confirmar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('conta-ir-confirmar')));
     await tester.pumpAndSettle();
     expect(find.text('Confirmar e-mail'), findsWidgets);
     expect(find.text('Informe a senha.'), findsNothing);
@@ -72,6 +76,21 @@ void main() {
     // Com o e-mail, "Enviar código" fica disponível.
     final enviar = tester.widget<TextButton>(find.widgetWithText(TextButton, 'Enviar código'));
     expect(enviar.onPressed, isNotNull);
+  });
+
+  testWidgets('os links levam a criar conta e de volta a entrar', (tester) async {
+    await tester.pumpWidget(_app(AccountScreen(account: _conta())));
+    await tester.ensureVisible(find.byKey(const Key('conta-ir-criar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('conta-ir-criar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Seu nome'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('conta-ir-entrar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('conta-ir-entrar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Entrar na sua conta'), findsOneWidget);
+    expect(find.text('Seu nome'), findsNothing);
   });
 
   testWidgets('sem servidor, a conta aparece como indisponível', (tester) async {

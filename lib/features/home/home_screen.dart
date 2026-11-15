@@ -10,7 +10,6 @@ import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
 import '../../domain/catalog/place.dart';
 import '../map/explore_map_screen.dart';
-import '../more/edition_screen.dart';
 import '../map/map_assets.dart';
 import '../place_selection/destination_selection_screen.dart';
 import '../search/global_search_panel.dart';
@@ -274,11 +273,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   onQueryChanged: (_) => setState(() {}),
                   onClose: _closeSearch,
                   editionName: widget.controller.activeEditionName,
-                  onEdition: () => Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute(
-                      builder: (_) => EditionScreen(controller: widget.controller),
-                    ),
-                  ),
                 ),
                 Container(
                   // Folha clara sobre o fim do cabeçalho azul-marinho.
@@ -372,11 +366,9 @@ class _Header extends StatelessWidget {
 
   /// Edição em uso (do pacote ativo); `null` sem pacote com nome.
   final String? editionName;
-  final VoidCallback onEdition;
 
   const _Header({
     required this.editionName,
-    required this.onEdition,
     required this.barKey,
     required this.barLink,
     required this.searching,
@@ -422,7 +414,7 @@ class _Header extends StatelessWidget {
           ),
           if (editionName != null) ...[
             const SizedBox(height: ExpoGoSpacing.md),
-            _EditionChip(name: editionName!, onTap: onEdition),
+            _EditionChip(name: editionName!),
           ],
           const SizedBox(height: ExpoGoSpacing.xl),
           CompositedTransformTarget(
@@ -534,32 +526,30 @@ class _Header extends StatelessWidget {
 }
 
 /// Edição em uso, discreta sobre o cabeçalho: o visitante confere de
-/// relance qual feira está aberta; tocar abre a tela "Edição da feira".
+/// relance qual feira está aberta. Só informa — a edição é escolhida pela
+/// organização, automaticamente.
 class _EditionChip extends StatelessWidget {
   final String name;
-  final VoidCallback onTap;
 
-  const _EditionChip({required this.name, required this.onTap});
+  const _EditionChip({required this.name});
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      button: true,
-      label: 'Edição em uso: $name. Abrir edição da feira',
+      label: 'Edição em uso: $name',
       excludeSemantics: true,
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: DecoratedBox(
           key: const Key('home-edicao'),
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+          ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              ExpoGoSpacing.md,
-              ExpoGoSpacing.sm,
-              ExpoGoSpacing.sm,
-              ExpoGoSpacing.sm,
+            padding: const EdgeInsets.symmetric(
+              horizontal: ExpoGoSpacing.md,
+              vertical: ExpoGoSpacing.sm,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -581,11 +571,6 @@ class _EditionChip extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-                const Icon(
-                  Icons.expand_more_rounded,
-                  size: 18,
-                  color: Colors.white70,
                 ),
               ],
             ),

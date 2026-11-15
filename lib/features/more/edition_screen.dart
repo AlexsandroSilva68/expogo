@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
 import '../../app/navigation_session_controller.dart';
+import '../../core/design/expogo_card.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
+import '../common/expogo_messages.dart';
 
-/// Edição da feira: a edição em uso, as edições publicadas (catálogo do
-/// servidor, guardado para uso offline) e a escolha do comprador.
+/// Edição da feira: só informa a edição em uso. O visitante não escolhe:
+/// o app segue automaticamente a edição definida pela organização (a
+/// padrão do catálogo do servidor), guardada para uso offline.
 ///
-/// A troca nunca acontece no meio do uso: a edição escolhida é baixada,
-/// validada e passa a valer na próxima abertura do app. Os dados do Minha
-/// Feira são separados por edição; os da edição anterior ficam guardados.
+/// Quando a organização muda a edição, a nova é baixada, conferida e passa
+/// a valer na próxima abertura do app — nunca no meio do uso. Os dados do
+/// Minha Feira ficam separados por edição.
 class EditionScreen extends StatelessWidget {
   const EditionScreen({super.key, required this.controller});
 
@@ -21,10 +24,12 @@ class EditionScreen extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final c = controller;
-        final catalog = c.catalog;
+        final theme = Theme.of(context);
         final active = c.activeEditionId;
         final target = c.targetEditionId;
-        final updater = c.packageUpdater;
+        final next = target != null && target != active
+            ? (c.catalog?.byId(target)?.name ?? target)
+            : null;
         return Scaffold(
           appBar: AppBar(title: const Text('Edição da feira')),
           body: RefreshIndicator(
@@ -32,67 +37,52 @@ class EditionScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.all(ExpoGoSpacing.screen),
               children: [
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.event_available_rounded,
-                        color: ExpoGoColors.primary),
-                    title: Text(c.activeEditionName ?? active ?? '—'),
-                    subtitle: Text('Em uso · revisão ${c.activeRevision?.packageVersion ?? '—'}'),
+                ExpoGoCard(
+                  key: const Key('edicao-em-uso'),
+                  padding: const EdgeInsets.all(ExpoGoSpacing.lg),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: ExpoGoColors.primarySoft,
+                          borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                        ),
+                        child: const Icon(Icons.event_available_rounded,
+                            color: ExpoGoColors.primary),
+                      ),
+                      const SizedBox(width: ExpoGoSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Edição em uso', style: theme.textTheme.bodySmall),
+                            Text(c.activeEditionName ?? active ?? '—',
+                                style: theme.textTheme.titleMedium),
+                            Text('Revisão ${c.activeRevision?.packageVersion ?? '—'}',
+                                style: theme.textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                if (target != null && target != active)
-                  Card(
-                    color: ExpoGoColors.primary.withValues(alpha: 0.08),
-                    child: ListTile(
-                      leading: const Icon(Icons.downloading_rounded),
-                      title: Text('Troca para ${catalog?.byId(target)?.name ?? target}'),
-                      subtitle: Text(updater?.lastOutcome == null
-                          ? 'Baixando e conferindo os dados. Vale na próxima abertura do app.'
-                          : 'Situação: ${updater!.state.name}. A troca vale na próxima abertura '
-                              'do app, depois de os dados completos serem conferidos.'),
-                    ),
-                  ),
-                const SizedBox(height: ExpoGoSpacing.md),
-                Text('Edições publicadas', style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: ExpoGoSpacing.sm),
-                if (catalog == null)
-                  const Text('Ainda sem lista de edições: ela aparece quando houver conexão '
-                      'com o servidor. A edição em uso continua funcionando offline.')
-                else ...[
-                  RadioGroup<String?>(
-                    groupValue: c.manualEditionId,
-                    onChanged: (v) => c.chooseEdition(v),
-                    child: Column(
-                      children: [
-                        RadioListTile<String?>(
-                          value: null,
-                          title: const Text('Seguir a edição padrão'),
-                          subtitle: Text(catalog.defaultId == null
-                              ? 'A organização ainda não definiu uma padrão.'
-                              : 'Hoje: ${catalog.byId(catalog.defaultId!)?.name ?? catalog.defaultId}'),
-                        ),
-                        for (final e in catalog.editions)
-                          RadioListTile<String?>(
-                            key: Key('edicao-${e.editionId}'),
-                            value: e.editionId,
-                            title: Text(e.name),
-                            subtitle: Text([
-                              if (e.isDefault) 'padrão',
-                              if (e.editionId == active) 'em uso',
-                              'revisão ${e.packageVersion}',
-                            ].join(' · ')),
-                          ),
-                      ],
-                    ),
+                if (next != null) ...[
+                  const SizedBox(height: ExpoGoSpacing.md),
+                  ExpoGoInlineMessage(
+                    text: 'A organização passou a usar $next. Os dados estão sendo '
+                        'baixados e conferidos; a nova edição vale na próxima abertura '
+                        'do app.',
                   ),
                 ],
-                const SizedBox(height: ExpoGoSpacing.md),
+                const SizedBox(height: ExpoGoSpacing.lg),
                 Text(
-                  'A troca de edição é aplicada na próxima abertura do app, só depois de os '
-                  'dados completos da edição serem baixados e conferidos. Uma rota em '
-                  'andamento nunca muda de edição. Seus favoritos, visitas e gastos ficam '
-                  'separados por edição.',
-                  style: Theme.of(context).textTheme.bodySmall,
+                  'O ExpoGo usa automaticamente a edição definida pela organização da '
+                  'feira. Quando ela mudar, a troca acontece sozinha na próxima abertura '
+                  'do app, nunca no meio de uma rota. Seus favoritos, visitas e gastos '
+                  'ficam separados por edição.',
+                  style: theme.textTheme.bodyMedium,
                 ),
               ],
             ),
