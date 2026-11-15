@@ -19913,3 +19913,29 @@ Pedido do autor depois de usar a versão anterior (`9d4a660`).
 ### Pendências / próximos passos
 - **Gesto no celular:** conferir o arraste em convivência com a rolagem da
   lista.
+
+## [Aplicativo] — Expositores sem a dica de texto do gesto — 2026-11-15
+
+### O que foi implementado
+- **Dica removida:** saiu, a pedido do autor, a dica "Deslize um expositor
+  para a direita para colocá-lo em Minhas visitas", que ficava acima da
+  lista de Expositores.
+- **O gesto continua:** a faixa azul "Adicionar às visitas" aparece ao
+  arrastar o cartão.
+
+### Decisões técnicas e por quê
+- **Dica desnecessária:** o autor considerou a mensagem desnecessária, e
+  a faixa azul já mostra a ação durante o próprio gesto.
+
+### Como testar
+- `flutter test test/features/expositores`
+
+### Resultados dos testes
+- **Expositores:** 12 aprovados. O teste passou a conferir que a dica não
+  aparece.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- Nenhuma.
