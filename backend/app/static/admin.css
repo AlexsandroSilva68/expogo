@@ -651,9 +651,14 @@ details.more[open] > summary::before { content: "▾"; }
   .admin .app { grid-template-columns: minmax(0, 1fr); }
   .js .admin .side {
     position: fixed; inset: 0 auto 0 0; width: 264px; height: 100vh; z-index: 50;
-    transform: translateX(-105%); transition: transform .2s ease; padding: 18px 12px;
+    transform: translateX(-105%); padding: 18px 12px;
+    /* Fechado, sai também da navegação por teclado e leitores de tela. */
+    visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s;
   }
-  .js .admin .app.menu-open .side { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, .3); }
+  .js .admin .app.menu-open .side {
+    transform: none; visibility: visible; transition: transform .2s ease;
+    box-shadow: 0 0 40px rgba(0, 0, 0, .3);
+  }
   .js .admin .app.menu-open .backdrop {
     display: block; position: fixed; inset: 0; z-index: 40; border: 0; border-radius: 0;
     background: rgba(11, 37, 69, .45); padding: 0;
@@ -693,3 +698,8 @@ form.filters.card { padding: 14px 16px; }
 .stat .num.muted { color: var(--text-secondary); }
 .stat p { margin: 0; }
 .stat p.num { margin-top: 2px; }
+
+/* ajustes da validação visual */
+.inline button, .inline .btn { white-space: nowrap; flex: none; }
+.admin .app { background: linear-gradient(to right, var(--navy) 224px, var(--background) 224px); }
+@media (max-width: 860px) { .admin .app { background: var(--background); } }
