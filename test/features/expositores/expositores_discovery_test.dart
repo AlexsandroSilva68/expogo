@@ -85,25 +85,19 @@ void main() {
     expect(find.text('372 expositores encontrados'), findsOneWidget);
   });
 
-  testWidgets('"3 expositores de flores": categoria Flores + quantidade 3', (
-    tester,
-  ) async {
+  testWidgets('categoria Flores: todos os 18, em ordem de nome; sem o '
+      'antigo filtro de quantidade', (tester) async {
     await abrir(tester);
     final flores = rows.where((r) => r.categoria == 'Flores').toList();
     expect(flores, hasLength(18));
+    expect(find.byKey(const Key('filtro-quantidade')), findsNothing);
 
     await mostrarCategoria(tester, 'Flores');
     await tester.tap(find.byKey(const Key('categoria-Flores')));
     await tester.pumpAndSettle();
     expect(find.text('18 expositores encontrados'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('filtro-quantidade')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('3').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Mostrando 3 de 18 expositores'), findsOneWidget);
-
-    // Os três mostrados são de fato de Flores (ordem por nome).
+    // Os primeiros da lista são de fato de Flores (ordem por nome).
     final esperados = (flores..sort((a, b) => a.nome.compareTo(b.nome)))
         .take(3)
         .map((r) => r.nome);

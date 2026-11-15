@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'expogo_colors.dart';
 import 'expogo_dimensions.dart';
@@ -39,12 +40,24 @@ class ExpoGoTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: ExpoGoColors.background,
       textTheme: textTheme,
+      // Barra clara, como o Início: texto escuro, linha fina embaixo e
+      // ícones escuros na barra de status.
       appBarTheme: AppBarTheme(
-        backgroundColor: ExpoGoColors.navy,
-        foregroundColor: Colors.white,
+        backgroundColor: ExpoGoColors.surface,
+        foregroundColor: ExpoGoColors.textPrimary,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge?.copyWith(color: Colors.white),
+        shape: const Border(
+          bottom: BorderSide(color: ExpoGoColors.border),
+        ),
+        systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
+          statusBarColor: Colors.transparent,
+        ),
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(

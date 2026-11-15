@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
@@ -127,8 +128,14 @@ class _Details extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        Container(
-          color: ExpoGoColors.navy,
+        // Faixa clara com o selo do expositor (antes azul-marinho), no
+        // visual claro do Início; ícones escuros na barra de status.
+        AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark.copyWith(
+            statusBarColor: Colors.transparent,
+          ),
+          child: Container(
+          color: ExpoGoColors.primarySoft,
           child: SafeArea(
             bottom: false,
             child: Padding(
@@ -145,7 +152,7 @@ class _Details extends StatelessWidget {
                     tooltip: 'Voltar',
                     icon: const Icon(
                       Icons.arrow_back_rounded,
-                      color: Colors.white,
+                      color: ExpoGoColors.textPrimary,
                     ),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
@@ -158,6 +165,7 @@ class _Details extends StatelessWidget {
               ),
             ),
           ),
+        ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(

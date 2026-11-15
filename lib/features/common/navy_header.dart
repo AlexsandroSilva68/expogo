@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 
-/// Cabeçalho azul-marinho das telas de abas (Minha feira, Expositores,
-/// Mais): título, subtítulo opcional e "voltar" quando há tela anterior.
+/// Cabeçalho das telas de abas (Minha feira, Expositores, Novidades e as
+/// telas internas do Minha feira): título grande escuro sobre fundo claro,
+/// subtítulo opcional e "voltar" quando há tela anterior — o mesmo visual
+/// limpo do Início (mapa com peças brancas flutuando).
+///
+/// O nome continua [NavyHeader] por compatibilidade; o fundo deixou de ser
+/// azul-marinho.
 class NavyHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -12,7 +18,7 @@ class NavyHeader extends StatelessWidget {
   /// Conteúdo extra no fim do cabeçalho (ex.: campo de busca).
   final Widget? bottom;
 
-  /// À direita do título (ex.: o ícone de perfil das abas).
+  /// À direita do título.
   final Widget? trailing;
 
   const NavyHeader({
@@ -27,64 +33,72 @@ class NavyHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final canPop = Navigator.of(context).canPop();
-    return Container(
-      color: ExpoGoColors.navy,
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            canPop ? ExpoGoSpacing.xs : ExpoGoSpacing.screen,
-            canPop ? ExpoGoSpacing.xs : ExpoGoSpacing.xl,
-            ExpoGoSpacing.screen,
-            ExpoGoSpacing.lg,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (canPop)
-                    IconButton(
-                      tooltip: 'Voltar',
-                      icon: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: Colors.white,
+    // Fundo claro: ícones escuros na barra de status.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: ExpoGoColors.surface,
+          border: Border(bottom: BorderSide(color: ExpoGoColors.border)),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              canPop ? ExpoGoSpacing.xs : ExpoGoSpacing.screen,
+              canPop ? ExpoGoSpacing.xs : ExpoGoSpacing.lg,
+              ExpoGoSpacing.screen,
+              ExpoGoSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (canPop)
+                      IconButton(
+                        tooltip: 'Voltar',
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: ExpoGoColors.textPrimary,
+                        ),
+                        onPressed: () => Navigator.of(context).maybePop(),
                       ),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontSize: canPop ? 22 : 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
                       ),
                     ),
+                    ?trailing,
+                  ],
+                ),
+                if (subtitle != null)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: canPop ? ExpoGoSpacing.md : 0,
+                      top: 2,
+                    ),
+                    child: Text(subtitle!, style: theme.textTheme.bodyMedium),
                   ),
-                  ?trailing,
+                if (bottom != null) ...[
+                  const SizedBox(height: ExpoGoSpacing.md),
+                  Padding(
+                    padding: EdgeInsets.only(left: canPop ? ExpoGoSpacing.md : 0),
+                    child: bottom!,
+                  ),
                 ],
-              ),
-              if (subtitle != null)
-                Padding(
-                  padding: EdgeInsets.only(
-                    left: canPop ? ExpoGoSpacing.md : 0,
-                    top: ExpoGoSpacing.xs,
-                  ),
-                  child: Text(
-                    subtitle!,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
-                    ),
-                  ),
-                ),
-              if (bottom != null) ...[
-                const SizedBox(height: ExpoGoSpacing.lg),
-                Padding(
-                  padding: EdgeInsets.only(left: canPop ? ExpoGoSpacing.md : 0),
-                  child: bottom!,
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),

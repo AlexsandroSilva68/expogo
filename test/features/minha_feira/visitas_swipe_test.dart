@@ -76,8 +76,11 @@ void main() {
     return s;
   }
 
+  /// Espera a gravação real no banco (fora do relógio de teste). Margem
+  /// folgada: com a suíte inteira rodando em paralelo, 4 × 60 ms às vezes
+  /// não bastava e o teste falhava de forma intermitente.
   Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 10; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 60)),
       );
@@ -151,6 +154,18 @@ void main() {
       'BETA DECOR',
     ], reason: 'mesma posição');
     expect(find.text('Planejados (2)'), findsOneWidget);
+  });
+
+  testWidgets('o aviso "marcado como visitado" some sozinho em alguns '
+      'segundos, sem precisar arrastar', (tester) async {
+    final s = await store(tester);
+    await abrir(tester, s);
+    await deslizar(tester, 'ALFA CASA', 0.8);
+    expect(find.text('ALFA CASA marcado como visitado.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('ALFA CASA marcado como visitado.'), findsNothing);
+    expect(find.text('Desfazer'), findsNothing);
   });
 
   testWidgets('gesto curto, toque e rolagem vertical não mudam o status', (

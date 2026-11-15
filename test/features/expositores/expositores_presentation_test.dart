@@ -107,6 +107,40 @@ void main() {
     expect(store.favorites.single.name, '5L TREVISAN');
   });
 
+  testWidgets('filtro "Favoritos" mostra só os favoritados e acompanha a '
+      'estrela', (tester) async {
+    final store = await storeEmMemoria(tester);
+    await tester.runAsync(() => store.toggleFavorite(const SavedPlace(
+          kind: SavedPlaceKind.expositor,
+          id: 'EXP094',
+          name: '5L TREVISAN',
+          category: 'Decoração',
+        )));
+    await abrirLista(tester, store);
+    expect(find.text('3UD PLASTIC'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('filtro-favoritos')));
+    await tester.pumpAndSettle();
+    expect(find.text('5L TREVISAN'), findsOneWidget);
+    expect(find.text('3UD PLASTIC'), findsNothing);
+    expect(find.text('1 expositor encontrado'), findsOneWidget);
+
+    // Desfavoritar com o filtro ligado tira o expositor da lista.
+    await tester.runAsync(() => store.toggleFavorite(const SavedPlace(
+          kind: SavedPlaceKind.expositor,
+          id: 'EXP094',
+          name: '5L TREVISAN',
+          category: 'Decoração',
+        )));
+    await tester.pumpAndSettle();
+    expect(find.text('5L TREVISAN'), findsNothing);
+    expect(find.text('Nenhum favorito com esses filtros.'), findsOneWidget);
+
+    await tester.tap(find.text('Limpar filtros'));
+    await tester.pumpAndSettle();
+    expect(find.text('3UD PLASTIC'), findsOneWidget);
+  });
+
   testWidgets('ordenar: só por nome (A–Z, Z–A); nada de "Código"', (
     tester,
   ) async {

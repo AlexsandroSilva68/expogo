@@ -31,15 +31,16 @@ void main() {
     await tester.pumpAndSettle();
 
     // Sem a marca grande, a mensagem e o cartão: o mapa é o Início. A
-    // marca fica só no selo do canto do mapa.
+    // marca fica só no selo do canto do mapa, sem o nome da feira.
     expect(find.byType(ExpoGoWordmark), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const Key('home-edicao')),
+        of: find.byKey(const Key('home-marca')),
         matching: find.byType(ExpoGoWordmark),
       ),
       findsOneWidget,
     );
+    expect(find.byKey(const Key('home-edicao')), findsNothing);
     expect(find.textContaining('Navegue pela feira'), findsNothing);
     expect(find.text('Explore a planta da feira'), findsNothing);
 

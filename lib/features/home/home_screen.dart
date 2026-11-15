@@ -32,7 +32,7 @@ import '../shell/app_shell.dart';
 ///   (ou o Voltar) restaura o Início.
 /// - **Atalhos** (Expositores, Ruas e avenidas, Pontos de interesse) em
 ///   chips abaixo da busca: a escolha do destino por categoria.
-/// - A edição em uso fica num selo discreto no canto do mapa.
+/// - A marca ExpoGo fica num selo discreto no canto do mapa.
 ///
 /// Favoritos, visitas e gastos ficam em "Minha feira" — não aqui. Nada de
 /// distância, tempo ou "perto de você" (`CLAUDE.md` §11.1, §14).
@@ -299,7 +299,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final frame = widget.controller.mapFrame;
-    final editionName = widget.controller.activeEditionName;
     return PopScope(
       // Com a busca aberta, o Voltar do Android fecha a busca primeiro (o
       // teclado, se aberto, o sistema fecha antes).
@@ -380,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Positioned(
                   left: ExpoGoSpacing.md,
                   bottom: ExpoGoSpacing.md,
-                  child: _BrandChip(editionName: editionName),
+                  child: const _BrandChip(),
                 ),
                 // "Começar rota": abre a escolha do destino, o mesmo fluxo
                 // da busca e dos atalhos.
@@ -708,59 +707,26 @@ class _ShortcutChip extends StatelessWidget {
   }
 }
 
-/// Marca ExpoGo e a edição em uso, discretas no canto do mapa: o visitante
-/// confere de relance qual feira está aberta. Só informa — a edição é
-/// escolhida pela organização, automaticamente.
+/// Só a marca ExpoGo, discreta no canto do mapa (onde os apps de mapa põem
+/// a deles). Sem o nome da feira: ele nunca fica desatualizado quando a
+/// organização troca a edição.
 class _BrandChip extends StatelessWidget {
-  final String? editionName;
-
-  const _BrandChip({required this.editionName});
+  const _BrandChip();
 
   @override
   Widget build(BuildContext context) {
-    final name = editionName;
-    return Semantics(
-      label: name == null ? 'ExpoGo' : 'ExpoGo. Edição em uso: $name',
-      excludeSemantics: true,
-      child: Container(
-        key: const Key('home-edicao'),
-        padding: const EdgeInsets.symmetric(
-          horizontal: ExpoGoSpacing.md,
-          vertical: ExpoGoSpacing.xs + 2,
-        ),
-        decoration: BoxDecoration(
-          color: ExpoGoColors.surface,
-          borderRadius: BorderRadius.circular(999),
-          boxShadow: _floatShadow,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const ExpoGoWordmark(fontSize: 15, showSymbol: false),
-            if (name != null) ...[
-              Container(
-                width: 1,
-                height: 14,
-                margin: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.sm),
-                color: ExpoGoColors.border,
-              ),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 160),
-                child: Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: ExpoGoColors.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+    return Container(
+      key: const Key('home-marca'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: ExpoGoSpacing.md,
+        vertical: ExpoGoSpacing.xs + 2,
       ),
+      decoration: BoxDecoration(
+        color: ExpoGoColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: _floatShadow,
+      ),
+      child: const ExpoGoWordmark(fontSize: 15, showSymbol: false),
     );
   }
 }

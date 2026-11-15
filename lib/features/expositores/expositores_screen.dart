@@ -8,10 +8,11 @@ import '../../core/search/search_text.dart';
 import '../../data/base_espacial/catalogo_rows.dart';
 import '../../data/user/minha_feira_store.dart';
 import '../../domain/catalog/place.dart';
+import '../common/expogo_messages.dart';
 import '../common/favorite_button.dart';
 import '../common/navy_header.dart';
 import '../common/place_visuals.dart';
-import '../shell/app_shell.dart';
+import '../shell/app_shell.dart' show AppShellScope, ExpoGoAppScope;
 import 'expositor_details_screen.dart';
 
 /// Ordenações oferecidas ao visitante. Não há ordenação por código: o
@@ -21,9 +22,9 @@ enum ExpositorOrder { nomeAZ, nomeZA }
 /// Expositores — "Não sei exatamente onde quero ir" / "quero descobrir".
 ///
 /// Descoberta por **filtros estruturados** sobre os dados reais da base:
-/// categoria, região, ordenação e quantidade de resultados (ex.: categoria
-/// Flores, até 3). Categorias e regiões são lidas dos próprios dados —
-/// nenhuma é inventada. Não há "mais próximo", popularidade, avaliação nem
+/// categoria, região, ordenação e "só favoritos". Categorias e regiões são
+/// lidas dos próprios dados — nenhuma é inventada. (O antigo filtro de
+/// quantidade — 3, 5, 10 — saiu a pedido do autor: só escondia resultados.) Não há "mais próximo", popularidade, avaliação nem
 /// recomendação: a base não tem esses dados, e o ExpoGo não sabe onde o
 /// visitante está.
 class ExpositoresScreen extends StatefulWidget {
@@ -48,7 +49,9 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
   String? _category;
   String? _region;
   ExpositorOrder _order = ExpositorOrder.nomeAZ;
-  int? _limit;
+
+  /// Só os expositores favoritados (Minha feira).
+  bool _onlyFavorites = false;
 
   Future<List<ExpositorCatalogRow>> _load() {
     final loader =
@@ -77,7 +80,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
       _query.isNotEmpty ||
       _category != null ||
       _region != null ||
-      _limit != null ||
+      _onlyFavorites ||
       _order != ExpositorOrder.nomeAZ;
 
   void _clear() => setState(() {
@@ -85,7 +88,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
     _query = '';
     _category = null;
     _region = null;
-    _limit = null;
+    _onlyFavorites = false;
     _order = ExpositorOrder.nomeAZ;
   });
 
@@ -99,17 +102,31 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
           NavyHeader(
             title: 'Expositores',
             subtitle: 'Descubra expositores da feira',
+            // Busca em pílula clara, como a do Início.
             bottom: TextField(
               key: const Key('expositores-busca'),
               controller: _search,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 hintText: 'Buscar expositor ou categoria...',
-                prefixIcon: const Icon(Icons.search),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: ExpoGoColors.primary,
+                ),
                 filled: true,
-                fillColor: ExpoGoColors.surface,
+                fillColor: ExpoGoColors.background,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                  borderRadius: BorderRadius.circular(28),
                   borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: const BorderSide(color: ExpoGoColors.primary),
                 ),
               ),
               onChanged: (v) => setState(() => _query = v),
@@ -130,7 +147,16 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
                     ),
                   );
                 }
-                return _body(snapshot.data ?? const []);
+                final store = ExpoGoAppScope.storeOf(context);
+                final rows = snapshot.data ?? const <ExpositorCatalogRow>[];
+                // Com o filtro de favoritos, a lista acompanha o que o
+                // visitante favorita ou desfavorita.
+                return store == null
+                    ? _body(rows, null)
+                    : ListenableBuilder(
+                        listenable: store,
+                        builder: (context, _) => _body(rows, store),
+                      );
               },
             ),
           ),
@@ -139,7 +165,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
     );
   }
 
-  Widget _body(List<ExpositorCatalogRow> rows) {
+  Widget _body(List<ExpositorCatalogRow> rows, MinhaFeiraStore? store) {
     final theme = Theme.of(context);
     // Categorias e regiões **presentes nos dados**, por frequência.
     final categories = _byFrequency(rows.map((r) => r.categoria));
@@ -148,13 +174,18 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
     final matches = rows.where((r) {
       if (_category != null && r.categoria != _category) return false;
       if (_region != null && r.regiao != _region) return false;
+      if (_onlyFavorites &&
+          !(store?.isFavorite(SavedPlaceKind.expositor, r.idExpositor) ??
+              false)) {
+        return false;
+      }
       return matchesAnySearch([r.nome, r.idExpositor, r.categoria], _query);
     }).toList();
     matches.sort(switch (_order) {
       ExpositorOrder.nomeAZ => (a, b) => a.nome.compareTo(b.nome),
       ExpositorOrder.nomeZA => (a, b) => b.nome.compareTo(a.nome),
     });
-    final shown = _limit == null ? matches : matches.take(_limit!).toList();
+    final shown = matches;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: ExpoGoSpacing.xl),
@@ -212,18 +243,14 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
                 ],
                 onSelected: (v) => setState(() => _order = v),
               ),
-              _MenuChip<int?>(
-                key: const Key('filtro-quantidade'),
-                label: _limit == null ? 'Quantidade' : 'Até $_limit',
-                active: _limit != null,
-                options: const [
-                  (3, '3'),
-                  (5, '5'),
-                  (10, '10'),
-                  (null, 'Todos'),
-                ],
-                onSelected: (v) => setState(() => _limit = v),
-              ),
+              if (store != null && store.isLoaded)
+                _ToggleChip(
+                  key: const Key('filtro-favoritos'),
+                  icon: Icons.star_rounded,
+                  label: 'Favoritos',
+                  active: _onlyFavorites,
+                  onTap: () => setState(() => _onlyFavorites = !_onlyFavorites),
+                ),
             ],
           ),
         ),
@@ -238,11 +265,8 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
             children: [
               Expanded(
                 child: Text(
-                  shown.length < matches.length
-                      ? 'Mostrando ${shown.length} de ${matches.length} '
-                            'expositores'
-                      : '${matches.length} '
-                            '${matches.length == 1 ? 'expositor encontrado' : 'expositores encontrados'}',
+                  '${matches.length} '
+                  '${matches.length == 1 ? 'expositor encontrado' : 'expositores encontrados'}',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -257,6 +281,13 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
             ],
           ),
         ),
+        if (shown.isEmpty && _onlyFavorites)
+          const ExpoGoEmptyState(
+            compact: true,
+            icon: Icons.star_outline_rounded,
+            title: 'Nenhum favorito com esses filtros.',
+            message: 'Toque na estrela de um expositor para guardá-lo.',
+          ),
         for (final r in shown)
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -363,6 +394,66 @@ class _CategoryChip extends StatelessWidget {
   }
 }
 
+/// Filtro liga/desliga em forma de chip (ex.: só favoritos).
+class _ToggleChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  const _ToggleChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: active,
+      label: 'Só $label',
+      excludeSemantics: true,
+      child: Material(
+        color: active ? ExpoGoColors.primarySoft : ExpoGoColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(
+            color: active ? ExpoGoColors.primary : ExpoGoColors.border,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: ExpoGoSpacing.md,
+              vertical: ExpoGoSpacing.sm,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 16,
+                  color: active ? ExpoGoColors.favorite : ExpoGoColors.textSecondary,
+                ),
+                const SizedBox(width: ExpoGoSpacing.xs),
+                Text(
+                  label,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Filtro em forma de chip que abre um menu de opções.
 class _MenuChip<T> extends StatelessWidget {
   final String label;
@@ -394,7 +485,7 @@ class _MenuChip<T> extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: active ? ExpoGoColors.primarySoft : ExpoGoColors.surface,
-          borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active ? ExpoGoColors.primary : ExpoGoColors.border,
           ),

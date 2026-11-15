@@ -274,6 +274,10 @@ class _VisitTile extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           content: Text(text),
+          // Com ação, o SnackBar ficaria na tela até ser arrastado; aqui
+          // ele some sozinho depois de alguns segundos.
+          persist: false,
+          duration: const Duration(seconds: 4),
           action: SnackBarAction(
             label: 'Desfazer',
             onPressed: () async {
