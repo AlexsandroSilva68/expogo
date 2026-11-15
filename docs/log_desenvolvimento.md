@@ -19504,3 +19504,49 @@ Ajuste pedido pelo autor depois de ver a modernização no celular
 ### Pendências / próximos passos
 - **Edição padrão no painel:** a organização precisa marcar a edição
   padrão. Hoje a tela informa que ainda não há uma, e o app segue a ativa.
+
+## [Aplicativo] — Rota recomendada: origem e destino num cartão só — 2026-11-15
+
+### O que foi implementado
+Pedido do autor depois de avaliar a usabilidade da tela no celular
+(`6e7d4d5`).
+
+- **Origem e destino num cartão só:**
+  - antes eram dois cartões lado a lado; agora é um cartão com duas
+    linhas, no estilo dos apps de mapa: ponto verde (origem) em cima e
+    pino vermelho (destino) embaixo, ligados por um pontilhado;
+  - cada linha mostra o nome e, em cinza, o lado, a categoria ou a
+    localização;
+  - tocar na linha ou no "×" troca aquela ponta, pelo mesmo fluxo de
+    antes.
+- **Saíram os cartões de resumo** "2 vias / 1 mudança de via" e "2
+  instruções / 2 checkpoints". Nada foi colocado no lugar, a pedido do
+  autor.
+
+### Decisões técnicas e por quê
+- **Repetiam a lista "Etapas da rota"**, logo abaixo.
+- **Usavam termos internos** ("via", "checkpoint") que o visitante não
+  usa para decidir nada.
+- **Tiravam altura do mapa**, que é o elemento principal da tela.
+- **Rótulos "Origem" e "Destino" só para leitores de tela:** na tela, o
+  ponto verde e o pino vermelho já indicam qual é qual.
+- **Giro do mapa com dois dedos:** foi avaliado e descartado pelo autor.
+  Os nomes escritos na planta fazem parte da imagem e ficariam de lado ou
+  de cabeça para baixo. Arrastar e aproximar com os dedos já funcionavam
+  (`InteractiveViewer`).
+
+### Como testar
+- `flutter test test/features/route`
+
+### Resultados dos testes
+- **Testes de rota, busca, shell e escolha de lugar:** 125 aprovados. Os
+  testes passaram a localizar origem e destino pelas chaves dos cartões e
+  pelos rótulos de acessibilidade, e a conferir a ausência do resumo.
+- **`flutter analyze`:** nenhum problema.
+- **Celular:** o APK de perfil foi reinstalado.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- **Conferir a tela no celular** com nomes longos de origem e destino.
