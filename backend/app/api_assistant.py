@@ -10,6 +10,7 @@ contém abuso e custo. Sem chave do provedor configurada
 """
 
 # Sem `from __future__ import annotations` (ver app/api_common.py).
+import logging
 from datetime import timedelta
 
 from fastapi import APIRouter, Request
@@ -24,6 +25,7 @@ from .models import Edition
 from .package_export import FOLDER, PackageError, load_files
 
 router = APIRouter(prefix=API_PREFIX)
+log = logging.getLogger("expogo.assistente")
 
 ASK_IP = throttle.Rule("assistente_ip", 30, timedelta(hours=1))
 
@@ -78,7 +80,9 @@ def ask(slug: str, body: AskBody, request: Request, db: ApiDb) -> dict[str, obje
     catalog = request.app.state.assistant_catalog(request, db, slug)
     try:
         return assistant.answer(model, catalog, question)
-    except assistant.AssistantError:
+    except assistant.AssistantError as error:
+        # Só o motivo (modelo e tipo do erro): nunca a chave nem a pergunta.
+        log.warning("assistente falhou: %s", error)
         raise AccessError(
             502, "assistant_failed",
             "O assistente não respondeu agora. Tente de novo em instantes.",

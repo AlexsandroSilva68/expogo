@@ -199,3 +199,35 @@ def test_edicao_sem_pacote_publicado_responde_404(client, app):
     app.state.assistant_model = FakeModel({"resposta": "x", "lugares": []})
     r = client.post("/api/v1/assistente/nao-existe", json={"pergunta": "flores"})
     assert r.status_code == 404
+
+
+def test_gemini_usa_raciocinio_baixo_e_cai_na_reserva_se_o_principal_falhar(monkeypatch):
+    chamados = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(request, timeout):
+        body = json.loads(request.data)
+        chamados.append((request.full_url.rsplit("/", 1)[1], timeout,
+                         body["generationConfig"].get("thinkingConfig")))
+        if "principal" in request.full_url:
+            raise assistant.urllib.error.HTTPError(
+                request.full_url, 503, "Service Unavailable", {}, None)
+        inner = json.dumps({"resposta": "ok", "lugares": []})
+        return Resp(json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": inner}]}}]}).encode())
+
+    monkeypatch.setattr(assistant.urllib.request, "urlopen", fake_urlopen)
+    out = GeminiModel("k", "principal", fallback_model="reserva").generate("p")
+    assert out == {"resposta": "ok", "lugares": []}
+    assert chamados == [
+        ("principal:generateContent", 8.0, {"thinkingLevel": "low"}),
+        ("reserva:generateContent", 5.0, None),
+    ]
+    # Os dois prazos somados cabem no prazo de resposta do app (15 s).
+    assert sum(c[1] for c in chamados) < 15

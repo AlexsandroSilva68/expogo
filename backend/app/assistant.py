@@ -181,38 +181,69 @@ def answer(model: AssistantModel, catalog: Catalog, question: str) -> dict[str, 
 class GeminiModel:
     """Gemini pela API REST (`generateContent`), com resposta em JSON.
 
+    - **Modelo principal** com raciocínio reduzido (`thinkingLevel`):
+      responde em poucos segundos, dentro do prazo do app.
+    - **Reserva:** se o principal estiver sobrecarregado (503/429), falhar
+      ou estourar o prazo, uma única nova tentativa vai ao modelo de
+      reserva (mais leve). Os dois prazos somados ficam abaixo do prazo de
+      resposta do app (15 s).
+
     Só a biblioteca padrão: nenhuma dependência nova no servidor."""
 
     URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
-    def __init__(self, api_key: str, model: str, timeout: float = 12.0):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        *,
+        fallback_model: str | None = "gemini-3.5-flash-lite",
+        thinking_level: str | None = "low",
+        timeout: float = 8.0,
+        fallback_timeout: float = 5.0,
+    ):
         self._key = api_key
         self._model = model
+        self._fallback = fallback_model if fallback_model != model else None
+        self._thinking = thinking_level
         self._timeout = timeout
+        self._fallback_timeout = fallback_timeout
 
     def generate(self, prompt: str) -> dict:
+        try:
+            return self._call(self._model, prompt, self._thinking, self._timeout)
+        except AssistantError:
+            if self._fallback is None:
+                raise
+            return self._call(self._fallback, prompt, None, self._fallback_timeout)
+
+    def _call(self, model: str, prompt: str, thinking: str | None, timeout: float) -> dict:
+        config: dict = {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+            "responseSchema": RESPONSE_SCHEMA,
+        }
+        if thinking:
+            config["thinkingConfig"] = {"thinkingLevel": thinking}
         body = json.dumps({
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.2,
-                "responseMimeType": "application/json",
-                "responseSchema": RESPONSE_SCHEMA,
-            },
+            "generationConfig": config,
         }).encode()
         request = urllib.request.Request(
-            self.URL.format(model=self._model),
+            self.URL.format(model=model),
             data=body,
             method="POST",
             # A chave vai no cabeçalho, nunca na URL (que pode parar em log).
             headers={"Content-Type": "application/json", "x-goog-api-key": self._key},
         )
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
                 payload = json.loads(response.read().decode())
         except (urllib.error.URLError, TimeoutError, ValueError) as error:
-            raise AssistantError(f"falha na chamada ao Gemini: {type(error).__name__}") from error
+            raise AssistantError(
+                f"falha na chamada ao Gemini ({model}): {type(error).__name__}") from error
         try:
             text = payload["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(text)
         except (KeyError, IndexError, TypeError, ValueError) as error:
-            raise AssistantError("resposta do Gemini fora do formato") from error
+            raise AssistantError(f"resposta do Gemini ({model}) fora do formato") from error
