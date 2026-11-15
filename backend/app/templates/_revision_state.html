@@ -1,0 +1,11 @@
+{# Estado das revisões de uma edição, sem misturar a situação da edição com
+   o número da revisão mais recente: "No ar" é a revisão publicada (a que o
+   aplicativo usa) e "Em preparação" é a revisão em rascunho, se houver. #}
+{% macro revision_chips(edition) -%}
+{% set st = revision_states(edition) %}
+<span class="rev-state">
+  {% if st.publicada %}<span class="chip st-publicada" title="Revisão usada pelo aplicativo">No ar: revisão {{ st.publicada.package_version }}</span>
+  {% else %}<span class="chip st-arquivada">Nenhuma revisão publicada</span>{% endif %}
+  {% if st.rascunho %}<span class="chip st-rascunho" title="Revisão em edição, ainda não publicada">Em preparação: revisão {{ st.rascunho.package_version }}</span>{% endif %}
+</span>
+{%- endmacro %}

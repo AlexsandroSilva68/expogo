@@ -24,6 +24,18 @@ from .overview import edition_overview
 router = APIRouter(prefix="/admin")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
+
+def _revision_states(edition):
+    """Revisão publicada e em preparação, para os templates. Nunca "situação
+    da edição + revisão mais recente", que mostrava um rascunho como
+    publicado."""
+    from .edition_admin import revision_states  # evita import circular
+
+    return revision_states(edition)
+
+
+templates.env.globals["revision_states"] = _revision_states
+
 SESSION_ADMIN_KEY = "admin_id"
 SESSION_FLASH_KEY = "flash"
 #: A mensagem pendente é de erro (mostrada com o estilo de erro).

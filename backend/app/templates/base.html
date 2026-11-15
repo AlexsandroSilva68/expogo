@@ -20,7 +20,8 @@
     <a class="edition-switch" href="/admin/edicoes" title="Trocar de edição">
       <small>Edição</small>
       <strong>{{ sidebar.edition.name }}</strong>
-      <span>revisão {{ sidebar.revision.package_version }} · {{ status_labels[sidebar.edition.status]|lower }}</span>
+      {% set st = revision_states(sidebar.edition) %}
+      <span>{{ status_labels[sidebar.edition.status] }}{% if st.publicada %} · No ar: revisão {{ st.publicada.package_version }}{% endif %}{% if st.rascunho %} · Em preparação: revisão {{ st.rascunho.package_version }}{% endif %}</span>
     </a>
     {% endif %}
     <nav class="nav">
