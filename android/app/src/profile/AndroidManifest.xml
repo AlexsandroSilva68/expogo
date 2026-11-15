@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Desenvolvimento: HTTP só para 127.0.0.1 (backend local via adb reverse). -->
+    <application android:networkSecurityConfig="@xml/network_security_config_dev" />
 </manifest>

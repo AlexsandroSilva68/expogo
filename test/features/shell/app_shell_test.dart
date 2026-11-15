@@ -14,8 +14,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// App em abas da segunda rodada: Início | Minha feira | Expositores |
-/// Mais (o mapa não é aba — abre pela Home e é o centro da rota).
+/// App em abas: Início | Minha feira | Expositores | Novidades (o mapa não
+/// é aba — abre pela Home e é o centro da rota). Conta e configurações
+/// ficam no Perfil, pelo ícone no canto superior direito.
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -40,18 +41,19 @@ void main() {
     );
   }
 
-  testWidgets('cinco abas: Início, Minha feira, Expositores, Novidades e Mais — sem '
-      'aba Mapa', (tester) async {
+  testWidgets('quatro abas: Início, Minha feira, Expositores e Novidades — sem '
+      'aba Mapa nem Mais; o Perfil abre pelo ícone do topo', (tester) async {
     await tester.pumpWidget(
       comApp(AppShell(controller: NavigationSessionController())),
     );
     await tester.pumpAndSettle();
     final shell = tester.state<AppShellState>(find.byType(AppShell));
 
-    for (final aba in ['Início', 'Minha feira', 'Expositores', 'Novidades', 'Mais']) {
+    for (final aba in ['Início', 'Minha feira', 'Expositores', 'Novidades']) {
       expect(find.byKey(Key('tab-$aba')), findsOneWidget, reason: aba);
     }
     expect(find.byKey(const Key('tab-Mapa')), findsNothing);
+    expect(find.byKey(const Key('tab-Mais')), findsNothing);
     expect(shell.currentTab, 0);
     expect(find.byType(HomeScreen), findsOneWidget);
 
@@ -59,14 +61,21 @@ void main() {
       (1, 'Minha feira', MinhaFeiraScreen),
       (2, 'Expositores', ExpositoresScreen),
       (3, 'Novidades', FeedScreen),
-      (4, 'Mais', MoreScreen),
       (0, 'Início', HomeScreen),
     ]) {
       await tester.tap(find.byKey(Key('tab-$aba')));
       await tester.pumpAndSettle();
       expect(shell.currentTab, i, reason: aba);
       expect(find.byType(tela), findsOneWidget, reason: aba);
+      // O ícone de perfil fica no topo de cada aba.
+      expect(find.byKey(const Key('perfil')), findsOneWidget, reason: aba);
     }
+
+    await tester.tap(find.byKey(const Key('perfil')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.byKey(const Key('perfil-conta')), findsOneWidget);
+    expect(find.text('Você está usando sem conta'), findsOneWidget);
   });
 
   testWidgets('a busca da Home abre a escolha do destino dentro da aba '
@@ -112,7 +121,7 @@ void main() {
 
   testWidgets('trocar de aba com a busca da Home aberta tira o foco e fecha o '
       'teclado; o termo fica; voltar não reabre o teclado (Minha feira, '
-      'Expositores e Mais)', (tester) async {
+      'Expositores e Novidades)', (tester) async {
     await tester.pumpWidget(
       comApp(AppShell(controller: NavigationSessionController())),
     );
@@ -136,7 +145,7 @@ void main() {
     expect(editavel().focusNode.hasFocus, isTrue);
     expect(tester.testTextInput.isVisible, isTrue);
 
-    for (final aba in ['Minha feira', 'Expositores', 'Mais']) {
+    for (final aba in ['Minha feira', 'Expositores', 'Novidades']) {
       await tester.tap(find.byKey(Key('tab-$aba')));
       await tester.pumpAndSettle();
       expect(editavel().focusNode.hasFocus, isFalse, reason: aba);
@@ -205,10 +214,10 @@ void main() {
     expect(find.byType(DestinationSelectionScreen), findsOneWidget);
   });
 
-  testWidgets('Mais: como funciona, acessibilidade, orientação por voz e '
+  testWidgets('Perfil: como funciona, acessibilidade, orientação por voz e '
       'sobre — a chave de voz é guardada', (tester) async {
     final store = await storeEmMemoria(tester);
-    await tester.pumpWidget(comApp(const MoreScreen(), store: store));
+    await tester.pumpWidget(comApp(const ProfileScreen(), store: store));
     await tester.pumpAndSettle();
 
     for (final item in ['Como funciona', 'Acessibilidade', 'Sobre o ExpoGo']) {
@@ -231,7 +240,7 @@ void main() {
   testWidgets('Acessibilidade não promete navegação autônoma completa', (
     tester,
   ) async {
-    await tester.pumpWidget(comApp(const MoreScreen()));
+    await tester.pumpWidget(comApp(const ProfileScreen()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Acessibilidade'));
     await tester.pumpAndSettle();

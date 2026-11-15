@@ -9,17 +9,20 @@ import '../../core/design/expogo_wordmark.dart';
 import '../../data/sync/package_updater.dart';
 import '../account/account_screen.dart';
 import '../common/store_feedback.dart';
+import '../seller/seller_screens.dart';
 import 'edition_screen.dart';
 import '../shell/app_shell.dart';
 
-/// Mais — recursos auxiliares: como funciona, acessibilidade, orientação
-/// por voz, dados da feira e sobre o ExpoGo. Favoritos, visitas e gastos
-/// ficam em "Minha feira". Nenhum item sem conteúdo real.
-class MoreScreen extends StatelessWidget {
-  /// Só para a revisão em uso e a atualização dos dados da feira (Fase 8).
+/// Perfil — aberto pelo ícone no canto superior direito das abas (não é
+/// aba): a conta (comprador ou vendedor), as configurações do app
+/// (orientação por voz, edição da feira) e as informações (como funciona,
+/// acessibilidade, dados da feira e sobre o ExpoGo). Favoritos, visitas e
+/// gastos ficam em "Minha feira". Nenhum item sem conteúdo real.
+class ProfileScreen extends StatelessWidget {
+  /// Conta, edição e dados da feira (Fase 8). Sem ele, só as informações.
   final NavigationSessionController? controller;
 
-  const MoreScreen({super.key, this.controller});
+  const ProfileScreen({super.key, this.controller});
 
   void _open(BuildContext context, String title, Widget body) {
     Navigator.of(context).push(
@@ -41,10 +44,15 @@ class MoreScreen extends StatelessWidget {
     final store = ExpoGoAppScope.storeOf(context);
     return Scaffold(
       backgroundColor: ExpoGoColors.background,
+      appBar: AppBar(title: const Text('Perfil')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(ExpoGoSpacing.screen),
           children: [
+            if (controller != null) ...[
+              _AccountCard(controller: controller!),
+              const SizedBox(height: ExpoGoSpacing.lg),
+            ],
             ExpoGoCard(
               child: Row(
                 children: [
@@ -126,13 +134,6 @@ class MoreScreen extends StatelessWidget {
                             builder: (_) => EditionScreen(controller: controller!))),
                       ),
                       const Divider(height: 1),
-                      _Item(
-                        icon: Icons.account_circle_outlined,
-                        title: 'Minha conta',
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => AccountScreen(account: controller!.account))),
-                      ),
-                      const Divider(height: 1),
                       _FairData(controller: controller!),
                       const Divider(height: 1),
                     ],
@@ -149,6 +150,111 @@ class MoreScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A conta no topo do Perfil: comprador ou vendedor, com as ações de cada
+/// um. Quem decide as permissões é o backend; isto só mostra o que ele
+/// informou nos vínculos da conta.
+class _AccountCard extends StatelessWidget {
+  final NavigationSessionController controller;
+
+  const _AccountCard({required this.controller});
+
+  void _openAccount(BuildContext context) => Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => AccountScreen(account: controller.account)));
+
+  @override
+  Widget build(BuildContext context) {
+    final account = controller.account;
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: account,
+      builder: (context, _) {
+        if (!account.signedIn) {
+          return ExpoGoCard(
+            key: const Key('perfil-conta'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Icon(Icons.account_circle_outlined, size: 40, color: ExpoGoColors.primary),
+                  const SizedBox(width: ExpoGoSpacing.md),
+                  Expanded(
+                    child: Text('Você está usando sem conta',
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+                const SizedBox(height: ExpoGoSpacing.sm),
+                Text(account.available
+                    ? 'Entre para curtir e comentar as novidades. Expositores entram com a '
+                        'conta do convite e publicam pelo app.'
+                    : 'Este aplicativo não está ligado a um servidor: a conta não está '
+                        'disponível. Mapa, rotas e Minha Feira funcionam sem conta.'),
+                if (account.available) ...[
+                  const SizedBox(height: ExpoGoSpacing.md),
+                  FilledButton(
+                    key: const Key('perfil-entrar'),
+                    onPressed: () => _openAccount(context),
+                    child: const Text('Entrar ou criar conta'),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+        final sellers = account.sellerLinks(controller.activeEditionId);
+        final name = account.name ?? account.email ?? 'Conta do ExpoGo';
+        return ExpoGoCard(
+          key: const Key('perfil-conta'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: ExpoGoColors.navy,
+                  child: Text(name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: ExpoGoSpacing.md),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700)),
+                    if (account.email != null)
+                      Text(account.email!, style: theme.textTheme.bodySmall),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: ExpoGoSpacing.sm),
+              Chip(
+                key: const Key('perfil-papel'),
+                avatar: Icon(sellers.isEmpty ? Icons.shopping_bag_outlined : Icons.storefront_rounded,
+                    size: 18),
+                label: Text(sellers.isEmpty
+                    ? 'Comprador'
+                    : 'Vendedor · ${sellers.map((l) => l.exhibitorName).join(', ')}'),
+              ),
+              if (sellers.isNotEmpty) ...[
+                const SizedBox(height: ExpoGoSpacing.sm),
+                FilledButton.icon(
+                  key: const Key('perfil-publicacoes'),
+                  onPressed: () => openSellerPublications(context, controller),
+                  icon: const Icon(Icons.campaign_rounded),
+                  label: const Text('Minhas publicações'),
+                ),
+              ],
+              const SizedBox(height: ExpoGoSpacing.xs),
+              OutlinedButton(
+                onPressed: () => _openAccount(context),
+                child: const Text('Minha conta'),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

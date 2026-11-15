@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../profile/profile_button.dart';
+
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
@@ -391,7 +393,14 @@ class _Header extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const ExpoGoWordmark(fontSize: 40, onDark: true, showSymbol: false),
+          const Row(
+            children: [
+              Expanded(
+                child: ExpoGoWordmark(fontSize: 40, onDark: true, showSymbol: false),
+              ),
+              ProfileButton(),
+            ],
+          ),
           const SizedBox(height: ExpoGoSpacing.sm),
           Text(
             'Navegue pela feira\ncom mais facilidade',

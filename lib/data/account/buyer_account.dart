@@ -8,6 +8,11 @@ abstract interface class TokenStore {
   Future<String?> read();
   Future<void> write(String token);
   Future<void> delete();
+
+  /// A tela de boas-vindas (entrar, criar conta ou continuar sem conta) já
+  /// foi respondida neste aparelho.
+  Future<bool> welcomeSeen();
+  Future<void> markWelcomeSeen();
 }
 
 /// Armazenamento seguro do sistema (Android Keystore / iOS Keychain).
@@ -15,7 +20,14 @@ class SecureTokenStore implements TokenStore {
   const SecureTokenStore();
 
   static const _key = 'expogo_sessao_app';
+  static const _welcomeKey = 'expogo_boas_vindas';
   static const _storage = FlutterSecureStorage();
+
+  @override
+  Future<bool> welcomeSeen() async => await _storage.read(key: _welcomeKey) == '1';
+
+  @override
+  Future<void> markWelcomeSeen() => _storage.write(key: _welcomeKey, value: '1');
 
   @override
   Future<String?> read() => _storage.read(key: _key);
@@ -30,6 +42,13 @@ class SecureTokenStore implements TokenStore {
 /// Só para testes.
 class MemoryTokenStore implements TokenStore {
   String? token;
+  bool welcome = false;
+
+  @override
+  Future<bool> welcomeSeen() async => welcome;
+
+  @override
+  Future<void> markWelcomeSeen() async => welcome = true;
 
   @override
   Future<String?> read() async => token;
@@ -39,6 +58,47 @@ class MemoryTokenStore implements TokenStore {
 
   @override
   Future<void> delete() async => token = null;
+}
+
+/// Vínculo da conta com um expositor (`GET /me/exhibitors`). Quem decide o
+/// que a conta pode fazer é sempre o backend, a cada chamada; isto só
+/// orienta a interface.
+class ExhibitorLink {
+  const ExhibitorLink({
+    required this.spaceId,
+    required this.exhibitorName,
+    required this.edition,
+    required this.role,
+    required this.active,
+    required this.permissions,
+  });
+
+  final String spaceId;
+  final String exhibitorName;
+  final String edition;
+  final String role;
+
+  /// Empresa habilitada e vínculo ativo.
+  final bool active;
+  final Set<String> permissions;
+
+  bool get canPublish =>
+      permissions.contains('publicacoes.publicar') || permissions.contains('publicacoes.gerir');
+
+  static ExhibitorLink? parse(Object? raw) {
+    if (raw is! Map) return null;
+    final space = raw['space_id'], name = raw['exhibitor_name'], edition = raw['edition'];
+    if (space is! String || name is! String || edition is! String) return null;
+    final perms = raw['permissions'];
+    return ExhibitorLink(
+      spaceId: space,
+      exhibitorName: name,
+      edition: edition,
+      role: raw['role'] is String ? raw['role'] as String : '',
+      active: raw['status'] == 'ativo' && raw['space_status'] == 'ativo',
+      permissions: {if (perms is List) ...perms.whereType<String>()},
+    );
+  }
 }
 
 /// A conta do comprador, pela identidade e sessão `mobile` que o backend
@@ -65,6 +125,7 @@ class BuyerAccount extends ChangeNotifier {
   String? _name;
   String? _email;
   bool _restored = false;
+  List<ExhibitorLink> _links = const [];
 
   bool get available => api != null;
   bool get signedIn => _token != null;
@@ -74,6 +135,34 @@ class BuyerAccount extends ChangeNotifier {
 
   /// O token, para quem chama a API em nome do comprador.
   String? get token => _token;
+
+  /// Vínculos com expositores (vazio para o comprador).
+  List<ExhibitorLink> get links => _links;
+
+  /// Empresas da [editionId] em que a conta pode publicar (vendedor).
+  List<ExhibitorLink> sellerLinks(String? editionId) => [
+        for (final l in _links)
+          if (l.active && l.canPublish && l.edition == editionId) l,
+      ];
+
+  /// A tela de boas-vindas deve aparecer: há servidor, ninguém entrou e
+  /// ela ainda não foi respondida.
+  Future<bool> shouldWelcome() async {
+    if (!available || signedIn) return false;
+    try {
+      return !await _store.welcomeSeen();
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> markWelcomeSeen() async {
+    try {
+      await _store.markWelcomeSeen();
+    } on Object {
+      // sem armazenamento: a tela pode voltar a aparecer
+    }
+  }
 
   /// Retoma a sessão guardada, conferida no servidor (`GET /me`). Offline,
   /// mantém a sessão para tentar depois; 401, apaga.
@@ -110,6 +199,23 @@ class BuyerAccount extends ChangeNotifier {
     }
     _name = (me['public_name'] as String?) ?? me['name'] as String?;
     _email = me['email'] as String?;
+    await refreshLinks();
+  }
+
+  /// Relê os vínculos com expositores. Uma falha que não seja de sessão
+  /// mantém os anteriores (o backend confere tudo de novo ao publicar).
+  Future<void> refreshLinks() async {
+    if (_token == null || api == null) return;
+    try {
+      final json = await api!.getJson(const ['me', 'exhibitors'], token: _token);
+      final list = json is Map ? json['exhibitors'] : null;
+      _links = [
+        if (list is List)
+          for (final raw in list) ?ExhibitorLink.parse(raw),
+      ];
+    } on ApiException catch (e) {
+      if (e.unauthorized) rethrow;
+    }
   }
 
   Future<void> signIn(String email, String password) async {
@@ -171,6 +277,7 @@ class BuyerAccount extends ChangeNotifier {
     _token = null;
     _name = null;
     _email = null;
+    _links = const [];
     try {
       await _store.delete();
     } on Object {

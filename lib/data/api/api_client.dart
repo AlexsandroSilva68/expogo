@@ -62,6 +62,32 @@ class ApiClient {
   Future<Object?> deleteJson(List<String> segments, {String? token}) =>
       _json('DELETE', uri(segments), token: token, maxBytes: 64 * 1024);
 
+  /// Formulário `multipart/form-data` (ex.: publicação com fotos do
+  /// vendedor). [files]: campo, nome do arquivo, tipo e bytes.
+  Future<Object?> postMultipart(List<String> segments,
+      {required Map<String, String> fields,
+      List<MultipartFile> files = const [],
+      String? token}) {
+    final boundary = 'expogo-${DateTime.now().microsecondsSinceEpoch}';
+    final out = BytesBuilder(copy: false);
+    void text(String value) => out.add(utf8.encode(value));
+    const crlf = '\r\n';
+    for (final e in fields.entries) {
+      text('--$boundary${crlf}Content-Disposition: form-data; name="${e.key}"$crlf$crlf');
+      text('${e.value}$crlf');
+    }
+    for (final f in files) {
+      text('--$boundary${crlf}Content-Disposition: form-data; name="${f.field}"; '
+          'filename="${f.filename}"${crlf}Content-Type: ${f.contentType}$crlf$crlf');
+      out.add(f.bytes);
+      text(crlf);
+    }
+    text('--$boundary--$crlf');
+    return _json('POST', uri(segments),
+        body: _RawBody(out.takeBytes(), 'multipart/form-data; boundary=$boundary'),
+        token: token, maxBytes: defaultMaxBytes);
+  }
+
   /// Bytes de um recurso (ex.: imagem do feed), com limite de tamanho.
   Future<Uint8List> getBytes(List<String> segments, {int maxBytes = 6 * 1024 * 1024}) async {
     final r = await _send('GET', uri(segments), maxBytes: maxBytes);
@@ -127,7 +153,11 @@ class ApiClient {
     request.followRedirects = false;
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     if (token != null) request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-    if (body != null) {
+    if (body is _RawBody) {
+      request.headers.set(HttpHeaders.contentTypeHeader, body.contentType);
+      request.contentLength = body.bytes.length;
+      request.add(body.bytes);
+    } else if (body != null) {
       final bytes = utf8.encode(jsonEncode(body));
       request.headers.contentType = ContentType.json;
       request.contentLength = bytes.length;
@@ -146,6 +176,23 @@ class ApiClient {
     }
     return _Response(response.statusCode, out.takeBytes());
   }
+}
+
+/// Um arquivo de [ApiClient.postMultipart].
+class MultipartFile {
+  const MultipartFile(this.field, this.filename, this.contentType, this.bytes);
+
+  final String field;
+  final String filename;
+  final String contentType;
+  final Uint8List bytes;
+}
+
+class _RawBody {
+  const _RawBody(this.bytes, this.contentType);
+
+  final Uint8List bytes;
+  final String contentType;
 }
 
 class _Response {

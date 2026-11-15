@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../profile/profile_button.dart';
+
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
@@ -97,6 +99,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
           NavyHeader(
             title: 'Expositores',
             subtitle: 'Descubra expositores da feira',
+            trailing: const ProfileButton(),
             bottom: TextField(
               key: const Key('expositores-busca'),
               controller: _search,

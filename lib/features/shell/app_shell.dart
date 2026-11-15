@@ -11,7 +11,7 @@ import '../home/home_screen.dart';
 import '../map/explore_map_screen.dart';
 import '../map/route_planning_map_screen.dart';
 import '../minha_feira/minha_feira_screen.dart';
-import '../more/more_screen.dart';
+import '../account/welcome_screen.dart';
 import '../place_selection/destination_selection_screen.dart';
 
 /// Nomes das rotas do fluxo de rota dentro da aba Início — é para elas que
@@ -55,12 +55,15 @@ class ExpoGoAppScope extends InheritedWidget {
 }
 
 /// Estrutura principal depois do boot: Início, Minha feira, Expositores e
-/// Mais.
+/// Novidades.
 ///
 /// - **Início**: "Eu sei onde quero ir." — busca, atalhos e a planta.
 /// - **Minha feira**: favoritos, visitas planejadas e gastos.
 /// - **Expositores**: descoberta por categoria, região e busca.
-/// - **Mais**: como funciona, acessibilidade, voz e sobre.
+/// - **Novidades**: publicações dos expositores da edição.
+///
+/// Conta e configurações não são aba: ficam no Perfil, pelo ícone no canto
+/// superior direito de cada aba (`ProfileButton`).
 ///
 /// O mapa não é aba: abre pela Home ("Explore a planta da feira") e é o
 /// centro da rota recomendada e da navegação.
@@ -86,6 +89,36 @@ class AppShellState extends State<AppShell> {
 
   int get currentTab => _tab;
 
+  bool _welcomeChecked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeWelcome());
+  }
+
+  void _onAccountRestored() {
+    if (widget.controller.account.restored) _maybeWelcome();
+  }
+
+  /// Boas-vindas (entrar, criar conta ou continuar sem conta) na primeira
+  /// abertura com servidor e sem conta. Espera a sessão guardada ser
+  /// conferida, para não pedir login a quem já entrou.
+  Future<void> _maybeWelcome() async {
+    final account = widget.controller.account;
+    if (_welcomeChecked || !mounted) return;
+    if (!account.restored) {
+      account.removeListener(_onAccountRestored);
+      account.addListener(_onAccountRestored);
+      return;
+    }
+    _welcomeChecked = true;
+    account.removeListener(_onAccountRestored);
+    if (!await account.shouldWelcome() || !mounted) return;
+    await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+        fullscreenDialog: true, builder: (_) => WelcomeScreen(account: account)));
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -99,6 +132,7 @@ class AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    widget.controller.account.removeListener(_onAccountRestored);
     if (_link?._state == this) _link!._state = null;
     super.dispose();
   }
@@ -247,7 +281,6 @@ class AppShellState extends State<AppShell> {
             ),
             ExpositoresScreen(controller: controller),
             FeedScreen(controller: controller),
-            MoreScreen(controller: controller),
           ],
         ),
         bottomNavigationBar: ExpoGoBottomBar(
@@ -307,7 +340,8 @@ class AppShellScope extends InheritedWidget {
   bool updateShouldNotify(AppShellScope oldWidget) => state != oldWidget.state;
 }
 
-/// Barra inferior: Início, Minha feira, Expositores, Novidades e Mais.
+/// Barra inferior: Início, Minha feira, Expositores e Novidades. Perfil e
+/// configurações ficam no ícone do canto superior direito.
 class ExpoGoBottomBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onSelected;
@@ -323,7 +357,6 @@ class ExpoGoBottomBar extends StatelessWidget {
     (Icons.bookmarks_outlined, Icons.bookmarks_rounded, 'Minha feira'),
     (Icons.storefront_outlined, Icons.storefront_rounded, 'Expositores'),
     (Icons.campaign_outlined, Icons.campaign_rounded, 'Novidades'),
-    (Icons.more_vert_rounded, Icons.more_vert_rounded, 'Mais'),
   ];
 
   @override

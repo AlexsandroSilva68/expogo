@@ -12,11 +12,15 @@ class NavyHeader extends StatelessWidget {
   /// Conteúdo extra no fim do cabeçalho (ex.: campo de busca).
   final Widget? bottom;
 
+  /// À direita do título (ex.: o ícone de perfil das abas).
+  final Widget? trailing;
+
   const NavyHeader({
     super.key,
     required this.title,
     this.subtitle,
     this.bottom,
+    this.trailing,
   });
 
   @override
@@ -57,6 +61,7 @@ class NavyHeader extends StatelessWidget {
                       ),
                     ),
                   ),
+                  ?trailing,
                 ],
               ),
               if (subtitle != null)

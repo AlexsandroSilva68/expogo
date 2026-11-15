@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../profile/profile_button.dart';
+
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
@@ -7,6 +9,7 @@ import '../../data/api/api_client.dart';
 import '../../data/feed/feed_service.dart';
 import '../../data/metrics/metrics_queue.dart';
 import '../account/account_screen.dart';
+import '../seller/seller_screens.dart';
 import '../shell/app_shell.dart';
 
 /// Novidades dos expositores da edição em uso (o feed do backend).
@@ -102,9 +105,29 @@ class _FeedScreenState extends State<FeedScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
     }
     return Scaffold(
-      appBar: AppBar(title: Text(c.activeEditionName == null
-          ? 'Novidades'
-          : 'Novidades · ${c.activeEditionName}')),
+      appBar: AppBar(
+        title: Text(c.activeEditionName == null
+            ? 'Novidades'
+            : 'Novidades · ${c.activeEditionName}'),
+        actions: [ProfileButton(controller: c)],
+      ),
+      // Vendedor da edição em uso: publica pelo app (as regras são do
+      // backend, as mesmas do Painel dos Expositores).
+      floatingActionButton: ListenableBuilder(
+        listenable: c.account,
+        builder: (context, _) =>
+            c.account.sellerLinks(c.activeEditionId).isEmpty || _service == null
+                ? const SizedBox.shrink()
+                : FloatingActionButton.extended(
+                    key: const Key('feed-publicar'),
+                    onPressed: () async {
+                      await openSellerPublications(context, c);
+                      if (mounted) await _refresh();
+                    },
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: const Text('Publicar'),
+                  ),
+      ),
       body: _service == null
           ? const _Message(
               icon: Icons.cloud_off_rounded,

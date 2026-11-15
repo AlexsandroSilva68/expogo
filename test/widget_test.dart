@@ -90,7 +90,7 @@ void main() {
       // Boot pronto: o app em abas entra em cena, aberto na Home.
       expect(find.byType(AppShell), findsOneWidget);
       expect(find.text('Para onde você quer ir?'), findsOneWidget);
-      for (final aba in ['Início', 'Minha feira', 'Expositores', 'Mais']) {
+      for (final aba in ['Início', 'Minha feira', 'Expositores', 'Novidades']) {
         expect(find.byKey(Key('tab-$aba')), findsOneWidget, reason: aba);
       }
 

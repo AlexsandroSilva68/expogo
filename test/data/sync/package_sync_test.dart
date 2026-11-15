@@ -248,10 +248,10 @@ void main() {
     expect(await store.pendingHash(), hash);
   }, skip: semPlanta);
 
-  testWidgets('indicação discreta na aba Mais, sem diálogo', (tester) async {
+  testWidgets('indicação discreta no Perfil, sem diálogo', (tester) async {
     server.publish(pacote(2, renomear: true));
     final c = (await tester.runAsync(() => boot()))!;
-    await tester.pumpWidget(MaterialApp(home: MoreScreen(controller: c)));
+    await tester.pumpWidget(MaterialApp(home: ProfileScreen(controller: c)));
     expect(find.text('Dados da feira'), findsOneWidget);
     expect(find.text('Revisão 1 · Atualização pronta: será aplicada na próxima abertura'),
         findsOneWidget);

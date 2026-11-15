@@ -11,18 +11,30 @@ import '../../data/api/api_client.dart';
 /// servidor responde 503 e a tela diz isso — o app nunca dá um e-mail como
 /// verificado por conta própria.
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, required this.account});
+  const AccountScreen({
+    super.key,
+    required this.account,
+    this.initialMode = AccountMode.signIn,
+    this.closeOnSignIn = false,
+  });
 
   final BuyerAccount account;
+  final AccountMode initialMode;
+
+  /// Fecha a tela ao entrar (boas-vindas).
+  final bool closeOnSignIn;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
 }
 
-enum _Mode { signIn, register, verify }
+/// Entrar, criar conta ou confirmar o e-mail.
+enum AccountMode { signIn, register, verify }
+
+typedef _Mode = AccountMode;
 
 class _AccountScreenState extends State<AccountScreen> {
-  _Mode _mode = _Mode.signIn;
+  late _Mode _mode = widget.initialMode;
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
@@ -42,6 +54,11 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   String _message(ApiException e) {
+    if (e.code == 'mail_failed') return e.message;
+    if (e.code == 'email_not_verified') {
+      return 'Seu e-mail ainda não foi confirmado. Toque em "Enviar código", veja o e-mail '
+          'e cole o código aqui.';
+    }
     if (e.unavailable && e.status == 503) {
       return 'O servidor ainda não envia e-mails, então o cadastro e a confirmação estão '
           'indisponíveis. Quem já tem conta confirmada pode entrar.';
@@ -64,7 +81,14 @@ class _AccountScreenState extends State<AccountScreen> {
         if (next != null) _mode = next;
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = _message(e));
+      if (mounted) {
+        setState(() {
+          _error = _message(e);
+          // Conta ainda não confirmada (ex.: expositor que aceitou o convite
+          // pelo portal): leva à confirmação, com o e-mail preenchido.
+          if (e.code == 'email_not_verified') _mode = _Mode.verify;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -156,8 +180,14 @@ class _AccountScreenState extends State<AccountScreen> {
         onPressed: _busy
             ? null
             : switch (_mode) {
-                _Mode.signIn => () => _run(() => a.signIn(_email.text, _password.text),
-                    success: null),
+                _Mode.signIn => () {
+                    final navigator = Navigator.of(context);
+                    _run(() async {
+                      await a.signIn(_email.text, _password.text);
+                      await a.markWelcomeSeen();
+                      if (widget.closeOnSignIn && mounted) navigator.pop();
+                    });
+                  },
                 _Mode.register => () => _run(
                     () => a.register(name: _name.text, email: _email.text,
                         password: _password.text),
@@ -178,7 +208,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ? null
               : () => _run(() => a.resendVerification(_email.text),
                   success: 'Se houver cadastro pendente, um novo código foi enviado.'),
-          child: const Text('Reenviar o código'),
+          child: const Text('Enviar código'),
         ),
       const SizedBox(height: ExpoGoSpacing.lg),
       const Text('A conta é opcional: serve para curtir e comentar. O mapa, a busca, as rotas '

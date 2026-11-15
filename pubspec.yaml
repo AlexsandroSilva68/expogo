@@ -63,6 +63,7 @@ dependencies:
   # exige archive 3). 3.12.x é a última compatível com os dois.
   pdf: ">=3.12.0 <3.13.0"
   flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:
