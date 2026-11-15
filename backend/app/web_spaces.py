@@ -61,6 +61,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from datetime import date
+
+from . import access_validity as validity
 from . import exhibitor_access as access
 from . import space_overview as overview
 from .access_errors import AccessError
@@ -88,6 +91,13 @@ STATUS_LABELS = {
     SpaceStatus.PENDENTE: "Pendente",
     SpaceStatus.SUSPENSO: "Suspenso",
 }
+#: Situação calculada (inclui o acesso ativo com o prazo vencido).
+ACCESS_LABELS = {
+    validity.PENDENTE: "Pendente",
+    validity.ATIVO: "Ativo",
+    validity.SUSPENSO: "Suspenso",
+    validity.EXPIRADO: "Expirado",
+}
 INVITATION_LABELS = {
     "pendente": "Pendente",
     "expirado": "Expirado",
@@ -113,6 +123,7 @@ EVENT_LABELS = {
     "convite_reemitido": "Convite de acesso principal reemitido",
     "convite_revogado": "Convite de acesso principal revogado",
     "acesso_revogado": "Acesso principal revogado",
+    "validade_definida": "Validade do acesso definida",
 }
 DELIVERY_LABELS = {"manual": "entrega manual", "email": "e-mail"}
 
@@ -124,6 +135,8 @@ _LABELS = {
     "permission_labels": PERMISSION_LABELS,
     "event_labels": EVENT_LABELS,
     "delivery_labels": DELIVERY_LABELS,
+    "access_labels": ACCESS_LABELS,
+    "format_end": validity.format_end,
 }
 
 
@@ -217,6 +230,13 @@ def space_detail(
             ),
             # Convites (E4.3): a versão vai no formulário de emissão.
             "invite_version": access.last_owner_invitation_id(db, space.id),
+            # Fluxo de acessos: associação, validade e canal do convite.
+            "linked": validity.is_linked(db, space),
+            "access_state": validity.access_state(space),
+            "access_ends_at": space.access_ends_at,
+            "default_end": validity.default_access_end(edition),
+            "today": validity.today_local().isoformat(),
+            "email_available": bool(getattr(request.app.state.mailer, "available", False)),
             "has_pending_invitation": any(
                 i.state in ("pendente", "expirado") for i in detail.owner_invitations
             ),
@@ -453,6 +473,49 @@ def space_enable(
     return _attempt(request, db, operation, error_url=url)
 
 
+@router.post("/{public_id}/validade", response_class=HTMLResponse)
+def space_validity(
+    request: Request,
+    edition_id: int,
+    public_id: str,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    acao: Annotated[str, Form()] = "",
+    ate: Annotated[str, Form(max_length=10)] = "",
+) -> Response:
+    """Define a validade do acesso: `acao=padrao` (fim do último dia da
+    feira) ou `acao=data` com `ate` (AAAA-MM-DD, até 23:59 desse dia em
+    America/Sao_Paulo). Vale para o responsável e para os vendedores."""
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    space = _space_or_404(db, edition, public_id)
+    url = f"{_base(edition)}/{space.public_id}"
+
+    def operation() -> tuple[str, str]:
+        if acao == "padrao":
+            ends_at = validity.default_access_end(edition)
+            if ends_at is None:
+                raise AccessError(
+                    422, "fair_dates_missing",
+                    "Cadastre as datas da feira na página da edição para usar a "
+                    "validade padrão.",
+                )
+        elif acao == "data":
+            try:
+                day = date.fromisoformat(ate)
+            except ValueError:
+                raise AccessError(422, "invalid_access_end", "Informe uma data válida.") from None
+            ends_at = validity.validate_new_end(edition, day)
+        else:
+            raise AccessError(422, "invalid_choice", "Escolha a validade.")
+        if not access.set_access_end(db, space, ends_at, admin):
+            return url, "A validade já era essa: nada foi alterado."
+        return url, f"Acesso válido até {validity.format_end(ends_at)}."
+
+    return _attempt(request, db, operation, error_url=url)
+
+
 @router.post("/{public_id}/suspender", response_class=HTMLResponse)
 def space_suspend(
     request: Request,
@@ -506,9 +569,18 @@ def space_invite(
     email: Annotated[str, Form()] = "",
     versao: Annotated[str, Form()] = "",
     confirmar: Annotated[str, Form()] = "",
+    entrega: Annotated[str, Form()] = "manual",
 ) -> Response:
-    """Gera o convite de acesso principal com entrega manual (E2) e mostra
-    o código **uma vez**, nesta resposta, só depois do commit.
+    """Gera o convite de acesso principal.
+
+    **Por e-mail** (`entrega=email`, com provedor SMTP): o convite sai pelo
+    carteiro da aplicação, na mesma transação. Uma falha de envio desfaz
+    tudo (nenhum convite fica pendente, o anterior continua valendo) e o
+    administrador pode tentar de novo. O código **nunca** aparece na tela.
+
+    **Repasse manual** (`entrega=manual`, alternativa explícita): mostra o
+    código **uma vez**, nesta resposta, só depois do commit. O aceite de um
+    convite manual não confirma o e-mail da conta.
 
     - Reemissão (já há convite pendente): exige confirmação. A conferência
       é segura sem trava porque uma pendência só surge com um convite novo,
@@ -523,10 +595,18 @@ def space_invite(
     edition = _edition_or_404(db, edition_id)
     space = _space_or_404(db, edition, public_id)
     url = f"{_base(edition)}/{space.public_id}"
-    delivery = ManualDelivery()
+    by_email = entrega == "email"
+    mailer = request.app.state.mailer
+    delivery = mailer if by_email else ManualDelivery()
 
     def operation():
         expected = _parse_id(versao, "o formulário de convite")
+        if by_email and not getattr(mailer, "available", False):
+            raise AccessError(
+                503, "mailer_unavailable",
+                "O envio de e-mail não está configurado neste servidor. Use o "
+                "repasse manual do código.",
+            )
         pending = overview.pending_owner_invitation(db, space)
         if pending is not None and confirmar != "sim":
             raise AccessError(422, "confirmation_required", CONFIRM_MESSAGE)
@@ -537,6 +617,13 @@ def space_invite(
     invitation, failure = _transact(request, db, operation, error_url=url)
     if failure is not None:
         return failure
+    if by_email:
+        return _redirect(
+            url,
+            f"Convite enviado por e-mail para {invitation.email}. Ele vale por 7 "
+            "dias e confirma o e-mail de quem o ativar.",
+            request,
+        )
     message = delivery.take()  # depois do commit, uma única vez
     settings = request.app.state.settings
     return _secret_page(_render(

@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from . import access_validity as validity
 from .access_errors import AccessError
 from .authz import ExhibitorContext
 from .exhibitor_access import Permission, effective_permissions
@@ -301,6 +302,8 @@ def lock_writer(session: Session, ctx: ExhibitorContext) -> ExhibitorContext:
         raise AccessError(404, "not_found", "Expositor não encontrado.")
     if space.status != SpaceStatus.ATIVO:
         raise AccessError(403, "space_unavailable", "Este expositor está indisponível.")
+    # O prazo pode ter vencido entre a conferência da requisição e a escrita.
+    validity.require_open(space)
     if membership.status != MembershipStatus.ATIVO:
         raise AccessError(403, "membership_suspended",
                           "O seu vínculo com este expositor está suspenso.")

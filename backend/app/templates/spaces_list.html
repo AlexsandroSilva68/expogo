@@ -7,6 +7,9 @@
 </div>
 {% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
 <p class="hint">Espaços de acesso dos expositores desta edição.</p>
+{% if not edition.fair_ends_on %}
+<p class="warn spaced">Datas da feira não cadastradas: os acessos ficam sem validade definida. <a href="/admin/edicoes/{{ edition.id }}#datas">Cadastrar as datas da edição</a>.</p>
+{% endif %}
 
 {% if not archived %}
 <details class="card pad new-space"{% if data.counts.total == 0 %} open{% endif %}>
@@ -85,8 +88,9 @@
   {% for s in data.spaces %}
     <tr>
       <td><a href="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}">{{ s.name }}</a></td>
-      <td><span class="badge sp-{{ s.status.value }}">{{ space_status_labels[s.status] }}</span></td>
-      <td>{% if s.current_link %}{{ s.current_link.exhibitor_name }}{% if s.current_link.exhibitor_code %} <code>{{ s.current_link.exhibitor_code }}</code>{% endif %}{% else %}<span class="warn">Sem associação</span>{% endif %}</td>
+      <td><span class="badge sp-{{ s.access_state }}">{{ access_labels[s.access_state] }}</span>
+        {% if s.access_ends_at %}<br><small>até {{ format_end(s.access_ends_at) }}</small>{% elif s.access_state in ("ativo", "suspenso") %}<br><small class="warn">Sem validade</small>{% endif %}</td>
+      <td>{% if s.current_link %}{{ s.current_link.exhibitor_name }}{% if s.current_link.exhibitor_code %} <code>{{ s.current_link.exhibitor_code }}</code>{% endif %}{% elif s.linked %}<span class="hint">Associado em revisão anterior</span>{% else %}<span class="warn">Sem associação</span>{% endif %}</td>
       <td>{% if s.owner_email %}{{ s.owner_email }}{% else %}<span class="warn">Sem acesso principal</span>{% endif %}</td>
       <td>{% if s.pending_invitation %}{{ s.pending_invitation.email }}
         {% if s.pending_invitation.expired %}<span class="badge inv-expirado">Expirado</span>

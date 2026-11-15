@@ -197,8 +197,10 @@ def test_caminhos_de_erro_e_edicao_arquivada(logged, client, db, mailer):
     c = logged
     criar_edicao(c)
     e = edicao(db)
+    expositor(c, e, "BONATTO", code="EXP001")
     lista = _acessos(e)
-    post(c, lista, display_name="Bonatto")
+    # Associado ao cadastro (exigido para habilitar e convidar).
+    post(c, lista, display_name="Bonatto", exhibitor_id=str(_cadastro_id(db, e, "EXP001")))
     d1 = f"{lista}/{_espaco(db, 'Bonatto').public_id}"
     post(c, f"{d1}/habilitar")
 

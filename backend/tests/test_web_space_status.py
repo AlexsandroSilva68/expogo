@@ -24,7 +24,9 @@ from app.models import (
 )
 
 from .conftest import csrf_of
-from .identity_support import API, accept, auth, invite_owner, login, owner_with_portal, portal_login, world
+from .identity_support import (
+    API, accept, auth, invite_owner, linked_space, login, owner_with_portal, portal_login, world,
+)
 from .test_panel_transactions import armed, panel  # noqa: F401 (fixtures)
 from .test_web_space_actions import mensagem, post
 from .test_web_spaces import url
@@ -55,8 +57,7 @@ def suspender(c, w, space, confirmar="sim", **data):
 
 def test_habilita_espaco_pendente(logged, db):
     w = world(db)
-    novo = access.create_space(db, w.edition, "Nova", w.admin)
-    db.commit()
+    novo = linked_space(db, w, "Nova", "EXP901")
     detalhe = url(w.edition, novo.public_id)
     pagina = logged.get(detalhe).text
     assert f"{detalhe}/habilitar" in pagina and ">Habilitar</button>" in pagina
@@ -65,7 +66,8 @@ def test_habilita_espaco_pendente(logged, db):
     assert r.headers["location"] == detalhe
     assert "Espaço habilitado." in mensagem(logged, r)
     assert estado(db, novo) == SpaceStatus.ATIVO
-    assert eventos(db, novo) == [SpaceEventKind.CRIADO, SpaceEventKind.HABILITADO]
+    assert eventos(db, novo) == [
+        SpaceEventKind.CRIADO, SpaceEventKind.ASSOCIADO, SpaceEventKind.HABILITADO]
 
 
 def test_reabilita_espaco_suspenso(logged, db):

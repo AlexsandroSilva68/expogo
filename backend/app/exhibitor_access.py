@@ -76,12 +76,13 @@ from __future__ import annotations
 import enum
 import secrets
 from collections.abc import Iterable
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, object_session
 
+from . import access_validity as validity
 from .access_errors import AccessError
 from .identity import (
     as_utc,
@@ -91,7 +92,7 @@ from .identity import (
     require_mailer,
     secret_hash,
 )
-from .mailer import Mailer, MailKind, OutgoingEmail
+from .mailer import DeliveryChannel, Mailer, MailKind, OutgoingEmail
 from .models import (
     AdminUser,
     AppUser,
@@ -358,6 +359,11 @@ def portal_eligible(session: Session, user_id: int) -> bool:
             ExhibitorMembership.user_id == user_id,
             ExhibitorMembership.status == MembershipStatus.ATIVO,
             ExhibitorSpace.status == SpaceStatus.ATIVO,
+            # Acesso expirado não abre o portal (validade por edição).
+            or_(
+                ExhibitorSpace.access_ends_at.is_(None),
+                ExhibitorSpace.access_ends_at > utcnow(),
+            ),
             _portal_capable(),
         )
         .limit(1)
@@ -418,6 +424,7 @@ def _space_event(
     membership_id: int | None = None,
     email: str | None = None,
     delivery: str | None = None,
+    access_ends_at: datetime | None = None,
 ) -> None:
     """Registra a ação no histórico do espaço (mesma transação). Nunca
     recebe tokens nem segredos."""
@@ -434,6 +441,7 @@ def _space_event(
             membership_id=membership_id,
             email=email,
             delivery=delivery,
+            access_ends_at=access_ends_at,
         )
     )
     session.flush()
@@ -477,6 +485,9 @@ def enable_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> b
     _require_open_edition(session, space)
     if space.status == SpaceStatus.ATIVO:
         return False
+    # Só com associação explícita a um cadastro da edição (fluxo de
+    # acessos): nunca um acesso empresarial sem expositor validado.
+    validity.require_linked(session, space)
     kind = (
         SpaceEventKind.REABILITADO
         if space.status == SpaceStatus.SUSPENSO
@@ -488,6 +499,39 @@ def enable_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> b
     space.suspended_at = None
     session.flush()
     _space_event(session, space, kind, admin)
+    # Primeira habilitação: validade padrão (fim do último dia da feira),
+    # se a edição tiver datas. Sem datas, fica sem validade (pendência no
+    # painel), nunca uma data inventada. A reabilitação mantém o prazo.
+    if kind == SpaceEventKind.HABILITADO and space.access_ends_at is None:
+        default = validity.default_access_end(space.edition)
+        if default is not None:
+            space.access_ends_at = default
+            session.flush()
+            _space_event(session, space, SpaceEventKind.VALIDADE_DEFINIDA, admin,
+                         access_ends_at=default)
+    return True
+
+
+def set_access_end(
+    session: Session, space: ExhibitorSpace, ends_at: datetime | None, admin: AdminUser
+) -> bool:
+    """Define (ou retira, com `None`) a validade do acesso empresarial
+    deste espaço, registrada no histórico. Vale para o espaço inteiro: o
+    acesso principal e os vendedores. Não mexe no estado (pendente, ativo,
+    suspenso). Devolve `False` se nada mudou.
+
+    A conferência do intervalo permitido é de quem chama
+    (`access_validity.validate_new_end`)."""
+    space = _lock_space(session, space.id)
+    _require_open_edition(session, space)
+    current = as_utc(space.access_ends_at) if space.access_ends_at else None
+    new = as_utc(ends_at) if ends_at else None
+    if current == new:
+        return False
+    space.access_ends_at = new
+    session.flush()
+    _space_event(session, space, SpaceEventKind.VALIDADE_DEFINIDA, admin,
+                 access_ends_at=new)
     return True
 
 
@@ -801,6 +845,8 @@ def invite_owner(
     _require_open_edition(session, space)
     if space.status == SpaceStatus.SUSPENSO:
         raise AccessError(409, "space_suspended", "O expositor está suspenso.")
+    validity.require_linked(session, space)
+    validity.require_open(space)
     if (
         expected_last is not None
         and last_owner_invitation_id(session, space.id) != expected_last
@@ -1002,6 +1048,9 @@ def _create_invitation(
         expires_at=now + INVITATION_TTL,
         issued_by_admin_id=issued_by_admin.id if issued_by_admin else None,
         issued_by_user_id=issued_by_user.id if issued_by_user else None,
+        # O canal de quem entrega (provedor de e-mail ou repasse manual):
+        # decide se o aceite confirma o e-mail da conta.
+        delivery=str(getattr(mailer, "channel", "")) or None,
     )
     invitation.permission_rows = [
         InvitationPermission(permission=p) for p in sorted(permissions)
@@ -1025,7 +1074,8 @@ def _create_invitation(
             MailKind.INVITATION,
             email,
             raw,
-            {"exhibitor": space.display_name, "role": role.value},
+            {"exhibitor": space.display_name, "role": role.value,
+             "edition": space.edition.name},
         )
     )
     return invitation
@@ -1194,6 +1244,7 @@ def accept_invitation(
         raise _invalid_invitation()
     if space.status == SpaceStatus.SUSPENSO:
         raise AccessError(409, "space_suspended", "O expositor está suspenso.")
+    validity.require_open(space)
     # Edição arquivada: só leitura também para o expositor (M1). Trava a
     # edição em modo compartilhado antes do vínculo (edição → vínculo).
     _require_open_edition(session, space)
@@ -1258,6 +1309,17 @@ def accept_invitation(
     if result.rowcount != 1:
         raise _invalid_invitation()
     session.refresh(invitation)
+    # Convite entregue **por e-mail** e aceito pelo próprio destinatário
+    # (mesmo e-mail, token válido e consumido agora, uma única vez): quem o
+    # usou recebeu a mensagem naquele endereço, o que confirma o e-mail da
+    # conta. Convites repassados manualmente (ou antigos, sem canal) não
+    # confirmam nada.
+    if (
+        invitation.delivery == DeliveryChannel.EMAIL
+        and invitation.email == user.email
+        and user.email_verified_at is None
+    ):
+        user.email_verified_at = now
 
     if membership is not None:
         if (
@@ -1494,6 +1556,7 @@ def _lock_team(
         raise AccessError(404, "not_found", "Expositor não encontrado.")
     if space.status != SpaceStatus.ATIVO:
         raise AccessError(403, "space_unavailable", "Este expositor está indisponível.")
+    validity.require_open(space)
     state = accounts.get(actor.user_id)
     if state is None or not state[1]:
         raise AccessError(401, "not_authenticated", "Sessão inválida ou expirada.")

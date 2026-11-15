@@ -210,19 +210,35 @@ def compose_text(message: OutgoingEmail, invite_base_url: str = "") -> str:
         )
     exhibitor = message.data.get("exhibitor", "um expositor")
     role = message.data.get("role", "")
+    edition = message.data.get("edition")
     papel = "responsável" if role == "responsavel" else "integrante da equipe"
     link = manual_invitation_link(invite_base_url, message.token or "")
+    onde = f" na edição {edition}" if edition else ""
     text = (
         "Olá!\n\n"
-        f"Você foi convidado(a) como {papel} de {exhibitor} no Painel dos "
-        "Expositores do ExpoGo.\n\n"
-        f"Código do convite:\n{message.token}\n\n"
+        f"Você foi convidado(a) como {papel} de {exhibitor}{onde}, no Painel "
+        "dos Expositores do ExpoGo.\n\n"
+        "Como ativar o seu acesso:\n"
     )
     if link:
-        text += f"Ou abra o link:\n{link}\n\n"
+        text += (
+            f"1. Abra o link individual de ativação:\n   {link}\n"
+            "2. Escolha \"Criar conta\" (ou \"Já tenho conta\", se já usa o "
+            "ExpoGo com este e-mail), informe o seu nome e crie a sua senha.\n"
+            "3. Pronto: o seu e-mail fica confirmado e você entra no painel.\n\n"
+            f"Se o link não abrir, use este código na página de ativação:\n{message.token}\n\n"
+        )
+        portal = invite_base_url.rstrip("/")
+        text += f"Depois disso, entre sempre por {portal}/entrar com este e-mail e a sua senha.\n"
+        text += "Vendedores também podem entrar no aplicativo ExpoGo com o mesmo e-mail.\n\n"
+    else:
+        text += (
+            f"Use este código na página de ativação do Painel dos Expositores:\n"
+            f"{message.token}\n\n"
+        )
     return text + (
         "O convite vale por 7 dias, só para este e-mail, e pode ser usado "
-        "uma única vez."
+        "uma única vez. Se você não esperava este convite, ignore esta mensagem."
     )
 
 

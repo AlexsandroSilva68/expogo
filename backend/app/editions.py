@@ -92,6 +92,24 @@ def rename_edition(session: Session, edition: Edition, name: str) -> None:
     session.flush()
 
 
+def set_fair_dates(session: Session, edition: Edition, starts_on, ends_on) -> bool:
+    """Primeiro e último dia da feira (datas locais). As duas juntas e
+    coerentes (fim >= início). Não altera a validade dos acessos já
+    definidos: o novo fim só vale como padrão das próximas habilitações e
+    do botão "usar o padrão" de cada acesso. Devolve `False` se nada mudou."""
+    if edition.status == EditionStatus.ARQUIVADA:
+        raise EditionError("Uma edição arquivada não pode ser alterada.")
+    if starts_on is None or ends_on is None:
+        raise EditionError("Informe o primeiro e o último dia da feira.")
+    if ends_on < starts_on:
+        raise EditionError("O último dia da feira não pode ser antes do primeiro.")
+    if (edition.fair_starts_on, edition.fair_ends_on) == (starts_on, ends_on):
+        return False
+    edition.fair_starts_on, edition.fair_ends_on = starts_on, ends_on
+    session.flush()
+    return True
+
+
 def latest_revision(edition: Edition) -> EditionRevision | None:
     return edition.revisions[-1] if edition.revisions else None
 

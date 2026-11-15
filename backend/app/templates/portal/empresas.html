@@ -13,6 +13,8 @@
     </a>
     {% endfor %}
   </div>
+  {% elif expired_message %}
+  <p class="error" role="alert">{{ expired_message }}</p>
   {% else %}
   <p class="hint">A sua conta não tem acesso a nenhuma empresa ativa no momento. Se o acesso foi suspenso, fale com o responsável da empresa ou com a organização do evento.</p>
   {% endif %}

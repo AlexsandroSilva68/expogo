@@ -35,6 +35,7 @@ from .identity_support import (
     auth,
     expire,
     invite_owner,
+    linked_space,
     login,
     owner_with_portal,
     portal_login,
@@ -512,8 +513,8 @@ def test_suspensao_do_expositor_bloqueia_tudo(client, db, mailer):
 
 def test_espaco_pendente_nao_opera(client, db, mailer):
     w = world(db)
-    pendente = access.create_space(db, w.edition, "Empresa P", w.admin)
-    db.commit()
+    # Associado (exigido para o convite), mas ainda não habilitado.
+    pendente = linked_space(db, w, "Empresa P", "EXP900")
     verified_account(client, mailer, "dono@p.com")
     t = login(client, "dono@p.com")
     assert accept(client, t, invite_owner(db, mailer, w, pendente, "dono@p.com")).status_code == 200

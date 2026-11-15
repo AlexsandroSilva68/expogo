@@ -149,6 +149,25 @@
     {% endif %}
   </div>
 
+  <div class="card pad" id="datas">
+    <h3>Datas da feira</h3>
+    {% if edition.fair_starts_on and edition.fair_ends_on %}
+    <p>{{ edition.fair_starts_on.strftime('%d/%m/%Y') }} a {{ edition.fair_ends_on.strftime('%d/%m/%Y') }}.
+      <span class="hint">Por padrão, o acesso das empresas vale até 23:59 do último dia (horário de Brasília).</span></p>
+    {% else %}
+    <p class="warn">Pendente: cadastre as datas da feira. Sem elas, os acessos dos expositores ficam sem validade definida.</p>
+    {% endif %}
+    {% if edition.status.value != 'arquivada' %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/datas" class="inline spaced">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Primeiro dia <input type="date" name="inicio" value="{{ edition.fair_starts_on.isoformat() if edition.fair_starts_on else '' }}" required></label>
+      <label>Último dia <input type="date" name="fim" value="{{ edition.fair_ends_on.isoformat() if edition.fair_ends_on else '' }}" required></label>
+      <button type="submit">Salvar datas</button>
+    </form>
+    <p class="hint">Mudar as datas não altera a validade dos acessos já definidos; cada acesso pode usar o novo padrão na página dele.</p>
+    {% endif %}
+  </div>
+
   <div class="card pad" id="publicacao">
     <h3>Estado e publicação</h3>
     {% if targets %}

@@ -17,11 +17,13 @@ para uma revisão nova, sem tocar na original.
 from __future__ import annotations
 
 import enum
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     Boolean,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -97,6 +99,12 @@ class Edition(Base):
         # No máximo uma edição padrão do aplicativo (Painel Administrativo).
         Index("uq_edicao_padrao", "is_default", unique=True,
               sqlite_where=text("is_default"), postgresql_where=text("is_default")),
+        # Datas da feira coerentes (fluxo de acessos dos expositores).
+        CheckConstraint(
+            "fair_starts_on IS NULL OR fair_ends_on IS NULL "
+            "OR fair_ends_on >= fair_starts_on",
+            name="ck_edicao_datas_feira",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -128,6 +136,11 @@ class Edition(Base):
     #: publicada pode ser a padrão; a troca é explícita e auditada
     #: (`app/edition_admin.py`).
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    #: Primeiro e último dia da feira (datas locais, America/Sao_Paulo).
+    #: `None` até o administrador cadastrar: nunca inventadas. O último dia
+    #: define a validade padrão dos acessos (`app/access_validity.py`).
+    fair_starts_on: Mapped[date | None] = mapped_column(Date, default=None)
+    fair_ends_on: Mapped[date | None] = mapped_column(Date, default=None)
 
     revisions: Mapped[list[EditionRevision]] = relationship(
         back_populates="edition",
@@ -708,6 +721,13 @@ class ExhibitorSpace(Base):
     suspended_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    #: Fim da validade do acesso empresarial nesta edição: instante UTC
+    #: **exclusivo** (vale enquanto agora < access_ends_at). `None`: sem
+    #: expiração automática (edição sem datas ou espaço antigo). Ver
+    #: `app/access_validity.py`.
+    access_ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )
@@ -927,6 +947,11 @@ class ExhibitorInvitation(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    #: Como o código chegou ao destinatário: `email` (enviado pelo
+    #: provedor) ou `manual` (mostrado a quem emitiu, para repasse). Só o
+    #: aceite de um convite **por e-mail** confirma o e-mail da conta.
+    #: `None` em convites antigos: tratado como manual.
+    delivery: Mapped[str | None] = mapped_column(String(20), default=None)
 
     space: Mapped[ExhibitorSpace] = relationship()
     permission_rows: Mapped[list[InvitationPermission]] = relationship(
@@ -976,6 +1001,7 @@ class SpaceEventKind(enum.StrEnum):
     CONVITE_REEMITIDO = "convite_reemitido"
     CONVITE_REVOGADO = "convite_revogado"
     ACESSO_REVOGADO = "acesso_revogado"
+    VALIDADE_DEFINIDA = "validade_definida"
 
 
 class ExhibitorSpaceEvent(Base):
@@ -1012,6 +1038,11 @@ class ExhibitorSpaceEvent(Base):
     #: E-mail do convite ou do acesso principal (visível ao administrador
     #: global, decisão D7 da F6.2).
     email: Mapped[str | None] = mapped_column(String(254), default=None)
+    #: Validade definida (evento `validade_definida`): o novo instante de
+    #: término, ou `None` quando a validade foi retirada.
+    access_ends_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), default=None
+    )
     #: Canal de entrega do convite (`manual` ou `email`), nos eventos de
     #: emissão (F6.2 / E2, decisão D-B).
     delivery: Mapped[str | None] = mapped_column(

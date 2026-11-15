@@ -23,7 +23,7 @@ from app import identity
 from app import publications as pubs
 from app.access_errors import AccessError
 from app.authz import Principal, exhibitor_context
-from app.mailer import MailKind
+from app.mailer import MailKind, ManualDelivery
 from app.models import (
     AppUser,
     EditionStatus,
@@ -69,13 +69,23 @@ def _user(db: Session, email: str) -> AppUser:
 
 
 # ============================== P1 — convite não verifica o e-mail
+#
+# Desde o fluxo de acessos dos expositores, a regra vale para o convite
+# **repassado manualmente** (o código pode ter passado por outro canal, que
+# não prova o controle do endereço). O convite entregue por e-mail confirma
+# o e-mail no aceite: `test_acesso_expositores.py`.
+
+
+def _manual_owner_invite(db, w, email: str) -> str:
+    delivery = ManualDelivery()
+    access.invite_owner(db, delivery, w.space_a, email, w.admin)
+    db.commit()
+    return delivery.take().token
 
 
 def test_conta_criada_pelo_convite_fica_nao_verificada(app, client, db, mailer):
     w = world(db)  # empresa A sem responsável ainda
-    access.invite_owner(db, mailer, w.space_a, "novo@a.com", w.admin)
-    db.commit()
-    code = mailer.last(MailKind.INVITATION, "novo@a.com").token
+    code = _manual_owner_invite(db, w, "novo@a.com")
     c = browser(app)
     r = c.post("/portal/convite", data={
         "csrf": csrf(c, "/portal/convite"), "code": code, "mode": "criar",
@@ -95,9 +105,7 @@ def test_conta_criada_pelo_convite_fica_nao_verificada(app, client, db, mailer):
 def test_conta_pendente_existente_continua_nao_verificada(app, client, db, mailer):
     w = world(db)  # empresa A sem responsável ainda
     assert register(client, "pendente@a.com", "Pendente").status_code == 202
-    access.invite_owner(db, mailer, w.space_a, "pendente@a.com", w.admin)
-    db.commit()
-    code = mailer.last(MailKind.INVITATION, "pendente@a.com").token
+    code = _manual_owner_invite(db, w, "pendente@a.com")
     c = browser(app)
     r = c.post("/portal/convite", data={
         "csrf": csrf(c, "/portal/convite"), "code": code, "mode": "entrar",

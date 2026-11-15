@@ -490,7 +490,7 @@ button.link-dark { background: none; border: none; color: var(--primary); text-d
    dos vínculos. */
 .badge.sp-ativo, .badge.inv-aceito, .badge.mb-ativo { background: var(--success-soft); color: var(--success); }
 .badge.sp-pendente, .badge.inv-pendente { background: var(--warning-soft); color: var(--warning); }
-.badge.sp-suspenso, .badge.inv-revogado, .badge.mb-revogado { background: var(--error-soft); color: var(--error); }
+.badge.sp-suspenso, .badge.sp-expirado, .badge.inv-revogado, .badge.mb-revogado { background: var(--error-soft); color: var(--error); }
 .badge.inv-expirado, .badge.mb-suspenso { background: #eceff3; color: var(--text-secondary); }
 
 /* Ações do acesso dos expositores (F6.2 / E4.1). */

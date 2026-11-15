@@ -105,6 +105,19 @@ def world(db: Session) -> World:
     return World(admin, edition, exhibitor_a, exhibitor_b, space_a, space_b)
 
 
+def linked_space(db: Session, w: World, name: str, code: str) -> ExhibitorSpace:
+    """Espaço novo (pendente) **associado** a um cadastro novo da revisão
+    da edição: a associação é exigida para habilitar e convidar."""
+    revision = w.edition.revisions[0]
+    exhibitor = Exhibitor(revision_id=revision.id, name=name.upper(), external_code=code)
+    db.add(exhibitor)
+    db.flush()
+    space = access.create_space(db, w.edition, name, w.admin)
+    access.link_exhibitor(db, space, exhibitor, w.admin)
+    db.commit()
+    return space
+
+
 def invite_owner(db: Session, mailer: MemoryMailer, w: World, space: ExhibitorSpace, email: str) -> str:
     access.invite_owner(db, mailer, space, email, w.admin)
     db.commit()

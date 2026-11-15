@@ -39,6 +39,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from . import access_validity as validity
 from . import exhibitor_access as access
 from . import identity
 from . import metrics
@@ -184,12 +185,33 @@ Me = Annotated[Principal, Depends(current_principal)]
 
 
 def portal_memberships(db: Session, user: AppUser) -> list[ExhibitorMembership]:
-    """Vínculos da conta que dão acesso ao portal, em empresas ativas."""
+    """Vínculos da conta que dão acesso ao portal, em empresas ativas e
+    dentro da validade do acesso."""
     return [
         m for m in access.memberships_of(db, user)
         if m.status == MembershipStatus.ATIVO and m.space.status == SpaceStatus.ATIVO
-        and access.portal_capable(m)
+        and not validity.is_expired(m.space) and access.portal_capable(m)
     ]
+
+
+def expired_memberships(db: Session, user: AppUser) -> list[ExhibitorMembership]:
+    """Vínculos que dariam acesso ao portal, mas cujo prazo terminou: para
+    explicar a recusa ("acesso expirado"), sem confundir com suspensão."""
+    return [
+        m for m in access.memberships_of(db, user)
+        if m.status == MembershipStatus.ATIVO and m.space.status == SpaceStatus.ATIVO
+        and validity.is_expired(m.space) and access.portal_capable(m)
+    ]
+
+
+def _expired_message(memberships: list[ExhibitorMembership]) -> str:
+    names = "; ".join(
+        f"{m.space.display_name} ({m.space.edition.name}): terminou em "
+        f"{validity.format_end(m.space.access_ends_at)}"
+        for m in memberships
+    )
+    return (f"O acesso ao Painel dos Expositores expirou. {names}. "
+            "Fale com a organização do evento para prorrogar.")
 
 
 def context(db: Session, me: Principal, space_id: str, *, permission: str | None = None,
@@ -290,8 +312,10 @@ def login(
                        {"error": error.message, "email": email}, status_code=400)
     raw, _ = _attempt_portal_session(db, auth)
     if raw is None:
+        expired = expired_memberships(db, auth.user)
         return _render(request, "portal/entrar.html", {
-            "error": "Esta conta não tem acesso ao Painel dos Expositores. "
+            "error": _expired_message(expired) if expired else
+                     "Esta conta não tem acesso ao Painel dos Expositores. "
                      "O acesso é liberado pelo responsável da empresa.",
             "email": email}, status_code=403)
     request.session[TOKEN_KEY] = raw
@@ -421,7 +445,10 @@ def choose_context(request: Request, db: Db, me: Me) -> Response:
     memberships = portal_memberships(db, me.user)
     if len(memberships) == 1:
         return _go(request, f"/portal/e/{memberships[0].space.public_id}")
-    return _render(request, "portal/empresas.html", {"memberships": memberships, "me": me})
+    expired = expired_memberships(db, me.user)
+    return _render(request, "portal/empresas.html", {
+        "memberships": memberships, "me": me,
+        "expired_message": _expired_message(expired) if expired else None})
 
 
 # ------------------------------------------------------------- início

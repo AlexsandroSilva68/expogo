@@ -23,6 +23,7 @@ from datetime import datetime
 from sqlalchemy import and_, case, exists, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from . import access_validity as validity
 from .access_errors import AccessError
 from .exhibitor_access import effective_permissions, grant_of, invitation_state
 from .identity import as_utc
@@ -126,6 +127,12 @@ class SpaceSummary:
     owner_email: str | None
     pending_invitation: InvitationView | None
     team_size: int
+    #: Situação calculada: `pendente`, `ativo`, `suspenso` ou `expirado`.
+    access_state: str = ""
+    #: Fim da validade (instante UTC exclusivo) ou `None` sem validade.
+    access_ends_at: datetime | None = None
+    #: Associado a algum cadastro da edição (qualquer revisão).
+    linked: bool = True
 
 
 @dataclass(frozen=True)
@@ -251,6 +258,12 @@ def list_spaces(session: Session, edition: Edition) -> list[SpaceSummary]:
             .group_by(ExhibitorMembership.space_id)
         ).all()
     )
+    linked = set(session.scalars(
+        select(ExhibitorSpaceLink.space_id)
+        .join(ExhibitorSpace, ExhibitorSpace.id == ExhibitorSpaceLink.space_id)
+        .where(in_edition)
+        .distinct()
+    ))
 
     return [
         SpaceSummary(
@@ -261,6 +274,9 @@ def list_spaces(session: Session, edition: Edition) -> list[SpaceSummary]:
             owner_email=owners.get(space.id),
             pending_invitation=pending.get(space.id),
             team_size=team_sizes.get(space.id, 0),
+            access_state=validity.access_state(space),
+            access_ends_at=as_utc(space.access_ends_at) if space.access_ends_at else None,
+            linked=space.id in linked,
         )
         for space in spaces
     ]
@@ -469,6 +485,9 @@ def _summary(
         owner_email=owner_email,
         pending_invitation=pending_owner_invitation(session, space),
         team_size=len(_team(session, space)),
+        access_state=validity.access_state(space),
+        access_ends_at=as_utc(space.access_ends_at) if space.access_ends_at else None,
+        linked=bool(links),
     )
 
 

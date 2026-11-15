@@ -45,6 +45,7 @@ ACTION_LABELS = {
     "publicacao_moderada": "Publicação retirada pela moderação",
     "publicacao_liberada": "Publicação liberada pela moderação",
     "posicoes_sugeridas": "Posições aplicadas a partir de sugestões",
+    "datas_feira": "Datas da feira",
 }
 
 

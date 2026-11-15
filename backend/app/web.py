@@ -285,6 +285,44 @@ def rename_edition(
     return _redirect(f"/admin/edicoes/{edition.id}", "Nome atualizado.", request)
 
 
+@router.post("/edicoes/{edition_id}/datas", response_class=HTMLResponse)
+def edition_dates(
+    request: Request,
+    edition_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    inicio: Annotated[str, Form(max_length=10)] = "",
+    fim: Annotated[str, Form(max_length=10)] = "",
+) -> Response:
+    """Datas da feira (fluxo de acessos dos expositores), auditadas."""
+    from datetime import date
+
+    from . import edition_admin as eadm
+
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    url = f"/admin/edicoes/{edition.id}#datas"
+    try:
+        starts, ends = date.fromisoformat(inicio), date.fromisoformat(fim)
+    except ValueError:
+        return _redirect(url, "Informe o primeiro e o último dia da feira.", request,
+                         error=True)
+    try:
+        changed = svc.set_fair_dates(db, edition, starts, ends)
+    except svc.EditionError as e:
+        db.rollback()
+        return _redirect(url, str(e), request, error=True)
+    if not changed:
+        return _redirect(url, "As datas já eram essas: nada foi alterado.", request)
+    eadm.audit(db, admin, "datas_feira",
+               f"Datas da feira: {starts.strftime('%d/%m/%Y')} a {ends.strftime('%d/%m/%Y')}",
+               edition=edition,
+               details={"inicio": starts.isoformat(), "fim": ends.isoformat()})
+    db.commit()
+    return _redirect(url, "Datas da feira salvas.", request)
+
+
 @router.post("/edicoes/{edition_id}/status", response_class=HTMLResponse)
 def change_status(
     request: Request,

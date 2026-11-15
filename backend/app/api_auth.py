@@ -11,6 +11,7 @@ from pydantic import Field
 from sqlalchemy import select
 
 from . import account_throttle as throttle
+from . import access_validity as validity
 from . import exhibitor_access as access
 from . import identity
 from .access_errors import AccessError
@@ -61,6 +62,11 @@ def membership_payload(m: ExhibitorMembership) -> dict[str, object]:
         "role": m.role.value,
         "status": m.status.value,
         "permissions": sorted(access.effective_permissions(m)),
+        # Validade do acesso empresarial nesta edição (instante UTC
+        # exclusivo; `null` sem validade definida). Só orienta a interface:
+        # o servidor confere de novo a cada operação.
+        "access_ends_at": _iso(m.space.access_ends_at),
+        "access_expired": validity.is_expired(m.space),
     }
 
 

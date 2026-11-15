@@ -4,14 +4,16 @@
 {% set s = detail.summary %}
 <p><a href="/admin/edicoes/{{ edition.id }}/acessos">← Acesso dos expositores</a></p>
 <div class="heading">
-  <h1>{{ s.name }} <span class="badge sp-{{ s.status.value }}">{{ space_status_labels[s.status] }}</span></h1>
+  <h1>{{ s.name }} <span class="badge sp-{{ access_state }}">{{ access_labels[access_state] }}</span></h1>
 </div>
 {% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
 
 <section class="card pad">
   <h2>Situação</h2>
   <dl class="facts">
-    <dt>Situação</dt><dd>{{ space_status_labels[s.status] }}</dd>
+    <dt>Situação</dt><dd>{{ access_labels[access_state] }}{% if access_state == "expirado" %} <span class="hint">(o prazo terminou: portal e publicações bloqueados para a empresa e a equipe)</span>{% endif %}</dd>
+    <dt>Associação</dt><dd>{% if linked %}Associado a um expositor cadastrado{% else %}<span class="warn">Sem associação: associe a um cadastro abaixo antes de habilitar ou convidar</span>{% endif %}</dd>
+    <dt>Validade do acesso</dt><dd>{% if access_ends_at %}até {{ format_end(access_ends_at) }} (horário de Brasília){% else %}<span class="warn">Sem validade definida</span>{% if not edition.fair_ends_on %} · <a href="/admin/edicoes/{{ edition.id }}#datas">cadastre as datas da feira</a>{% endif %}{% endif %}</dd>
     <dt>Criado em</dt><dd>{{ detail.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</dd>
     <dt>Habilitado em</dt><dd>{% if detail.enabled_at %}{{ detail.enabled_at.strftime('%d/%m/%Y %H:%M') }} (UTC){% else %}—{% endif %}</dd>
     <dt>Última suspensão</dt><dd>{% if detail.suspended_at %}{{ detail.suspended_at.strftime('%d/%m/%Y %H:%M') }} (UTC){% else %}—{% endif %}</dd>
@@ -25,12 +27,34 @@
         Confirmo suspender {{ s.name }}. Todas as operações do espaço ficam bloqueadas, e o acesso principal perde o portal se não tiver outro espaço ativo.</label>
       <button type="submit">Suspender</button>
     </form>
-    {% else %}
+    {% elif linked %}
     <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}/habilitar" class="spaced">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit" class="primary">{% if s.status.value == "suspenso" %}Reabilitar{% else %}Habilitar{% endif %}</button>
-      {% if s.status.value == "suspenso" %}<span class="hint">Os vínculos e os convites ainda válidos voltam a valer.</span>{% endif %}
+      {% if s.status.value == "suspenso" %}<span class="hint">Os vínculos e os convites ainda válidos voltam a valer.</span>
+      {% elif default_end %}<span class="hint">A validade padrão será até {{ format_end(default_end) }}.</span>{% endif %}
     </form>
+    {% else %}
+    <p class="hint spaced">Para habilitar, associe primeiro este acesso a um expositor cadastrado na edição.</p>
+    {% endif %}
+
+    {% if s.status.value != "pendente" %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}/validade" class="spaced space-action" id="validade">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="acao" value="data">
+      <label>Válido até (23:59, horário de Brasília)
+        <input type="date" name="ate" min="{{ today }}" required>
+        <small>Vale para o responsável e para os vendedores da empresa. Pode ser prorrogado depois do fim da feira (ex.: mais um mês).</small>
+      </label>
+      <button type="submit">Definir validade</button>
+    </form>
+    {% if default_end and access_ends_at != default_end %}
+    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}/validade" class="spaced">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="acao" value="padrao">
+      <button type="submit">Usar o padrão: até {{ format_end(default_end) }} (último dia da feira)</button>
+    </form>
+    {% endif %}
     {% endif %}
   {% endif %}
 </section>
@@ -115,14 +139,29 @@
     <p class="hint">Para entregar o acesso principal a outro e-mail, revogue o atual e gere um convite novo.</p>
     {% elif s.status.value == "suspenso" %}
     <p class="hint spaced">O espaço está suspenso: reabilite-o para gerar um convite.</p>
+    {% elif not linked %}
+    <p class="hint spaced">Associe este acesso a um expositor cadastrado na edição antes de enviar o convite.</p>
+    {% elif access_state == "expirado" %}
+    <p class="hint spaced">O acesso expirou: prorrogue a validade acima antes de enviar um convite.</p>
     {% else %}
     <form method="post" action="{{ base_url }}/convite" class="spaced space-action">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="versao" value="{{ invite_version }}">
       <label>E-mail do acesso principal
         <input type="email" name="email" maxlength="254" required>
-        <small>O convite é gerado e mostrado <b>uma vez</b>, para entrega manual (não é enviado por e-mail). Vale por 7 dias, para uma única conta verificada com este e-mail.</small>
+        <small>É o e-mail que a empresa usará durante a feira para entrar no painel. O convite vale por 7 dias e uma única vez.</small>
       </label>
+      <fieldset class="spaced">
+        <legend>Entrega</legend>
+        {% if email_available %}
+        <label class="check"><input type="radio" name="entrega" value="email" checked>
+          Enviar por e-mail: chega um link individual de ativação. Ao ativar, o e-mail da conta fica confirmado.</label>
+        {% else %}
+        <p class="hint">O envio por e-mail não está configurado neste servidor (SMTP).</p>
+        {% endif %}
+        <label class="check"><input type="radio" name="entrega" value="manual"{% if not email_available %} checked{% endif %}>
+          Repasse manual: o código aparece <b>uma vez</b> nesta tela para você entregar por outro canal. Não confirma o e-mail.</label>
+      </fieldset>
       {% if has_pending_invitation %}
       <label class="check"><input type="checkbox" name="confirmar" value="sim" required>
         Confirmo gerar um novo código: o convite pendente deixa de valer.</label>

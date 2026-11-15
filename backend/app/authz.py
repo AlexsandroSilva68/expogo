@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import access_validity as validity
 from .access_errors import AccessError
 from .exhibitor_access import effective_permissions
 from .identity import resolve_session
@@ -122,6 +123,9 @@ def exhibitor_context(
         raise AccessError(
             403, "space_unavailable", "Este expositor está indisponível."
         )
+    # Validade do acesso empresarial nesta edição, conferida a cada
+    # operação: uma sessão aberta antes do prazo não passa depois dele.
+    validity.require_open(space)
     if membership.status != MembershipStatus.ATIVO:
         raise AccessError(
             403, "membership_suspended", "O seu vínculo com este expositor está suspenso."
