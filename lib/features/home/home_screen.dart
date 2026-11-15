@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
+import '../../core/design/expogo_wordmark.dart';
+import '../../data/voice/voice_input.dart';
 import '../../domain/catalog/place.dart';
 import '../../domain/map/map_diagnostics.dart';
 import '../../domain/map/map_frame.dart';
@@ -44,11 +46,16 @@ class HomeScreen extends StatefulWidget {
   /// widget injetam uma lista pronta.
   final Future<List<Place>> Function()? searchPlaces;
 
+  /// Busca por voz. Por padrão, o reconhecimento do aparelho; testes
+  /// injetam um falso.
+  final VoiceInput? voiceInput;
+
   const HomeScreen({
     super.key,
     required this.controller,
     this.mapPlan = kPackagePlan,
     this.searchPlaces,
+    this.voiceInput,
   });
 
   @override
@@ -68,6 +75,14 @@ class _HomeScreenState extends State<HomeScreen> {
   /// A barra está em modo de busca (editável, sugestões abaixo dela).
   bool _searching = false;
 
+  /// O microfone está ouvindo: a fala vai preenchendo o campo.
+  bool _listening = false;
+
+  /// A busca foi aberta pelo microfone: o campo não pede o teclado.
+  bool _openedByVoice = false;
+
+  VoiceInput get _voice => widget.voiceInput ?? DeviceVoiceInput.instance;
+
   /// Altura disponível para as sugestões, da barra até o fim da área
   /// visível (acima do teclado e da barra inferior). Medida DEPOIS do
   /// layout ([_measureSuggestions]), nunca durante o build.
@@ -85,9 +100,46 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (_listening) _voice.stop();
     _searchText.dispose();
     _searchFocus.dispose();
     super.dispose();
+  }
+
+  /// Microfone: abre a busca (sem teclado) e preenche o campo com o que o
+  /// visitante fala. O texto entra na mesma busca de quem digita.
+  Future<void> _startVoice() async {
+    if (_listening) {
+      await _voice.stop();
+      return;
+    }
+    if (!_searching) {
+      _openedByVoice = true;
+      _openSearch();
+    }
+    _searchFocus.unfocus();
+    setState(() => _listening = true);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await _voice.start(
+      onText: (text, _) {
+        if (!mounted || !_searching) return;
+        _searchText.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+        setState(() {});
+      },
+      onDone: () {
+        if (mounted) setState(() => _listening = false);
+      },
+      onError: (message) {
+        if (messenger != null && messenger.mounted) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
+        }
+      },
+    );
   }
 
   void _startRoute(BuildContext context, DestinationTab tab) {
@@ -163,6 +215,11 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Fecha a busca: limpa o termo, esconde o teclado e as sugestões.
   void _closeSearch() {
     if (!_searching) return;
+    if (_listening) {
+      _voice.stop();
+      _listening = false;
+    }
+    _openedByVoice = false;
     _searchText.clear();
     _searchFocus.unfocus();
     _suggestions.hide();
@@ -272,6 +329,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           frame: frame,
                           plan: resolveMapPlan(widget.mapPlan, widget.controller),
                           fallbackCorridors: _corridorsFor(frame),
+                          // Os controles de zoom sobem para dar lugar ao
+                          // botão de começar rota.
+                          controlsBottom: ExpoGoSpacing.md + 56 + ExpoGoSpacing.md,
                         ),
                 ),
                 Positioned(
@@ -293,9 +353,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               barKey: _searchBar,
                               barLink: _barLink,
                               searching: _searching,
+                              listening: _listening,
+                              autofocus: !_openedByVoice,
                               searchText: _searchText,
                               searchFocus: _searchFocus,
                               onSearch: _openSearch,
+                              onMic: _startVoice,
                               onQueryChanged: (_) => setState(() {}),
                               onClose: _closeSearch,
                             ),
@@ -309,12 +372,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
-                if (editionName != null)
-                  Positioned(
-                    left: ExpoGoSpacing.md,
-                    bottom: ExpoGoSpacing.md,
-                    child: _EditionChip(name: editionName),
+                // Marca e edição no canto inferior esquerdo, onde os apps de
+                // mapa põem a marca deles.
+                Positioned(
+                  left: ExpoGoSpacing.md,
+                  bottom: ExpoGoSpacing.md,
+                  child: _BrandChip(editionName: editionName),
+                ),
+                // "Começar rota": abre a escolha do destino, o mesmo fluxo
+                // da busca e dos atalhos.
+                Positioned(
+                  right: ExpoGoSpacing.md,
+                  bottom: ExpoGoSpacing.md,
+                  child: FloatingActionButton(
+                    key: const Key('home-comecar-rota'),
+                    heroTag: null,
+                    tooltip: 'Começar rota',
+                    onPressed: () =>
+                        _startRoute(context, DestinationTab.expositores),
+                    child: const Icon(Icons.directions_rounded, size: 28),
                   ),
+                ),
               ],
             ),
           ),
@@ -340,9 +418,14 @@ class _SearchBar extends StatelessWidget {
   final GlobalKey barKey;
   final LayerLink barLink;
   final bool searching;
+  final bool listening;
+
+  /// Pede o teclado ao abrir a busca (não quando ela abre pelo microfone).
+  final bool autofocus;
   final TextEditingController searchText;
   final FocusNode searchFocus;
   final VoidCallback onSearch;
+  final VoidCallback onMic;
   final ValueChanged<String> onQueryChanged;
   final VoidCallback onClose;
 
@@ -350,12 +433,28 @@ class _SearchBar extends StatelessWidget {
     required this.barKey,
     required this.barLink,
     required this.searching,
+    required this.listening,
+    required this.autofocus,
     required this.searchText,
     required this.searchFocus,
     required this.onSearch,
+    required this.onMic,
     required this.onQueryChanged,
     required this.onClose,
   });
+
+  /// Microfone: azul parado, vermelho ouvindo.
+  Widget _mic() {
+    return IconButton(
+      key: const Key('home-search-voz'),
+      tooltip: listening ? 'Parar de ouvir' : 'Buscar por voz',
+      onPressed: onMic,
+      icon: Icon(
+        listening ? Icons.mic_rounded : Icons.mic_none_rounded,
+        color: listening ? ExpoGoColors.error : ExpoGoColors.primary,
+      ),
+    );
+  }
 
   static const _hintStyle = TextStyle(
     color: ExpoGoColors.textSecondary,
@@ -420,6 +519,7 @@ class _SearchBar extends StatelessWidget {
             ),
           ),
         ),
+        _mic(),
         const Padding(
           padding: EdgeInsets.only(right: ExpoGoSpacing.xs),
           child: ProfileButton(onDark: false),
@@ -430,7 +530,10 @@ class _SearchBar extends StatelessWidget {
 
   Widget _field() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.lg),
+      padding: const EdgeInsets.only(
+        left: ExpoGoSpacing.lg,
+        right: ExpoGoSpacing.lg,
+      ),
       child: Row(
         children: [
           const Icon(Icons.search_rounded, color: ExpoGoColors.primary),
@@ -440,7 +543,7 @@ class _SearchBar extends StatelessWidget {
               key: const Key('home-search-campo'),
               controller: searchText,
               focusNode: searchFocus,
-              autofocus: true,
+              autofocus: autofocus,
               textInputAction: TextInputAction.search,
               style: const TextStyle(
                 color: ExpoGoColors.textPrimary,
@@ -450,9 +553,11 @@ class _SearchBar extends StatelessWidget {
               // zera `border`, e o tema do app preencheria `focusedBorder`
               // (contorno azul) e `enabledBorder` (cinza) — um segundo campo
               // dentro da barra. A barra branca é a única moldura.
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isCollapsed: true,
-                hintText: 'Para onde você quer ir?',
+                hintText: listening
+                    ? 'Ouvindo… fale o destino'
+                    : 'Para onde você quer ir?',
                 hintStyle: _hintStyle,
                 filled: false,
                 contentPadding: EdgeInsets.zero,
@@ -466,6 +571,7 @@ class _SearchBar extends StatelessWidget {
               onChanged: onQueryChanged,
             ),
           ),
+          _mic(),
           Semantics(
             button: true,
             label: 'Fechar busca',
@@ -583,18 +689,19 @@ class _ShortcutChip extends StatelessWidget {
   }
 }
 
-/// Edição em uso, discreta no canto do mapa: o visitante confere de relance
-/// qual feira está aberta. Só informa — a edição é escolhida pela
-/// organização, automaticamente.
-class _EditionChip extends StatelessWidget {
-  final String name;
+/// Marca ExpoGo e a edição em uso, discretas no canto do mapa: o visitante
+/// confere de relance qual feira está aberta. Só informa — a edição é
+/// escolhida pela organização, automaticamente.
+class _BrandChip extends StatelessWidget {
+  final String? editionName;
 
-  const _EditionChip({required this.name});
+  const _BrandChip({required this.editionName});
 
   @override
   Widget build(BuildContext context) {
+    final name = editionName;
     return Semantics(
-      label: 'Edição em uso: $name',
+      label: name == null ? 'ExpoGo' : 'ExpoGo. Edição em uso: $name',
       excludeSemantics: true,
       child: Container(
         key: const Key('home-edicao'),
@@ -610,25 +717,28 @@ class _EditionChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.event_available_rounded,
-              size: 16,
-              color: ExpoGoColors.primary,
-            ),
-            const SizedBox(width: ExpoGoSpacing.xs + 2),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 200),
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: ExpoGoColors.textPrimary,
+            const ExpoGoWordmark(fontSize: 15, showSymbol: false),
+            if (name != null) ...[
+              Container(
+                width: 1,
+                height: 14,
+                margin: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.sm),
+                color: ExpoGoColors.border,
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: ExpoGoColors.textSecondary,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

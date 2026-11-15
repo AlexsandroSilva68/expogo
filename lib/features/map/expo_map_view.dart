@@ -209,6 +209,11 @@ class ExpoMapView extends StatefulWidget {
 
   final ExpoMapController? controller;
 
+  /// Distância dos controles de zoom até a borda de baixo: quem põe outro
+  /// botão no canto inferior direito (ex.: "começar rota" do Início) sobe
+  /// os controles para não cobri-lo.
+  final double controlsBottom;
+
   const ExpoMapView({
     super.key,
     required this.frame,
@@ -223,6 +228,7 @@ class ExpoMapView extends StatefulWidget {
     this.roundActions = const [],
     this.showCorridorsOverPlan = false,
     this.controller,
+    this.controlsBottom = ExpoGoSpacing.md,
   });
 
   /// Quanto além do enquadramento inteiro o usuário pode aproximar.
@@ -463,7 +469,7 @@ class _ExpoMapViewState extends State<ExpoMapView> {
             else
               Positioned(
                 right: ExpoGoSpacing.md,
-                bottom: ExpoGoSpacing.md,
+                bottom: widget.controlsBottom,
                 child: MapControls(
                   onZoomIn: () => _zoom(1.6),
                   onZoomOut: () => _zoom(1 / 1.6),

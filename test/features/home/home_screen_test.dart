@@ -2,6 +2,7 @@ import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/core/design/expogo_dimensions.dart';
 import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/core/design/expogo_wordmark.dart';
+import 'package:expogo/data/voice/voice_input.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/features/home/home_screen.dart';
 import 'package:expogo/features/place_selection/destination_selection_screen.dart';
@@ -28,8 +29,16 @@ void main() {
     await tester.pumpWidget(app(NavigationSessionController()));
     await tester.pumpAndSettle();
 
-    // Sem o texto "ExpoGo", a mensagem e o cartão: o mapa é o Início.
-    expect(find.byType(ExpoGoWordmark), findsNothing);
+    // Sem a marca grande, a mensagem e o cartão: o mapa é o Início. A
+    // marca fica só no selo do canto do mapa.
+    expect(find.byType(ExpoGoWordmark), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('home-edicao')),
+        matching: find.byType(ExpoGoWordmark),
+      ),
+      findsOneWidget,
+    );
     expect(find.textContaining('Navegue pela feira'), findsNothing);
     expect(find.text('Explore a planta da feira'), findsNothing);
 
@@ -359,6 +368,90 @@ void main() {
     });
   }
 
+  testWidgets('"Começar rota" abre a escolha do destino uma vez', (tester) async {
+    final observer = _PushCountingObserver();
+    await tester.pumpWidget(
+      app(NavigationSessionController(), observers: [observer]),
+    );
+    await tester.pumpAndSettle();
+    final antes = observer.pushes.length;
+    await tester.tap(find.byKey(const Key('home-comecar-rota')));
+    final novas = observer.pushes.skip(antes).toList();
+    expect(novas, hasLength(1));
+    expect(
+      novas.single.builder(tester.element(find.byType(HomeScreen))),
+      isA<DestinationSelectionScreen>(),
+    );
+  });
+
+  group('Busca por voz', () {
+    const bonatto = Place(
+      id: 'expositor:EXP292',
+      type: PlaceType.expositor,
+      displayName: 'BONATTO PRESENTES',
+      technicalId: 'EXP292',
+    );
+    Widget homeComVoz(_FakeVoice voz) => MaterialApp(
+      theme: ExpoGoTheme.light(),
+      home: HomeScreen(
+        controller: NavigationSessionController(),
+        mapPlan: null,
+        searchPlaces: () async => [bonatto],
+        voiceInput: voz,
+      ),
+    );
+
+    testWidgets('o microfone abre a busca sem teclado e a fala vira o termo', (
+      tester,
+    ) async {
+      final voz = _FakeVoice();
+      await tester.pumpWidget(homeComVoz(voz));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('home-search-voz')));
+      await tester.pumpAndSettle();
+      expect(voz.starts, 1);
+      expect(tester.testTextInput.isVisible, isFalse, reason: 'sem teclado');
+      expect(find.text('Ouvindo… fale o destino'), findsOneWidget);
+
+      voz.say('bonatto', isFinal: false);
+      await tester.pumpAndSettle();
+      expect(find.text('BONATTO PRESENTES'), findsOneWidget);
+
+      voz.say('bonatto presentes', isFinal: true);
+      voz.finish();
+      await tester.pumpAndSettle();
+      final campo = find.byKey(const Key('home-search-campo'));
+      expect(tester.widget<TextField>(campo).controller!.text, 'bonatto presentes');
+      expect(find.text('BONATTO PRESENTES'), findsOneWidget);
+      expect(find.byTooltip('Buscar por voz'), findsOneWidget, reason: 'parou');
+    });
+
+    testWidgets('sem voz no aparelho, avisa e a busca digitada continua', (
+      tester,
+    ) async {
+      final voz = _FakeVoice(available: false);
+      await tester.pumpWidget(homeComVoz(voz));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home-search-voz')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('busca por voz não está disponível'), findsOneWidget);
+      expect(find.byKey(const Key('home-search-campo')), findsOneWidget);
+    });
+
+    testWidgets('fechar a busca para de ouvir', (tester) async {
+      final voz = _FakeVoice();
+      await tester.pumpWidget(homeComVoz(voz));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home-search-voz')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('home-search-fechar')));
+      await tester.pumpAndSettle();
+      expect(voz.stops, 1);
+      expect(find.byKey(const Key('home-search-campo')), findsNothing);
+    });
+  });
+
   testWidgets('cabe em tela pequena com fonte ampliada', (tester) async {
     tester.view.physicalSize = const Size(720, 1280);
     tester.view.devicePixelRatio = 2.25;
@@ -395,5 +488,49 @@ class _PushCountingObserver extends NavigatorObserver {
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     if (route is MaterialPageRoute) pushes.add(route);
     super.didPush(route, previousRoute);
+  }
+}
+
+/// Reconhecedor de voz falso: o teste "fala" com [say] e encerra com
+/// [finish].
+class _FakeVoice implements VoiceInput {
+  _FakeVoice({this.available = true});
+
+  final bool available;
+  int starts = 0;
+  int stops = 0;
+  void Function(String, bool)? _onText;
+  void Function()? _onDone;
+
+  void say(String text, {required bool isFinal}) => _onText?.call(text, isFinal);
+
+  void finish() {
+    final done = _onDone;
+    _onDone = null;
+    done?.call();
+  }
+
+  @override
+  Future<bool> start({
+    required void Function(String text, bool isFinal) onText,
+    required void Function() onDone,
+    required void Function(String message) onError,
+  }) async {
+    starts++;
+    if (!available) {
+      onError('A busca por voz não está disponível neste aparelho, ou o '
+          'microfone não foi liberado. Digite o nome, se preferir.');
+      onDone();
+      return false;
+    }
+    _onText = onText;
+    _onDone = onDone;
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    finish();
   }
 }
