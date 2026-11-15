@@ -19609,3 +19609,97 @@ a identidade visual.
 ### Pendências / próximos passos
 - **Usar o Início no celular:** conferir o zoom com os dedos e a busca com
   o teclado aberto.
+
+## [Aplicativo + Backend] — Marca, começar rota, busca por voz e "Pergunte" (Gemini) — 2026-11-15
+
+### O que foi implementado
+Pedido e autorização explícita do autor, com o Google Maps como referência
+de funções.
+
+- **Marca no mapa:** selo "ExpoGo · edição em uso" no canto inferior
+  esquerdo do mapa do Início (`e923a31`).
+- **Começar rota:** botão azul no canto inferior direito, que abre a
+  escolha do destino. Os controles de zoom subiram, com o parâmetro novo
+  `controlsBottom` do `ExpoMapView` (`e923a31`).
+- **Busca por voz** (`e923a31`, `33c5c6d`):
+  - `lib/data/voice/voice_input.dart`, com `speech_to_text` e
+    reconhecimento do aparelho em pt-BR;
+  - o microfone fica na barra de busca e abre a busca sem o teclado;
+  - o texto falado preenche o campo e usa a mesma busca de quem digita,
+    com as sugestões ao vivo;
+  - entraram a permissão `RECORD_AUDIO` e a consulta ao
+    `RecognitionService` no `AndroidManifest`.
+- **Backend do "Pergunte"** (`7e2a138`):
+  - `app/assistant.py` e `app/api_assistant.py`, com a rota
+    `POST /api/v1/assistente/{edicao}`;
+  - a base vem do pacote publicado da edição: `expositores.csv` e
+    `pois.csv`;
+  - o Gemini recebe regras fixas: só usar a base, não inventar estande,
+    distância, tempo ou posição, e responder em JSON;
+  - cada lugar devolvido é conferido contra a base, e o que não existir é
+    descartado (até 8 lugares).
+- **App do "Pergunte"** (`80230e1`):
+  - chip "Pergunte" como primeiro da fila no Início;
+  - tela `AskScreen` com saudação, sugestões e conversa;
+  - cartões dos lugares com "Como chegar", que entra no fluxo de rota de
+    sempre;
+  - pergunta digitada ou falada, enviada uma por vez.
+- **CLAUDE.md:** a nota de 2026-11-15 registra as duas extensões
+  aprovadas e as regras do assistente.
+
+### Decisões técnicas e por quê
+- **Gemini só no backend:** a chave (`EXPOGO_GEMINI_API_KEY`) fica no
+  servidor, porque dentro do APK poderia ser extraída. O Firebase continua
+  fora, como o CLAUDE.md determina.
+- **Chave no cabeçalho:** vai em `x-goog-api-key`, nunca na URL, que pode
+  parar em log.
+- **Sem dependência nova no servidor:** a chamada HTTP usa só a biblioteca
+  padrão.
+- **Conferência contra a base:** é o que corta as "alucinações". O app só
+  mostra lugares que existem no pacote da edição, e o roteamento continua
+  sendo o A* local.
+- **Privacidade:** só a pergunta e os dados públicos da feira vão ao
+  Gemini. Nada da conta, favoritos, visitas ou gastos.
+- **Sem conta exigida:** quem usa o app sem conta também pergunta.
+- **Limite de 30 perguntas por IP por hora:** usa a tabela de tentativas
+  que já existe. Não houve migração.
+- **Sem chave configurada:** a rota responde 503 e nunca simula resposta.
+- **Prazo do Gemini de 12 s no servidor:** cabe dentro do prazo de
+  resposta do cliente do app, que é de 15 s.
+- **Voz é ditado:** não é navegação por voz. O texto passa pela busca que
+  já existe, e sem reconhecimento disponível o app avisa.
+
+### Como testar
+- `cd backend && .venv\Scripts\python -m pytest tests/test_assistente.py`
+- `flutter test test/features/assistant test/features/home`
+- `flutter analyze` e `flutter test`
+
+### Resultados dos testes
+- **Backend, assistente:** 13 testes novos aprovados. Eles cobrem:
+  - a base real do pacote, com 372 expositores;
+  - o descarte de lugares inventados, com tipo errado ou repetidos;
+  - o limite de 8 lugares;
+  - a chave no cabeçalho;
+  - a resposta 503 sem chave, 502 com o modelo falhando e 429 no limite
+    por IP;
+  - a recusa de campo extra.
+- **Backend completo:** 693 aprovados e 90 pulados (PostgreSQL).
+- **App:** testes novos para o microfone (fala vira termo, aparelho sem
+  voz, fechar a busca para de ouvir), o botão de rota, o chip "Pergunte" e
+  a tela `AskScreen` (indisponível, sugestão, envio único, sem internet,
+  pergunta falada).
+- **Suíte do app:** 1886 aprovados e 1 pulado. `flutter analyze` sem
+  problemas.
+- **Celular:** APK instalado. A captura mostrou o microfone na busca, o
+  chip "Pergunte", o selo ExpoGo e o botão de rota.
+
+### Problemas encontrados e como foram resolvidos
+- **Chip fora da tela no teste:** com quatro chips, "Pontos de interesse"
+  passou a ficar fora da tela no teste. O teste agora rola até ele, como o
+  visitante faria.
+
+### Pendências / próximos passos
+- **Chave do Gemini:** o autor precisa colocá-la no `backend/.env`. Depois
+  disso, testar as perguntas reais e ajustar o prompt, se for preciso.
+- **Voz no aparelho:** testar o reconhecimento de nomes de expositores e o
+  uso sem internet.
