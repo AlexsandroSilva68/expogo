@@ -19006,3 +19006,128 @@ Correções pontuais da segunda verificação do Codex sobre `b78275e`, em
 - **Dados do visitante:** favoritos, visitas, gastos e orçamento continuam
   só no aparelho, por edição, e não por conta (CLAUDE.md §18). Sincronizar
   por conta seria uma funcionalidade nova, a decidir.
+
+## [Painéis + app] — Fluxo de convites e acessos dos expositores — 2026-11-15
+
+### O que foi implementado
+Os quatro ajustes autorizados, com um único app para compradores e
+vendedores. Detalhes em `docs/ExpoGo_Painel_Expositores.md` ("Fluxo de
+convites e acessos").
+
+- **`app/access_validity.py` (novo):** concentra as regras novas:
+  - datas e fuso America/Sao_Paulo, com fim de dia **exclusivo**;
+  - situação calculada (pendente, ativo, suspenso, expirado);
+  - `require_open` (403 `access_expired`);
+  - associação obrigatória (`require_linked`, 409 `space_not_linked`);
+  - intervalo permitido para a validade.
+- **Modelos e migração `0019_acesso_expositores`:**
+  - `editions.fair_starts_on` / `fair_ends_on`, com `ck_edicao_datas_feira`;
+  - `exhibitor_spaces.access_ends_at`;
+  - `exhibitor_invitations.delivery`;
+  - `exhibitor_space_events.access_ends_at`;
+  - o evento `validade_definida`.
+
+  Todas as colunas são nulas, e nenhum dado existente muda.
+- **Serviços (`exhibitor_access.py`):**
+  - `enable_space` exige associação e aplica a validade padrão na primeira
+    habilitação;
+  - `set_access_end` (novo);
+  - `invite_owner` exige associação e acesso não expirado;
+  - o convite guarda o canal e leva o nome da edição;
+  - `accept_invitation` recusa acesso expirado e confirma o e-mail da conta
+    quando o convite veio **por e-mail** e o destinatário é o próprio;
+  - `portal_eligible` e a gestão da equipe respeitam a expiração.
+- **Autorização:** `authz.exhibitor_context` e `publications.lock_writer`
+  conferem a validade a cada operação.
+- **`membership_payload`** (`/me/exhibitors`): ganhou `access_ends_at` e
+  `access_expired`.
+- **Painel Administrativo:**
+  - datas da feira na página da edição, auditadas;
+  - situação com "Expirado", validade e associação na lista e no detalhe
+    do acesso;
+  - "Válido até" e "Usar o padrão";
+  - o convite oferece a escolha "Enviar por e-mail" ou "Repasse manual".
+- **E-mail do convite:** traz a edição, o link individual, o código de
+  reserva, os passos para criar a senha e o endereço de entrada no portal.
+- **Portal:** o login e a escolha de empresa explicam o acesso expirado (com
+  a data), separado de suspensão.
+- **App:** `ExhibitorLink` considera `access_expired`, então o "Publicar"
+  some. O Perfil explica que o acesso de vendedor terminou nesta edição.
+  As funções de comprador não mudaram.
+
+### Decisões técnicas e por quê
+- **Fim exclusivo em UTC:** gravar 00:00 do dia seguinte (local) evita a
+  lacuna de "23:59:59" e as ambiguidades de fuso. Toda comparação é entre
+  instantes UTC.
+- **Expiração calculada na hora:** sem tarefa agendada e sem mudar o estado
+  do espaço. Por isso sessões abertas não contornam o prazo, a prorrogação
+  vale na hora e o histórico fica intacto.
+- **Acessos legados sem associação ou sem validade:** não são bloqueados de
+  repente. O painel os mostra como pendência, e convites novos exigem a
+  associação.
+- **Confirmação de e-mail só no convite por e-mail:** quem usou o token
+  recebeu a mensagem naquele endereço. O repasse manual não prova isso
+  (mantém a decisão P1 da auditoria para esse canal).
+- **Habilitar depois do fim da feira:** aplica o padrão real, já vencido. O
+  acesso nasce expirado e o painel pede prorrogação, em vez de ficar sem
+  prazo.
+- **Falha do SMTP:** o envio acontece dentro da transação. Uma falha desfaz
+  tudo (o convite anterior continua valendo), e o administrador tenta de
+  novo.
+
+### Como testar
+- `cd backend && .venv\Scripts\python -m pytest tests/test_acesso_expositores.py`
+- `cd backend && .venv\Scripts\python -m pytest` (suíte completa)
+- `flutter test --no-pub test/app/seller_profile_test.dart` e `flutter analyze --no-pub`
+
+### Resultados dos testes
+- **`test_acesso_expositores.py` (novo):** 23 aprovados. Cobrem:
+  - fim de dia exclusivo em São Paulo;
+  - datas da edição: validação, auditoria e restrição do banco;
+  - associação obrigatória (serviço e painel), e o acesso legado sem
+    associação;
+  - convite por e-mail sem código na tela, com canal e edição registrados;
+  - texto do e-mail;
+  - falha do SMTP sem estado inconsistente, com nova tentativa;
+  - repasse manual explícito;
+  - ativação por e-mail confirma e libera o app;
+  - conta pendente confirmada pelo convite;
+  - o convite não confirma outro e-mail;
+  - token inválido ou revogado;
+  - vendedor convidado por e-mail publica pelo app;
+  - validade padrão e edição sem datas;
+  - expiração no app, no portal (sessão aberta e login novo) e na equipe;
+  - expirado, suspenso e sem permissão distintos;
+  - convite e aceite recusados com o acesso expirado;
+  - prorrogação e seus limites;
+  - isolamento entre as edições 2026 e 2027;
+  - tela do admin;
+  - feira encerrada.
+- **Testes antigos ajustados:** os de `test_auditoria_painel` passaram a
+  usar o repasse manual, e a garantia de "não confirma" continua para esse
+  canal. Três testes que convidavam ou habilitavam espaço sem associação
+  passaram a associar antes.
+- **Backend completo:** 670 aprovados e 90 pulados (os de PostgreSQL), sem
+  falhas.
+- **App:** `seller_profile_test` com 10 aprovados (novo: acesso expirado por
+  edição). Suíte Flutter completa com 1.868 aprovados e 1 pulado.
+- **`flutter analyze`:** sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **Data sem fuso do SQLite:** o SQLite devolve a data e hora sem fuso, e o
+  teste a convertia como hora local. A comparação passou a usar `as_utc`
+  (o código já tratava assim).
+- **Sessão de portal da API:** o login no portal web revoga essa sessão
+  (regra existente). Os cenários da sessão aberta no portal web e na API
+  ficaram em testes separados.
+- **Datas da feira em teste:** datas já passadas fazem o acesso nascer
+  expirado, que é o comportamento correto. O teste da tela usa datas
+  futuras, e um teste próprio cobre a feira encerrada.
+
+### Pendências / próximos passos
+- **Banco de demonstração:** migrado para a 0019, com backup verificado
+  antes. As edições existentes ficaram sem datas, e os acessos sem
+  validade: regularizar pelo painel.
+- **Banco principal:** continua na 0015 (sem autorização para migrar).
+- **Validação real:** o envio real do convite (SMTP já configurado) e o
+  fluxo no Android físico.

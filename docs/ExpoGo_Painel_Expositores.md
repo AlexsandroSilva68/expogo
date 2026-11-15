@@ -221,3 +221,88 @@ Tudo vem dos registros gravados. Sem registros, o painel mostra zero ou
   manualmente, e compradores não conseguem criar conta.
 - **Produção:** HTTPS e `EXPOGO_INVITE_BASE_URL` apontando para
   `https://<host>/portal`.
+
+## Fluxo de convites e acessos (2026-11-15)
+
+Fecha a integração entre o Painel Administrativo, o Portal dos Expositores
+e o app. Há um único aplicativo para compradores e vendedores: as funções
+de vendedor aparecem só com as permissões informadas pelo backend.
+
+### Passo a passo
+
+1. **Datas da edição** (página da edição → "Datas da feira"): primeiro e
+   último dia, com fim igual ou depois do início (validado no serviço e no
+   banco, `ck_edicao_datas_feira`). Sem datas, o painel mostra a pendência,
+   e os acessos ficam sem validade definida. Nenhuma data é inventada.
+2. **Associação obrigatória:** o administrador cria o acesso da empresa e o
+   associa **explicitamente** a um expositor cadastrado na edição. Sem
+   associação, o backend recusa habilitar e convidar (409
+   `space_not_linked`). Nunca há associação automática por nome.
+3. **Habilitação:** na primeira vez, a validade padrão é **23:59 do último
+   dia da feira** (America/Sao_Paulo). Uma reabilitação mantém o prazo.
+4. **Convite do responsável:**
+   - **Por e-mail** (padrão, com SMTP): o e-mail traz a edição, o link
+     individual de ativação, o código de reserva e as instruções. O código
+     **nunca** aparece na tela.
+   - **Repasse manual** (alternativa explícita): o código aparece uma vez
+     para o administrador entregar por outro canal.
+5. **Ativação:** o responsável abre o link, escolhe "Criar conta" (ou "Já
+   tenho conta") e cria a senha.
+   - Se o convite chegou **por e-mail**, a ativação confirma o e-mail da
+     conta, e ela entra também no app sem segunda confirmação.
+   - Convites manuais (ou antigos, sem canal) não confirmam.
+6. **Equipe:** o responsável convida os vendedores pelo portal. Com SMTP, o
+   convite vai por e-mail e a ativação também confirma o e-mail. O vendedor
+   entra no app com o mesmo e-mail e publica conforme as permissões.
+7. **Validade:** o administrador ajusta o prazo na página do acesso ("Válido
+   até", ou "Usar o padrão"):
+   - qualquer dia de hoje até 366 dias depois do fim da feira;
+   - vale para o responsável e para todos os vendedores daquela empresa
+     **naquela edição**.
+
+### Regras de tempo
+- **Gravação:** `exhibitor_spaces.access_ends_at` guarda o **instante UTC
+  exclusivo** do término.
+- **Exemplo:** "até 23:59 de 18/03" é gravado como 00:00 de 19/03 em São
+  Paulo (03:00 UTC). O acesso vale enquanto `agora < access_ends_at`.
+- **Segundos finais:** os segundos finais do dia continuam válidos, sem a
+  lacuna de um "23:59:59" inclusivo.
+- **Exibição:** sempre em horário de Brasília.
+
+### Expiração
+- **Onde é conferida:** no servidor, a cada operação, sem tarefa agendada:
+  - contexto da empresa (app e API do portal);
+  - escrita de publicações (com as linhas travadas);
+  - gestão da equipe;
+  - emissão e aceite de convites;
+  - login e páginas do portal.
+- **Sessões já abertas:** são recusadas na operação seguinte.
+- **Códigos de erro:** `access_expired` (403) para acesso expirado,
+  `space_unavailable` para suspenso e `forbidden` para sem permissão.
+- **No portal:** a mensagem diz que o acesso expirou e até quando valeu.
+- **No app:** o "Publicar" some, e o Perfil explica que o acesso de
+  vendedor terminou nesta edição. As funções de comprador não mudam.
+- **Histórico:** publicações, métricas, convites e eventos administrativos
+  são preservados. As publicações já publicadas continuam no feed.
+- **Isolamento entre edições:** um espaço por edição, com a sua própria
+  validade. Expirar a ABCasa 2026 não bloqueia a 2027, e um acesso de 2026
+  não dá acesso a 2027.
+
+### Migração `0019_acesso_expositores` e registros antigos
+A migração só acrescenta colunas nulas: as datas da edição, a validade do
+espaço, o canal do convite e o prazo no histórico. Nenhum dado existente
+muda. Para regularizar:
+
+- **Edições sem datas:** cadastre as datas na página da edição.
+- **Acessos sem validade** (ativos antes da 0019): na página do acesso,
+  "Usar o padrão" ou "Válido até". Enquanto isso, eles não expiram
+  sozinhos.
+- **Acessos ativos sem associação:** continuam funcionando, para não
+  bloquear ninguém de repente. A lista e a página mostram "Sem
+  associação", e nenhum convite novo é emitido até associar o cadastro.
+- **Convites antigos** (sem canal): continuam válidos até expirar, mas não
+  confirmam o e-mail no aceite.
+
+**Banco principal:** a migração foi aplicada só no banco de demonstração
+(`expogo_admin_demo`), com backup verificado antes. O principal continua
+como estava.
