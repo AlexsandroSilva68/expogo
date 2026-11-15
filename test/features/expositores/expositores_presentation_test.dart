@@ -39,7 +39,19 @@ void main() {
       openDatabase: () => databaseFactoryFfi.openDatabase(inMemoryDatabasePath),
     );
     await tester.runAsync(store.load);
-    addTearDown(() => tester.runAsync(store.close));
+    // Fecha conduzindo quadros: gravações disparadas pela tela (deslizar,
+    // "Desfazer") encadeiam a fila do store na zona de tempo simulado, e
+    // um `runAsync(close)` simples ficaria esperando para sempre.
+    addTearDown(() async {
+      var fechado = false;
+      store.close().then((_) => fechado = true);
+      for (var i = 0; i < 40 && !fechado; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+      }
+      expect(fechado, isTrue);
+    });
     return store;
   }
 
@@ -139,6 +151,52 @@ void main() {
     await tester.tap(find.text('Limpar filtros'));
     await tester.pumpAndSettle();
     expect(find.text('3UD PLASTIC'), findsOneWidget);
+  });
+
+  testWidgets('deslizar um expositor para a direita o põe em Minhas visitas; '
+      '"Desfazer" tira; repetir avisa que já está lá', (tester) async {
+    final store = await storeEmMemoria(tester);
+    await abrirLista(tester, store);
+    expect(find.textContaining('Deslize um expositor'), findsOneWidget);
+
+    Future<void> deslizar() async {
+      final largura = tester.getSize(find.byType(Dismissible).first).width;
+      await tester.drag(find.text('5L TREVISAN'), Offset(largura * 0.8, 0));
+      await tester.pumpAndSettle();
+      // A gravação no banco é real (fora do relógio do teste).
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    await deslizar();
+    expect(store.isInVisits('EXP094'), isTrue);
+    expect(store.planned.single.place.name, '5L TREVISAN');
+    // O cartão continua na lista de expositores.
+    expect(find.text('5L TREVISAN'), findsOneWidget);
+    expect(find.text('5L TREVISAN adicionado às suas visitas.'), findsOneWidget);
+
+    await tester.tap(find.text('Desfazer'));
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await tester.pumpAndSettle();
+    }
+    expect(store.isInVisits('EXP094'), isFalse);
+
+    await deslizar();
+    await deslizar();
+    expect(store.planned, hasLength(1), reason: 'não duplica');
+    expect(find.text('5L TREVISAN já está nas suas visitas.'), findsOneWidget);
+
+    // O aviso some sozinho.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('nas suas visitas'), findsNothing);
+
   });
 
   testWidgets('ordenar: só por nome (A–Z, Z–A); nada de "Código"', (

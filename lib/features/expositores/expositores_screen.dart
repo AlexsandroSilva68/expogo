@@ -10,6 +10,7 @@ import '../../data/user/minha_feira_store.dart';
 import '../../domain/catalog/place.dart';
 import '../common/expogo_messages.dart';
 import '../common/favorite_button.dart';
+import '../common/store_feedback.dart';
 import '../common/navy_header.dart';
 import '../common/place_visuals.dart';
 import '../shell/app_shell.dart' show AppShellScope, ExpoGoAppScope;
@@ -22,9 +23,11 @@ enum ExpositorOrder { nomeAZ, nomeZA }
 /// Expositores — "Não sei exatamente onde quero ir" / "quero descobrir".
 ///
 /// Descoberta por **filtros estruturados** sobre os dados reais da base:
-/// categoria, região, ordenação e "só favoritos". Categorias e regiões são
-/// lidas dos próprios dados — nenhuma é inventada. (O antigo filtro de
-/// quantidade — 3, 5, 10 — saiu a pedido do autor: só escondia resultados.) Não há "mais próximo", popularidade, avaliação nem
+/// categoria, região, ordenação, "só favoritos" e quantidade de resultados
+/// (de 1 a 5, ou todos — ex.: categoria Flores, até 3). Categorias e
+/// regiões são lidas dos próprios dados — nenhuma é inventada.
+///
+/// Deslizar um expositor para a direita o coloca em "Minhas visitas". Não há "mais próximo", popularidade, avaliação nem
 /// recomendação: a base não tem esses dados, e o ExpoGo não sabe onde o
 /// visitante está.
 class ExpositoresScreen extends StatefulWidget {
@@ -52,6 +55,9 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
 
   /// Só os expositores favoritados (Minha feira).
   bool _onlyFavorites = false;
+
+  /// Até quantos resultados mostrar (1 a 5); `null` mostra todos.
+  int? _limit;
 
   Future<List<ExpositorCatalogRow>> _load() {
     final loader =
@@ -81,6 +87,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
       _category != null ||
       _region != null ||
       _onlyFavorites ||
+      _limit != null ||
       _order != ExpositorOrder.nomeAZ;
 
   void _clear() => setState(() {
@@ -89,6 +96,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
     _category = null;
     _region = null;
     _onlyFavorites = false;
+    _limit = null;
     _order = ExpositorOrder.nomeAZ;
   });
 
@@ -185,7 +193,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
       ExpositorOrder.nomeAZ => (a, b) => a.nome.compareTo(b.nome),
       ExpositorOrder.nomeZA => (a, b) => b.nome.compareTo(a.nome),
     });
-    final shown = matches;
+    final shown = _limit == null ? matches : matches.take(_limit!).toList();
 
     return ListView(
       padding: const EdgeInsets.only(bottom: ExpoGoSpacing.xl),
@@ -243,6 +251,20 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
                 ],
                 onSelected: (v) => setState(() => _order = v),
               ),
+              _MenuChip<int?>(
+                key: const Key('filtro-quantidade'),
+                label: _limit == null ? 'Quantidade' : 'Até $_limit',
+                active: _limit != null,
+                options: const [
+                  (1, '1'),
+                  (2, '2'),
+                  (3, '3'),
+                  (4, '4'),
+                  (5, '5'),
+                  (null, 'Todos'),
+                ],
+                onSelected: (v) => setState(() => _limit = v),
+              ),
               if (store != null && store.isLoaded)
                 _ToggleChip(
                   key: const Key('filtro-favoritos'),
@@ -265,8 +287,11 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
             children: [
               Expanded(
                 child: Text(
-                  '${matches.length} '
-                  '${matches.length == 1 ? 'expositor encontrado' : 'expositores encontrados'}',
+                  shown.length < matches.length
+                      ? 'Mostrando ${shown.length} de ${matches.length} '
+                            'expositores'
+                      : '${matches.length} '
+                            '${matches.length == 1 ? 'expositor encontrado' : 'expositores encontrados'}',
                   style: theme.textTheme.bodySmall,
                 ),
               ),
@@ -281,6 +306,32 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
             ],
           ),
         ),
+        if (store != null && store.isLoaded && shown.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              ExpoGoSpacing.screen,
+              0,
+              ExpoGoSpacing.screen,
+              ExpoGoSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.swipe_right_alt_rounded,
+                  size: 16,
+                  color: ExpoGoColors.textSecondary,
+                ),
+                const SizedBox(width: ExpoGoSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'Deslize um expositor para a direita para colocá-lo em '
+                    'Minhas visitas.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (shown.isEmpty && _onlyFavorites)
           const ExpoGoEmptyState(
             compact: true,
@@ -296,12 +347,16 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
               ExpoGoSpacing.screen,
               ExpoGoSpacing.sm,
             ),
-            child: _ExpositorCard(
+            child: _PlanSwipe(
               row: r,
-              onTap: () => openExpositorDetails(
-                context,
-                widget.controller,
-                r.idExpositor,
+              store: store,
+              child: _ExpositorCard(
+                row: r,
+                onTap: () => openExpositorDetails(
+                  context,
+                  widget.controller,
+                  r.idExpositor,
+                ),
               ),
             ),
           ),
@@ -390,6 +445,93 @@ class _CategoryChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Deslizar para a direita põe o expositor em "Minhas visitas" (no fim dos
+/// planejados). O cartão não sai da lista: volta ao lugar, e um aviso com
+/// "Desfazer" some sozinho. Sem armazenamento local, não há gesto.
+class _PlanSwipe extends StatelessWidget {
+  final ExpositorCatalogRow row;
+  final MinhaFeiraStore? store;
+  final Widget child;
+
+  const _PlanSwipe({required this.row, required this.store, required this.child});
+
+  Future<bool> _plan(BuildContext context) async {
+    final store = this.store!;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    void show(SnackBar bar) {
+      if (messenger == null || !messenger.mounted) return;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(bar);
+    }
+
+    if (store.isInVisits(row.idExpositor)) {
+      show(SnackBar(content: Text('${row.nome} já está nas suas visitas.')));
+      return false;
+    }
+    final saved = SavedPlace(
+      kind: SavedPlaceKind.expositor,
+      id: row.idExpositor,
+      name: row.nome,
+      category: row.categoria,
+    );
+    final ok = await saveWithFeedback(context, () => store.addVisit(saved));
+    if (ok) {
+      show(SnackBar(
+        content: Text('${row.nome} adicionado às suas visitas.'),
+        persist: false,
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: 'Desfazer',
+          onPressed: () async {
+            try {
+              await store.removeVisit(row.idExpositor);
+            } on MinhaFeiraStoreException catch (e) {
+              show(SnackBar(content: Text(storeFailureMessage(e))));
+            }
+          },
+        ),
+      ));
+    }
+    // O cartão sempre volta ao lugar: a lista de expositores não muda.
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = this.store;
+    if (store == null || !store.isLoaded) return child;
+    return Dismissible(
+      key: ValueKey('planejar-${row.idExpositor}'),
+      direction: DismissDirection.startToEnd,
+      dismissThresholds: const {DismissDirection.startToEnd: 0.4},
+      background: Container(
+        key: const Key('expositores-swipe-visitas'),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: ExpoGoSpacing.lg),
+        decoration: BoxDecoration(
+          color: ExpoGoColors.primary,
+          borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.event_note_rounded, color: Colors.white),
+            const SizedBox(width: ExpoGoSpacing.sm),
+            Text(
+              'Adicionar às visitas',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+      confirmDismiss: (_) => _plan(context),
+      child: child,
     );
   }
 }

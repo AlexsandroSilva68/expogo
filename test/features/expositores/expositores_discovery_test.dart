@@ -85,17 +85,27 @@ void main() {
     expect(find.text('372 expositores encontrados'), findsOneWidget);
   });
 
-  testWidgets('categoria Flores: todos os 18, em ordem de nome; sem o '
-      'antigo filtro de quantidade', (tester) async {
+  testWidgets('"3 expositores de flores": categoria Flores + quantidade 3 '
+      '(opções de 1 a 5)', (tester) async {
     await abrir(tester);
     final flores = rows.where((r) => r.categoria == 'Flores').toList();
     expect(flores, hasLength(18));
-    expect(find.byKey(const Key('filtro-quantidade')), findsNothing);
 
     await mostrarCategoria(tester, 'Flores');
     await tester.tap(find.byKey(const Key('categoria-Flores')));
     await tester.pumpAndSettle();
     expect(find.text('18 expositores encontrados'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('filtro-quantidade')));
+    await tester.pumpAndSettle();
+    for (final opcao in ['1', '2', '3', '4', '5', 'Todos']) {
+      expect(find.widgetWithText(PopupMenuItem<int>, opcao), findsOneWidget,
+          reason: opcao);
+    }
+    expect(find.widgetWithText(PopupMenuItem<int>, '10'), findsNothing);
+    await tester.tap(find.widgetWithText(PopupMenuItem<int>, '3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mostrando 3 de 18 expositores'), findsOneWidget);
 
     // Os primeiros da lista são de fato de Flores (ordem por nome).
     final esperados = (flores..sort((a, b) => a.nome.compareTo(b.nome)))
