@@ -1,27 +1,63 @@
 {% extends "base.html" %}
+{% from "_edition_tabs.html" import edition_header with context %}
 {% block title %}Histórico · {{ edition.name }}{% endblock %}
 {% block content %}
-<div class="top">
-  <div>
-    <div class="crumbs"><a href="/admin/edicoes/{{ edition.id }}">{{ edition.name }}</a></div>
-    <h1>Histórico da edição</h1>
+{{ edition_header(edition, "historico") }}
+
+<section class="card">
+  <div class="section-title"><h2 class="card-title">Revisões</h2>
+    <a class="btn small" href="/admin/edicoes/{{ edition.id }}/duplicar"><svg><use href="#i-copy"/></svg>Preparar nova edição</a></div>
+  <p class="hint">A revisão no ar é a que o aplicativo usa; a em preparação só vai ao ar quando for publicada. O grafo não é editado pelo painel: cada revisão guarda uma cópia somente leitura dele.</p>
+  <div class="table-wrap">
+  <table class="list">
+    <thead><tr><th>Versão</th><th>Estado</th><th>Origem dos dados</th><th>Plantas</th><th>Estandes</th><th>Expositores</th><th>Grafo</th><th>Pacote</th><th></th></tr></thead>
+    <tbody>
+    {% for r in edition.revisions|reverse %}
+      <tr>
+        <td><b>{{ r.package_version }}</b></td>
+        <td>{% if states.publicada and r.id == states.publicada.id %}<span class="chip st-publicada">No ar</span>
+          {% elif r.status.value == 'rascunho' %}<span class="chip st-rascunho">Em preparação</span>
+          {% else %}<span class="chip st-arquivada">{{ revision_label(r.status) }}</span>{% endif %}</td>
+        <td>{% if r.source_revision_id and r.package_version > 1 %}Revisão anterior{% elif r.source_revision_id %}Duplicada de outra edição{% else %}Criada vazia{% endif %}</td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/plantas">{{ r.floor_plans|length }}</a></td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/estandes">{{ r.stands|length }}</a></td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/expositores">{{ r.exhibitors|length }}</a></td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/grafo">Grafo e alinhamento</a></td>
+        <td><a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/pacote">Pacote</a></td>
+        <td>
+          {% if r.status.value == 'rascunho' %}<a href="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/diferencas">Diferenças</a>
+          {% elif r.id in restorable and not states.rascunho and edition.status.value != 'arquivada' %}
+          <form method="post" action="/admin/edicoes/{{ edition.id }}/revisoes/{{ r.id }}/restaurar" onsubmit="return confirm('Criar uma revisão nova com os dados da revisão {{ r.package_version }}? A publicada continua no ar até a nova ser publicada; nada é apagado.')">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="small">Restaurar</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
   </div>
-</div>
-<p class="lead">Operações administrativas desta edição, da mais recente para a mais antiga, com o responsável. O histórico só cresce: nada é apagado.</p>
-{% if events %}
-<div class="table-wrap"><table class="list">
-  <thead><tr><th>Quando</th><th>Operação</th><th>Descrição</th><th>Responsável</th></tr></thead>
-  <tbody>
-  {% for ev in events %}
-    <tr><td>{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td>
-      <td><b>{{ labels.get(ev.action, ev.action) }}</b></td>
-      <td>{{ ev.summary }}</td>
-      <td>{{ ev.admin.email if ev.admin else 'sistema' }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table></div>
-{% else %}
-<div class="card empty-state"><svg><use href="#i-list"/></svg><b>Nenhuma operação registrada</b>
-  <p>As operações feitas pelo painel (revisões, publicações, restaurações, edição padrão, moderação) aparecem aqui.</p></div>
-{% endif %}
+</section>
+
+<section class="card">
+  <h2 class="card-title">Operações administrativas</h2>
+  <p class="hint">Da mais recente para a mais antiga, com o responsável. O histórico só cresce: nada é apagado.</p>
+  {% if events %}
+  <div class="table-wrap"><table class="list">
+    <thead><tr><th>Quando</th><th>Operação</th><th>Descrição</th><th>Responsável</th></tr></thead>
+    <tbody>
+    {% for ev in events %}
+      <tr><td>{{ ev.created_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td>
+        <td><b>{{ labels.get(ev.action, ev.action) }}</b></td>
+        <td>{{ ev.summary }}</td>
+        <td>{{ ev.admin.email if ev.admin else 'sistema' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty-state"><svg><use href="#i-list"/></svg><b>Nenhuma operação registrada</b>
+    <p class="hint">As operações feitas pelo painel (revisões, publicações, restaurações, edição padrão, datas, moderação) aparecem aqui.</p></div>
+  {% endif %}
+</section>
 {% endblock %}

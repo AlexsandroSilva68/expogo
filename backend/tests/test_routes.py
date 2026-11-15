@@ -292,8 +292,10 @@ def test_destinos_inalcancaveis_impedem_a_publicacao(logged, db, cenario):
     assert "1 estande(s) com expositores inalcançável(is) a partir de alguma entrada: A-12 (P|P1)." in pagina
     edicao_html = logged.get(f"/admin/edicoes/{cenario.id}").text
     assert "1 estande(s) com expositores inalcançável(is)" in edicao_html
-    # Sidebar com o ponto de alerta em "Rotas".
-    assert re.search(r'>Rotas\s*<span class="dot"', edicao_html)
+    # O alerta em "Rotas" fica na página Preparar edição (o menu não
+    # calcula mais rotas a cada página).
+    preparar = logged.get(f"/admin/edicoes/{cenario.id}/preparar").text
+    assert re.search(r'<li class="alert">.*?>Rotas<', preparar, re.S)
 
 
 def test_poi_isolado_impede_a_publicacao(logged, db, cenario):

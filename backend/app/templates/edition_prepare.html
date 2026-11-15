@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_edition_tabs.html" import edition_header with context %}
+{% block title %}Preparar edição · {{ edition.name }}{% endblock %}
+{% block content %}
+{{ edition_header(edition, "preparar") }}
+<p class="hint">Ferramentas da revisão {{ revision.package_version }} ({{ revision_label(revision.status)|lower }}). {{ roadmap_done }} de {{ roadmap|length }} etapas concluídas{% if issues %}; {{ issues|length }} pendência(s) para publicar{% endif %}.</p>
+<div class="progress" role="img" aria-label="{{ roadmap_done }} de {{ roadmap|length }} etapas concluídas">
+  {% for s in roadmap %}<i class="{{ s.state }}" title="{{ s.number }}. {{ s.title }}"></i>{% endfor %}
+</div>
+
+<section class="tool-groups spaced">
+  {% for title, tools in groups %}
+  <div class="card tool-group">
+    <h2>{{ title }}</h2>
+    <ul class="tools">
+      {% for label, icon, url, state, detail in tools %}
+      <li class="{{ state }}">
+        <span class="ic"><svg><use href="#i-{{ 'alert' if state == 'alert' else ('check' if state == 'done' else icon) }}"/></svg></span>
+        <span><b><a href="{{ url }}">{{ label }}</a></b><small>{{ detail }}</small></span>
+        <a class="go" href="{{ url }}" aria-label="Abrir {{ label }}">Abrir →</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}

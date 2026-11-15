@@ -107,10 +107,17 @@ def differences(request: Request, edition_id: int, revision_id: int, db: Db,
 
 @router.get("/edicoes/{edition_id}/historico", response_class=HTMLResponse)
 def edition_history(request: Request, edition_id: int, db: Db, admin: Admin) -> Response:
+    from .package_export import published_export_of
+
     edition = _edition_or_404(db, edition_id)
     return _render(request, "edition_history.html", {
         "edition": edition, "events": eadm.history(db, edition, limit=300),
         "labels": eadm.ACTION_LABELS,
+        # Revisões, diferenças, restauração e nova edição (antes na visão geral).
+        "states": eadm.revision_states(edition),
+        "restorable": {r.id for r in edition.revisions
+                       if r.status.value == "substituida"
+                       and published_export_of(db, r) is not None},
     }, admin=admin)
 
 

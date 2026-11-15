@@ -62,10 +62,12 @@ def test_menu_de_quatro_areas_com_a_area_ativa(logged, db):
 def test_visao_geral_vazia_orienta_o_primeiro_passo(logged, db):
     criar_edicao(logged)
     pagina = logged.get(f"/admin/edicoes/{edicao(db).id}").text
-    assert "0%" in pagina
+    # Progresso por etapas verificáveis, com a publicação (sem o anel de %).
+    assert "0 de 6 etapas concluídas, incluindo a publicação" in pagina
+    assert 'class="ring"' not in pagina and "% da edição" not in pagina
     assert "Enviar a planta da feira" in pagina
     assert "O mapa aparece aqui" in pagina
-    assert "Roteiro da edição" in pagina
+    assert "Preparação" in pagina
 
 
 def test_visao_geral_com_dados_e_pendencias_com_link(logged, db):

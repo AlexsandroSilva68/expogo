@@ -12,7 +12,7 @@ from .alignment import STATUS_LABELS, AlignmentState, alignment_state
 from .editions import latest_revision, load_stand_links, publication_issues
 from .graph_copy import graph_of
 from .issues import Issue, revision_base
-from .models import Edition, FloorPlan
+from .models import Edition, FloorPlan, RevisionStatus
 from .revision_data import is_positioned
 
 
@@ -300,3 +300,33 @@ def edition_overview(session: Session, edition: Edition) -> Overview | None:
         editor_url=editor_url,
         counts={"done": sum(1 for s in steps if s.state == "done"), "total": len(steps)},
     )
+
+
+def publication_step(edition: Edition, ov: Overview) -> Step:
+    """Etapa 6 do roteiro: a publicação, verificável pelo estado real das
+    revisões (sem tocar no serviço de publicação).
+
+    - concluída: a revisão mais recente está publicada (nada em preparação);
+    - em andamento: há revisão em preparação e as etapas 1 a 5 terminaram;
+    - a fazer: há revisão em preparação com etapas pendentes.
+    """
+    revision = latest_revision(edition)
+    published = next((r for r in edition.revisions
+                      if r.status == RevisionStatus.PUBLICADA), None)
+    if revision is not None and revision.status == RevisionStatus.PUBLICADA:
+        return Step(6, "Publicação", f"Revisão {revision.package_version} no ar",
+                    1.0, f"{ov.base}/pacote", "Ver pacote", "done")
+    detail = (f"Revisão {revision.package_version} em preparação"
+              + (f" · revisão {published.package_version} no ar" if published else ""))
+    if ov.issues:
+        detail += f" · {len(ov.issues)} pendência(s)"
+    ready = all(s.state == "done" for s in ov.steps) and not ov.issues
+    return Step(6, "Publicação", detail, 0.0, f"{ov.base}/pacote",
+                "Publicar" if ready else "Ver pacote", "doing" if ready else "todo")
+
+
+def roadmap(edition: Edition, ov: Overview) -> tuple[list[Step], int]:
+    """As seis etapas (as cinco de preparação e a publicação) e quantas
+    estão concluídas. É o progresso mostrado: só condições verificáveis."""
+    steps = [*ov.steps, publication_step(edition, ov)]
+    return steps, sum(1 for s in steps if s.state == "done")

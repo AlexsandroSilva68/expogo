@@ -114,3 +114,43 @@ def test_menu_responsivo_e_css_sem_o_do_portal(logged, client):
     css = client.get("/admin/static/admin.css").text
     for regra in (".timeline", ".toolbar", ".charts", ".chip.st-aceito", "@media (max-width: 860px)"):
         assert regra in css
+
+
+# ================================================ 4-6. páginas da edição
+
+
+def test_abas_da_edicao_e_ferramentas_a_dois_cliques(logged, db):
+    criar_edicao(logged)
+    e = edicao_por_slug(db)
+    rev = e.revisions[-1]
+    geral = logged.get(f"/admin/edicoes/{e.id}").text
+    for aba in ("Visão geral", "Preparar edição", "Histórico"):
+        assert f">{aba}</a>" in geral
+    assert 'class="on" aria-current="page">Visão geral' in geral
+    # Preparar edição: todas as ferramentas técnicas, cada uma com link direto.
+    preparar = logged.get(f"/admin/edicoes/{e.id}/preparar").text
+    b = base(e)
+    for destino in (f"{b}/plantas", f"{b}/grafo", f"{b}/rotas", f"{b}/estandes",
+                    f"{b}/expositores", f"{b}/sugestoes-posicoes", f"{b}/pacote",
+                    f"{b}/diferencas", f"/admin/edicoes/{e.id}#publicacao"):
+        assert f'href="{destino}"' in preparar, destino
+    for rotulo in ("Plantas", "Grafo", "Alinhamento", "Rotas", "Estandes", "Expositores",
+                   "Posições e chegadas", "Pacote e publicação"):
+        assert f">{rotulo}</a>" in preparar, rotulo
+    # Histórico: revisões, diferenças, restauração e nova edição.
+    historico = logged.get(f"/admin/edicoes/{e.id}/historico").text
+    assert f'href="/admin/edicoes/{e.id}/duplicar"' in historico
+    assert f'href="/admin/edicoes/{e.id}/revisoes/{rev.id}/diferencas"' in historico
+    assert "Em preparação" in historico and "Operações administrativas" in historico
+
+
+def test_historico_marca_so_a_publicada_como_no_ar(logged, db, edicao):  # noqa: F811
+    _criar_revisao_2(logged, edicao)
+    historico = logged.get(f"/admin/edicoes/{edicao.id}/historico").text
+    linhas = re.findall(r"<tr>\s*<td><b>(\d+)</b></td>\s*<td>(.*?)</td>", historico, re.S)
+    estados = {v: ("No ar" if "No ar" in c else "Em preparação" if "Em preparação" in c else c.strip())
+               for v, c in linhas}
+    assert estados == {"2": "Em preparação", "1": "No ar"}
+    # A publicação continua só na página do pacote, com o serviço de sempre.
+    preparar = logged.get(f"/admin/edicoes/{edicao.id}/preparar").text
+    assert "Revisão 2 em preparação · revisão 1 no ar" in preparar

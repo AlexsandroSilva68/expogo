@@ -325,8 +325,10 @@ def edition_detail(
 ) -> Response:
     edition = _edition_or_404(db, edition_id)
     from . import edition_admin as eadm
-    from .package_export import published_export_of
+    from .overview import roadmap
 
+    ov = edition_overview(db, edition)
+    steps, done = roadmap(edition, ov) if ov else ([], 0)
     return _render(
         request,
         "edition_detail.html",
@@ -335,18 +337,69 @@ def edition_detail(
             "targets": sorted(svc.TRANSITIONS[edition.status],
                               key=lambda s: list(EditionStatus).index(s)),
             "blockers": svc.publication_blockers(edition),
-            "overview": edition_overview(db, edition),
+            "overview": ov,
+            "roadmap": steps,
+            "roadmap_done": done,
             "states": eadm.revision_states(edition),
             "can_be_default": eadm.has_published_package(db, edition),
             "current_default": eadm.default_edition(db),
-            "recent": eadm.history(db, edition, limit=5),
-            "action_labels": eadm.ACTION_LABELS,
-            "restorable": {r.id for r in edition.revisions
-                           if r.status.value == "substituida"
-                           and published_export_of(db, r) is not None},
         },
         admin=admin,
     )
+
+
+@router.get("/edicoes/{edition_id}/preparar", response_class=HTMLResponse)
+def edition_prepare(
+    request: Request, edition_id: int, db: Db, admin: Admin
+) -> Response:
+    """Preparar edição: as ferramentas técnicas da revisão mais recente
+    (plantas, grafo, alinhamento, rotas, estandes, expositores, posições e
+    publicação), agrupadas, com a situação de cada uma. Só leitura: cada
+    ferramenta continua na própria página."""
+    from .graph_copy import graph_of
+    from .overview import roadmap
+    from .route_validation import validate_routes
+
+    edition = _edition_or_404(db, edition_id)
+    revision = svc.latest_revision(edition)
+    ov = edition_overview(db, edition)
+    steps, done = roadmap(edition, ov)
+    plan, graph, align, fair, places, publication = steps
+    base = ov.base
+    if graph_of(db, revision) is None:
+        routes = ("todo", "Precisa da cópia do grafo.")
+    else:
+        blocking = len(validate_routes(db, revision).blocking)
+        routes = ("alert", f"{blocking} problema(s) impedem a publicação.") if blocking \
+            else ("done", "Origens e destinos alcançáveis.")
+    groups = [
+        ("Mapa", [
+            ("Plantas", "map", plan.url, plan.state, plan.detail),
+            ("Grafo", "graph", graph.url, graph.state, graph.detail),
+            ("Alinhamento", "target", align.url, align.state, align.detail),
+            ("Rotas", "route", f"{base}/rotas", *routes),
+        ]),
+        ("Feira", [
+            ("Estandes", "grid", f"{base}/estandes",
+             "done" if revision.stands else "todo", f"{len(revision.stands)} estande(s)"),
+            ("Expositores", "store", f"{base}/expositores", fair.state, fair.detail),
+            ("Posições e chegadas", "pin", places.url, places.state, places.detail),
+            ("Sugestões de posição", "copy", f"{base}/sugestoes-posicoes", "todo",
+             "Propostas de posição a partir do grafo, para revisar."),
+        ]),
+        ("Publicação", [
+            ("Pacote e publicação", "flag", publication.url, publication.state,
+             publication.detail),
+            ("Diferenças da revisão", "list", f"{base}/diferencas", "todo",
+             "O que muda em relação à revisão publicada."),
+            ("Estado e edição padrão", "settings", f"/admin/edicoes/{edition.id}#publicacao",
+             "todo", "Mover de estado, criar revisão e definir a edição padrão."),
+        ]),
+    ]
+    return _render(request, "edition_prepare.html", {
+        "edition": edition, "revision": revision, "groups": groups,
+        "roadmap": steps, "roadmap_done": done, "issues": ov.issues,
+    }, admin=admin)
 
 
 @router.post("/edicoes/{edition_id}/nome", response_class=HTMLResponse)

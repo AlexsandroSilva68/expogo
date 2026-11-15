@@ -1,0 +1,22 @@
+{# Cabeçalho comum das páginas da edição: nome, situação real das revisões
+   e as três áreas (Visão geral, Preparar edição, Histórico). #}
+{% from "_revision_state.html" import revision_chips %}
+{% macro edition_header(edition, tab) -%}
+<div class="page-head">
+  <div>
+    <div class="crumbs"><a href="/admin/edicoes">Edições</a> / {{ edition.name }}</div>
+    <h1>{{ edition.name }}
+      <span class="chip st-{{ edition.status.value }}">{{ status_labels[edition.status] }}</span>
+      {{ revision_chips(edition) }}
+    </h1>
+  </div>
+</div>
+<nav class="subnav" aria-label="Seções da edição">
+  {% for key, label, url in [
+      ("geral", "Visão geral", "/admin/edicoes/" ~ edition.id),
+      ("preparar", "Preparar edição", "/admin/edicoes/" ~ edition.id ~ "/preparar"),
+      ("historico", "Histórico", "/admin/edicoes/" ~ edition.id ~ "/historico")] %}
+  <a href="{{ url }}"{% if key == tab %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{%- endmacro %}
