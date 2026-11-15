@@ -4,14 +4,14 @@ import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/core/design/expogo_wordmark.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/features/home/home_screen.dart';
-import 'package:expogo/features/map/explore_map_screen.dart';
 import 'package:expogo/features/place_selection/destination_selection_screen.dart';
 import 'package:expogo/features/search/global_search_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Início — "Eu sei onde quero ir." Busca e atalhos começam a rota pelo
-/// destino; o cartão da planta abre o mapa; nada de "Planeje sua visita".
+/// Início — "Eu sei onde quero ir.", no formato dos apps de mapa: a planta
+/// ocupa a tela, a busca e os atalhos flutuam no topo; nada de "Planeje sua
+/// visita".
 void main() {
   Widget app(
     NavigationSessionController controller, {
@@ -22,22 +22,35 @@ void main() {
     home: HomeScreen(controller: controller, mapPlan: null),
   );
 
-  testWidgets('marca, mensagem, busca, três atalhos e o cartão da planta', (
+  testWidgets('busca e três atalhos no topo, sem marca nem cartão da planta', (
     tester,
   ) async {
     await tester.pumpWidget(app(NavigationSessionController()));
     await tester.pumpAndSettle();
 
-    expect(find.byType(ExpoGoWordmark), findsOneWidget);
-    expect(
-      find.text('Navegue pela feira\ncom mais facilidade'),
-      findsOneWidget,
-    );
+    // Sem o texto "ExpoGo", a mensagem e o cartão: o mapa é o Início.
+    expect(find.byType(ExpoGoWordmark), findsNothing);
+    expect(find.textContaining('Navegue pela feira'), findsNothing);
+    expect(find.text('Explore a planta da feira'), findsNothing);
+
     expect(find.text('Para onde você quer ir?'), findsOneWidget);
-    expect(find.text('Expositores'), findsOneWidget);
-    expect(find.text('Ruas e\navenidas'), findsOneWidget);
-    expect(find.text('Pontos de\ninteresse'), findsOneWidget);
-    expect(find.text('Explore a planta da feira'), findsOneWidget);
+    for (final atalho in ['Expositores', 'Ruas e avenidas', 'Pontos de interesse']) {
+      expect(find.text(atalho), findsOneWidget, reason: atalho);
+    }
+    // Atalhos logo abaixo da barra, ainda no topo da tela.
+    final barra = tester.getRect(find.byKey(const Key('home-search')));
+    final atalho = tester.getRect(find.byKey(const Key('home-shortcut-ruas')));
+    expect(atalho.top, greaterThanOrEqualTo(barra.bottom));
+    expect(atalho.top - barra.bottom, lessThan(24));
+  });
+
+  testWidgets('sem a base carregada, o fundo explica que o mapa vem depois', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(NavigationSessionController()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-mapa')), findsNothing);
+    expect(find.textContaining('O mapa da feira aparece aqui'), findsOneWidget);
   });
 
   testWidgets('a Home NÃO tem "Planeje sua visita" nem atalhos de Minha '
@@ -98,7 +111,6 @@ void main() {
       expect(tester.testTextInput.isVisible, isTrue);
       // Sem termo, a Home continua inteira e visível.
       expect(find.byKey(const Key('home-shortcut-ruas')), findsOneWidget);
-      expect(find.text('Explore a planta da feira'), findsOneWidget);
       expect(find.byType(ListTile), findsNothing);
     });
 
@@ -237,7 +249,7 @@ void main() {
       expect(find.text('BONATTO PRESENTES'), findsOneWidget);
     }
 
-    /// Tela de celular pequena (390 × 620), em que a Home precisa rolar.
+    /// Tela de celular pequena (390 × 620).
     void telaPequena(WidgetTester tester) {
       tester.view.devicePixelRatio = 3;
       tester.view.physicalSize = const Size(390 * 3, 620 * 3);
@@ -246,35 +258,16 @@ void main() {
       addTearDown(tester.view.resetViewInsets);
     }
 
-    testWidgets('as sugestões acompanham a barra ao rolar a Home, sem '
-        'redigitar o termo', (tester) async {
+    testWidgets('em tela pequena, as sugestões ficam alinhadas à barra', (
+      tester,
+    ) async {
       telaPequena(tester);
       await abreComTermo(tester);
-      alinhadas(tester, limiteInferior: 620);
-      final antes = barra(tester).top;
-
-      // Rola arrastando pelo cabeçalho (acima da barra) e confere NO MEIO do
-      // gesto, um único quadro depois de cada passo: posição medida no build
-      // ficaria um quadro atrasada em relação à barra.
-      final gesto = await tester.startGesture(
-        tester.getCenter(find.text('Navegue pela feira\ncom mais facilidade')),
-      );
-      for (var i = 0; i < 4; i++) {
-        await gesto.moveBy(const Offset(0, -20));
-        await tester.pump();
-        alinhadas(tester, limiteInferior: 620);
-      }
-      await gesto.up();
-      await tester.pumpAndSettle();
-
-      expect(barra(tester).top, lessThan(antes), reason: 'a Home rolou');
       alinhadas(tester, limiteInferior: 620);
       expect(
         tester.widget<TextField>(campo).controller!.text,
         'bon',
-        reason: 'o termo não muda',
       );
-      expect(find.text('BONATTO PRESENTES'), findsOneWidget);
     });
 
     testWidgets('redimensionar a tela refaz a largura e a posição', (
@@ -289,7 +282,7 @@ void main() {
 
       expect(sugestoes(tester).width, greaterThan(larguraAntes));
       alinhadas(tester, limiteInferior: 700);
-      expect(barra(tester).width, moreOrLessEquals(600 - 2 * 20));
+      expect(barra(tester).width, moreOrLessEquals(600 - 2 * 16));
     });
 
     testWidgets('com o teclado aberto, as sugestões terminam acima dele e '
@@ -366,24 +359,6 @@ void main() {
     });
   }
 
-  testWidgets('"Explore a planta da feira" abre o mapa', (tester) async {
-    final observer = _PushCountingObserver();
-    await tester.pumpWidget(
-      app(NavigationSessionController(), observers: [observer]),
-    );
-    await tester.pumpAndSettle();
-    final antes = observer.pushes.length;
-
-    await tester.tap(find.byKey(const Key('home-map-card')));
-
-    final novas = observer.pushes.skip(antes).toList();
-    expect(novas, hasLength(1));
-    expect(
-      novas.single.builder(tester.element(find.byType(HomeScreen))),
-      isA<ExploreMapScreen>(),
-    );
-  });
-
   testWidgets('cabe em tela pequena com fonte ampliada', (tester) async {
     tester.view.physicalSize = const Size(720, 1280);
     tester.view.devicePixelRatio = 2.25;
@@ -406,7 +381,7 @@ void main() {
     expect(
       tester.takeException(),
       isNull,
-      reason: 'a Home precisa rolar em vez de estourar',
+      reason: 'nada estoura com a fonte ampliada',
     );
   });
 }

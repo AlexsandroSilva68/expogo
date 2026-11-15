@@ -11,10 +11,14 @@ import '../shell/app_shell.dart';
 ///
 /// Fora do app em abas (testes de tela isolada), não aparece.
 class ProfileButton extends StatelessWidget {
-  const ProfileButton({super.key, this.controller});
+  const ProfileButton({super.key, this.controller, this.onDark = true});
 
   /// Opcional: sem ele, vem do app em abas.
   final NavigationSessionController? controller;
+
+  /// Sobre fundo escuro (cabeçalho azul-marinho) ou claro (barra de busca
+  /// branca do Início).
+  final bool onDark;
 
   static void open(BuildContext context, NavigationSessionController controller) {
     Navigator.of(context, rootNavigator: true).push(
@@ -40,13 +44,15 @@ class ProfileButton extends StatelessWidget {
             tooltip: 'Perfil',
             onPressed: () => open(context, c),
             icon: initial == null
-                ? const Icon(Icons.account_circle_outlined, color: Colors.white, size: 30)
+                ? Icon(Icons.account_circle_outlined,
+                    color: onDark ? Colors.white : ExpoGoColors.textSecondary, size: 30)
                 : CircleAvatar(
                     radius: 15,
-                    backgroundColor: Colors.white,
+                    backgroundColor: onDark ? Colors.white : ExpoGoColors.navy,
                     child: Text(initial,
-                        style: const TextStyle(
-                            color: ExpoGoColors.navy, fontWeight: FontWeight.w800)),
+                        style: TextStyle(
+                            color: onDark ? ExpoGoColors.navy : Colors.white,
+                            fontWeight: FontWeight.w800)),
                   ),
           ),
         );
