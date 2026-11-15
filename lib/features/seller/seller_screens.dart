@@ -8,6 +8,7 @@ import '../../core/design/expogo_dimensions.dart';
 import '../../data/account/buyer_account.dart';
 import '../../data/api/api_client.dart';
 import '../../data/feed/seller_service.dart';
+import '../common/expogo_messages.dart';
 
 String _apiMessage(ApiException e) {
   if (e.unauthorized) return 'Sua sessão terminou. Entre de novo na sua conta.';
@@ -221,8 +222,14 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
               ExpoGoSpacing.screen, ExpoGoSpacing.screen, ExpoGoSpacing.screen, 96),
           children: [
             if (_error != null) ...[
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              TextButton(onPressed: _load, child: const Text('Tentar de novo')),
+              ExpoGoInlineMessage(text: _error!, tone: MessageTone.error),
+              const SizedBox(height: ExpoGoSpacing.sm),
+              OutlinedButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Tentar de novo'),
+              ),
+              const SizedBox(height: ExpoGoSpacing.lg),
             ],
             if (page == null && _error == null)
               const Padding(
@@ -230,10 +237,11 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                 child: Center(child: CircularProgressIndicator()),
               ),
             if (page != null && page.items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(ExpoGoSpacing.lg),
-                child: Text('Nenhuma publicação ainda. Toque em "Nova publicação" para '
-                    'mostrar uma novidade aos compradores da feira.'),
+              const ExpoGoEmptyState(
+                icon: Icons.campaign_outlined,
+                title: 'Nenhuma publicação ainda.',
+                message: 'Toque em "Nova publicação" para mostrar uma novidade aos '
+                    'compradores da feira.',
               ),
             if (page != null)
               for (final post in page.items)
@@ -241,36 +249,50 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                   key: Key('vendedor-${post.id}'),
                   margin: const EdgeInsets.only(bottom: ExpoGoSpacing.md),
                   child: Padding(
-                    padding: const EdgeInsets.all(ExpoGoSpacing.md),
+                    padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.lg, ExpoGoSpacing.lg,
+                        ExpoGoSpacing.sm, ExpoGoSpacing.sm),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(children: [
+                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Expanded(
                             child: Text(post.title,
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(fontWeight: FontWeight.w700)),
                           ),
-                          _StatusChip(post: post),
+                          const SizedBox(width: ExpoGoSpacing.sm),
+                          Padding(
+                            padding: const EdgeInsets.only(right: ExpoGoSpacing.sm),
+                            child: _StatusChip(post: post),
+                          ),
                         ]),
                         if (post.body.isNotEmpty) ...[
                           const SizedBox(height: ExpoGoSpacing.xs),
                           Text(post.body, maxLines: 3, overflow: TextOverflow.ellipsis),
                         ],
                         const SizedBox(height: ExpoGoSpacing.sm),
-                        Text(
-                          '${post.images} foto(s) · ${post.likes} curtida(s) · '
-                          '${post.comments} comentário(s)',
-                          style: Theme.of(context).textTheme.bodySmall,
+                        Semantics(
+                          label: '${post.images} foto(s), ${post.likes} curtida(s), '
+                              '${post.comments} comentário(s)',
+                          excludeSemantics: true,
+                          child: Wrap(spacing: ExpoGoSpacing.md, children: [
+                            _Stat(Icons.photo_outlined, '${post.images}'),
+                            _Stat(Icons.favorite_border_rounded, '${post.likes}'),
+                            _Stat(Icons.chat_bubble_outline_rounded, '${post.comments}'),
+                          ]),
                         ),
                         if (post.moderated)
                           const Padding(
-                            padding: EdgeInsets.only(top: ExpoGoSpacing.xs),
-                            child: Text('Retirada pela organização do evento.',
-                                style: TextStyle(color: ExpoGoColors.textSecondary)),
+                            padding: EdgeInsets.only(
+                                top: ExpoGoSpacing.sm, right: ExpoGoSpacing.sm),
+                            child: ExpoGoInlineMessage(
+                                tone: MessageTone.warning,
+                                text: 'Retirada pela organização do evento.'),
                           ),
-                        if (post.canManage)
-                          Wrap(spacing: ExpoGoSpacing.sm, children: [
+                        if (post.canManage) ...[
+                          const SizedBox(height: ExpoGoSpacing.xs),
+                          const Divider(height: 1),
+                          Wrap(spacing: ExpoGoSpacing.xs, children: [
                             if (!post.published && !post.moderated)
                               TextButton.icon(
                                 key: Key('publicar-${post.id}'),
@@ -279,6 +301,7 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                                     : () => _run(
                                         () => widget.service.publish(widget.link.spaceId, post.id),
                                         'Publicada no feed.'),
+                                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
                                 icon: const Icon(Icons.publish_rounded),
                                 label: const Text('Publicar'),
                               ),
@@ -290,6 +313,7 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                                     : () => _run(
                                         () => widget.service.withdraw(widget.link.spaceId, post.id),
                                         'Retirada do feed.'),
+                                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
                                 icon: const Icon(Icons.visibility_off_outlined),
                                 label: const Text('Retirar do feed'),
                               ),
@@ -297,9 +321,13 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                               key: Key('excluir-${post.id}'),
                               onPressed: _busy ? null : () => _confirmDelete(post),
                               icon: const Icon(Icons.delete_outline_rounded),
+                              style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                  foregroundColor: ExpoGoColors.error),
                               label: const Text('Excluir'),
                             ),
                           ]),
+                        ],
                       ],
                     ),
                   ),
@@ -318,19 +346,50 @@ class _StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (post.status) {
-      'publicada' => ('Publicada', Colors.green.shade700),
-      'retirada' => ('Retirada', ExpoGoColors.textSecondary),
-      _ => ('Rascunho', ExpoGoColors.primary),
+    final (label, color, background, icon) = switch (post.status) {
+      'publicada' => (
+          'Publicada',
+          ExpoGoColors.success,
+          ExpoGoColors.successSoft,
+          Icons.check_circle_outline_rounded
+        ),
+      'retirada' => (
+          'Retirada',
+          ExpoGoColors.textSecondary,
+          ExpoGoColors.background,
+          Icons.visibility_off_outlined
+        ),
+      _ => ('Rascunho', ExpoGoColors.primaryDark, ExpoGoColors.primarySoft, Icons.edit_note_rounded),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        border: Border.all(color: color),
-        borderRadius: BorderRadius.circular(12),
+        color: background,
+        borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Text(label, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700)),
+      ]),
     );
+  }
+}
+
+/// Contagem discreta (fotos, curtidas, comentários) de uma publicação.
+class _Stat extends StatelessWidget {
+  const _Stat(this.icon, this.value);
+
+  final IconData icon;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, size: 16, color: ExpoGoColors.textSecondary),
+      const SizedBox(width: 4),
+      Text(value, style: Theme.of(context).textTheme.bodySmall),
+    ]);
   }
 }
 
@@ -466,27 +525,44 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     final full = _images.length >= widget.maxImages;
     return Scaffold(
       appBar: AppBar(title: const Text('Nova publicação')),
-      body: ListView(
+      // Formulário curto: tudo montado de uma vez (o teclado e a rolagem
+      // não descartam campos nem botões fora da tela).
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.all(ExpoGoSpacing.screen),
-        children: [
-          Text('Publicando como ${widget.link.exhibitorName}',
-              style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: ExpoGoSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+          Row(children: [
+            const Icon(Icons.storefront_rounded, size: 18, color: ExpoGoColors.primary),
+            const SizedBox(width: ExpoGoSpacing.sm),
+            Expanded(
+              child: Text('Publicando como ${widget.link.exhibitorName}',
+                  style: Theme.of(context).textTheme.labelMedium),
+            ),
+          ]),
+          const SizedBox(height: ExpoGoSpacing.lg),
           TextField(
             key: const Key('nova-titulo'),
             controller: _title,
             maxLength: 120,
-            decoration: const InputDecoration(labelText: 'Título'),
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            decoration: const InputDecoration(
+                labelText: 'Título', helperText: 'Pelo menos 3 caracteres.'),
           ),
+          const SizedBox(height: ExpoGoSpacing.sm),
           TextField(
             key: const Key('nova-texto'),
             controller: _body,
             maxLength: 2000,
             minLines: 3,
             maxLines: 8,
-            decoration: const InputDecoration(labelText: 'Descrição (opcional)'),
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+                labelText: 'Descrição (opcional)', alignLabelWithHint: true),
           ),
-          const SizedBox(height: ExpoGoSpacing.sm),
+          const SizedBox(height: ExpoGoSpacing.md),
           Text('Fotos (${_images.length}/${widget.maxImages})',
               style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: ExpoGoSpacing.sm),
@@ -532,7 +608,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
               ),
             ),
           ]),
-          const SizedBox(height: ExpoGoSpacing.md),
+          const SizedBox(height: ExpoGoSpacing.lg),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Publicar agora'),
@@ -544,11 +620,13 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: ExpoGoSpacing.sm),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ExpoGoInlineMessage(text: _error!, tone: MessageTone.error),
           ],
-          const SizedBox(height: ExpoGoSpacing.md),
+          const SizedBox(height: ExpoGoSpacing.lg),
           FilledButton(
             key: const Key('nova-enviar'),
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight)),
             onPressed: _busy || _picking ? null : _submit,
             child: _busy
                 ? const SizedBox(
@@ -556,6 +634,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                 : Text(_publish ? 'Publicar' : 'Salvar rascunho'),
           ),
         ],
+        ),
       ),
     );
   }

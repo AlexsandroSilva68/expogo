@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 
 import '../../app/navigation_session_controller.dart';
+import '../common/expogo_messages.dart';
+import '../common/navy_header.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../data/api/api_client.dart';
@@ -104,11 +106,7 @@ class _FeedScreenState extends State<FeedScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
     }
     return Scaffold(
-      appBar: AppBar(
-        title: Text(c.activeEditionName == null
-            ? 'Novidades'
-            : 'Novidades · ${c.activeEditionName}'),
-      ),
+      backgroundColor: ExpoGoColors.background,
       // Vendedor da edição em uso: publica pelo app (as regras são do
       // backend, as mesmas do Painel dos Expositores).
       floatingActionButton: ListenableBuilder(
@@ -126,7 +124,24 @@ class _FeedScreenState extends State<FeedScreen> {
                     label: const Text('Publicar'),
                   ),
       ),
-      body: _service == null
+      // Mesmo cabeçalho das outras abas; a edição em uso como subtítulo.
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          NavyHeader(
+            title: 'Novidades',
+            subtitle: c.activeEditionName == null
+                ? 'Publicações dos expositores'
+                : 'Publicações dos expositores · ${c.activeEditionName}',
+          ),
+          Expanded(child: _body(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    return _service == null
           ? const _Message(
               icon: Icons.cloud_off_rounded,
               title: 'Novidades indisponíveis',
@@ -135,7 +150,10 @@ class _FeedScreenState extends State<FeedScreen> {
           : RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
-                padding: const EdgeInsets.all(ExpoGoSpacing.md),
+                // Espaço no fim para o botão "Publicar" não cobrir o último
+                // cartão.
+                padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.lg, ExpoGoSpacing.lg,
+                    ExpoGoSpacing.lg, 96),
                 children: [
                   if (_error != null)
                     _Message(icon: Icons.wifi_off_rounded, title: 'Novidades indisponíveis',
@@ -157,7 +175,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   else if (_next != null)
-                    TextButton(onPressed: _loadMore, child: const Text('Carregar mais')),
+                    OutlinedButton(onPressed: _loadMore, child: const Text('Carregar mais')),
                   if (_edition != null && _loaded)
                     Padding(
                       padding: const EdgeInsets.only(top: ExpoGoSpacing.sm),
@@ -167,8 +185,7 @@ class _FeedScreenState extends State<FeedScreen> {
                     ),
                 ],
               ),
-            ),
-    );
+            );
   }
 }
 
@@ -202,7 +219,7 @@ class _PostCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Card(
-      margin: const EdgeInsets.only(bottom: ExpoGoSpacing.md),
+      margin: const EdgeInsets.only(bottom: ExpoGoSpacing.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
@@ -217,15 +234,16 @@ class _PostCard extends StatelessWidget {
               AspectRatio(aspectRatio: 4 / 3,
                   child: _NetImage(service: service, id: post.images.first.id)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.md, ExpoGoSpacing.sm,
-                  ExpoGoSpacing.md, 0),
+              padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.lg, ExpoGoSpacing.md,
+                  ExpoGoSpacing.lg, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(post.title, style: theme.textTheme.titleMedium),
                   if (post.body.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(post.body, maxLines: 3, overflow: TextOverflow.ellipsis),
+                    Text(post.body, maxLines: 3, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium),
                   ],
                 ],
               ),
@@ -248,12 +266,15 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final stands = post.stands.map((s) => s.code).join(', ');
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.lg),
       leading: CircleAvatar(
-        backgroundColor: ExpoGoColors.primary,
+        backgroundColor: ExpoGoColors.navy,
         child: Text(post.exhibitorName.isEmpty ? '?' : post.exhibitorName[0],
-            style: const TextStyle(color: Colors.white)),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
-      title: Text(post.exhibitorName),
+      title: Text(post.exhibitorName,
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: ExpoGoColors.textPrimary, fontWeight: FontWeight.w700)),
       subtitle: Text([
         if (stands.isNotEmpty) 'Estande $stands',
         if (post.exhibitorCategory != null) post.exhibitorCategory!,
@@ -314,12 +335,18 @@ class _ActionsState extends State<_Actions> {
         children: [
           TextButton.icon(
             key: Key('like-${post.id}'),
+            style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: ExpoGoColors.textSecondary),
             onPressed: _busy ? null : _toggleLike,
             icon: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                color: liked ? Colors.pink : null),
+                color: liked ? ExpoGoColors.error : null),
             label: Text('${post.likes}'),
           ),
           TextButton.icon(
+            style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                foregroundColor: ExpoGoColors.textSecondary),
             onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
               builder: (_) => FeedPostScreen(post: post, service: widget.service,
                   controller: widget.controller, onChanged: widget.onChanged),
@@ -503,7 +530,7 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
           const Divider(),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.md),
-            child: Text('Comentários', style: theme.textTheme.titleSmall),
+            child: ExpoGoSectionTitle('Comentários (${_post.comments})'),
           ),
           if (_error != null)
             Padding(padding: const EdgeInsets.all(ExpoGoSpacing.md), child: Text(_error!))
@@ -511,11 +538,20 @@ class _FeedPostScreenState extends State<FeedPostScreen> {
             const Padding(padding: EdgeInsets.all(ExpoGoSpacing.md),
                 child: Center(child: CircularProgressIndicator()))
           else if (_comments!.isEmpty)
-            const Padding(padding: EdgeInsets.all(ExpoGoSpacing.md),
-                child: Text('Nenhum comentário ainda.'))
+            const ExpoGoEmptyState(
+                compact: true,
+                icon: Icons.chat_bubble_outline_rounded,
+                title: 'Nenhum comentário ainda.')
           else
             for (final comment in _comments!)
               ListTile(
+                leading: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: ExpoGoColors.primarySoft,
+                  child: Text(comment.author.isEmpty ? '?' : comment.author[0].toUpperCase(),
+                      style: const TextStyle(
+                          color: ExpoGoColors.primaryDark, fontWeight: FontWeight.w700)),
+                ),
                 title: Text(comment.author),
                 subtitle: Text(comment.body),
                 trailing: comment.mine
@@ -566,19 +602,16 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(ExpoGoSpacing.xl),
-      child: Column(
-        children: [
-          Icon(icon, size: 40, color: ExpoGoColors.textSecondary),
-          const SizedBox(height: ExpoGoSpacing.sm),
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: ExpoGoSpacing.xs),
-          Text(text, textAlign: TextAlign.center),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Tentar de novo')),
-        ],
-      ),
+    return ExpoGoEmptyState(
+      icon: icon,
+      title: title,
+      message: text,
+      action: onRetry == null
+          ? null
+          : OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Tentar de novo')),
     );
   }
 }
