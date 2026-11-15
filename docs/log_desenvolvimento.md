@@ -18974,3 +18974,35 @@ Correções pontuais da segunda verificação do Codex sobre `b78275e`, em
   câmera, o Voltar do aparelho e o toque fora do diálogo durante as
   animações. Os testes cobrem a ordem dos eventos, mas não o comportamento
   do sistema e do plugin.
+
+## [App do comprador] — Ícone de perfil só na aba Início — 2026-11-15
+
+### O que foi implementado
+- **Ícone de perfil:** o `ProfileButton` saiu das abas Minha feira,
+  Expositores e Novidades e ficou só no cabeçalho da aba Início, a pedido
+  do autor.
+- **Botão "Publicar":** o botão do vendedor nas Novidades continua igual.
+  "Minhas publicações" continua no Perfil.
+
+### Decisões técnicas e por quê
+- Um único ponto de acesso ao Perfil deixa os cabeçalhos das outras abas
+  mais limpos. A conta e as configurações não são usadas com frequência
+  durante a visita.
+
+### Como testar
+- `flutter test --no-pub test/features/shell/app_shell_test.dart`
+
+### Resultados dos testes
+- **`app_shell_test`:** o teste das quatro abas passou a conferir o ícone
+  só na Início e a ausência dele nas demais.
+- **Testes executados:** `app_shell_test`, `seller_profile_test` e
+  `widget_test`, com 18 aprovados.
+- **`flutter analyze`:** sem problemas.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- **Dados do visitante:** favoritos, visitas, gastos e orçamento continuam
+  só no aparelho, por edição, e não por conta (CLAUDE.md §18). Sincronizar
+  por conta seria uma funcionalidade nova, a decidir.

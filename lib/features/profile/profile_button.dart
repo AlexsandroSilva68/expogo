@@ -5,7 +5,7 @@ import '../../core/design/expogo_colors.dart';
 import '../more/more_screen.dart';
 import '../shell/app_shell.dart';
 
-/// Ícone de perfil no canto superior direito das abas: abre o Perfil
+/// Ícone de perfil no canto superior direito da aba Início: abre o Perfil
 /// (conta, configurações do app e informações). Com a conta, mostra a
 /// inicial do nome.
 ///

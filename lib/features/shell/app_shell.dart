@@ -63,7 +63,7 @@ class ExpoGoAppScope extends InheritedWidget {
 /// - **Novidades**: publicações dos expositores da edição.
 ///
 /// Conta e configurações não são aba: ficam no Perfil, pelo ícone no canto
-/// superior direito de cada aba (`ProfileButton`).
+/// superior direito da aba Início (`ProfileButton`).
 ///
 /// O mapa não é aba: abre pela Home ("Explore a planta da feira") e é o
 /// centro da rota recomendada e da navegação.

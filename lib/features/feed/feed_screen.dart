@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../profile/profile_button.dart';
 
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
@@ -109,7 +108,6 @@ class _FeedScreenState extends State<FeedScreen> {
         title: Text(c.activeEditionName == null
             ? 'Novidades'
             : 'Novidades · ${c.activeEditionName}'),
-        actions: [ProfileButton(controller: c)],
       ),
       // Vendedor da edição em uso: publica pelo app (as regras são do
       // backend, as mesmas do Painel dos Expositores).

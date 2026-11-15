@@ -67,8 +67,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(shell.currentTab, i, reason: aba);
       expect(find.byType(tela), findsOneWidget, reason: aba);
-      // O ícone de perfil fica no topo de cada aba.
-      expect(find.byKey(const Key('perfil')), findsOneWidget, reason: aba);
+      // O ícone de perfil fica só no topo da aba Início.
+      expect(find.byKey(const Key('perfil')), aba == 'Início' ? findsOneWidget : findsNothing,
+          reason: aba);
     }
 
     await tester.tap(find.byKey(const Key('perfil')));

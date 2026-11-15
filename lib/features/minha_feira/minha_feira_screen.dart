@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../profile/profile_button.dart';
 
 import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_card.dart';
@@ -42,7 +41,6 @@ class MinhaFeiraScreen extends StatelessWidget {
           const NavyHeader(
             title: 'Minha feira',
             subtitle: 'Organize sua visita à feira',
-            trailing: ProfileButton(),
           ),
           Expanded(
             child: store == null

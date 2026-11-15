@@ -146,7 +146,7 @@ grafo certificado nunca é alterado, e o roteador é o mesmo
   também offline (CLAUDE.md §6 e §18).
 - **Abas:** a barra de baixo tem quatro abas: Início, Minha feira,
   Expositores e Novidades. A aba "Mais" saiu.
-- **Perfil:** o ícone fica no canto superior direito de cada aba e mostra a
+- **Perfil:** o ícone fica no canto superior direito da aba Início e mostra a
   inicial do nome quando há conta. Ele abre a tela de Perfil, que reúne:
   - a conta (comprador ou vendedor);
   - as configurações (orientação por voz, edição da feira);
