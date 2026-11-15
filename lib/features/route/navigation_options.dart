@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/navigation_session_controller.dart';
 import '../../app/recommended_route.dart';
 import '../../domain/catalog/place.dart';
+import '../place_selection/crossing_picker.dart';
 import '../place_selection/searchable_picker.dart';
 import 'trip_exit.dart';
 
@@ -165,13 +166,25 @@ class _LocationPicker extends StatelessWidget {
   Future<List<Place>> _load() async {
     final catalog = controller.placeCatalog;
     if (catalog == null) return const [];
-    final crossings = await catalog.crossingsByRua();
+    // Cruzamentos ficam fora da lista corrida: entram pelo atalho "Rua e
+    // avenida", na escolha em duas etapas.
     return [
       ...await catalog.listOrigins(),
-      for (final list in crossings.values)
-        for (final c in list) c.asOriginPlace,
       ...await catalog.listRoutableOriginPois(),
     ];
+  }
+
+  Future<void> _byStreet(BuildContext context) async {
+    final catalog = controller.placeCatalog;
+    if (catalog == null) return;
+    final crossing = await pickCrossing(
+      context,
+      load: catalog.crossingsByRua,
+      title: 'Em qual rua ou avenida você está?',
+    );
+    if (crossing != null && context.mounted) {
+      Navigator.pop(context, crossing.asOriginPlace);
+    }
   }
 
   @override
@@ -182,6 +195,15 @@ class _LocationPicker extends StatelessWidget {
         load: _load,
         searchHint: 'Expositor, rua, avenida ou ponto de interesse',
         emptyText: 'Nenhum ponto encontrado.',
+        header: ListTile(
+          key: const Key('onde-estou-rua-avenida'),
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.signpost_outlined),
+          title: const Text('Rua e avenida'),
+          subtitle: const Text('Escolha a rua ou a avenida e depois o cruzamento'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: () => _byStreet(context),
+        ),
         titleOf: (p) => p.displayName,
         subtitleOf: (p) => p.subtitle ?? p.locationLabel,
         onSelect: (p) async => Navigator.pop(context, p),

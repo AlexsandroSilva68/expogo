@@ -32,6 +32,36 @@ void main() {
     avenida: 'Avenida A',
   );
 
+  group('Começando pela avenida', () {
+    testWidgets('a avenida escolhida mostra só as ruas que a cruzam', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          CrossingOriginScreen(
+            controller: NavigationSessionController(),
+            loadCrossingsByRua: () async => {
+              'Rua 6': [rua6ComA],
+              'Rua 11': [rua11ComP, rua11ComQ],
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('via-avenida')));
+      await tester.pumpAndSettle();
+      for (final av in ['Avenida A', 'Avenida P', 'Avenida Q']) {
+        expect(find.text(av), findsOneWidget, reason: av);
+      }
+      await tester.tap(find.text('Avenida Q'));
+      await tester.pumpAndSettle();
+      expect(find.text('Com qual rua ela cruza onde você está?'), findsOneWidget);
+      expect(find.text('Rua 11'), findsOneWidget);
+      expect(find.text('Rua 6'), findsNothing,
+          reason: 'Rua 6 não cruza a Avenida Q');
+    });
+  });
+
   group('Escolha da rua', () {
     testWidgets('lista as ruas com quantos cruzamentos cada uma forma', (
       tester,

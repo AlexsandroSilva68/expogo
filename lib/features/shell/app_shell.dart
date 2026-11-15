@@ -172,9 +172,13 @@ class AppShellState extends State<AppShell> {
 
   /// "Eu sei onde quero ir": começa uma rota nova pelo **destino** (busca
   /// e atalhos da Home); a origem é perguntada em seguida.
+  ///
+  /// [onlyCategory] (atalhos do Início): abre só a categoria de
+  /// [destinationTab], sem as abas das outras.
   void startRoute({
     DestinationTab destinationTab = DestinationTab.expositores,
     bool focusSearch = false,
+    bool onlyCategory = false,
   }) {
     _destinationFromHomeSearch = false;
     widget.controller.finishNavigation();
@@ -186,6 +190,7 @@ class AppShellState extends State<AppShell> {
           controller: widget.controller,
           initialTab: destinationTab,
           autofocusSearch: focusSearch,
+          showTabs: !onlyCategory,
         ),
       ),
     );

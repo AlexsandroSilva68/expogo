@@ -4,9 +4,11 @@ import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/search/search_text.dart';
+import '../../domain/catalog/crossing.dart';
 import '../../domain/catalog/place.dart';
 import '../common/place_visuals.dart';
 import '../common/favorite_button.dart';
+import 'crossing_picker.dart';
 import 'route_flow.dart';
 
 /// Abas da escolha de destino, como na referência visual.
@@ -76,6 +78,14 @@ class DestinationSelectionScreen extends StatefulWidget {
   /// ir?" da Home).
   final bool autofocusSearch;
 
+  /// Mostra as abas das três categorias. `false` (atalhos do Início):
+  /// só a categoria de [initialTab], com o título dela.
+  final bool showTabs;
+
+  /// Cruzamentos agrupados por rua, para a escolha em duas etapas da aba
+  /// "Ruas e Avenidas". Por padrão o catálogo real; testes injetam o seu.
+  final Future<Map<String, List<Crossing>>> Function()? loadCrossings;
+
   const DestinationSelectionScreen({
     super.key,
     required this.controller,
@@ -83,6 +93,8 @@ class DestinationSelectionScreen extends StatefulWidget {
     this.onSelect,
     this.initialTab,
     this.autofocusSearch = false,
+    this.showTabs = true,
+    this.loadCrossings,
   });
 
   @override
@@ -137,13 +149,34 @@ class _DestinationSelectionScreenState
     final catalog = widget.controller.placeCatalog!;
     final expositores = await catalog.listExpositores();
     final pois = await catalog.listPois();
-    // Ruas e Avenidas: os cruzamentos reais da malha (164), como destino.
-    // O serviço de rota já aceita cruzamento: o nó é o próprio destino.
-    final cruzamentos = [
-      for (final lista in (await catalog.crossingsByRua()).values)
-        for (final c in lista) c.asOriginPlace,
-    ];
-    return [...expositores, ...cruzamentos, ...pois];
+    // Ruas e Avenidas não entram na lista corrida: a aba usa a escolha em
+    // duas etapas ([CrossingViaList]), com os cruzamentos da estrutura.
+    return [...expositores, ...pois];
+  }
+
+  Future<Map<String, List<Crossing>>> _loadCrossings() =>
+      (widget.loadCrossings ??
+          () => widget.controller.placeCatalog!.crossingsByRua())();
+
+  /// Uma via foi escolhida na aba "Ruas e Avenidas": só os cruzamentos
+  /// dela. O cruzamento escolhido segue como destino ([_select]); o
+  /// serviço de rota já aceita cruzamento — o nó é o próprio destino.
+  void _openCrossings(
+    BuildContext listContext,
+    ViaKind kind,
+    String via,
+    List<Crossing> crossings,
+  ) {
+    Navigator.of(listContext).push(
+      MaterialPageRoute(
+        builder: (_) => CrossingSecondStepScreen(
+          kind: kind,
+          via: via,
+          crossings: crossings,
+          onCrossing: (_, crossing) => _select(crossing.asOriginPlace),
+        ),
+      ),
+    );
   }
 
   /// Confirma a seleção. POI/banheiro sem nó roteável nunca prosseguem —
@@ -210,11 +243,18 @@ class _DestinationSelectionScreenState
           destinations: _destinations,
           query: _query,
           tab: _tab,
+          showTabs: widget.showTabs,
           selecting: _selecting,
           autofocusSearch: widget.autofocusSearch,
           onQueryChanged: (value) => setState(() => _query = value),
           onTabChanged: (tab) => setState(() => _tab = tab),
           onSelect: _select,
+          crossings: CrossingViaList(
+            key: const Key('destino-ruas'),
+            load: _loadCrossings,
+            query: _query,
+            onVia: _openCrossings,
+          ),
         ),
       },
     );
@@ -232,16 +272,22 @@ class _DestinationList extends StatelessWidget {
   final List<Place> destinations;
   final String query;
   final DestinationTab tab;
+  final bool showTabs;
   final bool selecting;
   final bool autofocusSearch;
   final ValueChanged<String> onQueryChanged;
   final ValueChanged<DestinationTab> onTabChanged;
   final ValueChanged<Place> onSelect;
 
+  /// Conteúdo da aba "Ruas e Avenidas" (escolha em duas etapas).
+  final Widget crossings;
+
   const _DestinationList({
     required this.destinations,
     required this.query,
     required this.tab,
+    required this.showTabs,
+    required this.crossings,
     required this.selecting,
     this.autofocusSearch = false,
     required this.onQueryChanged,
@@ -274,7 +320,13 @@ class _DestinationList extends StatelessWidget {
             ExpoGoSpacing.lg,
           ),
           child: Text(
-            'Para onde você\nquer ir?',
+            showTabs
+                ? 'Para onde você\nquer ir?'
+                : switch (tab) {
+                    DestinationTab.expositores => 'Expositores',
+                    DestinationTab.ruas => 'Ruas e avenidas',
+                    DestinationTab.pois => 'Pontos de interesse',
+                  },
             style: theme.textTheme.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
               color: ExpoGoColors.textPrimary,
@@ -285,28 +337,37 @@ class _DestinationList extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.screen),
           child: TextField(
             autofocus: autofocusSearch,
+            // Busca em pílula clara, como a do Início.
             decoration: InputDecoration(
               hintText: switch (tab) {
                 DestinationTab.expositores => 'Buscar expositor...',
                 DestinationTab.ruas => 'Buscar rua ou avenida...',
                 DestinationTab.pois => 'Buscar ponto de interesse...',
               },
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: ExpoGoColors.primary,
+              ),
               filled: true,
               fillColor: ExpoGoColors.surface,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                borderRadius: BorderRadius.circular(28),
                 borderSide: const BorderSide(color: ExpoGoColors.border),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                borderRadius: BorderRadius.circular(28),
                 borderSide: const BorderSide(color: ExpoGoColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(28),
+                borderSide: const BorderSide(color: ExpoGoColors.primary),
               ),
             ),
             onChanged: onQueryChanged,
           ),
         ),
+        if (showTabs)
         Padding(
           padding: const EdgeInsets.fromLTRB(
             ExpoGoSpacing.screen,
@@ -332,6 +393,9 @@ class _DestinationList extends StatelessWidget {
             ],
           ),
         ),
+        if (tab == DestinationTab.ruas)
+          Expanded(child: crossings)
+        else
         Expanded(
           child: filtered.isEmpty
               ? const Center(child: Text('Nenhum destino encontrado.'))
@@ -371,10 +435,15 @@ class _TabPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? ExpoGoColors.primary : Colors.transparent,
-      borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+      color: selected ? ExpoGoColors.primary : ExpoGoColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(
+          color: selected ? ExpoGoColors.primary : ExpoGoColors.border,
+        ),
+      ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -410,7 +479,10 @@ class _DestinationCard extends StatelessWidget {
     final detail = place.subtitle;
     return Material(
       color: ExpoGoColors.surface,
-      borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        side: const BorderSide(color: ExpoGoColors.border),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(ExpoGoRadius.md),
         onTap: onTap,
@@ -426,7 +498,8 @@ class _DestinationCard extends StatelessWidget {
                   children: [
                     Text(
                       place.displayName,
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: ExpoGoColors.textPrimary,
                         fontWeight: FontWeight.w700,
                       ),
                     ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../place_selection/crossing_picker.dart';
 import '../../app/navigation_session_controller.dart';
 import '../../app/recommended_route.dart';
 import '../../app/route_request_status.dart';
@@ -183,6 +184,16 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
     } finally {
       _busy = false;
     }
+  }
+
+  /// "Rua e avenida": a escolha em duas etapas; o cruzamento segue como o
+  /// lugar escolhido do campo em edição.
+  Future<void> _byStreet() async {
+    final catalog = _controller.placeCatalog;
+    if (catalog == null || _editing == null) return;
+    _queryFocus.unfocus();
+    final crossing = await pickCrossing(context, load: catalog.crossingsByRua);
+    if (crossing != null && mounted) await _pick(crossing.asOriginPlace);
   }
 
   /// Um expositor não é um ponto: como origem, pede o lado (CLAUDE.md §9).
@@ -612,7 +623,24 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
   /// altura acompanha os resultados e nunca passa do espaço acima do
   /// teclado — o mapa continua visível no resto.
   Widget _results(BuildContext context, double areaHeight) {
-    if (_query.text.trim().isEmpty) return const SizedBox.shrink();
+    if (_query.text.trim().isEmpty) {
+      // Campo aberto e vazio: atalho para a escolha em duas etapas.
+      if (_editing == null) return const SizedBox.shrink();
+      return Material(
+        key: const Key('planejar-rua-avenida'),
+        color: ExpoGoColors.surface,
+        elevation: 6,
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          leading: const Icon(Icons.signpost_outlined),
+          title: const Text('Rua e avenida'),
+          subtitle: const Text('Escolha a rua ou a avenida e depois o cruzamento'),
+          trailing: const Icon(Icons.chevron_right_rounded),
+          onTap: _byStreet,
+        ),
+      );
+    }
     // A área do mapa vai até o fim da tela (o teclado não a encolhe), então
     // o teclado cobre a parte de baixo dela.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;

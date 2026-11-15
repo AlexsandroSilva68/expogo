@@ -4,10 +4,14 @@ import '../../app/navigation_session_controller.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../domain/catalog/crossing.dart';
 import '../../domain/catalog/place.dart';
+import 'crossing_picker.dart';
 import 'route_flow.dart';
 import 'searchable_picker.dart';
 
-/// "Em qual rua você está?" — primeiro passo da origem por via.
+/// "Em qual rua ou avenida você está?" — primeiro passo da origem por via,
+/// no padrão de duas etapas do app ([CrossingViaList]): o visitante começa
+/// pela **Rua** ou pela **Avenida** e, depois, vê só as vias que cruzam a
+/// escolhida.
 ///
 /// A malha traz os 164 cruzamentos como nós próprios, com `rua` e
 /// `avenida` **estruturados**. A tela usa esses campos direto: nenhuma
@@ -37,26 +41,41 @@ class CrossingOriginScreen extends StatelessWidget {
         loadCrossingsByRua ?? () => controller.placeCatalog!.crossingsByRua();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Em qual rua você está?')),
+      appBar: AppBar(title: const Text('Em qual rua ou avenida você está?')),
       body: SafeArea(
-        child: SearchablePicker<RuaOption>(
-          load: () async {
-            final grouped = await load();
-            return [
-              for (final entry in grouped.entries)
-                RuaOption(entry.key, entry.value),
-            ];
+        top: false,
+        child: CrossingViaList(
+          load: load,
+          onVia: (listContext, kind, via, crossings) {
+            if (kind == ViaKind.rua) {
+              final handler = onRuaTap ?? _pushAvenueSelection;
+              handler(listContext, via, crossings);
+              return;
+            }
+            _pushStreetSelection(listContext, via, crossings);
           },
-          searchHint: 'Buscar rua…',
-          emptyText: 'Nenhuma rua encontrada.',
-          titleOf: (option) => option.rua,
-          subtitleOf: (option) => option.crossings.length == 1
-              ? '1 cruzamento'
-              : '${option.crossings.length} cruzamentos',
-          iconOf: (_) => Icons.signpost_outlined,
-          onSelect: (option) async {
-            final handler = onRuaTap ?? _pushAvenueSelection;
-            handler(context, option.rua, option.crossings);
+        ),
+      ),
+    );
+  }
+
+  /// Começou pela avenida: só as ruas que a cruzam.
+  void _pushStreetSelection(
+    BuildContext context,
+    String avenida,
+    List<Crossing> options,
+  ) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CrossingSecondStepScreen(
+          kind: ViaKind.avenida,
+          via: avenida,
+          crossings: options,
+          prompt: 'Com qual rua ela cruza onde você está?',
+          onCrossing: (stepContext, crossing) async {
+            await controller.selectOrigin(crossing.asOriginPlace);
+            if (!stepContext.mounted) return;
+            await continueAfterOrigin(stepContext, controller);
           },
         ),
       ),

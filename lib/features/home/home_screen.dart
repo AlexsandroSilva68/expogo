@@ -143,10 +143,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _startRoute(BuildContext context, DestinationTab tab) {
+  /// Abre a escolha do destino. [onlyCategory]: atalho de categoria — só
+  /// a lista dela, sem as abas das outras.
+  void _startRoute(
+    BuildContext context,
+    DestinationTab tab, {
+    bool onlyCategory = false,
+  }) {
     final shell = AppShellScope.maybeOf(context);
     if (shell != null) {
-      shell.startRoute(destinationTab: tab);
+      shell.startRoute(destinationTab: tab, onlyCategory: onlyCategory);
       return;
     }
     Navigator.of(context).push(
@@ -155,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) => DestinationSelectionScreen(
           controller: widget.controller,
           initialTab: tab,
+          showTabs: !onlyCategory,
         ),
       ),
     );
@@ -367,7 +374,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           _Shortcuts(
                             onAsk: () =>
                                 openAskScreen(context, widget.controller),
-                            onSelected: (tab) => _startRoute(context, tab),
+                            onSelected: (tab) =>
+                                _startRoute(context, tab, onlyCategory: true),
                           ),
                         ],
                       ),

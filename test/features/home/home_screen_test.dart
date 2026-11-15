@@ -370,6 +370,7 @@ void main() {
       );
       expect(tela, isA<DestinationSelectionScreen>());
       expect((tela as DestinationSelectionScreen).initialTab, aba);
+      expect(tela.showTabs, isFalse, reason: 'atalho: só a categoria dele');
     });
   }
 
@@ -383,10 +384,10 @@ void main() {
     await tester.tap(find.byKey(const Key('home-comecar-rota')));
     final novas = observer.pushes.skip(antes).toList();
     expect(novas, hasLength(1));
-    expect(
-      novas.single.builder(tester.element(find.byType(HomeScreen))),
-      isA<DestinationSelectionScreen>(),
-    );
+    final tela = novas.single.builder(tester.element(find.byType(HomeScreen)));
+    expect(tela, isA<DestinationSelectionScreen>());
+    expect((tela as DestinationSelectionScreen).showTabs, isTrue,
+        reason: 'começar rota: todas as categorias');
   });
 
   testWidgets('"Pergunte" é o primeiro chip e abre o assistente', (tester) async {

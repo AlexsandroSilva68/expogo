@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/app/recommended_route.dart';
 import 'package:expogo/app/route_request_status.dart';
+import 'package:expogo/domain/catalog/crossing.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/domain/graph/graph_edge.dart';
 import 'package:expogo/domain/graph/graph_edge_type.dart';
@@ -98,26 +99,25 @@ void main() {
     expect(find.textContaining('P|PA'), findsNothing);
   });
 
-  testWidgets('abas Expositores / Ruas e Avenidas / POIs restringem a lista', (
-    tester,
-  ) async {
-    const cruzamento = Place(
-      id: 'cruzamento:X|Rua 7|Avenida L',
-      type: PlaceType.crossing,
-      displayName: 'Rua 7 × Avenida L',
-      technicalId: 'X|Rua 7|Avenida L',
-    );
+  const rua7ComL = Crossing(nodeId: 'X|Rua 7|Avenida L', rua: 'Rua 7', avenida: 'Avenida L');
+  const rua7ComM = Crossing(nodeId: 'X|Rua 7|Avenida M', rua: 'Rua 7', avenida: 'Avenida M');
+  const rua10ComL = Crossing(nodeId: 'X|Rua 10|Avenida L', rua: 'Rua 10', avenida: 'Avenida L');
+  Future<Map<String, List<Crossing>>> cruzamentos() async => {
+    'Rua 7': [rua7ComL, rua7ComM],
+    'Rua 10': [rua10ComL],
+  };
+
+  testWidgets('abas Expositores / Ruas e Avenidas / POIs restringem a lista; '
+      'ruas e avenidas em duas etapas', (tester) async {
     final controller = NavigationSessionController();
+    final selecionados = <Place>[];
     await tester.pumpWidget(
       MaterialApp(
         home: DestinationSelectionScreen(
           controller: controller,
-          loadDestinations: () async => [
-            expositorA,
-            cruzamento,
-            wcRoteavel,
-            agua,
-          ],
+          loadDestinations: () async => [expositorA, wcRoteavel, agua],
+          loadCrossings: cruzamentos,
+          onSelect: (place) async => selecionados.add(place),
         ),
       ),
     );
@@ -127,23 +127,79 @@ void main() {
     expect(find.text('Ruas e Avenidas'), findsOneWidget);
     expect(find.text('POIs'), findsOneWidget);
     expect(find.text(expositorA.displayName), findsOneWidget);
-    expect(find.text(cruzamento.displayName), findsNothing);
 
+    // 1ª etapa: começa pela rua — as ruas, em ordem natural.
     await tester.tap(find.text('Ruas e Avenidas'));
     await tester.pumpAndSettle();
-    expect(find.text(cruzamento.displayName), findsOneWidget);
     expect(find.text(expositorA.displayName), findsNothing);
     expect(
-      find.textContaining('X|'),
-      findsNothing,
-      reason: 'o id do nó nunca é exibido',
+      tester.getTopLeft(find.text('Rua 7')).dy,
+      lessThan(tester.getTopLeft(find.text('Rua 10')).dy),
+      reason: 'Rua 7 antes de Rua 10',
     );
+    expect(find.text('2 cruzamentos'), findsOneWidget);
+    expect(find.textContaining('X|'), findsNothing, reason: 'nunca o id do nó');
 
-    await tester.tap(find.text('POIs'));
+    // 2ª etapa: só as avenidas que cruzam a Rua 7.
+    await tester.tap(find.text('Rua 7'));
     await tester.pumpAndSettle();
-    expect(find.text(wcRoteavel.displayName), findsOneWidget);
+    expect(find.text('Com qual avenida?'), findsOneWidget);
+    expect(find.text('Avenida L'), findsOneWidget);
+    expect(find.text('Avenida M'), findsOneWidget);
+    await tester.tap(find.text('Avenida M'));
+    await tester.pumpAndSettle();
+    expect(selecionados.single.technicalId, 'X|Rua 7|Avenida M');
+  });
+
+  testWidgets('começando pela avenida, a 2ª etapa traz só as ruas que a '
+      'cruzam', (tester) async {
+    final selecionados = <Place>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DestinationSelectionScreen(
+          controller: NavigationSessionController(),
+          loadDestinations: () async => [expositorA],
+          loadCrossings: cruzamentos,
+          initialTab: DestinationTab.ruas,
+          onSelect: (place) async => selecionados.add(place),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('via-avenida')));
+    await tester.pumpAndSettle();
+    expect(find.text('Avenida L'), findsOneWidget);
+    expect(find.text('Avenida M'), findsOneWidget);
+    await tester.tap(find.text('Avenida L'));
+    await tester.pumpAndSettle();
+    expect(find.text('Com qual rua?'), findsOneWidget);
+    expect(find.text('Rua 7'), findsOneWidget);
+    expect(find.text('Rua 10'), findsOneWidget);
+    await tester.tap(find.text('Rua 10'));
+    await tester.pumpAndSettle();
+    expect(selecionados.single.technicalId, 'X|Rua 10|Avenida L');
+  });
+
+  testWidgets('atalho de categoria: só a lista dela, sem as outras abas', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DestinationSelectionScreen(
+          controller: NavigationSessionController(),
+          loadDestinations: () async => [expositorA, wcRoteavel, agua],
+          initialTab: DestinationTab.pois,
+          showTabs: false,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Pontos de interesse'), findsOneWidget);
+    expect(find.text('Para onde você\nquer ir?'), findsNothing);
+    expect(find.text('Ruas e Avenidas'), findsNothing);
+    expect(find.text('POIs'), findsNothing);
     expect(find.text(agua.displayName), findsOneWidget);
-    expect(find.text(cruzamento.displayName), findsNothing);
+    expect(find.text(expositorA.displayName), findsNothing);
   });
 
   testWidgets('a aba inicial pode vir do atalho da Home', (tester) async {
