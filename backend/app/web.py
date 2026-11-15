@@ -348,6 +348,27 @@ def edition_detail(
     )
 
 
+@router.get("/edicoes/{edition_id}/expositores/gerenciar", response_class=HTMLResponse)
+def exhibitors_manage(
+    request: Request, edition_id: int, db: Db, admin: Admin
+) -> Response:
+    """Expositores > Gerenciar: estandes, associações, posições e chegadas da
+    revisão mais recente, com as pendências deles. Só reúne os atalhos; as
+    operações continuam nas páginas de sempre."""
+    from .issues import revision_base
+
+    edition = _edition_or_404(db, edition_id)
+    revision = svc.latest_revision(edition)
+    ov = edition_overview(db, edition)
+    related = ("/estandes", "/expositores", "/posicionar")
+    issues = [i for i in (ov.issues if ov else [])
+              if i.url and any(part in i.url for part in related)]
+    return _render(request, "exhibitors_manage.html", {
+        "edition": edition, "revision": revision, "ov": ov,
+        "base": revision_base(revision), "issues": issues,
+    }, admin=admin)
+
+
 @router.get("/edicoes/{edition_id}/preparar", response_class=HTMLResponse)
 def edition_prepare(
     request: Request, edition_id: int, db: Db, admin: Admin

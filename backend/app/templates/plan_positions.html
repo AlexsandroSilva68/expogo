@@ -1,7 +1,9 @@
 {% extends "base.html" %}
+{% from "_exhibitor_tabs.html" import exhibitor_header with context %}
 {% block title %}Posicionar estandes · {{ plan.name }}{% endblock %}
 {% block container_class %} wide{% endblock %}
 {% block content %}
+{{ exhibitor_header(edition|default(none), revision|default(none), 'gerenciar') }}
 <p><a href="{{ base }}/plantas">← Plantas</a></p>
 <div class="heading">
   <h1>{{ plan.name }} <span class="sub">revisão {{ revision.package_version }} · {{ plan.width }} × {{ plan.height }} px</span></h1>

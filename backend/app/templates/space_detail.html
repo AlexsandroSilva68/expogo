@@ -1,6 +1,8 @@
 {% extends "base.html" %}
+{% from "_exhibitor_tabs.html" import exhibitor_header with context %}
 {% block title %}{{ detail.summary.name }} · Acesso dos expositores{% endblock %}
 {% block content %}
+{{ exhibitor_header(edition|default(none), revision|default(none), 'acessos') }}
 {% set s = detail.summary %}
 <p><a href="/admin/edicoes/{{ edition.id }}/acessos">← Acesso dos expositores</a></p>
 <div class="heading">

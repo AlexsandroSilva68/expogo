@@ -1,0 +1,18 @@
+{# Área Expositores: a edição em trabalho e as três abas. As páginas de
+   cada aba são as que já existiam (mesmas rotas, regras e serviços). #}
+{% macro exhibitor_header(edition, revision, tab) -%}
+{% set ed = edition or revision.edition %}
+{% set rev = revision or ed.revisions[-1] %}
+<div class="area-head">
+  <span class="area-title"><svg><use href="#i-store"/></svg>Expositores</span>
+  <span class="hint">{{ ed.name }} · revisão {{ rev.package_version }}{% if rev.status.value == 'rascunho' %} (em preparação){% elif rev.status.value == 'publicada' %} (no ar){% endif %}</span>
+</div>
+<nav class="subnav" aria-label="Expositores">
+  {% for key, label, url in [
+      ("cadastros", "Cadastros", "/admin/edicoes/" ~ ed.id ~ "/revisoes/" ~ rev.id ~ "/expositores"),
+      ("gerenciar", "Gerenciar", "/admin/edicoes/" ~ ed.id ~ "/expositores/gerenciar"),
+      ("acessos", "Acessos", "/admin/edicoes/" ~ ed.id ~ "/acessos")] %}
+  <a href="{{ url }}"{% if key == tab %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{%- endmacro %}

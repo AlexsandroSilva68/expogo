@@ -682,3 +682,8 @@ details.more[open] > summary::before { content: "▾"; }
 .inline.wrap { flex-wrap: wrap; align-items: flex-end; }
 .inline.wrap label { margin: 0; }
 .admin .empty-state { padding: 24px 16px; }
+
+/* cabeçalho da área (Expositores) */
+.area-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.area-title { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text-secondary); }
+.area-title svg { width: 16px; height: 16px; }

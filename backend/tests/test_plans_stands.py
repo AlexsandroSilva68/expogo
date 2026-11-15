@@ -356,7 +356,8 @@ def test_edicao_nova_comeca_sem_plantas_e_estandes(logged, db):
     criar_edicao(logged)
     rev = edicao(db, "abcasa-2026").revisions[-1]
     assert rev.floor_plans == [] and rev.stands == []
-    pagina = logged.get(f"/admin/edicoes/{edicao(db, 'abcasa-2026').id}")
+    # A tabela de revisões fica na aba Histórico da edição.
+    pagina = logged.get(f"/admin/edicoes/{edicao(db, 'abcasa-2026').id}/historico")
     assert "Criada vazia" in pagina.text
 
 

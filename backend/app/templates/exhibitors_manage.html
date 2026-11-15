@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_exhibitor_tabs.html" import exhibitor_header with context %}
+{% block title %}Gerenciar expositores · {{ edition.name }}{% endblock %}
+{% block content %}
+{{ exhibitor_header(edition, revision, "gerenciar") }}
+<p class="hint">Participação dos expositores nesta edição: estandes, associações, posições no mapa e chegadas.</p>
+
+{% if ov %}
+<section class="stats" aria-label="Situação dos expositores">
+  {% for k in ov.kpis[:3] %}
+  <div class="stat{% if k.tone == 'amber' %} warn{% endif %}">
+    <div class="label"><svg><use href="#i-{{ k.icon }}"/></svg>{{ k.label }}</div>
+    <div class="num">{{ k.value }}{% if k.total %} <small>{{ k.total }}</small>{% endif %}</div>
+    <div class="hint">{{ k.hint }}</div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="tool-groups">
+  <div class="card tool-group">
+    <h2>Estandes e associações</h2>
+    <ul class="tools">
+      <li class="{{ 'done' if revision.stands else 'todo' }}">
+        <span class="ic"><svg><use href="#i-grid"/></svg></span>
+        <span><b><a href="{{ base }}/estandes">Estandes</a></b><small>{{ revision.stands|length }} estande(s): cadastrar, editar e vincular à planta.</small></span>
+        <a class="go" href="{{ base }}/estandes">Abrir →</a>
+      </li>
+      <li class="todo">
+        <span class="ic"><svg><use href="#i-upload"/></svg></span>
+        <span><b><a href="{{ base }}/estandes/importar">Importar planilha de estandes</a></b><small>CSV ou XLSX, com prévia antes de gravar.</small></span>
+        <a class="go" href="{{ base }}/estandes/importar">Abrir →</a>
+      </li>
+      <li class="{{ ov.steps[3].state if ov else 'todo' }}">
+        <span class="ic"><svg><use href="#i-store"/></svg></span>
+        <span><b><a href="{{ base }}/expositores">Expositor ↔ estande</a></b><small>{{ ov.steps[3].detail if ov else '' }} A associação é feita no cadastro de cada expositor.</small></span>
+        <a class="go" href="{{ base }}/expositores">Abrir →</a>
+      </li>
+    </ul>
+  </div>
+  <div class="card tool-group">
+    <h2>Posições e chegadas</h2>
+    <ul class="tools">
+      {% for p in revision.floor_plans %}
+      <li class="{{ ov.steps[4].state if ov else 'todo' }}">
+        <span class="ic"><svg><use href="#i-pin"/></svg></span>
+        <span><b><a href="{{ base }}/plantas/{{ p.id }}/posicionar">Posicionar em {{ p.name }}</a></b><small>{{ ov.steps[4].detail if ov else '' }}</small></span>
+        <a class="go" href="{{ base }}/plantas/{{ p.id }}/posicionar">Abrir →</a>
+      </li>
+      {% else %}
+      <li class="todo">
+        <span class="ic"><svg><use href="#i-map"/></svg></span>
+        <span><b><a href="{{ base }}/plantas">Enviar a planta</a></b><small>As posições e chegadas são marcadas sobre a planta.</small></span>
+        <a class="go" href="{{ base }}/plantas">Abrir →</a>
+      </li>
+      {% endfor %}
+      <li class="todo">
+        <span class="ic"><svg><use href="#i-copy"/></svg></span>
+        <span><b><a href="{{ base }}/sugestoes-posicoes">Sugestões de posição</a></b><small>Propostas a partir do grafo, para revisar e aplicar.</small></span>
+        <a class="go" href="{{ base }}/sugestoes-posicoes">Abrir →</a>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section class="card spaced">
+  <h2 class="card-title">Pendências de estandes, expositores e posições <span class="chip {{ 'bad' if issues else 'ok' }}">{{ issues|length }}</span></h2>
+  {% if issues %}
+  <ul class="issues">
+    {% for i in issues %}
+    <li class="issue">
+      <span class="ic"><svg><use href="#i-alert"/></svg></span>
+      <span><b>{{ i.text }}</b></span>
+      {% if i.url %}<a class="fix" href="{{ i.url }}">Resolver →</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hint">Nenhuma pendência de estandes, expositores ou posições nesta revisão.</p>
+  {% endif %}
+</section>
+{% endblock %}

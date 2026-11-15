@@ -154,3 +154,43 @@ def test_historico_marca_so_a_publicada_como_no_ar(logged, db, edicao):  # noqa:
     # A publicação continua só na página do pacote, com o serviço de sempre.
     preparar = logged.get(f"/admin/edicoes/{edicao.id}/preparar").text
     assert "Revisão 2 em preparação · revisão 1 no ar" in preparar
+
+
+# ================================================ 7. expositores
+
+
+def test_expositores_em_tres_abas_sobre_as_paginas_de_sempre(logged, db):
+    from .identity_support import world
+    from .test_web_spaces import url as acessos_url
+
+    w = world(db)
+    e, rev = w.edition, w.edition.revisions[-1]
+    b = f"/admin/edicoes/{e.id}/revisoes/{rev.id}"
+    abas = {
+        "Cadastros": f"{b}/expositores",
+        "Gerenciar": f"/admin/edicoes/{e.id}/expositores/gerenciar",
+        "Acessos": f"/admin/edicoes/{e.id}/acessos",
+    }
+    paginas = {
+        "Cadastros": [f"{b}/expositores", f"{b}/expositores/importar"],
+        "Gerenciar": [abas["Gerenciar"], f"{b}/estandes", f"{b}/estandes/importar",
+                      f"{b}/sugestoes-posicoes"],
+        "Acessos": [acessos_url(e), acessos_url(e, w.space_a.public_id)],
+    }
+    for aba, urls in paginas.items():
+        for path in urls:
+            r = logged.get(path)
+            assert r.status_code == 200, path
+            for nome, destino in abas.items():
+                assert f'href="{destino}"' in r.text, (path, nome)
+            assert f'class="on" aria-current="page">{aba}</a>' in r.text, path
+            assert re.search(r'<a href="/admin/expositores"\s+class="active"', r.text), path
+    # Gerenciar reúne os atalhos de estandes, associações e posições.
+    gerenciar = logged.get(abas["Gerenciar"]).text
+    for destino in (f"{b}/estandes", f"{b}/estandes/importar", f"{b}/expositores",
+                    f"{b}/sugestoes-posicoes", f"{b}/plantas"):
+        assert f'href="{destino}"' in gerenciar, destino
+    # Os acessos continuam com convites, validade e suspensão.
+    detalhe = logged.get(acessos_url(e, w.space_a.public_id)).text
+    for trecho in ("/suspender", "Validade do acesso", "Convites de acesso principal"):
+        assert trecho in detalhe, trecho
