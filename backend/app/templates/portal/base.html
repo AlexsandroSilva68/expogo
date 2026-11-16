@@ -1,49 +1,72 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="no-js">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="same-origin">
   <title>{% block title %}Painel{% endblock %} · ExpoGo para Expositores</title>
+  <script>document.documentElement.classList.replace("no-js", "js");</script>
   <link rel="stylesheet" href="/admin/static/admin.css">
   <link rel="stylesheet" href="/admin/static/portal.css">
 </head>
-<body class="{{ 'with-side portal' if ctx else 'plain portal' }}">
+{# Mesmo layout do painel administrativo (menu em grupos, barra do topo),
+   para os dois painéis terem a mesma cara. #}
+<body class="{{ 'with-side admin portal' if ctx else 'plain portal' }}">
 {% include "_icons.html" %}
 {% if ctx %}
-<div class="app">
-  <aside class="side" aria-label="Menu do painel">
+{% set user = ctx.principal.user %}
+<a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+<div class="app" id="app">
+  <aside class="side" id="menu" aria-label="Menu do painel">
     <a class="brand" href="/portal/e/{{ ctx.space.public_id }}">
       <span class="logo"><svg><use href="#i-logo"/></svg></span>
       <span><b>ExpoGo</b><small>Painel dos Expositores</small></span>
     </a>
-    <div class="edition-switch company-box">
-      <small>Empresa</small>
+    <div class="side-edition company-box">
+      <label>Empresa</label>
       <strong>{{ ctx.space.display_name }}</strong>
-      <span>{{ ctx.space.edition.name }} · {{ role_labels[ctx.membership.role] | lower }}</span>
+      <span>{{ ctx.space.edition.name }}</span>
       {% if other_contexts %}
       <a class="switch-link" href="/portal/empresas">Trocar de empresa ({{ other_contexts | length + 1 }})</a>
       {% endif %}
     </div>
-    <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="portal-nav">Menu</button>
-    <nav class="nav" id="portal-nav">
-      {% for item in nav %}
+    <nav class="nav" aria-label="Áreas do painel">
+      {% for group in nav %}{% if group.items %}
+      <p class="nav-group">{{ group.title }}</p>
+      {% for item in group.items %}
       <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
-        <svg><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}
+        <svg><use href="#i-{{ item.icon }}"/></svg><span>{{ item.label }}</span>
       </a>
       {% endfor %}
+      {% endif %}{% endfor %}
     </nav>
     <form method="post" action="/portal/sair" class="side-foot">
-      <span class="who">{{ ctx.principal.user.name }}<br><small>{{ ctx.principal.user.email }}</small></span>
+      <span class="avatar" aria-hidden="true">{{ (user.name or user.email)[:1] | upper }}</span>
+      <span class="who" title="{{ user.email }}">{{ user.name }}<br><small>{{ user.email }}</small></span>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit" class="link" title="Sair"><svg><use href="#i-logout"/></svg>Sair</button>
+      <button type="submit" class="link" title="Sair" aria-label="Sair"><svg><use href="#i-logout"/></svg></button>
     </form>
   </aside>
-  <main class="main">
-    {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
-    {% if ctx.principal.user.email_verified_at is none %}<p class="flash flash-error" role="status">E-mail ainda não verificado: o acesso a este painel vem do convite da empresa. Os recursos do aplicativo que exigem conta verificada continuam bloqueados até a verificação.</p>{% endif %}
-    {% block content %}{% endblock %}
-  </main>
+  <button type="button" class="backdrop" aria-label="Fechar o menu" tabindex="-1"></button>
+  <div class="workspace">
+    <header class="topbar">
+      <button type="button" class="menu-toggle" aria-controls="menu" aria-expanded="false">
+        <svg><use href="#i-list"/></svg><span>Menu</span>
+      </button>
+      <p class="edition-state">
+        <b class="edition-name">{{ ctx.space.display_name }}</b>
+        <span class="chip">{{ role_labels[ctx.membership.role] }}</span>
+        {% if user.email_verified_at %}<span class="chip ok">E-mail confirmado</span>
+        {% else %}<span class="chip warn">E-mail não confirmado</span>{% endif %}
+        {% if ctx.space.access_ends_at %}<span class="chip st-publicada">Acesso até {{ format_end(ctx.space.access_ends_at) }}</span>{% endif %}
+      </p>
+    </header>
+    <main class="main" id="conteudo" tabindex="-1">
+      {% if flash %}<p class="flash{% if flash_error %} flash-error{% endif %}" role="{% if flash_error %}alert{% else %}status{% endif %}">{{ flash }}</p>{% endif %}
+      {% if user.email_verified_at is none %}<p class="flash flash-error" role="status">E-mail ainda não confirmado: o acesso a este painel veio de um código repassado à mão. Os recursos do aplicativo que exigem conta confirmada continuam bloqueados até a confirmação.</p>{% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
 </div>
 {% else %}
 <main class="auth">
@@ -57,11 +80,20 @@
 {% endif %}
 <script>
   (function () {
+    var app = document.getElementById("app");
     var toggle = document.querySelector(".menu-toggle");
-    if (toggle) toggle.addEventListener("click", function () {
-      var open = document.body.classList.toggle("menu-open");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
+    if (app && toggle) {
+      var setMenu = function (open) {
+        app.classList.toggle("menu-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) { var first = document.querySelector("#menu .nav a"); if (first) first.focus(); }
+      };
+      toggle.addEventListener("click", function () { setMenu(!app.classList.contains("menu-open")); });
+      document.querySelector(".backdrop").addEventListener("click", function () { setMenu(false); toggle.focus(); });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && app.classList.contains("menu-open")) { setMenu(false); toggle.focus(); }
+      });
+    }
     document.querySelectorAll("form[data-confirm]").forEach(function (form) {
       form.addEventListener("submit", function (event) {
         if (!window.confirm(form.dataset.confirm)) event.preventDefault();

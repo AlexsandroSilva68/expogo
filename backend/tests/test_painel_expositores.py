@@ -534,7 +534,7 @@ def test_dashboard_com_dados_reais_e_isolado(app, client, cenario, mailer):
     verified_account(client, mailer, "c@x.com", "Comprador")
     client.post(f"{API}/feed/publicacoes/{pid}/curtida", headers=auth(login(client, "c@x.com")))
     page = a.get(f"{base(w.space_a)}?periodo=7").text
-    kpi = dict(re.findall(r'</svg>([^<]+)</p>\s*<p class="num">(\d+)', page))
+    kpi = dict(re.findall(r'<p class="label">([^<]+)</p><p class="num">(\d+)', page))
     assert kpi["Rotas solicitadas"] == "2"
     assert kpi["Navegações iniciadas"] == "2"
     assert kpi["Chegadas confirmadas"] == "1"
@@ -547,7 +547,7 @@ def test_dashboard_com_dados_reais_e_isolado(app, client, cenario, mailer):
     # B não vê os números de A, e os seus são só os dele.
     b = enter(app, DONO_B)
     page_b = b.get(base(w.space_b)).text
-    kpi_b = dict(re.findall(r'</svg>([^<]+)</p>\s*<p class="num">(\d+)', page_b))
+    kpi_b = dict(re.findall(r'<p class="label">([^<]+)</p><p class="num">(\d+)', page_b))
     assert kpi_b["Rotas solicitadas"] == "1" and kpi_b["Curtidas"] == "0"
 
 

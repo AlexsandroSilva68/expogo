@@ -204,7 +204,7 @@ def test_texto_do_convite_tem_link_edicao_e_instrucoes():
         "https://painel.exemplo/portal")
     assert "Anova Trade na edição ABCasa 2026" in texto
     assert "https://painel.exemplo/portal/convite#t=TOK123" in texto
-    assert "Criar conta" in texto and "https://painel.exemplo/portal/entrar" in texto
+    assert "crie a sua senha" in texto and "https://painel.exemplo/portal/entrar" in texto
 
 
 def test_falha_do_smtp_nao_deixa_convite_e_permite_nova_tentativa(logged, db, mailer):

@@ -6,31 +6,45 @@
   <h1>Convite aceito</h1>
   <p class="hint">{{ message }}</p>
   <p><a class="button" href="/portal/entrar">Ir para o login</a></p>
-  {% else %}
-  <h1>Ativar acesso</h1>
-  <p class="hint">Use o código do convite que você recebeu. Ele vale uma única vez, só para o e-mail convidado, e tem validade.</p>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <div class="tabs" role="tablist">
-    <a href="#" data-mode="entrar" class="{{ 'on' if mode != 'criar' }}">Já tenho conta</a>
-    <a href="#" data-mode="criar" class="{{ 'on' if mode == 'criar' }}">Criar conta</a>
+
+  {% elif step == "senha" %}
+  <ol class="auth-steps" aria-label="Etapas"><li class="done">Código</li><li class="on">{{ 'Criar senha' if mode == 'criar' else 'Entrar' }}</li></ol>
+  <h1>{{ 'Crie a sua senha' if mode == 'criar' else 'Confirme com a sua senha' }}</h1>
+  <div class="invite-box">
+    <p><b>{{ invite_company }}</b><span>{{ invite_edition }} · {{ invite_role }}</span></p>
+    <p class="invite-mail"><svg><use href="#i-mail"/></svg>{{ invite_email }}</p>
   </div>
-  <form method="post" action="/portal/convite" id="invite-form" autocomplete="off">
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/portal/convite" autocomplete="off">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="mode" id="mode" value="{{ 'criar' if mode == 'criar' else 'entrar' }}">
-    <label>Código do convite<input type="text" name="code" id="code" value="{{ code or '' }}" required maxlength="128" spellcheck="false"></label>
-    <div data-for="entrar">
-      <label>E-mail<input type="email" name="email" value="{{ email or '' }}" maxlength="320" autocomplete="username"></label>
-    </div>
-    <div data-for="criar">
-      <label>Seu nome<input type="text" name="name" value="{{ name or '' }}" maxlength="120" autocomplete="name">
-        <small>A conta será criada com o e-mail do convite.</small></label>
-    </div>
+    <input type="hidden" name="code" value="{{ code }}">
+    <input type="hidden" name="mode" value="{{ mode }}">
+    <input type="hidden" name="email" value="{{ invite_email }}">
+    {# Campo de usuário para o gerenciador de senhas salvar o login certo. #}
+    <input type="email" value="{{ invite_email }}" autocomplete="username" hidden readonly>
+    {% if mode == 'criar' %}
+    <label>Seu nome<input type="text" name="name" value="{{ name or '' }}" maxlength="120" autocomplete="name" required></label>
+    <label>Senha<input type="password" name="password" required minlength="12" maxlength="256" autocomplete="new-password">
+      <small>Mínimo de 12 caracteres.</small></label>
+    <label>Repita a senha<input type="password" name="password2" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+    <button type="submit" class="primary block">Criar senha e entrar</button>
+    {% else %}
+    <p class="hint">Este e-mail já tem conta no ExpoGo. Entre com a senha dela para aceitar o convite.</p>
     <label>Senha<input type="password" name="password" required maxlength="256" autocomplete="current-password"></label>
-    <div data-for="criar">
-      <label>Repita a senha<input type="password" name="password2" maxlength="256" autocomplete="new-password">
-        <small>Mínimo de 12 caracteres.</small></label>
-    </div>
     <button type="submit" class="primary block">Aceitar convite</button>
+    {% endif %}
+  </form>
+  <p class="hint spaced">O código vale uma única vez e só para este e-mail. Ao ativar pelo link do e-mail, o seu e-mail fica confirmado.</p>
+
+  {% else %}
+  <ol class="auth-steps" aria-label="Etapas"><li class="on">Código</li><li>Senha</li></ol>
+  <h1>Ativar acesso</h1>
+  <p class="hint">Abra o link do e-mail de convite: o código já vem preenchido. Se preferir, copie o código do e-mail e cole abaixo.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/portal/convite/verificar" id="code-form" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Código do convite<input type="text" name="code" id="code" value="" required maxlength="128" spellcheck="false" autocapitalize="off"></label>
+    <button type="submit" class="primary block">Continuar</button>
   </form>
   {% endif %}
   <p class="hint spaced"><a href="/portal/entrar">Voltar ao login</a></p>
@@ -39,28 +53,15 @@
 {% block scripts %}
 <script>
   (function () {
-    // O link do convite leva o código no fragmento (#t=...), que não vai ao servidor.
+    // O link do convite leva o código no fragmento (#t=...), que não vai ao
+    // servidor nem aparece em logs. Preenche e segue para a etapa 2.
     var match = /[#&]t=([^&]+)/.exec(window.location.hash || "");
     var code = document.getElementById("code");
-    if (match && code && !code.value) {
+    if (match && code) {
       code.value = decodeURIComponent(match[1]);
       history.replaceState(null, "", window.location.pathname);
+      document.getElementById("code-form").submit();
     }
-    var mode = document.getElementById("mode");
-    function show(value) {
-      if (!mode) return;
-      mode.value = value;
-      document.querySelectorAll("[data-for]").forEach(function (el) {
-        el.hidden = el.dataset.for !== value;
-      });
-      document.querySelectorAll("[data-mode]").forEach(function (a) {
-        a.classList.toggle("on", a.dataset.mode === value);
-      });
-    }
-    document.querySelectorAll("[data-mode]").forEach(function (a) {
-      a.addEventListener("click", function (e) { e.preventDefault(); show(a.dataset.mode); });
-    });
-    if (mode) show(mode.value);
   })();
 </script>
 {% endblock %}

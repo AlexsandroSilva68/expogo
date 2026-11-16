@@ -20249,3 +20249,103 @@ referência visual. O relatório completo está em
 - A migração 0020 foi aplicada só no banco de demonstração. O banco
   principal continua sem ela, aguardando autorização.
 - Próximo passo: Atualizar e publicar em etapas.
+
+## [Painéis] — Painel dos Expositores no padrão do admin, primeiro acesso em duas etapas e vendedores — 2026-11-16
+
+### O que foi implementado
+- **Layout** (`portal/base.html`, `portal.css`): o mesmo do painel
+  administrativo.
+  - Menu em grupos:
+    - Visão geral: Dashboard;
+    - Feed: Publicações e Nova publicação;
+    - Empresa: Vendedores e Dados da empresa.
+  - Cartão da empresa no menu.
+  - Barra do topo com papel, situação do e-mail (confirmado ou não) e
+    validade do acesso.
+  - Menu do celular igual ao do admin.
+- **Dashboard do expositor** (`portal/inicio.html`, rota `dashboard` em
+  `portal_web.py`): só os dados da empresa.
+  - Faixa de indicadores com variação contra o período anterior: rotas,
+    navegações, chegadas, taxa de conclusão, favoritos, visitados e
+    curtidas.
+  - Rotas até a empresa por dia.
+  - Funil "Do pedido à chegada": pediram a rota → começaram a navegação
+    → confirmaram a chegada.
+  - Horários de pico (dia × hora, horário de Brasília) com o horário de
+    maior procura.
+  - Publicações que trouxeram visitantes e desempenho de cada
+    publicação.
+- **Primeiro acesso em duas etapas** (`/portal/convite` →
+  `/portal/convite/verificar` → `/portal/convite`):
+  - o link do e-mail traz o código no fragmento (`#t=`), que a página
+    confere sozinha;
+  - a etapa 2 mostra a empresa, a edição, o papel e o e-mail convidado,
+    e só então pede nome e senha;
+  - se o e-mail já tem conta, pede a senha atual.
+- **Limite de códigos errados:** nova regra
+  `account_throttle.INVITE_IP`, de 20 por IP por hora, na verificação e
+  no aceite.
+- **Vendedores** (`portal/equipe.html`):
+  - "Cadastrar vendedor" já vem com a permissão de publicar marcada;
+  - coluna "E-mail" (confirmado ou não confirmado);
+  - botão "Reenviar" para convite pendente ou expirado;
+  - o e-mail do convite chama a pessoa de "vendedor(a)" e explica as
+    etapas novas.
+
+### Decisões técnicas e por quê
+- **Por que o e-mail fica confirmado:** só o código que chega por e-mail
+  ativa o acesso, e o banco guarda apenas o hash dele.
+  - O convite enviado por e-mail e aceito pelo próprio destinatário
+    confirma o e-mail da conta (`email_verified_at`). Quem usou o código
+    recebeu a mensagem naquele endereço.
+  - Assim o servidor sabe quais vendedores têm o e-mail confirmado, e
+    eles também entram no aplicativo.
+  - O repasse manual de código (sem SMTP) continua sem confirmar o
+    e-mail.
+- **Código fora do servidor até a verificação:** como vai no fragmento
+  do link, não aparece em logs nem no histórico de requisições.
+  - A etapa 1 não consome o convite, só confere o código.
+  - O uso único continua garantido no aceite, de forma atômica.
+- **O que conta no dashboard:** só eventos ligados ao espaço da empresa.
+  Visitantes não são identificados, então não há pessoas únicas, e
+  gastos nunca vão ao servidor.
+- **Mesmo layout do admin:** os dois painéis ficam com a mesma cara, e a
+  manutenção do CSS é uma só.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest tests/test_portal_fluxo.py tests/test_painel_expositores.py -q`
+- Fluxo real (banco de demonstração, com SMTP):
+  1. No admin, ABCasa 2026 → Convites e acessos → informar o seu e-mail
+     num expositor → enviar o convite.
+  2. Abrir o link do e-mail e criar a senha.
+  3. No portal, Vendedores → cadastrar outro e-mail seu.
+  4. Ativar pelo e-mail e publicar no feed.
+
+### Resultados dos testes
+- **Testes novos:** 6, em `test_portal_fluxo.py`:
+  - convite em duas etapas com o e-mail confirmado;
+  - código errado e limite por IP (HTTP 429);
+  - conta existente;
+  - vendedor cadastrado que confirma o e-mail e publica;
+  - reenvio com o código anterior invalidado;
+  - menu em grupos e seções do dashboard.
+- **Testes existentes:** os do portal foram ajustados ao novo formato
+  dos indicadores.
+- **Chrome (1440 px e 390 px):** sem erros de JS e sem rolagem
+  horizontal.
+
+### Problemas encontrados e como foram resolvidos
+- **Acentos corrompidos ao aplicar alterações:** o Python do sistema lia
+  o heredoc do Git Bash em cp1252, o que corrompia os acentos e fazia a
+  substituição falhar. A correção foi aplicada pela ferramenta de edição,
+  e os scripts passaram a usar `PYTHONUTF8=1`.
+
+### Pendências / próximos passos
+- **Banco de demonstração:**
+  - os 372 expositores do pacote foram cadastrados na revisão 2 (em
+    preparação) da ABCasa 2026, com um acesso pendente para cada um;
+  - nenhum e-mail foi enviado.
+- **"Como chegar" no feed:** o botão no cartão da publicação só aparece
+  depois que a revisão 2 for publicada. Até lá, a publicação aparece no
+  feed com o nome do expositor.
+- **Próximo passo:** Atualizar e publicar em etapas.

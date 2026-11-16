@@ -211,7 +211,7 @@ def compose_text(message: OutgoingEmail, invite_base_url: str = "") -> str:
     exhibitor = message.data.get("exhibitor", "um expositor")
     role = message.data.get("role", "")
     edition = message.data.get("edition")
-    papel = "responsável" if role == "responsavel" else "integrante da equipe"
+    papel = "responsável" if role == "responsavel" else "vendedor(a)"
     link = manual_invitation_link(invite_base_url, message.token or "")
     onde = f" na edição {edition}" if edition else ""
     text = (
@@ -223,8 +223,9 @@ def compose_text(message: OutgoingEmail, invite_base_url: str = "") -> str:
     if link:
         text += (
             f"1. Abra o link individual de ativação:\n   {link}\n"
-            "2. Escolha \"Criar conta\" (ou \"Já tenho conta\", se já usa o "
-            "ExpoGo com este e-mail), informe o seu nome e crie a sua senha.\n"
+            "2. Confira a empresa e o seu e-mail, informe o seu nome e crie a "
+            "sua senha (se já usa o ExpoGo com este e-mail, entre com a senha "
+            "atual).\n"
             "3. Pronto: o seu e-mail fica confirmado e você entra no painel.\n\n"
             f"Se o link não abrir, use este código na página de ativação:\n{message.token}\n\n"
         )

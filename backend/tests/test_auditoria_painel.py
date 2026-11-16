@@ -94,7 +94,7 @@ def test_conta_criada_pelo_convite_fica_nao_verificada(app, client, db, mailer):
     assert _user(db, "novo@a.com").email_verified_at is None
     # O acesso empresarial funciona, com o aviso de e-mail não verificado.
     page = c.get(base(w.space_a)).text
-    assert "E-mail ainda não verificado" in page
+    assert "E-mail ainda não confirmado" in page
     # A identidade global continua fechada: sem login no app, sem portal pela API.
     r = client.post(f"{API}/auth/login", json={"email": "novo@a.com", "password": PASSWORD})
     assert r.status_code == 403 and r.json()["error"]["code"] == "email_not_verified"

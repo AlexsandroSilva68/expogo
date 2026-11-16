@@ -1,7 +1,28 @@
 /* Painel dos Expositores — complementos ao admin.css (mesma identidade). */
+.company-box strong { display: block; color: #fff; font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.company-box span { display: block; color: rgba(255, 255, 255, .65); font-size: 12.5px; margin-top: 2px; }
 .company-box .switch-link { display: block; margin-top: 8px; font-size: 12.5px; color: #9cc0ff; text-decoration: none; font-weight: 600; }
 .side-foot .who small { opacity: .7; font-size: 11.5px; }
-.menu-toggle { display: none; }
+.portal .mini-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kpi-strip.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rank-name a { color: inherit; text-decoration: none; }
+.rank-name a:hover { text-decoration: underline; }
+details.dash-card > summary { cursor: pointer; padding: 2px 0; }
+details.dash-card[open] > summary { margin-bottom: 12px; }
+
+/* ativação do convite */
+.auth-steps { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 14px; counter-reset: passo; }
+.auth-steps li { counter-increment: passo; font-size: 12.5px; font-weight: 600; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; }
+.auth-steps li::before { content: counter(passo); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #eceff3; font-size: 12px; }
+.auth-steps li.on { color: var(--primary); }
+.auth-steps li.on::before { background: var(--primary); color: #fff; }
+.auth-steps li.done::before { content: "✓"; background: var(--success-soft); color: var(--success); }
+.invite-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 10px 0 14px; background: var(--background); }
+.invite-box p { margin: 0; }
+.invite-box b { display: block; font-size: 16px; }
+.invite-box span { font-size: 13px; color: var(--text-secondary); }
+.invite-mail { display: flex; align-items: center; gap: 6px; margin-top: 8px !important; font-weight: 600; overflow-wrap: anywhere; }
+.invite-mail svg { width: 16px; height: 16px; color: var(--primary); flex: none; }
 .portal .lead { color: var(--text-secondary); margin: -10px 0 20px; }
 .counter { float: right; font-weight: 400; font-size: 12.5px; color: var(--text-secondary); }
 
@@ -62,10 +83,8 @@
   .kpis.six { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
-  .portal .menu-toggle { display: inline-flex; background: rgba(255, 255, 255, .1); color: #fff; border-color: rgba(255, 255, 255, .2); }
-  .portal .side .nav { display: none; }
-  .portal.menu-open .side .nav { display: flex; }
   .charts { grid-template-columns: minmax(0, 1fr); }
+  .kpi-strip.three { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .kpis, .kpis.six { grid-template-columns: minmax(0, 1fr); }

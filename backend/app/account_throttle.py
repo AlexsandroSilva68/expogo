@@ -38,12 +38,14 @@ RESET_IP = Rule("reset_ip", 20, timedelta(hours=1))
 VERIFY_EMAIL = Rule("verify_email", 3, timedelta(hours=1))
 VERIFY_IP = Rule("verify_ip", 20, timedelta(hours=1))
 REGISTER_IP = Rule("register_ip", 10, timedelta(hours=1))
+#: Códigos de convite errados por IP (ativação do Painel dos Expositores).
+INVITE_IP = Rule("convite_ip", 20, timedelta(hours=1))
 
 #: Maior janela: o que é mais velho que ela pode ser apagado.
 _LONGEST = max(
     r.window
     for r in (LOGIN_EMAIL, LOGIN_IP, RESET_EMAIL, RESET_IP, VERIFY_EMAIL,
-              VERIFY_IP, REGISTER_IP)
+              VERIFY_IP, REGISTER_IP, INVITE_IP)
 )
 
 

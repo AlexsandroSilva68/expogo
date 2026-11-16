@@ -35,11 +35,12 @@ from typing import Annotated, Any, TypeVar
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from . import access_validity as validity
+from . import account_throttle as throttle
 from . import exhibitor_access as access
 from . import identity
 from . import metrics
@@ -57,6 +58,8 @@ from .models import (
     ExhibitorSpace,
     MembershipRole,
     MembershipStatus,
+    MetricEvent,
+    MetricKind,
     PublicationImage,
     PublicationStatus,
     SessionPurpose,
@@ -234,17 +237,32 @@ class NavItem:
     active: bool
 
 
-def _nav(ctx: ExhibitorContext, path: str) -> list[NavItem]:
+@dataclass
+class NavGroup:
+    title: str
+    items: list[NavItem]
+
+
+def _nav(ctx: ExhibitorContext, path: str) -> list[NavGroup]:
+    """O menu em grupos, no mesmo padrão do painel administrativo. Cada
+    item aparece só para quem tem a permissão da página."""
     base = f"/portal/e/{ctx.space.public_id}"
-    items = [("Início", base, "home"), ("Publicações", f"{base}/publicacoes", "list")]
+    pubs_url, new_url = f"{base}/publicacoes", f"{base}/publicacoes/nova"
+    overview = [NavItem(
+        "Dashboard" if ctx.has(Permission.ESTATISTICAS_VER) else "Início",
+        base, "target" if ctx.has(Permission.ESTATISTICAS_VER) else "home", path == base)]
+    feed = [NavItem("Publicações", pubs_url, "list",
+                    path.startswith(pubs_url) and path != new_url)]
+    if pubs.can_create(ctx):
+        feed.append(NavItem("Nova publicação", new_url, "plus", path == new_url))
+    company = []
     if ctx.has(Permission.EQUIPE_GERIR):
-        items.append(("Equipe", f"{base}/equipe", "key"))
-    items.append(("Empresa", f"{base}/empresa", "store"))
-    return [
-        NavItem(label, url, icon,
-                path == url if url == base else path.startswith(url))
-        for label, url, icon in items
-    ]
+        company.append(NavItem("Vendedores", f"{base}/equipe", "key",
+                               path.startswith(f"{base}/equipe")))
+    company.append(NavItem("Dados da empresa", f"{base}/empresa", "store",
+                           path.startswith(f"{base}/empresa")))
+    return [NavGroup("Visão geral", overview), NavGroup("Feed", feed),
+            NavGroup("Empresa", company)]
 
 
 def _render(request: Request, name: str, data: dict[str, Any] | None = None, *,
@@ -271,6 +289,7 @@ def _render(request: Request, name: str, data: dict[str, Any] | None = None, *,
             "status_labels": STATUS_LABELS,
             "pub_status": pubs.STATUS_LABELS,
             "PublicationStatus": PublicationStatus,
+            "format_end": validity.format_end,
             **(data or {}),
         },
         status_code=status_code,
@@ -358,9 +377,62 @@ def _pending_invitation(db: Session, code: str) -> ExhibitorInvitation | None:
     return invitation
 
 
+def _invite_blocked(db: Session, request: Request) -> bool:
+    return throttle.is_blocked(db, (throttle.INVITE_IP, _ip(request)))
+
+
+def _invite_failed(db: Session, request: Request) -> None:
+    """Um código errado conta para o limite por IP (a tentativa fica
+    gravada mesmo que a página mostre erro)."""
+    throttle.record(db, (throttle.INVITE_IP, _ip(request)))
+
+
+INVITE_BLOCKED = ("Muitas tentativas com códigos inválidos. Aguarde uma hora e use o "
+                  "link do e-mail do convite.")
+ROLE_INVITE = {MembershipRole.RESPONSAVEL: "responsável (acesso principal)",
+               MembershipRole.FUNCIONARIO: "vendedor"}
+
+
+def _invite_summary(db: Session, invitation: ExhibitorInvitation) -> dict[str, Any]:
+    """O que a etapa 2 mostra: para quem é o convite e de qual empresa. Só
+    para quem já apresentou o código válido (que veio no e-mail)."""
+    has_account = identity.find_user(db, invitation.email) is not None
+    return {
+        "invite_email": invitation.email,
+        "invite_company": invitation.space.display_name,
+        "invite_edition": invitation.space.edition.name,
+        "invite_role": ROLE_INVITE.get(invitation.role, ""),
+        "invite_expires": invitation.expires_at,
+        "has_account": has_account,
+        "mode": "entrar" if has_account else "criar",
+    }
+
+
 @router.get("/convite", response_class=HTMLResponse)
 def invitation_page(request: Request) -> Response:
-    return _render(request, "portal/convite.html", {"mode": "entrar"})
+    """Etapa 1: o código do convite (preenchido pelo link do e-mail)."""
+    return _render(request, "portal/convite.html", {"step": "codigo"})
+
+
+@router.post("/convite/verificar", response_class=HTMLResponse)
+def invitation_check(
+    request: Request, db: Db, csrf: CsrfField,
+    code: Annotated[str, Form(max_length=128)] = "",
+) -> Response:
+    """Confere o código e passa para a etapa 2 (criar a senha ou entrar).
+    Nada é consumido aqui: o convite só é usado no aceite."""
+    _check_csrf(request, csrf)
+    if _invite_blocked(db, request):
+        return _render(request, "portal/convite.html",
+                       {"step": "codigo", "error": INVITE_BLOCKED}, status_code=429)
+    invitation = _pending_invitation(db, code)
+    if invitation is None:
+        _invite_failed(db, request)
+        return _render(request, "portal/convite.html", {
+            "step": "codigo", "error": "Convite inválido, expirado ou já utilizado."},
+            status_code=400)
+    return _render(request, "portal/convite.html", {
+        "step": "senha", "code": code.strip(), **_invite_summary(db, invitation)})
 
 
 @router.post("/convite", response_class=HTMLResponse)
@@ -383,7 +455,7 @@ def accept_invitation(
     tudo o que exige identidade verificada continuam fechados até a
     verificação pelo próprio e-mail."""
     _check_csrf(request, csrf)
-    page = {"mode": mode, "email": email, "name": name, "code": code}
+    page = {"step": "senha", "mode": mode, "email": email, "name": name, "code": code}
     created: list[AppUser] = []
 
     def fail(message: str, status: int = 400) -> Response:
@@ -393,9 +465,16 @@ def accept_invitation(
         return _render(request, "portal/convite.html", {**page, "error": message},
                        status_code=status)
 
+    if _invite_blocked(db, request):
+        return _render(request, "portal/convite.html",
+                       {"step": "codigo", "error": INVITE_BLOCKED}, status_code=429)
     invitation = _pending_invitation(db, code)
     if invitation is None:
-        return fail("Convite inválido, expirado ou já utilizado.")
+        _invite_failed(db, request)
+        return _render(request, "portal/convite.html", {
+            "step": "codigo", "error": "Convite inválido, expirado ou já utilizado."},
+            status_code=400)
+    page.update(_invite_summary(db, invitation), mode=mode)
 
     if mode == "criar":
         if identity.find_user(db, invitation.email) is not None:
@@ -481,9 +560,56 @@ def dashboard(
         first = identity.as_utc(ctx.space.created_at).astimezone(metrics.BRT).date()
         period = metrics.period_from(periodo, inicio, fim, first)
         board = metrics.dashboard(db, ctx.space, period)
-        data.update(board=board, period=period, min_journeys=metrics.MIN_JOURNEYS, charts={
-            key: _chart(values, board.days) for key, values in board.series.items()})
+        t = board.totals
+        funnel = [("Pediram a rota", t.get("rota_solicitada", 0)),
+                  ("Começaram a navegação", t.get("navegacao_iniciada", 0)),
+                  ("Confirmaram a chegada", t.get("chegada_confirmada", 0))]
+        data.update(
+            board=board, period=period, min_journeys=metrics.MIN_JOURNEYS,
+            charts={key: _chart(values, board.days) for key, values in board.series.items()},
+            previous=_previous_totals(db, ctx.space, period),
+            funnel=funnel, funnel_top=max(n for _, n in funnel),
+            weekdays=WEEKDAYS, **_peak_hours(db, ctx.space, period),
+            top_posts=sorted((s for s in board.per_publication if s.route_requests or s.likes),
+                             key=lambda s: (-s.route_requests, -s.likes))[:5],
+        )
     return _render(request, "portal/inicio.html", data, ctx=ctx, db=db)
+
+
+WEEKDAYS = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+_ACTIVITY = (MetricKind.ROTA_SOLICITADA, MetricKind.NAVEGACAO_INICIADA,
+             MetricKind.CHEGADA_CONFIRMADA)
+
+
+def _previous_totals(db: Session, space: ExhibitorSpace, period) -> dict[str, int]:
+    """Contagens do período anterior, de mesma duração, para a variação."""
+    span = period.end_utc - period.start_utc
+    return {kind.value: n for kind, n in db.execute(
+        select(MetricEvent.kind, func.count())
+        .where(MetricEvent.space_id == space.id,
+               MetricEvent.occurred_at >= period.start_utc - span,
+               MetricEvent.occurred_at < period.start_utc)
+        .group_by(MetricEvent.kind)).all()}
+
+
+def _peak_hours(db: Session, space: ExhibitorSpace, period) -> dict[str, Any]:
+    """Procura pela empresa por dia da semana e hora (horário de Brasília):
+    rotas pedidas, navegações e chegadas, só deste expositor."""
+    heat = [[0] * 24 for _ in range(7)]
+    for (occurred,) in db.execute(
+        select(MetricEvent.occurred_at)
+        .where(MetricEvent.space_id == space.id, MetricEvent.kind.in_(_ACTIVITY),
+               MetricEvent.occurred_at >= period.start_utc,
+               MetricEvent.occurred_at < period.end_utc)):
+        local = identity.as_utc(occurred).astimezone(metrics.BRT)
+        heat[local.weekday()][local.hour] += 1
+    top = max((v for line in heat for v in line), default=0)
+    best = None
+    if top:
+        day, hour = max(((d, h) for d in range(7) for h in range(24)),
+                        key=lambda dh: heat[dh[0]][dh[1]])
+        best = f"{WEEKDAYS[day]}, {hour}h às {hour + 1}h"
+    return {"heatmap": heat, "heat_max": top, "peak": best}
 
 
 # -------------------------------------------------------- publicações
