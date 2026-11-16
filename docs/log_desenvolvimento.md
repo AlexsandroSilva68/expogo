@@ -19939,3 +19939,91 @@ Pedido do autor depois de usar a versão anterior (`9d4a660`).
 
 ### Pendências / próximos passos
 - Nenhuma.
+
+## [Aplicativo] — Ruas e avenidas em duas etapas, atalhos, mapa, Relatórios e gasto — 2026-11-15
+
+### O que foi implementado
+Lista de ajustes pedida pelo autor depois de usar o app (`51f9d23` e
+`78baffd`).
+
+- **Ruas e avenidas em duas etapas**, em todo o app
+  (`lib/features/place_selection/crossing_picker.dart`):
+  - o visitante começa por **Rua** ou **Avenida** e escolhe a via;
+  - depois aparecem só as vias do outro tipo que cruzam a escolhida;
+  - **aba "Ruas e Avenidas" do destino:** antes era uma lista corrida de
+    164 cruzamentos;
+  - **origem por via:** ganhou a opção de começar pela avenida;
+  - **"Onde você está?" e mapa de planejamento:** ganharam o atalho "Rua e
+    avenida";
+  - **busca por texto** (Início e mapa): continua achando o cruzamento
+    digitado.
+- **Atalhos do Início:** cada um abre só a sua categoria, com título
+  próprio e sem as abas das outras. A busca e o botão "Começar rota"
+  continuam com as três abas.
+- **Mapas sem + e −:** o zoom é com os dedos (pinça), e fica o botão
+  "enquadrar".
+- **Expositores:** a contagem e o "Limpar filtros" só aparecem com busca
+  ou filtro ligado.
+- **Relatórios:**
+  - os três PDFs ficam num único cartão, uma linha por relatório, com o
+    "Gerar PDF" compacto à direita;
+  - em tela estreita ou com fonte grande, o botão desce para baixo do
+    texto;
+  - o Excel continua em destaque.
+- **"Adicionar gasto":**
+  - valor em destaque no topo;
+  - "Onde foi?" com dois cartões (Expositor ou Outro);
+  - expositor numa linha com "Trocar";
+  - atalhos de descrição (Alimentação, Transporte, Estacionamento);
+  - linha "Sobram / Passa R$ … do orçamento".
+
+### Decisões técnicas e por quê
+- **Cruzamentos vindos da estrutura:** saem de `crossingsByRua` (rua e
+  avenida já separados), reagrupados por avenida quando é preciso. Nenhum
+  rótulo é interpretado e nenhum par inexistente é oferecido. O
+  roteamento não mudou: o cruzamento continua indo como destino ou origem,
+  como antes.
+- **Busca por texto mantida:** quem digita "rua 9" já encontra o
+  cruzamento direto. As duas etapas são para quem navega pela lista.
+- **Mapas sem + e −:** os botões saíram de todos os mapas, para manter o
+  padrão. O "enquadrar" continua, como saída para quem se perde no zoom.
+- **Área de toque mínima:** o "Gerar PDF" compacto mantém os 52 dp, porque
+  um teste existente exige esse valor.
+- **Confirmação de excesso e trava de salvar:** os mesmos de antes na
+  folha de gasto.
+
+### Como testar
+- `flutter test test/features/place_selection test/features/map test/features/minha_feira test/features/expositores test/features/home`
+- `flutter analyze` e `flutter test`
+
+### Resultados dos testes
+- **Suíte completa:** 1895 aprovados e 1 pulado. `flutter analyze` sem
+  problemas.
+- **Testes novos:**
+  - agrupamento por rua e por avenida, em ordem natural e sem inventar
+    pares;
+  - destino em duas etapas, começando pela rua e pela avenida;
+  - atalho de categoria sem abas;
+  - origem começando pela avenida;
+  - linha do orçamento na folha de gasto;
+  - atalhos do Início sem abas e "Começar rota" com elas.
+- **Testes atualizados:**
+  - os de zoom passaram a usar a pinça;
+  - o contador deve sumir sem filtro;
+  - o fluxo de busca usa a origem em duas etapas.
+- **Celular:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Relatórios:** a linha com o botão compacto estourava em 320 dp com
+  fonte 1,6×. O layout passou a se adaptar à largura.
+- **Fluxo de busca:** o teste procurava a rua como `ListTile` e falhou na
+  suíte completa. O localizador foi atualizado para a nova lista.
+
+### Pendências / próximos passos
+- **Conferência no celular:**
+  - as duas etapas de ruas e avenidas;
+  - os atalhos do Início;
+  - a folha de gasto;
+  - a tela de Relatórios.
+- **Acessibilidade:** sem + e −, quem não consegue fazer a pinça depende
+  do "enquadrar". Avaliar uma alternativa, se for preciso.
