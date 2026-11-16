@@ -20098,3 +20098,70 @@ referência visual. O relatório completo está em
 - **Revisão nova:** se confirmados, preparar a correção no painel e
   publicá-la pelo autor.
 - **Celular:** testar no Android as rotas até banheiros terminais.
+
+## [Painéis] — Menu em grupos e dashboard no formato da referência — 2026-11-16
+
+### O que foi implementado
+- **Menu lateral em grupos** (`backend/app/navigation.py`, `base.html`,
+  commit 16ae53a):
+  - grupos Visão geral, Feira, Expositores e Conteúdo;
+  - seletor "Feira em trabalho" no alto do menu;
+  - atalhos estáveis (`/admin/atualizar`, `/admin/publicar`,
+    `/admin/historico`, `/admin/convites`, `/admin/estandes`), que
+    levam à página da feira em trabalho.
+- **Dashboard** (`backend/app/dashboard_insights.py`, novo, e
+  `edition_dashboard.html`, reescrito):
+  - faixa de indicadores com variação contra o período anterior:
+    rotas, navegações, chegadas, taxa de conclusão, favoritos, visitas
+    e contas no app;
+  - rotas por dia e empresas mais procuradas;
+  - funil da navegação;
+  - acessos dos expositores e preparação da feira;
+  - abas de destaque (procurados, chegadas, favoritados, planejados,
+    curtidos);
+  - horários de pico (dia × hora, horário de Brasília) e categorias;
+  - feed dos expositores e "a feira em números" (expositores,
+    categorias, ruas, avenidas, cruzamentos, POIs e banheiros, lidos do
+    pacote publicado);
+  - pendências e atividade recente.
+
+### Decisões técnicas e por quê
+- **Ordem:** o dashboard é o primeiro item do menu, como na referência
+  visual, e o menu passou de abas soltas a grupos por tarefa.
+- **Fonte dos números da feira:** os números vêm do **pacote publicado**,
+  ou seja, do mesmo que o app usa, e não do rascunho do painel. Sem
+  revisão publicada, o dashboard avisa em vez de mostrar zeros enganosos.
+- **Métricas:** são por código de expositor, anônimas e só de contas
+  verificadas. Gastos do visitante nunca vão ao servidor, e o dashboard
+  diz isso explicitamente.
+- **Taxa de chegada:** só aparece com um mínimo de jornadas, para não
+  exibir 100% com uma única rota.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest -q -p no:cacheprovider`
+- Visual: `/admin/dashboard` com a ABCasa 2026 como feira em trabalho.
+
+### Resultados dos testes
+- **Suíte do backend:** 695 passaram e 90 foram pulados (antes da
+  correção abaixo, 1 falhava).
+- **Chrome (1440 px e 390 px):** sem erros de JS e sem rolagem
+  horizontal. A feira em números mostrou 372 expositores, 8 categorias,
+  16 ruas, 18 avenidas, 166 cruzamentos, 31 POIs e 39 banheiros.
+
+### Problemas encontrados e como foram resolvidos
+- **Expositores × categorias:** a primeira versão mostrava 0 expositores
+  e 8 categorias, porque o cadastro do painel estava vazio. O catálogo
+  passou a cair para o do pacote publicado.
+- **Teste de menu desatualizado:** um teste esperava "Expositores" aceso
+  na página de acessos. No menu novo, quem acende é "Convites e acessos",
+  e o teste foi atualizado.
+
+### Pendências / próximos passos
+- Expositores e convites:
+  - seleção em lote;
+  - validade padrão no último dia da feira;
+  - link + código;
+  - importação com relatório.
+- Atualizar e publicar em etapas.
+- Fila de moderação.
+- Painel dos Expositores no mesmo padrão.

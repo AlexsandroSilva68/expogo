@@ -221,19 +221,28 @@ def test_dashboard_com_metricas_graficos_e_tabela(logged, db):
     e = edicao_por_slug(db)
     pagina = logged.get(f"/admin/edicoes/{e.id}/painel").text
     rotulos = re.findall(r'<p class="label">([^<]+)</p>', pagina)
+    # Faixa do topo, acessos, feed e (sem revisão publicada) o cadastro.
     for rotulo in ("Rotas solicitadas", "Navegações iniciadas", "Chegadas confirmadas",
                    "Taxa de conclusão", "Favoritos adicionados", "Visitas marcadas",
+                   "Contas no app",
                    "Empresas habilitadas", "Sem responsável", "Convites pendentes",
                    "Acessos expirados", "Expositores cadastrados", "Estandes associados",
                    "Publicações no ar", "Curtidas", "Comentários", "Moderação"):
         assert rotulo in rotulos, rotulo
-    for grafico in ("Rotas solicitadas por dia", "Navegações iniciadas por dia",
-                    "Chegadas confirmadas por dia", "Favoritos adicionados por dia",
-                    "Visitas marcadas por dia", "Curtidas por dia"):
-        assert grafico in pagina, grafico
-    assert "Funil da navegação" in pagina and "Empresas mais procuradas" in pagina
-    assert "Ver os números por dia em tabela" in pagina
-    assert "Preparação da feira" in pagina and f'href="/admin/edicoes/{e.id}">Abrir Configurar feira' in pagina
+    for secao in ("Rotas solicitadas por dia", "Empresas mais procuradas", "Funil da navegação",
+                  "Expositores em destaque", "Mais procurados", "Mais favoritados",
+                  "Horários de pico", "Categorias", "Feed dos expositores",
+                  "Publicações que mais levaram ao estande", "A feira em números",
+                  "Pendências", "Atividade recente", "Ver os números por dia em tabela",
+                  "Preparação da feira"):
+        assert secao in pagina, secao
+    # Atalhos da preparação, pelo menu novo.
+    for atalho in ("/admin/atualizar", "/admin/publicar", "/admin/convites"):
+        assert f'href="{atalho}"' in pagina, atalho
+    # Sem revisão publicada, a feira em números avisa em vez de inventar.
+    assert "os números aparecem depois da primeira publicação" in pagina
+    # Nada de gastos do visitante nem pessoas únicas.
+    assert "Gastos do visitante nunca são enviados" in pagina
     assert "ainda não envia" not in pagina
 
 

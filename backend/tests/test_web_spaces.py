@@ -206,11 +206,12 @@ def test_edicao_arquivada_continua_visivel_so_leitura(logged, db):
 
 
 def test_menu_leva_aos_expositores_e_contagem_continua_barata(logged, db):
-    """O menu tem a área Expositores (os acessos ficam na aba dela); a
-    contagem agregada dos acessos continua numa consulta só."""
+    """No menu em grupos, os acessos acendem "Convites e acessos" (grupo
+    Expositores); a contagem agregada dos acessos continua numa consulta
+    só."""
     w = world(db)
     pagina = logged.get(url(w.edition)).text
-    assert re.search(r'<a href="/admin/expositores"\s+class="active"', pagina)
+    assert re.search(r'<a href="/admin/convites"\s+class="active"', pagina)
     assert overview.menu_counts(db, w.edition) == (2, 2)  # 2 ativos sem responsável
     with counting(db.get_bind()) as c:
         overview.menu_counts(db, w.edition)

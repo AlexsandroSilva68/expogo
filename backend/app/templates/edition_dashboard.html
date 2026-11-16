@@ -1,22 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Dashboard · {{ edition.name }}{% endblock %}
-{# Gráficos de uma série cada, no mesmo azul (sem cores de status como
-   série); barras finas com dica ao passar o mouse; números também em
-   tabela. #}
-{% macro chart(title, data, total) -%}
-<section class="card chart">
-  <h3>{{ title }} <small>{{ total }} no período</small></h3>
-  {% if data.top == 0 %}<div class="nodata">Sem registros no período</div>
-  {% else %}
-  <svg viewBox="0 0 {{ data.width }} {{ data.height }}" preserveAspectRatio="none" role="img" aria-label="{{ title }}: {{ total }} no período, máximo de {{ data.top }} por dia">
-    {% for b in data.bars %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="2"><title>{{ b.d }}: {{ b.v }}</title></rect>{% endfor %}
-  </svg>
-  <div class="axis"><span>{{ data.first }}</span><span>máx. {{ data.top }}/dia</span><span>{{ data.last }}</span></div>
-  {% endif %}
-</section>
-{%- endmacro %}
-{% macro stat(label, value, hint='', small='', muted=false, tone='') -%}
-<div class="stat{% if tone %} {{ tone }}{% endif %}"><p class="label">{{ label }}</p><p class="num{% if muted %} muted{% endif %}">{{ value }}{% if small %}<small>{{ small }}</small>{% endif %}</p>{% if hint %}<p class="hint">{{ hint }}</p>{% endif %}</div>
+{# Dashboard no formato da referência do autor (2026-11-16): faixa de
+   números com variação, gráfico grande com ranking ao lado e cartões em
+   grade. Gráficos de uma série, no mesmo azul; números também em tabela.
+   Só registros reais: sem pessoas únicas e sem gastos (o app promete ao
+   visitante que gastos nunca são enviados). #}
+{% macro delta(k) -%}
+{% if k.delta is not none %}
+<span class="kpi-delta {{ 'up' if k.delta > 0 else ('down' if k.delta < 0 else 'flat') }}">{{ '▲' if k.delta > 0 else ('▼' if k.delta < 0 else '■') }} {{ '%.0f' | format(k.delta | abs) }}%</span> <span class="kpi-cmp">vs período anterior</span>
+{% elif k.value > 0 %}<span class="kpi-cmp">Sem registros no período anterior</span>
+{% else %}<span class="kpi-cmp">Sem registros no período</span>{% endif %}
 {%- endmacro %}
 {% block content %}
 {% set b = board %}{% set t = board.totals %}
@@ -24,6 +17,7 @@
   <div>
     <div class="crumbs">{{ edition.name }}</div>
     <h1>Dashboard</h1>
+    <p class="hint">{{ period.start.strftime('%d/%m/%Y') }} a {{ period.end.strftime('%d/%m/%Y') }} · horário de Brasília</p>
   </div>
   <form class="filters dash-filter" method="get">
     <label>Período
@@ -39,100 +33,258 @@
     <button type="submit" class="small">Aplicar</button>
   </form>
 </div>
-<p class="hint">{{ period.start.strftime('%d/%m/%Y') }} a {{ period.end.strftime('%d/%m/%Y') }} · horário de Brasília</p>
 
-<h2 class="section-heading"><svg><use href="#i-route"/></svg>Visitantes no aplicativo</h2>
-<section class="stats" aria-label="Visitantes no aplicativo">
-  {{ stat('Rotas solicitadas', t.rota_solicitada, 'Toques em "Como chegar".') }}
-  {{ stat('Navegações iniciadas', t.navegacao_iniciada, 'Rotas seguidas no mapa ou na câmera.') }}
-  {{ stat('Chegadas confirmadas', t.chegada_confirmada, '"Cheguei aqui" no checkpoint final.') }}
-  {% if b.completion_rate is none %}
-  {{ stat('Taxa de conclusão', '—', ('Sem jornadas identificadas no período.' if b.journeys_started == 0 else 'Dados insuficientes: ' ~ b.journeys_started ~ ' jornada(s), mínimo de ' ~ min_journeys ~ '.'), '', true) }}
-  {% else %}
-  {{ stat('Taxa de conclusão', '%.0f' | format(b.completion_rate * 100), b.journeys_completed ~ ' de ' ~ b.journeys_started ~ ' jornadas iniciadas no período.', '%') }}
+{# 1. Faixa de números #}
+<section class="kpi-strip" aria-label="Indicadores do período">
+  {% for k in ins.kpis %}
+  <div class="kpi"><span class="kpi-ic"><svg><use href="#i-{{ kpi_icons[k.key] }}"/></svg></span><p class="label">{{ k.label }}</p><p class="num">{{ k.value }}</p><p class="kpi-foot">{{ delta(k) }}</p></div>
+  {% if loop.index == 3 %}
+  <div class="kpi"><span class="kpi-ic"><svg><use href="#i-target"/></svg></span><p class="label">Taxa de conclusão</p>
+    {% if b.completion_rate is none %}<p class="num muted">—</p><p class="kpi-foot"><span class="kpi-cmp">{{ 'Sem jornadas identificadas no período.' if b.journeys_started == 0 else 'Dados insuficientes: ' ~ b.journeys_started ~ ' jornada(s), mínimo de ' ~ min_journeys ~ '.' }}</span></p>
+    {% else %}<p class="num">{{ '%.0f' | format(b.completion_rate * 100) }}<small>%</small></p><p class="kpi-foot"><span class="kpi-cmp">{{ b.journeys_completed }} de {{ b.journeys_started }} jornadas</span></p>{% endif %}
+  </div>
   {% endif %}
-  {{ stat('Favoritos adicionados', t.favorito_adicionado, 'Expositores salvos no Minha feira.') }}
-  {{ stat('Visitas marcadas', t.visita_marcada, 'Marcação manual na lista de visitas.') }}
+  {% endfor %}
+  <div class="kpi"><span class="kpi-ic"><svg><use href="#i-key"/></svg></span><p class="label">Contas no app</p><p class="num">{{ ins.accounts }}</p><p class="kpi-foot"><span class="kpi-cmp">{{ ins.accounts_new }} nova(s) no período</span></p></div>
 </section>
 
-<section class="dash-row">
-  <div class="card">
-    <div class="section-title"><h3>Funil da navegação</h3><span>No período</span></div>
-    {% if funnel_top == 0 %}
-    <p class="hint">Nenhuma rota solicitada no período.</p>
+{# 2. Atividade por dia + mais procurados #}
+<section class="dash-grid two-one">
+  <div class="card dash-card">
+    <div class="card-head"><h2>Rotas solicitadas por dia</h2><span class="hint">{{ t.rota_solicitada }} no período</span></div>
+    {% set d = charts.rota_solicitada %}
+    {% if d.top == 0 %}<div class="nodata tall">Sem registros no período</div>
+    {% else %}
+    <svg class="big-chart" viewBox="0 0 {{ d.width }} {{ d.height }}" preserveAspectRatio="none" role="img" aria-label="Rotas solicitadas por dia: {{ t.rota_solicitada }} no período, máximo de {{ d.top }} por dia">
+      {% for bar in d.bars %}<rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.w }}" height="{{ bar.h }}" rx="2"><title>{{ bar.d }}: {{ bar.v }}</title></rect>{% endfor %}
+    </svg>
+    <div class="axis"><span>{{ d.first }}</span><span>máx. {{ d.top }}/dia</span><span>{{ d.last }}</span></div>
+    {% endif %}
+  </div>
+  <div class="card dash-card">
+    <div class="card-head"><h2>Empresas mais procuradas</h2><span class="hint">"Como chegar"</span></div>
+    {% set rows = ins.tops.rotas %}
+    {% if rows %}{% set top = rows[0].rotas %}
+    <ol class="rank">
+      {% for r in rows %}<li><span class="rank-n">{{ loop.index }}</span><span class="rank-name" title="{{ r.name }}">{{ r.name }}</span><span class="rank-bar"><i style="width: {{ (r.rotas / top * 100) | round(1) }}%"></i></span><b>{{ r.rotas }}</b></li>{% endfor %}
+    </ol>
+    {% else %}<p class="hint">Nenhuma rota solicitada no período.</p>{% endif %}
+  </div>
+</section>
+
+{# 3. Funil, acessos e preparação #}
+<section class="dash-grid three">
+  <div class="card dash-card">
+    <div class="card-head"><h2>Funil da navegação</h2><span class="hint">No período</span></div>
+    {% if funnel_top == 0 %}<p class="hint">Nenhuma rota solicitada no período.</p>
     {% else %}
     <ul class="hbars" aria-label="Funil da navegação">
       {% for label, n in funnel %}
-      <li><span class="hb-label">{{ label }}</span>
-        <span class="hb-track"><span class="hb-bar" style="width: {{ (n / funnel_top * 100) | round(1) }}%" title="{{ label }}: {{ n }}"></span></span>
-        <span class="hb-value">{{ n }}{% if loop.index > 1 and funnel[0][1] %} <small>({{ '%.0f' | format(n / funnel[0][1] * 100) }}% das rotas)</small>{% endif %}</span></li>
+      <li><span class="hb-label">{{ label }}</span><span class="hb-track"><span class="hb-bar" style="width: {{ (n / funnel_top * 100) | round(1) }}%"></span></span><span class="hb-value">{{ n }}{% if loop.index > 1 and funnel[0][1] %} <small>({{ '%.0f' | format(n / funnel[0][1] * 100) }}%)</small>{% endif %}</span></li>
       {% endfor %}
     </ul>
     {% endif %}
   </div>
-  <div class="card">
-    <div class="section-title"><h3>Empresas mais procuradas</h3><span>Rotas solicitadas no período</span></div>
-    {% if b.top_spaces %}
-    <ul class="hbars" aria-label="Empresas mais procuradas">
-      {% for name, n in b.top_spaces %}
-      <li><span class="hb-label">{{ name }}</span>
-        <span class="hb-track"><span class="hb-bar" style="width: {{ (n / top_max * 100) | round(1) }}%" title="{{ name }}: {{ n }}"></span></span>
-        <span class="hb-value">{{ n }}</span></li>
+  <div class="card dash-card">
+    <div class="card-head"><h2>Acessos dos expositores</h2><a class="hint" href="/admin/convites">Abrir</a></div>
+    <div class="mini-stats two">
+      <div><p class="label">Empresas habilitadas</p><p class="num">{{ b.spaces_active }}<small> de {{ b.spaces_total }}</small></p></div>
+      <div><p class="label">Convites pendentes</p><p class="num">{{ access.pending_invitations }}</p></div>
+      <div><p class="label">Sem responsável</p><p class="num">{{ access.without_owner }}</p></div>
+      <div><p class="label">Acessos expirados</p><p class="num">{{ expired }}</p></div>
+    </div>
+    <p class="hint">{{ access.suspended }} suspenso(s) · {{ access.unlinked_exhibitors }} expositor(es) sem acesso ao painel.</p>
+  </div>
+  <div class="card dash-card">
+    <div class="card-head"><h2>Preparação da feira</h2><span class="hint">{{ roadmap_done }} de {{ roadmap|length }} etapas</span></div>
+    <div class="progress" role="img" aria-label="{{ roadmap_done }} de {{ roadmap|length }} etapas concluídas">
+      {% for s in roadmap %}<i class="{{ s.state }}" title="{{ s.number }}. {{ s.title }}"></i>{% endfor %}
+    </div>
+    <p class="hint">{{ issues|length }} pendência(s) para publicar · {{ b.revisions }} revisão(ões).</p>
+    <div class="quick">
+      <a class="btn small" href="/admin/atualizar"><svg><use href="#i-map"/></svg>Atualizar dados</a>
+      <a class="btn small" href="/admin/publicar"><svg><use href="#i-upload"/></svg>Publicar no app</a>
+      <a class="btn small" href="/admin/convites"><svg><use href="#i-mail"/></svg>Convites</a>
+    </div>
+  </div>
+</section>
+
+{# 4. Destaques dos expositores, em abas #}
+<section class="card dash-card" aria-label="Expositores em destaque">
+  <div class="card-head"><h2>Expositores em destaque</h2><span class="hint">Top 10 do período</span></div>
+  <div class="tabs" role="tablist" aria-label="Ranking">
+    {% for key, label in ins.tops_labels.items() %}
+    <button type="button" role="tab" class="tab{% if loop.first %} on{% endif %}" data-tab="top-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+  {% for key, label in ins.tops_labels.items() %}
+  <div class="tab-panel" id="top-{{ key }}" role="tabpanel"{% if not loop.first %} data-hidden{% endif %}>
+    {% set rows = ins.tops[key] %}
+    {% if rows %}
+    <div class="table-wrap"><table class="list rank-table">
+      <thead><tr><th>#</th><th>Expositor</th><th>Categoria</th><th class="num">{{ label }}</th></tr></thead>
+      <tbody>
+      {% for r in rows %}<tr><td>{{ loop.index }}</td><td>{{ r.name }}</td><td>{{ r.category or '—' }}</td><td class="num"><b>{{ r[key] }}</b></td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<p class="hint">Sem registros no período.</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+{# 5. Horários de pico + categorias #}
+<section class="dash-grid two">
+  <div class="card dash-card">
+    <div class="card-head"><h2>Horários de pico</h2><span class="hint">Uso do app por dia da semana e hora</span></div>
+    {% if ins.heat_max == 0 %}<p class="hint">Sem registros no período.</p>
+    {% else %}
+    <div class="heat-wrap"><table class="heat" aria-label="Eventos do app por dia da semana e hora">
+      <thead><tr><th></th>{% for h in range(24) %}<th scope="col">{{ h if h % 3 == 0 else '' }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for day in ins.heatmap %}{% set dl = weekdays[loop.index0] %}<tr><th scope="row">{{ dl }}</th>
+        {% for v in day %}<td style="--a: {{ ((v / ins.heat_max) if v else 0) | round(2) }}" title="{{ dl }}, {{ loop.index0 }}h: {{ v }} evento(s)"></td>{% endfor %}
+      </tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="hint">Quanto mais escuro, mais uso (máximo de {{ ins.heat_max }} eventos numa hora).</p>
+    {% endif %}
+  </div>
+  <div class="card dash-card">
+    <div class="card-head"><h2>Categorias</h2><span class="hint">Expositores · rotas no período</span></div>
+    {% set cmax = ins.categories | map(attribute=1) | max if ins.categories else 0 %}
+    <ul class="hbars" aria-label="Expositores por categoria">
+      {% for name, n, rotas in ins.categories[:10] %}
+      <li><span class="hb-label" title="{{ name }}">{{ name }}</span><span class="hb-track"><span class="hb-bar" style="width: {{ ((n / cmax * 100) if cmax else 0) | round(1) }}%"></span></span><span class="hb-value">{{ n }} <small>· {{ rotas }} rota(s)</small></span></li>
+      {% else %}<li class="hint">Sem expositores cadastrados.</li>
       {% endfor %}
     </ul>
+  </div>
+</section>
+
+{# 6. Feed + a feira em números #}
+<section class="dash-grid two">
+  <div class="card dash-card">
+    <div class="card-head"><h2>Feed dos expositores</h2><a class="hint" href="/admin/moderacao?edicao={{ edition.id }}">Moderação</a></div>
+    <div class="mini-stats">
+      <div><p class="label">Publicações no ar</p><p class="num">{{ b.publications_live }}<small> de {{ b.publications_total }}</small></p></div>
+      <div><p class="label">Curtidas</p><p class="num">{{ b.likes }}</p></div>
+      <div><p class="label">Comentários</p><p class="num">{{ b.comments }}</p></div>
+      <div><p class="label">Moderação</p><p class="num">{{ b.publications_moderated }}</p></div>
+    </div>
+    <h3 class="sub">Publicações que mais levaram ao estande</h3>
+    {% if ins.top_posts %}
+    <ol class="plain-list">{% for title, who, n in ins.top_posts %}<li><b>{{ title }}</b> <span class="hint">· {{ who }}</span><span class="pill">{{ n }} "Como chegar"</span></li>{% endfor %}</ol>
+    {% else %}<p class="hint">Nenhum "Como chegar" a partir do feed no período.</p>{% endif %}
+  </div>
+  <div class="card dash-card">
+    <div class="card-head"><h2>A feira em números</h2>{% if ins.numbers %}<span class="hint">Revisão {{ ins.numbers.package_version }} publicada</span>{% endif %}</div>
+    {% set n = ins.numbers %}
+    {% if n %}
+    <div class="tiles">
+      <div><b>{{ n.exhibitors }}</b><span>Expositores</span></div>
+      <div><b>{{ n.categories }}</b><span>Categorias</span></div>
+      <div><b>{{ n.stands }}</b><span>Estandes no painel ({{ n.stands_linked }} com expositor)</span></div>
+      <div><b>{{ n.ruas }}</b><span>Ruas</span></div>
+      <div><b>{{ n.avenidas }}</b><span>Avenidas</span></div>
+      <div><b>{{ n.crossings }}</b><span>Cruzamentos</span></div>
+      <div><b>{{ n.pois }}</b><span>Pontos de interesse ({{ n.pois_routable }} com rota)</span></div>
+      <div><b>{{ n.wcs }}</b><span>Banheiros ({{ n.wcs_routable }} com rota)</span></div>
+    </div>
     {% else %}
-    <p class="hint">Nenhuma rota solicitada no período.</p>
+    <p class="hint">Sem revisão publicada: os números aparecem depois da primeira publicação.</p>
+    <div class="mini-stats two">
+      <div><p class="label">Expositores cadastrados</p><p class="num">{{ b.exhibitors }}</p></div>
+      <div><p class="label">Estandes associados</p><p class="num">{{ b.stands_linked }}<small> de {{ b.stands }}</small></p></div>
+    </div>
     {% endif %}
   </div>
 </section>
 
-<h2 class="section-heading"><svg><use href="#i-list"/></svg>Por dia</h2>
-<div class="charts">
-  {{ chart('Rotas solicitadas por dia', charts.rota_solicitada, t.rota_solicitada) }}
-  {{ chart('Navegações iniciadas por dia', charts.navegacao_iniciada, t.navegacao_iniciada) }}
-  {{ chart('Chegadas confirmadas por dia', charts.chegada_confirmada, t.chegada_confirmada) }}
-  {{ chart('Favoritos adicionados por dia', charts.favorito_adicionado, t.favorito_adicionado) }}
-  {{ chart('Visitas marcadas por dia', charts.visita_marcada, t.visita_marcada) }}
-  {{ chart('Curtidas por dia', charts.curtidas, b.likes) }}
-</div>
-<details class="more">
+{# 7. Pendências + atividade recente #}
+<section class="dash-grid two">
+  <div class="card dash-card">
+    <div class="card-head"><h2>Pendências</h2></div>
+    <ul class="todo">
+      {% if issues %}<li><a href="/admin/publicar"><svg><use href="#i-alert"/></svg>{{ issues|length }} pendência(s) para publicar</a></li>{% endif %}
+      {% if b.stands > b.stands_linked %}<li><a href="/admin/estandes"><svg><use href="#i-grid"/></svg>{{ b.stands - b.stands_linked }} estande(s) sem expositor</a></li>{% endif %}
+      {% if access.unlinked_exhibitors %}<li><a href="/admin/convites"><svg><use href="#i-store"/></svg>{{ access.unlinked_exhibitors }} expositor(es) sem acesso ao painel</a></li>{% endif %}
+      {% if access.without_owner %}<li><a href="/admin/convites"><svg><use href="#i-mail"/></svg>{{ access.without_owner }} acesso(s) sem responsável</a></li>{% endif %}
+      {% if expired %}<li><a href="/admin/convites"><svg><use href="#i-key"/></svg>{{ expired }} acesso(s) expirado(s)</a></li>{% endif %}
+      {% if not issues and b.stands <= b.stands_linked and not access.unlinked_exhibitors and not access.without_owner and not expired %}
+      <li class="ok"><svg><use href="#i-check"/></svg>Nada pendente.</li>{% endif %}
+    </ul>
+  </div>
+  <div class="card dash-card">
+    <div class="card-head"><h2>Atividade recente</h2></div>
+    {% if ins.recent %}
+    <ul class="timeline">
+      {% for when, what, who in ins.recent %}<li><span class="tl-dot"></span><div><b>{{ what }}</b>{% if who %} <span>· {{ who }}</span>{% endif %}<small>{{ when.astimezone(brt).strftime('%d/%m/%Y %H:%M') }}</small></div></li>{% endfor %}
+    </ul>
+    {% else %}<p class="hint">Nenhuma atividade registrada ainda.</p>{% endif %}
+  </div>
+</section>
+
+{# 8. Tabelas completas #}
+<details class="more card">
+  <summary>Todos os expositores com registros ({{ ins.exhibitors | length }})</summary>
+  {% if ins.exhibitors %}
+  <div class="table-wrap"><table class="list sortable" data-sortable>
+    <thead><tr><th>Expositor</th><th>Categoria</th><th class="num">Rotas</th><th class="num">Navegações</th><th class="num">Chegadas</th><th class="num">Taxa de chegada</th><th class="num">Favoritos</th><th class="num">Visitas</th><th class="num">Curtidas</th></tr></thead>
+    <tbody>
+    {% for r in ins.exhibitors %}<tr><td>{{ r.name }}</td><td>{{ r.category or '—' }}</td><td class="num">{{ r.rotas }}</td><td class="num">{{ r.navegacoes }}</td><td class="num">{{ r.chegadas }}</td><td class="num">{{ ('%.0f%%' | format(r.arrival_rate * 100)) if r.arrival_rate is not none else '—' }}</td><td class="num">{{ r.favoritos }}</td><td class="num">{{ r.visitas }}</td><td class="num">{{ r.curtidas }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="hint">Taxa de chegada: chegadas confirmadas por rota pedida, a partir de {{ min_journeys }} rotas.</p>
+  {% else %}<p class="hint">Sem registros no período.</p>{% endif %}
+</details>
+<details class="more card">
   <summary>Ver os números por dia em tabela</summary>
   <div class="table-wrap"><table class="list">
-    <thead><tr><th>Dia</th><th>Rotas</th><th>Navegações</th><th>Chegadas</th><th>Favoritos</th><th>Visitas</th><th>Curtidas</th></tr></thead>
+    <thead><tr><th>Dia</th><th class="num">Rotas</th><th class="num">Navegações</th><th class="num">Chegadas</th><th class="num">Favoritos</th><th class="num">Visitas</th><th class="num">Curtidas</th></tr></thead>
     <tbody>
     {% for d in b.days %}{% set i = loop.index0 %}
-      <tr><td>{{ d.strftime('%d/%m/%Y') }}</td><td>{{ b.series.rota_solicitada[i] }}</td><td>{{ b.series.navegacao_iniciada[i] }}</td><td>{{ b.series.chegada_confirmada[i] }}</td><td>{{ b.series.favorito_adicionado[i] }}</td><td>{{ b.series.visita_marcada[i] }}</td><td>{{ b.series.curtidas[i] }}</td></tr>
+      <tr><td>{{ d.strftime('%d/%m/%Y') }}</td><td class="num">{{ b.series.rota_solicitada[i] }}</td><td class="num">{{ b.series.navegacao_iniciada[i] }}</td><td class="num">{{ b.series.chegada_confirmada[i] }}</td><td class="num">{{ b.series.favorito_adicionado[i] }}</td><td class="num">{{ b.series.visita_marcada[i] }}</td><td class="num">{{ b.series.curtidas[i] }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
 </details>
 
-<h2 class="section-heading"><svg><use href="#i-store"/></svg>Expositores e acessos</h2>
-<section class="stats" aria-label="Expositores e acessos">
-  {{ stat('Empresas habilitadas', b.spaces_active, 'Com acesso ao Painel dos Expositores.', ' de ' ~ b.spaces_total) }}
-  {{ stat('Sem responsável', access.without_owner, 'Acessos sem responsável ativo.', tone=('warn' if access.without_owner else '')) }}
-  {{ stat('Convites pendentes', access.pending_invitations, 'Ainda válidos, aguardando ativação.') }}
-  {{ stat('Acessos expirados', expired, 'Prazo de validade vencido.', tone=('warn' if expired else '')) }}
-  {{ stat('Expositores cadastrados', b.exhibitors, 'Na revisão mais recente.') }}
-  {{ stat('Estandes associados', b.stands_linked, 'Com pelo menos um expositor.', ' de ' ~ b.stands) }}
-</section>
-<p class="hint"><a href="/admin/expositores">Abrir Expositores</a></p>
-
-<h2 class="section-heading"><svg><use href="#i-flag"/></svg>Feed</h2>
-<section class="stats" aria-label="Feed">
-  {{ stat('Publicações no ar', b.publications_live, b.publications_moderated ~ ' retirada(s) pela moderação.', ' de ' ~ b.publications_total) }}
-  {{ stat('Curtidas', b.likes, 'No período.') }}
-  {{ stat('Comentários', b.comments, 'No período.') }}
-  <div class="stat"><p class="label">Moderação</p><p class="num">{{ b.publications_moderated }}</p><p class="hint"><a href="/admin/moderacao?edicao={{ edition.id }}">Abrir a moderação</a></p></div>
-</section>
-
-<h2 class="section-heading"><svg><use href="#i-settings"/></svg>Preparação da feira</h2>
-<section class="card">
-  <div class="progress" role="img" aria-label="{{ roadmap_done }} de {{ roadmap|length }} etapas concluídas">
-    {% for s in roadmap %}<i class="{{ s.state }}" title="{{ s.number }}. {{ s.title }}"></i>{% endfor %}
-  </div>
-  <p class="hint">{{ roadmap_done }} de {{ roadmap|length }} etapas concluídas, incluindo a publicação · {{ issues|length }} pendência(s) para publicar · {{ b.revisions }} revisão(ões). <a href="/admin/edicoes/{{ edition.id }}">Abrir Configurar feira</a></p>
-</section>
-
-<p class="disclaimer">Só registros reais, enviados pelo aplicativo com a sessão de uma conta verificada. A chegada confirmada é a confirmação do visitante no último checkpoint, não comprovação de visita física. Visitantes não são identificados: não há contagem de pessoas únicas. Eventos de visitantes sem conta ficam no aparelho e só chegam quando ele entra com uma conta verificada.</p>
+<p class="disclaimer">Só registros reais, enviados pelo aplicativo com a sessão de uma conta verificada. A chegada confirmada é a confirmação do visitante no último checkpoint, não comprovação de visita física. Visitantes não são identificados: não há contagem de pessoas únicas. Gastos do visitante nunca são enviados ao servidor.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+  (function () {
+    // Abas do ranking (sem JS, todos os painéis aparecem).
+    document.querySelectorAll('.tab-panel[data-hidden]').forEach(function (p) { p.hidden = true; });
+    document.querySelectorAll('.tabs .tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        tab.parentNode.querySelectorAll('.tab').forEach(function (t) {
+          var on = t === tab;
+          t.classList.toggle('on', on);
+          t.setAttribute('aria-selected', on ? 'true' : 'false');
+          document.getElementById(t.dataset.tab).hidden = !on;
+        });
+      });
+    });
+    // Tabela ordenável: clique no cabeçalho.
+    document.querySelectorAll('table[data-sortable]').forEach(function (table) {
+      table.querySelectorAll('th').forEach(function (th, col) {
+        th.tabIndex = 0;
+        th.addEventListener('click', function () {
+          var body = table.tBodies[0], rows = Array.from(body.rows);
+          var asc = th.dataset.dir !== 'asc';
+          table.querySelectorAll('th').forEach(function (h) { delete h.dataset.dir; });
+          th.dataset.dir = asc ? 'asc' : 'desc';
+          rows.sort(function (a, b) {
+            var x = a.cells[col].textContent.trim(), y = b.cells[col].textContent.trim();
+            var nx = parseFloat(x), ny = parseFloat(y);
+            var c = (!isNaN(nx) && !isNaN(ny)) ? nx - ny : x.localeCompare(y, 'pt-BR');
+            return asc ? c : -c;
+          });
+          rows.forEach(function (r) { body.appendChild(r); });
+        });
+      });
+    });
+  })();
+</script>
 {% endblock %}

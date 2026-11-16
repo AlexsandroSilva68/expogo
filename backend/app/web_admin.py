@@ -18,6 +18,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy import select
 
+from . import dashboard_insights
 from . import admin_dashboard
 from . import edition_admin as eadm
 from . import metrics
@@ -171,6 +172,15 @@ def dashboard(request: Request, edition_id: int, db: Db, admin: Admin,
         "access": access, "expired": expired,
         "funnel": funnel, "funnel_top": max((n for _, n in funnel), default=0),
         "top_max": max((n for _, n in board.top_spaces), default=0),
+        # Dados extras do Dashboard (por expositor, variação, horários de
+        # pico, categorias, feed, base publicada, atividade recente).
+        "ins": dashboard_insights.build(db, edition, period,
+                                        request.app.state.plan_storage),
+        "weekdays": dashboard_insights.WEEKDAYS,
+        "kpi_icons": {"rota_solicitada": "route", "navegacao_iniciada": "map",
+                      "chegada_confirmada": "check", "favorito_adicionado": "flag",
+                      "visita_marcada": "list"},
+        "brt": metrics.BRT,
     }, admin=admin)
 
 

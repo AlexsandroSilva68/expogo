@@ -351,7 +351,42 @@ def test_indicadores_da_edicao_com_dados_reais(app, client, db, mailer, logged):
     assert kpi["Empresas habilitadas"] == "2"
     assert "Sem jornadas identificadas no período." in page  # sem journey_id
     assert "não comprovação de visita física" in page
-    assert "Empresa A" in page  # mais procuradas
+    # Mais procuradas: pelo nome oficial do cadastro (EXP001), o mesmo do app.
+    assert "EMPRESA A" in page
+
+
+def test_dashboard_por_expositor_e_horarios_de_pico(app, client, db, mailer, logged):
+    """Partes novas do Dashboard (2026-11-16) com eventos reais: favoritos e
+    visitas na faixa do topo, a linha do expositor na tabela completa e o
+    mapa de horários de pico."""
+    from datetime import timedelta
+    import uuid
+
+    from app.models import utcnow
+
+    from .test_painel_expositores import app_session
+
+    w, portal, pid = _publicacao(db, mailer, client, app)
+    h = app_session(client, mailer)
+    quando = (utcnow() - timedelta(minutes=5)).isoformat()
+    eventos = [{"event_id": str(uuid.uuid4()), "kind": k, "exhibitor_code": "EXP001",
+                "occurred_at": quando}
+               for k in ("rota_solicitada", "rota_solicitada", "rota_solicitada",
+                         "chegada_confirmada", "favorito_adicionado", "visita_marcada")]
+    client.post("/api/v1/metricas/abcasa-2026/eventos", headers=h, json={"events": eventos})
+    page = logged.get(f"/admin/edicoes/{w.edition.id}/painel?periodo=7").text
+    kpi = dict(re.findall(r'<p class="label">([^<]+)</p><p class="num">(\d+)', page))
+    assert kpi["Favoritos adicionados"] == "1"
+    assert kpi["Visitas marcadas"] == "1"
+    # Tabela completa: EMPRESA A com 3 rotas, 1 chegada, 1 favorito, 1 visita.
+    tabela = page.split("Todos os expositores com registros", 1)[1].split("</table>", 1)[0]
+    linha = re.search(r"<tr><td>EMPRESA A</td>(.*?)</tr>", tabela).group(1)
+    numeros = re.findall(r'<td class="num">([^<]+)</td>', linha)
+    assert numeros[:3] == ["3", "0", "1"]  # rotas, navegações, chegadas
+    assert numeros[4:6] == ["1", "1"]  # favoritos, visitas
+    # Horários de pico: pelo menos uma célula com uso.
+    assert "Horários de pico" in page and "evento(s)" in page
+    assert "Sem registros no período." not in page.split("Horários de pico", 1)[1][:400]
 
 
 def test_indicadores_sem_dados_mostram_zero(logged, db, admin):
