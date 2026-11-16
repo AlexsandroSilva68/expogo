@@ -13,21 +13,38 @@
 <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
 <div class="app" id="app">
   <aside class="side" id="menu" aria-label="Menu do painel">
-    <a class="brand" href="/admin/edicoes">
+    <a class="brand" href="/admin/dashboard">
       <span class="logo"><svg><use href="#i-logo"/></svg></span>
       <span><b>ExpoGo</b><small>Painel administrativo</small></span>
     </a>
+    {% if sidebar.choices %}
+    <form class="side-edition" method="get" action="/admin/edicao-atual">
+      <label for="edicao-atual">Feira em trabalho</label>
+      <select id="edicao-atual" name="id" data-autosubmit>
+        {% if not sidebar.edition %}<option value="" selected disabled>Escolha a edição</option>{% endif %}
+        {% for c in sidebar.choices %}
+        <option value="{{ c.id }}"{% if sidebar.edition and c.id == sidebar.edition.id %} selected{% endif %}>{{ c.name }}{% if c.status.value == 'arquivada' %} (arquivada){% endif %}</option>
+        {% endfor %}
+      </select>
+      <input type="hidden" name="secao" value="{{ sidebar.section }}">
+      <button type="submit" class="small js-hide">Abrir</button>
+    </form>
+    {% endif %}
     <nav class="nav" aria-label="Áreas do painel">
-      {% for item in sidebar.items %}
+      {% for group in sidebar.groups %}
+      <p class="nav-group">{{ group.title }}</p>
+      {% for item in group.items %}
       <a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
-        <svg><use href="#i-{{ item.icon }}"/></svg>{{ item.label }}
+        <svg><use href="#i-{{ item.icon }}"/></svg><span>{{ item.label }}</span>
       </a>
+      {% endfor %}
       {% endfor %}
     </nav>
     <form method="post" action="/admin/logout" class="side-foot">
+      <span class="avatar" aria-hidden="true">{{ admin.email[:1] | upper }}</span>
       <span class="who" title="Conta administrativa">{{ admin.email }}</span>
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit" class="link" title="Sair"><svg><use href="#i-logout"/></svg>Sair</button>
+      <button type="submit" class="link" title="Sair" aria-label="Sair"><svg><use href="#i-logout"/></svg></button>
     </form>
   </aside>
   <button type="button" class="backdrop" aria-label="Fechar o menu" tabindex="-1"></button>
@@ -36,27 +53,15 @@
       <button type="button" class="menu-toggle" aria-controls="menu" aria-expanded="false">
         <svg><use href="#i-list"/></svg><span>Menu</span>
       </button>
-      {% if sidebar.choices %}
-      <form class="edition-picker" method="get" action="/admin/edicao-atual">
-        <label for="edicao-atual">Edição</label>
-        <select id="edicao-atual" name="id" data-autosubmit>
-          {% if not sidebar.edition %}<option value="" selected disabled>Escolha a edição</option>{% endif %}
-          {% for c in sidebar.choices %}
-          <option value="{{ c.id }}"{% if sidebar.edition and c.id == sidebar.edition.id %} selected{% endif %}>{{ c.name }}{% if c.status.value == 'arquivada' %} (arquivada){% endif %}</option>
-          {% endfor %}
-        </select>
-        <input type="hidden" name="secao" value="{{ sidebar.section }}">
-        <button type="submit" class="small js-hide">Abrir</button>
-      </form>
       {% if sidebar.edition %}{% set e = sidebar.edition %}
       <p class="edition-state">
+        <b class="edition-name">{{ e.name }}</b>
         <span class="chip st-{{ e.status.value }}">{{ status_labels[e.status] }}</span>
         {% if e.published %}<span class="chip st-publicada">No ar: revisão {{ e.published }}</span>{% else %}<span class="chip st-arquivada">Nenhuma revisão publicada</span>{% endif %}
         {% if e.draft %}<span class="chip st-rascunho">Em preparação: revisão {{ e.draft }}</span>{% endif %}
         {% if e.is_default %}<span class="chip ok">Padrão do aplicativo</span>{% endif %}
       </p>
-      {% endif %}
-      {% else %}
+      {% elif not sidebar.choices %}
       <p class="edition-state hint">Nenhuma edição cadastrada.</p>
       {% endif %}
     </header>

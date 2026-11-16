@@ -31,16 +31,21 @@ def test_lista_de_edicoes_com_menu_e_cartoes(logged, db):
 
 
 def _ativo(pagina):
-    return re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-(\w+)"/></svg>([^<\n]+)',
-                     pagina).groups()
+    return re.search(r'class="active" aria-current="page">\s*<svg><use href="#i-([\w-]+)"/></svg>'
+                     r'<span>([^<]+)</span>', pagina).groups()
 
 
 def _itens(pagina):
     nav = pagina.split('<nav class="nav"', 1)[1].split("</nav>", 1)[0]
-    return re.findall(r'</svg>([^<\n]+)\n', nav)
+    return re.findall(r'</svg><span>([^<]+)</span>', nav)
 
 
-def test_menu_de_cinco_areas_com_a_area_ativa(logged, db):
+def _grupos(pagina):
+    nav = pagina.split('<nav class="nav"', 1)[1].split("</nav>", 1)[0]
+    return re.findall(r'<p class="nav-group">([^<]+)</p>', nav)
+
+
+def test_menu_em_grupos_com_o_item_ativo(logged, db):
     criar_edicao(logged)
     e = edicao(db)
     enviar_planta(logged, e, "Azul", png(40, 30, 1))
@@ -48,19 +53,33 @@ def test_menu_de_cinco_areas_com_a_area_ativa(logged, db):
     azul = planta(db, "Azul").id
     pagina = logged.get(f"{base(e)}/estandes").text
     assert "ABCasa 2026" in pagina and "Em preparação: revisão 1" in pagina
-    assert _itens(pagina) == ["Edições", "Dashboard", "Configurar feira", "Expositores",
-                              "Moderação do feed"]
-    # Estandes, posições e chegadas acendem Expositores; plantas, grafo,
-    # rotas, pacote e a página da edição acendem Configurar feira; a lista
-    # acende Edições; o painel da edição acende Dashboard.
-    assert _ativo(pagina) == ("store", "Expositores")
-    assert _ativo(logged.get(f"{base(e)}/plantas/{azul}/posicionar").text) == ("store", "Expositores")
+    assert _grupos(pagina) == ["Visão geral", "Feira", "Expositores", "Conteúdo"]
+    assert _itens(pagina) == [
+        "Dashboard", "Edições", "Dados da feira", "Atualizar dados", "Publicar no app",
+        "Histórico", "Cadastro", "Convites e acessos", "Estandes", "Publicações"]
+    # Estandes, posições e chegadas acendem Estandes; plantas, grafo e
+    # rotas, Atualizar dados; o pacote, Publicar no app; a página da
+    # edição, Dados da feira; a lista, Edições; o painel, Dashboard.
+    assert _ativo(pagina) == ("grid", "Estandes")
+    assert _ativo(logged.get(f"{base(e)}/plantas/{azul}/posicionar").text) == ("grid", "Estandes")
     for path in (f"{base(e)}/plantas", f"{base(e)}/grafo", f"{base(e)}/rotas",
-                 f"{base(e)}/pacote", f"/admin/edicoes/{e.id}"):
-        assert _ativo(logged.get(path).text) == ("settings", "Configurar feira"), path
+                 f"/admin/edicoes/{e.id}/preparar"):
+        assert _ativo(logged.get(path).text) == ("map", "Atualizar dados"), path
+    assert _ativo(logged.get(f"{base(e)}/pacote").text) == ("upload", "Publicar no app")
+    assert _ativo(logged.get(f"/admin/edicoes/{e.id}").text) == ("settings", "Dados da feira")
+    assert _ativo(logged.get(f"/admin/edicoes/{e.id}/historico").text) == ("history", "Histórico")
+    assert _ativo(logged.get(f"{base(e)}/expositores").text) == ("store", "Cadastro")
     assert _ativo(logged.get("/admin/edicoes").text) == ("list", "Edições")
     assert _ativo(logged.get(f"/admin/edicoes/{e.id}/painel").text) == ("target", "Dashboard")
-    assert _ativo(logged.get("/admin/moderacao").text) == ("flag", "Moderação do feed")
+    assert _ativo(logged.get("/admin/moderacao").text) == ("flag", "Publicações")
+    # Os atalhos do menu abrem a página da feira em trabalho.
+    for atalho, destino in (("/admin/atualizar", f"/admin/edicoes/{e.id}/preparar"),
+                            ("/admin/publicar", f"{base(e)}/pacote"),
+                            ("/admin/historico", f"/admin/edicoes/{e.id}/historico"),
+                            ("/admin/convites", f"/admin/edicoes/{e.id}/acessos"),
+                            ("/admin/estandes", f"/admin/edicoes/{e.id}/expositores/gerenciar")):
+        r = logged.get(atalho, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == destino, atalho
 
 
 def test_visao_geral_vazia_orienta_o_primeiro_passo(logged, db):

@@ -197,7 +197,11 @@ def test_expositores_em_tres_abas_sobre_as_paginas_de_sempre(logged, db):
             for nome, destino in abas.items():
                 assert f'href="{destino}"' in r.text, (path, nome)
             assert f'class="on" aria-current="page">{aba}</a>' in r.text, path
-            assert re.search(r'<a href="/admin/expositores"\s+class="active"', r.text), path
+            # No menu em grupos, cada aba acende o seu item do grupo
+            # Expositores.
+            menu = {"Cadastros": "/admin/expositores", "Gerenciar": "/admin/estandes",
+                    "Convites": "/admin/convites"}[aba]
+            assert re.search(rf'<a href="{menu}"\s+class="active"', r.text), path
     # Gerenciar reúne os atalhos de estandes, associações e posições.
     gerenciar = logged.get(abas["Gerenciar"]).text
     for destino in (f"{b}/estandes", f"{b}/estandes/importar", f"{b}/expositores",

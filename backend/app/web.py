@@ -267,6 +267,51 @@ def configure_home(request: Request, db: Db, admin: Admin) -> Response:
     return RedirectResponse(f"/admin/edicoes/{edition.id}", status_code=303)
 
 
+def _go(request: Request, db: Session, admin: AdminUser, area: str, target) -> Response:
+    """Atalho do menu: abre [target] na edição em trabalho."""
+    edition = working_edition(request, db)
+    if edition is None:
+        return _no_edition(request, admin, area)
+    return RedirectResponse(target(edition), status_code=303)
+
+
+def _working_revision_url(edition: Edition, tail: str) -> str:
+    revision = svc.latest_revision(edition)
+    return f"/admin/edicoes/{edition.id}/revisoes/{revision.id}/{tail}"
+
+
+@router.get("/atualizar")
+def update_home(request: Request, db: Db, admin: Admin) -> Response:
+    """Atualizar dados: preparação da revisão (planta, grafo, rotas)."""
+    return _go(request, db, admin, "Atualizar dados",
+               lambda e: f"/admin/edicoes/{e.id}/preparar")
+
+
+@router.get("/publicar")
+def publish_home(request: Request, db: Db, admin: Admin) -> Response:
+    """Publicar no app: pacote da revisão em preparação (a mais recente)."""
+    return _go(request, db, admin, "Publicar no app",
+               lambda e: _working_revision_url(e, "pacote"))
+
+
+@router.get("/historico")
+def history_home(request: Request, db: Db, admin: Admin) -> Response:
+    return _go(request, db, admin, "Histórico",
+               lambda e: f"/admin/edicoes/{e.id}/historico")
+
+
+@router.get("/convites")
+def invitations_home(request: Request, db: Db, admin: Admin) -> Response:
+    return _go(request, db, admin, "Convites e acessos",
+               lambda e: f"/admin/edicoes/{e.id}/acessos")
+
+
+@router.get("/estandes")
+def stands_home(request: Request, db: Db, admin: Admin) -> Response:
+    return _go(request, db, admin, "Estandes",
+               lambda e: f"/admin/edicoes/{e.id}/expositores/gerenciar")
+
+
 @router.get("/edicoes", response_class=HTMLResponse)
 def list_editions(request: Request, db: Db, admin: Admin) -> Response:
     editions = db.scalars(select(Edition).order_by(Edition.created_at.desc()))
