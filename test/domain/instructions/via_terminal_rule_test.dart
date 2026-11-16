@@ -369,9 +369,12 @@ void main() {
       expect(texts.single, 'Siga pela Avenida K até o destino.');
     });
 
-    test('o label não vence a formulação do fim da via', () {
+    test('o label não vence a formulação do fim da via: entra depois dela', () {
       // Quando a regra confirma o terminal, a informação navegacional útil
-      // é o fim da via — comportamento documentado e determinístico.
+      // continua sendo o fim da via. Desde a auditoria de 2026-11-15 o nome
+      // de apresentação vem em seguida — sem ele, quem nunca usou o app não
+      // sabe que o destino fica ali. O rótulo técnico do módulo continua
+      // fora (ver o caso sem label, acima).
       final scenario = terminalScenario();
 
       final texts = renderer.renderAll(
@@ -380,7 +383,7 @@ void main() {
         destinationLabel: 'Banheiro',
       );
 
-      expect(texts.single, 'Siga pela Avenida K até o fim.');
+      expect(texts.single, 'Siga pela Avenida K até o fim: Banheiro.');
     });
   });
 

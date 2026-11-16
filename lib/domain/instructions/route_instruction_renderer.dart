@@ -1,3 +1,4 @@
+import '../graph/graph_edge_type.dart';
 import '../graph/graph_node.dart';
 import '../graph/navigable_graph.dart';
 import 'route_instruction.dart';
@@ -170,7 +171,22 @@ class RouteInstructionRenderer {
   }
 
   /// O que fazer agora, e por qual via.
+  ///
+  /// Trecho final formado **só** por arestas de acesso (banheiro/POI) e
+  /// seguindo reto: o visitante continua no mesmo corredor, e a via
+  /// cadastrada nesse acesso não descreve o caminho — há acessos cujo
+  /// `via` é a via perpendicular (ex.: WC017, ao longo da Rua 11, cadastrado
+  /// como "Avenida K"). A frase fica "Continue em frente", sem nomear uma via
+  /// que o visitante não vai percorrer (auditoria de 2026-11-15).
   static String _action(RouteInstruction instruction) {
+    if (instruction.kind == RouteInstructionKind.continueAhead &&
+        instruction.endsAtDestination &&
+        instruction.segmentEdges.isNotEmpty &&
+        instruction.segmentEdges.every((e) =>
+            e.type == GraphEdgeType.accessWc ||
+            e.type == GraphEdgeType.accessPoi)) {
+      return 'Continue em frente';
+    }
     final via = instruction.via;
     final pela = via == null ? '' : ' pela $via';
     return switch (instruction.kind) {
@@ -206,8 +222,16 @@ class RouteInstructionRenderer {
     required Set<String> unverifiedStandSideNodeIds,
   }) {
     // Destino confirmado como fim da via: a informação útil é seguir até o
-    // terminal, não o identificador técnico do módulo.
-    if (destinationIsViaTerminal) return '$action até o fim.';
+    // terminal, não o identificador técnico do módulo. Com o nome de
+    // apresentação (ex.: "Banheiro — Rua 16 / Avenida K (oeste)"), ele
+    // entra depois do "até o fim" — sem ele, quem nunca usou o app não sabe
+    // que o destino fica ali (auditoria de 2026-11-15).
+    if (destinationIsViaTerminal) {
+      final label = destinationLabel?.trim();
+      return label == null || label.isEmpty
+          ? '$action até o fim.'
+          : '$action até o fim: $label.';
+    }
 
     final destino = _destinationSuffix(instruction, destinationLabel);
     final guidance = instruction.guidance;
