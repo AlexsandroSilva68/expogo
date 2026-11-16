@@ -20027,3 +20027,74 @@ Lista de ajustes pedida pelo autor depois de usar o app (`51f9d23` e
   - a tela de Relatórios.
 - **Acessibilidade:** sem + e −, quem não consegue fazer a pinça depende
   do "enquadrar". Avaliar uma alternativa, se for preciso.
+
+## [Navegação] — Auditoria de rotas, POIs e instruções — 2026-11-15
+
+### O que foi implementado
+Auditoria funcional das rotas até POIs e banheiros sobre os dados que o
+app usa: pacote embutido, revisão 1 publicada e planta oficial como
+referência visual. O relatório completo está em
+`docs/base_espacial/auditoria_pois_rotas_2026-11.md`.
+
+- **Instrução de chegada em banheiro terminal** (`9deb124`,
+  `route_instruction_renderer.dart`): o "até o fim" agora diz qual
+  banheiro fica lá. Antes: "Vire à direita e siga pela Avenida K até o
+  fim." Depois: "…até o fim: Banheiro — Rua 16 / Avenida K (oeste)."
+- **Acesso final em linha reta** (`9deb124`): passou a dizer "Continue em
+  frente até …", em vez de nomear a via cadastrada no acesso. Antes, o
+  WC017 mandava "Continue pela Avenida K" num trecho ao longo da Rua 11.
+- **Banheiros gêmeos** (`85614bc`, `PlaceCatalog.listPoiDestinations`):
+  os quatro pares com mesmo nome e mesmo ponto aparecem uma vez na escolha
+  de destino, na busca global e no mapa de planejamento.
+- **Matriz de 184 rotas reais** (`poi_route_matrix_real_base_test.dart`):
+  os 46 POIs e banheiros com nó, a partir de 4 origens.
+
+### Decisões técnicas e por quê
+- **Base intocada:** nenhuma correção foi feita na base espacial
+  certificada. As divergências vistas na planta viraram a lista para
+  validação humana do relatório (WC007/008, WC037, WC002, WC010, WC039 e
+  as 10 arestas de acesso com via incompatível). Pela regra do projeto, a
+  imagem confirma ou sinaliza, nunca edita.
+- **Mudanças de código mínimas:**
+  - a regra de "até o fim", a segmentação, os checkpoints e o roteador
+    ficaram iguais;
+  - o texto antigo continua quando não há nome de apresentação;
+  - o teste que fixava o texto antigo com nome foi atualizado, com a
+    justificativa escrita no próprio teste.
+- **Gêmeos agrupados no catálogo:** é regra de catálogo, conforme
+  `docs/base_espacial/README.md`, e foi feita só para módulos no mesmo
+  ponto, sem perda de destino. As coordenadas vêm numa consulta só: a
+  primeira versão fazia 2 consultas por POI e deixou a busca lenta nos
+  testes.
+- **Café e água:** a planta e os dados oficiais têm um ponto só, o POI003.
+  O autor informou que no evento havia pelo menos três, mas decidiu manter
+  só o da planta.
+
+### Como testar
+- `flutter test test/domain/instructions/poi_route_matrix_real_base_test.dart test/data/repositories/place_catalog_test.dart`
+- `flutter analyze` e `flutter test`
+
+### Resultados dos testes
+- **Matriz:** as 184 rotas terminam no nó do destino, nenhuma passa por
+  outro POI, banheiro ou controle, todas citam o destino e nenhuma fala em
+  metros ou minutos.
+- **Suíte completa:** 1900 aprovados e 1 pulado. `flutter analyze` sem
+  problemas.
+
+### Problemas encontrados e como foram resolvidos
+- **Falso alarme de POIs ausentes:** no início, li o `pois.csv` só pelas
+  primeiras linhas e concluí que faltavam WC029–WC039. Conferido com o
+  arquivo inteiro, os 70 estão lá.
+- **Busca lenta:** a listagem de destinos com 140 consultas deixou a busca
+  lenta, e dois testes do fluxo de busca falharam sob carga. Ficou uma
+  consulta só.
+- **Filtro de tipo vazio:** o filtro usava os textos do CSV, mas a tabela
+  de nós guarda o nome do enum. Foi corrigido, e o teste dos gêmeos
+  confirma.
+
+### Pendências / próximos passos
+- **Validação humana:** os 5 banheiros suspeitos e as 10 arestas de
+  acesso.
+- **Revisão nova:** se confirmados, preparar a correção no painel e
+  publicá-la pelo autor.
+- **Celular:** testar no Android as rotas até banheiros terminais.
