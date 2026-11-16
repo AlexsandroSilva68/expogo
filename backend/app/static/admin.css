@@ -854,3 +854,37 @@ details.more.card { padding: 14px 18px; margin: 0 0 16px; }
 .mini-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (max-width: 1350px) { .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpi:nth-child(5) { border-left: 0; } .kpi:nth-child(n+5) { border-top: 1px solid var(--border); } .kpi:nth-child(4) { border-left: 1px solid var(--border); } .kpi:nth-child(4) { border-top: 0; } }
 @media (max-width: 860px) { .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi, .kpi:nth-child(4), .kpi:nth-child(5) { border-left: 0; border-top: 1px solid var(--border); } .kpi:nth-child(-n+2) { border-top: 0; } }
+
+/* ---------------------------------------------- convites e acessos (lote) */
+.integrations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.integ { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); min-width: 0; }
+.integ svg { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.integ div { display: flex; flex-direction: column; min-width: 0; }
+.integ span { font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.integ.ok svg { color: var(--success); }
+.integ.warn svg { color: var(--warning); }
+.integ.bad svg { color: var(--error); }
+.integ.bad { border-color: #f2c4c4; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 18px; }
+.step { position: relative; padding: 18px 18px 16px 58px; }
+.step h2 { margin: 0 0 4px; font-size: 16px; }
+.step .step-n { position: absolute; left: 18px; top: 16px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.step form { margin: 8px 0 0; }
+.step details { margin-top: 10px; }
+.step details summary { cursor: pointer; font-size: 13px; color: var(--primary); }
+.step .button svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.ok-text { color: var(--success); font-weight: 600; margin: 8px 0 0; }
+.upload-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.upload-inline input[type=file] { max-width: 100%; font-size: 13px; }
+.mail-preview { margin-top: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); }
+.mail-preview pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; margin: 6px 0; max-height: 320px; overflow: auto; }
+.bulk-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 12px 16px; margin: 0 0 12px; position: sticky; top: 0; z-index: 5; }
+.bulk-bar label { margin: 0; font-size: 13px; }
+.bulk-bar select, .bulk-bar input[type=date] { margin-top: 4px; }
+.bulk-bar .check { align-self: center; }
+.bulk-count { margin: 0 8px 0 0; align-self: center; font-size: 14px; }
+.bulk-count b { font-size: 18px; color: var(--primary); }
+table.list th.sel, table.list td.sel { width: 36px; text-align: center; }
+@media (max-width: 1000px) {
+  .integrations, .steps { grid-template-columns: minmax(0, 1fr); }
+}

@@ -161,6 +161,12 @@ def _current_revision(edition: Edition) -> tuple[EditionRevision | None, bool]:
     return revision, editable
 
 
+def _bulk_context(request: Request, edition: Edition, data) -> dict:
+    from .web_access_bulk import list_context  # evita import circular
+
+    return list_context(request, edition, data)
+
+
 @router.get("", response_class=HTMLResponse)
 def spaces_list(
     request: Request,
@@ -188,6 +194,7 @@ def spaces_list(
             "editable": editable,
             "candidates": overview.unlinked_exhibitors(db, revision) if editable else [],
             **_LABELS,
+            **_bulk_context(request, edition, data),
         },
         admin=admin,
     ))

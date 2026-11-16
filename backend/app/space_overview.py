@@ -133,6 +133,8 @@ class SpaceSummary:
     access_ends_at: datetime | None = None
     #: Associado a algum cadastro da edição (qualquer revisão).
     linked: bool = True
+    #: E-mail de contato (destino do convite), se informado.
+    contact_email: str | None = None
 
 
 @dataclass(frozen=True)
@@ -277,6 +279,7 @@ def list_spaces(session: Session, edition: Edition) -> list[SpaceSummary]:
             access_state=validity.access_state(space),
             access_ends_at=as_utc(space.access_ends_at) if space.access_ends_at else None,
             linked=space.id in linked,
+            contact_email=space.contact_email,
         )
         for space in spaces
     ]
@@ -299,7 +302,7 @@ def _matches(summary: SpaceSummary, query: str) -> bool:
     """Busca sem diferenciar maiúsculas: nome do espaço, nome e código do
     cadastro associado, e-mail do acesso principal e do convite pendente."""
     needle = query.casefold()
-    fields = [summary.name, summary.owner_email]
+    fields = [summary.name, summary.owner_email, summary.contact_email]
     if summary.current_link:
         fields += [summary.current_link.exhibitor_name, summary.current_link.exhibitor_code]
     if summary.pending_invitation:
@@ -488,6 +491,7 @@ def _summary(
         access_state=validity.access_state(space),
         access_ends_at=as_utc(space.access_ends_at) if space.access_ends_at else None,
         linked=bool(links),
+        contact_email=space.contact_email,
     )
 
 

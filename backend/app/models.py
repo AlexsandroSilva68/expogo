@@ -728,6 +728,10 @@ class ExhibitorSpace(Base):
     access_ends_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), default=None
     )
+    #: E-mail de contato da empresa: para onde vai o convite de acesso
+    #: principal (manual ou pela planilha de contatos). `None`: ainda não
+    #: informado; nunca deduzido.
+    contact_email: Mapped[str | None] = mapped_column(String(254), default=None)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow
     )

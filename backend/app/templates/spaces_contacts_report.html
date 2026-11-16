@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Planilha de contatos · {{ edition.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ back_url }}">← Convites e acessos</a></p>
+<div class="heading">
+  <h1>Planilha de contatos <span class="sub">{{ filename }}</span></h1>
+</div>
+{% if applied is not none %}
+<p class="flash">{{ applied }} contato(s) gravado(s). {% if plan.count('novo') %}{{ plan.count('novo') }} acesso(s) novo(s) criado(s), pendentes.{% endif %} Agora marque os expositores e envie os convites.</p>
+{% else %}
+<p class="flash flash-error">A planilha tem {{ plan.errors }} erro(s): nada foi gravado. Corrija as linhas abaixo e envie de novo.</p>
+{% endif %}
+<section class="kpis">
+  <div class="card kpi"><div class="label">Novos acessos</div><div class="num">{{ plan.count('novo') }}</div></div>
+  <div class="card kpi"><div class="label">Contatos atualizados</div><div class="num">{{ plan.count('atualizar') }}</div></div>
+  <div class="card kpi"><div class="label">Sem alteração / sem e-mail</div><div class="num">{{ plan.count('sem_alteracao') + plan.count('sem_email') }}</div></div>
+  <div class="card kpi"><div class="label">Erros</div><div class="num">{{ plan.errors }}</div></div>
+</section>
+{% set labels = {"novo": "Novo acesso", "atualizar": "Atualizar", "sem_alteracao": "Sem alteração", "sem_email": "Sem e-mail", "erro": "Erro"} %}
+{% set css = {"novo": "com", "atualizar": "com", "sem_alteracao": "arquivada", "sem_email": "arquivada", "erro": "erro"} %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>Linha</th><th>Código</th><th>Expositor</th><th>E-mail</th><th>Resultado</th><th>Detalhe</th></tr></thead>
+  <tbody>
+  {% for r in plan.rows if r.outcome != "sem_alteracao" or plan.errors == 0 %}
+    <tr><td>{{ r.line }}</td><td><code>{{ r.code }}</code></td><td>{{ r.name }}</td><td>{{ r.email }}</td>
+      <td><span class="badge {{ css[r.outcome] }}">{{ labels[r.outcome] }}</span></td><td>{{ r.message }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="spaced"><a class="button primary" href="{{ back_url }}">Voltar para Convites e acessos</a></p>
+{% endblock %}

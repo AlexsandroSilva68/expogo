@@ -20165,3 +20165,87 @@ referência visual. O relatório completo está em
 - Atualizar e publicar em etapas.
 - Fila de moderação.
 - Painel dos Expositores no mesmo padrão.
+
+## [Painéis] — Convites e acessos em lote — 2026-11-16
+
+### O que foi implementado
+- **Contato do expositor** (migração `0020_contato_do_espaco`): coluna
+  `exhibitor_spaces.contact_email`, que guarda o e-mail para onde vai o
+  convite. Nos espaços existentes ela fica nula (nenhum e-mail é
+  deduzido).
+- **Serviço** `backend/app/access_bulk.py`:
+  - `prepare_spaces`: cria e associa um acesso pendente para cada
+    cadastro da revisão atual que ainda não tem;
+  - `plan_contacts` / `apply_contacts`: planilha de contatos (código
+    oficial + e-mail) com relatório por linha (novo, atualizar, sem
+    alteração, sem e-mail, erro);
+  - `contacts_template`: modelo já preenchido com código e nome de cada
+    expositor;
+  - `send_invite` e `set_validity`: as ações de lote;
+  - `invitation_preview`: prévia do e-mail.
+- **Rotas** `backend/app/web_access_bulk.py`:
+  - `POST .../acessos/preparar`;
+  - `GET .../acessos/contatos/modelo.csv`;
+  - `POST .../acessos/contatos`;
+  - `POST .../acessos/lote`;
+  - `POST .../acessos/{id}/contato`.
+- **Tela "Convites e acessos"** (`spaces_list.html`, reescrita):
+  - estado das integrações: e-mail, link de ativação e validade padrão;
+  - três passos: criar os acessos, informar os e-mails, enviar os
+    convites;
+  - prévia do e-mail;
+  - barra de lote com seleção de todos ou de alguns, a ação (liberar e
+    enviar convite, ou só mudar a validade), a validade (padrão no
+    último dia da feira, ou outra data) e a opção de reenviar.
+- **Relatórios** (`spaces_contacts_report.html`,
+  `spaces_bulk_report.html`) e o campo de contato no detalhe do acesso.
+
+### Decisões técnicas e por quê
+- **Reaproveitamento das regras:** o lote não contorna nenhum serviço
+  existente. Habilitar, definir a validade e convidar passam pelas mesmas
+  funções do fluxo individual, com as mesmas regras: associação
+  obrigatória, edição aberta e um convite pendente por acesso.
+- **Uma transação por expositor no lote:** um e-mail recusado não pode
+  desfazer os convites já enviados aos outros. O relatório mostra o
+  resultado de cada um (feito, ignorado com o motivo, ou erro).
+- **Planilha tudo ou nada:** com qualquer erro, nada é gravado e o
+  relatório aponta a linha, como na importação de expositores.
+- **Só por e-mail no lote, e no máximo 30 por envio:**
+  - o repasse manual mostraria vários códigos de uma vez na tela;
+  - cada convite é um e-mail real (SMTP), e o provedor limita o volume
+    diário.
+  O repasse manual continua no detalhe, um por vez.
+- **Prévia:** usa um código de exemplo. O código real só existe no e-mail
+  enviado, e o banco guarda só o hash.
+- **Validade:** liberar um acesso pendente aplica a validade padrão (fim
+  do último dia da feira) quando a edição tem datas. Sem datas, a tela
+  avisa e não inventa uma.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest tests/test_convites_lote.py -q`
+- Painel: Expositores → Convites e acessos.
+
+### Resultados dos testes
+- **Testes novos:** 9, todos aprovados. Cobrem a tela, a criação dos
+  acessos, o modelo, a planilha com erro (nada gravado) e válida
+  (contatos e acessos novos), o contato manual, o envio em lote com os
+  ignorados, o reenvio, a validade em lote e as recusas (sem seleção,
+  acima do limite, sem e-mail configurado).
+- **Chrome (1440 px e 390 px):** sem erros de JS e sem rolagem
+  horizontal.
+
+### Problemas encontrados e como foram resolvidos
+- **Teste com `expire_all()`:** chamar `expire_all()` entre duas
+  alterações ainda não gravadas descartava a primeira. A preparação do
+  teste passou a alterar os objetos direto e gravar uma vez.
+- **Contagem de caixas de seleção:** o JavaScript da página também
+  contém `name="ids"`, e o teste passou a contar só as caixas reais.
+
+### Pendências / próximos passos
+- A edição ABCasa 2026 do banco de demonstração ainda não tem cadastros
+  de expositores no painel; os 372 estão só no pacote publicado. Para
+  usar o lote nela, importe primeiro a planilha de expositores na
+  revisão em preparação.
+- A migração 0020 foi aplicada só no banco de demonstração. O banco
+  principal continua sem ela, aguardando autorização.
+- Próximo passo: Atualizar e publicar em etapas.

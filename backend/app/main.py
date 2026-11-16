@@ -28,6 +28,7 @@ from . import (
     web_revision,
     web_routes,
     web_admin,
+    web_access_bulk,
     web_spaces,
 )
 from .api_common import install_error_handler
@@ -98,6 +99,7 @@ def create_app(
     # Consulta pública do pacote publicado (Fase 7), somente leitura.
     app.include_router(api_packages.router)
     app.include_router(web_routes.router)
+    app.include_router(web_access_bulk.router)
     app.include_router(web_spaces.router)
     # Painel Administrativo: edição padrão, revisões, indicadores, moderação.
     app.include_router(web_admin.router)

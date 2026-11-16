@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Resultado do envio · {{ edition.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ back_url }}">← Convites e acessos</a></p>
+<div class="heading">
+  <h1>{{ "Convites enviados" if action == "convite" else "Validade atualizada" }} <span class="sub">{{ edition.name }}</span></h1>
+</div>
+<section class="kpis">
+  <div class="card kpi"><div class="label"><svg><use href="#i-check"/></svg>{{ "Enviados" if action == "convite" else "Atualizados" }}</div><div class="num">{{ counts.ok }}</div></div>
+  <div class="card kpi"><div class="label"><svg><use href="#i-flag"/></svg>Ignorados</div><div class="num">{{ counts.ignorado }}</div><div class="hint">Não se aplicavam (motivo abaixo).</div></div>
+  <div class="card kpi"><div class="label"><svg><use href="#i-alert"/></svg>Com erro</div><div class="num">{{ counts.erro }}</div><div class="hint">Nada mudou nesses: tente de novo.</div></div>
+</section>
+{% set labels = {"ok": "Feito", "ignorado": "Ignorado", "erro": "Erro"} %}
+{% set css = {"ok": "com", "ignorado": "arquivada", "erro": "erro"} %}
+<div class="table-wrap"><table class="list">
+  <thead><tr><th>Expositor</th><th>Resultado</th><th>Detalhe</th></tr></thead>
+  <tbody>
+  {% for r in results %}
+    <tr><td>{% if r.name != "?" %}<a href="{{ back_url }}/{{ r.public_id }}">{{ r.name }}</a>{% else %}—{% endif %}</td>
+      <td><span class="badge {{ css[r.outcome] }}">{{ labels[r.outcome] }}</span></td><td>{{ r.message }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p class="spaced"><a class="button primary" href="{{ back_url }}">Voltar para Convites e acessos</a></p>
+{% endblock %}
