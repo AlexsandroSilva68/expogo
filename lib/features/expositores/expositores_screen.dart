@@ -276,6 +276,10 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
             ],
           ),
         ),
+        // Contagem e "Limpar filtros" só com busca ou filtro ligado: sem
+        // filtro, a lista começa direto (a contagem total não ajuda a
+        // decidir nada).
+        if (_hasFilters)
         Padding(
           padding: const EdgeInsets.fromLTRB(
             ExpoGoSpacing.screen,
@@ -295,8 +299,7 @@ class _ExpositoresScreenState extends State<ExpositoresScreen> {
                   style: theme.textTheme.bodySmall,
                 ),
               ),
-              if (_hasFilters)
-                TextButton(
+              TextButton(
                   // O tema dá largura mínima infinita aos botões; numa linha
                   // o tamanho precisa ser explícito.
                   style: TextButton.styleFrom(minimumSize: const Size(0, 40)),

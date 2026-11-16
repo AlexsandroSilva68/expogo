@@ -87,8 +87,9 @@ void main() {
     expect(find.text('Mapa da feira'), findsOneWidget);
     expect(find.byType(ExpoMapView), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsOneWidget);
-    expect(find.byKey(const Key('map-zoom-in')), findsOneWidget);
-    expect(find.byKey(const Key('map-zoom-out')), findsOneWidget);
+    // Zoom só com os dedos: sem botões de aproximar e afastar.
+    expect(find.byKey(const Key('map-zoom-in')), findsNothing);
+    expect(find.byKey(const Key('map-zoom-out')), findsNothing);
     expect(find.byKey(const Key('map-fit')), findsOneWidget);
     expect(find.byKey(const Key('map-validation-toggle')), findsOneWidget);
 
@@ -132,7 +133,7 @@ void main() {
     expect(find.byKey(const Key('map-validation-legend')), findsNothing);
   });
 
-  testWidgets('abre enquadrado; zoom e "enquadrar" mudam só a vista',
+  testWidgets('abre enquadrado; pinça e "enquadrar" mudam só a vista',
       (tester) async {
     await tester.pumpWidget(app(g: graph, t: transform));
     await tester.pumpAndSettle();
@@ -140,16 +141,22 @@ void main() {
     final fitScale = transformation(tester).entry(0, 0);
     expect(fitScale, lessThan(1), reason: 'a planta inteira cabe na tela');
 
-    await tester.tap(find.byKey(const Key('map-zoom-in')));
+    // Aproximar com dois dedos.
+    final center = tester.getCenter(find.byType(InteractiveViewer));
+    final a = await tester.startGesture(center - const Offset(50, 0), pointer: 1);
+    final b = await tester.startGesture(center + const Offset(50, 0), pointer: 2);
     await tester.pump();
+    for (var i = 1; i <= 10; i++) {
+      await a.moveTo(center - Offset(50.0 + i * 10, 0));
+      await b.moveTo(center + Offset(50.0 + i * 10, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
     expect(transformation(tester).entry(0, 0), greaterThan(fitScale));
 
     await tester.tap(find.byKey(const Key('map-fit')));
-    await tester.pump();
-    expect(transformation(tester).entry(0, 0), closeTo(fitScale, 1e-9));
-
-    // Não afasta além do enquadramento inteiro.
-    await tester.tap(find.byKey(const Key('map-zoom-out')));
     await tester.pump();
     expect(transformation(tester).entry(0, 0), closeTo(fitScale, 1e-9));
   });

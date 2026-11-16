@@ -82,7 +82,8 @@ void main() {
     for (final inexistente in ['Cozinha', 'Móveis']) {
       expect(find.byKey(Key('categoria-$inexistente')), findsNothing);
     }
-    expect(find.text('372 expositores encontrados'), findsOneWidget);
+    // Sem filtro, não há contagem: a lista começa direto.
+    expect(find.textContaining('encontrado'), findsNothing);
   });
 
   testWidgets('"3 expositores de flores": categoria Flores + quantidade 3 '
@@ -117,7 +118,8 @@ void main() {
 
     await tester.tap(find.text('Limpar filtros'));
     await tester.pumpAndSettle();
-    expect(find.text('372 expositores encontrados'), findsOneWidget);
+    // Sem filtro, não há contagem: a lista começa direto.
+    expect(find.textContaining('encontrado'), findsNothing);
   });
 
   testWidgets('região: só as regiões reais; busca por código', (tester) async {
@@ -161,7 +163,8 @@ void main() {
     expect(find.text('TREVISAN'), findsNothing);
     expect(find.text('Buscar expositor ou categoria...'), findsOneWidget);
     // Resultado sem nenhum filtro.
-    expect(find.text('372 expositores encontrados'), findsOneWidget);
+    // Sem filtro, não há contagem: a lista começa direto.
+    expect(find.textContaining('encontrado'), findsNothing);
     expect(find.text('Limpar filtros'), findsNothing);
 
     // Digitar de novo parte do campo vazio, não do texto antigo.

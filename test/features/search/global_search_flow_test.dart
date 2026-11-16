@@ -230,9 +230,8 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byType(TextField).last, 'Rua 10');
     await settle(tester);
-    await tester.tap(
-      find.descendant(of: find.byType(ListTile), matching: find.text('Rua 10')),
-    );
+    // Primeira etapa (padrão de duas etapas): a Rua 10 na lista de ruas.
+    await tester.tap(find.byKey(const Key('via-Rua 10')));
     await settle(tester);
     await tester.tap(
       find.descendant(

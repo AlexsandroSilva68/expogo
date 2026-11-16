@@ -286,6 +286,8 @@ class _GastosBody extends StatelessWidget {
     final result = await showModalBottomSheet<(int, String?, Place?)>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
       builder: (_) => _AddExpenseSheet(
         controller: controller,
         spentCents: store.spentCents,
@@ -537,13 +539,23 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
     }
   }
 
+  /// Atalhos de descrição para "Outro": só preenchem o campo.
+  static const _quickDescriptions = ['Alimentação', 'Transporte', 'Estacionamento'];
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cents = parseBrl(_value.text);
+    final budget = widget.budgetCents;
+    // Quanto sobra do orçamento depois deste gasto (só informa; o excesso
+    // continua sendo confirmado ao salvar).
+    final remainingAfter = budget == null || budget <= 0 || cents == null
+        ? null
+        : budget - widget.spentCents - cents;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         ExpoGoSpacing.screen,
-        ExpoGoSpacing.lg,
+        0,
         ExpoGoSpacing.screen,
         MediaQuery.viewInsetsOf(context).bottom + ExpoGoSpacing.lg,
       ),
@@ -553,57 +565,233 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Adicionar gasto', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 2),
+            Text('Registre uma compra da feira.', style: theme.textTheme.bodySmall),
             const SizedBox(height: ExpoGoSpacing.lg),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('Expositor')),
-                ButtonSegment(value: false, label: Text('Outro')),
+            // O valor em destaque, como nos apps de pagamento.
+            TextField(
+              key: const Key('gasto-valor'),
+              controller: _value,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+              ),
+              decoration: InputDecoration(
+                labelText: 'Valor',
+                prefixText: 'R\$ ',
+                prefixStyle: theme.textTheme.headlineSmall?.copyWith(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: ExpoGoColors.textSecondary,
+                ),
+                hintText: '0,00',
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (remainingAfter != null) ...[
+              const SizedBox(height: ExpoGoSpacing.xs),
+              Text(
+                remainingAfter < 0
+                    ? 'Passa ${formatBrl(-remainingAfter)} do orçamento.'
+                    : 'Sobram ${formatBrl(remainingAfter)} do orçamento.',
+                key: const Key('gasto-restante'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: remainingAfter < 0
+                      ? ExpoGoColors.error
+                      : ExpoGoColors.textSecondary,
+                ),
+              ),
+            ],
+            const SizedBox(height: ExpoGoSpacing.lg),
+            Text('Onde foi?', style: theme.textTheme.labelMedium),
+            const SizedBox(height: ExpoGoSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: _KindTile(
+                    icon: Icons.storefront_rounded,
+                    label: 'Expositor',
+                    selected: _atExpositor,
+                    onTap: () => setState(() => _atExpositor = true),
+                  ),
+                ),
+                const SizedBox(width: ExpoGoSpacing.sm),
+                Expanded(
+                  child: _KindTile(
+                    icon: Icons.receipt_long_rounded,
+                    label: 'Outro',
+                    selected: !_atExpositor,
+                    onTap: () => setState(() => _atExpositor = false),
+                  ),
+                ),
               ],
-              selected: {_atExpositor},
-              onSelectionChanged: (s) => setState(() => _atExpositor = s.first),
             ),
             const SizedBox(height: ExpoGoSpacing.md),
             if (_atExpositor)
-              OutlinedButton.icon(
-                onPressed: () async {
+              _ExpositorField(
+                expositor: _expositor,
+                onTap: () async {
                   final p = await pickExpositor(context, widget.controller);
                   if (p != null) setState(() => _expositor = p);
                 },
-                icon: const Icon(Icons.storefront_outlined),
-                label: Text(
-                  _expositor == null
-                      ? 'Escolher expositor'
-                      : _expositor!.displayName,
-                ),
               )
-            else
+            else ...[
               TextField(
                 controller: _description,
+                textCapitalization: TextCapitalization.sentences,
                 decoration: const InputDecoration(
                   labelText: 'Descrição (ex.: Alimentação)',
                 ),
                 onChanged: (_) => setState(() {}),
               ),
-            const SizedBox(height: ExpoGoSpacing.md),
-            TextField(
-              key: const Key('gasto-valor'),
-              controller: _value,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              const SizedBox(height: ExpoGoSpacing.sm),
+              Wrap(
+                spacing: ExpoGoSpacing.sm,
+                runSpacing: ExpoGoSpacing.xs,
+                children: [
+                  for (final d in _quickDescriptions)
+                    ChoiceChip(
+                      label: Text(d),
+                      selected: _description.text.trim() == d,
+                      onSelected: (_) => setState(() => _description.text = d),
+                    ),
+                ],
               ),
-              decoration: const InputDecoration(
-                labelText: 'Valor',
-                prefixText: 'R\$ ',
-              ),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: ExpoGoSpacing.lg),
-            ElevatedButton(
+            ],
+            const SizedBox(height: ExpoGoSpacing.xl),
+            FilledButton.icon(
               key: const Key('gasto-salvar'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight),
+              ),
               onPressed: _valid ? _save : null,
-              child: const Text('Salvar gasto'),
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('Salvar gasto'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Escolha entre "Expositor" e "Outro": dois cartões lado a lado, o
+/// escolhido realçado (ícone, cor e contorno).
+class _KindTile extends StatelessWidget {
+  const _KindTile({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? ExpoGoColors.primarySoft : ExpoGoColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+          side: BorderSide(
+            color: selected ? ExpoGoColors.primary : ExpoGoColors.border,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: ExpoGoSpacing.md),
+            child: Column(
+              children: [
+                Icon(
+                  icon,
+                  color: selected ? ExpoGoColors.primary : ExpoGoColors.textSecondary,
+                ),
+                const SizedBox(height: ExpoGoSpacing.xs),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: selected ? ExpoGoColors.primaryDark : ExpoGoColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// O expositor do gasto: "Escolher expositor" ou o escolhido, com "Trocar".
+class _ExpositorField extends StatelessWidget {
+  const _ExpositorField({required this.expositor, required this.onTap});
+
+  final Place? expositor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final chosen = expositor;
+    return Material(
+      color: ExpoGoColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        side: const BorderSide(color: ExpoGoColors.borderStrong),
+      ),
+      child: InkWell(
+        key: const Key('gasto-expositor'),
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(ExpoGoSpacing.md),
+          child: Row(
+            children: [
+              if (chosen == null)
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: ExpoGoColors.primarySoft,
+                    borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                  ),
+                  child: const Icon(Icons.storefront_outlined, color: ExpoGoColors.primary),
+                )
+              else
+                PlaceBadge(place: chosen, size: 40),
+              const SizedBox(width: ExpoGoSpacing.md),
+              Expanded(
+                child: Text(
+                  chosen == null ? 'Escolher expositor' : chosen.displayName,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: chosen == null ? ExpoGoColors.primary : ExpoGoColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                chosen == null ? '' : 'Trocar',
+                style: theme.textTheme.labelMedium?.copyWith(color: ExpoGoColors.primary),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: ExpoGoColors.textSecondary),
+            ],
+          ),
         ),
       ),
     );

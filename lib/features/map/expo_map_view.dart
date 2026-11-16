@@ -332,18 +332,6 @@ class _ExpoMapViewState extends State<ExpoMapView> {
     );
   }
 
-  void _zoom(double factor) {
-    final viewport = _viewport;
-    if (viewport == null) return;
-    _transformation.value = zoomPlanTransform(
-      _transformation.value,
-      factor,
-      viewport.center(Offset.zero),
-      minScale: _minScale(viewport),
-      maxScale: _maxScale(viewport),
-    );
-  }
-
   /// Se o gesto terminou com a planta totalmente fora da tela, volta a
   /// enquadrá-la — o mapa nunca fica "perdido".
   void _keepPlanVisible(ScaleEndDetails _) {
@@ -471,8 +459,6 @@ class _ExpoMapViewState extends State<ExpoMapView> {
                 right: ExpoGoSpacing.md,
                 bottom: widget.controlsBottom,
                 child: MapControls(
-                  onZoomIn: () => _zoom(1.6),
-                  onZoomOut: () => _zoom(1 / 1.6),
                   onFit: _fit,
                   fitTooltip: widget.focus == null
                       ? 'Enquadrar a planta'

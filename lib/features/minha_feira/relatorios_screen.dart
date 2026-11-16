@@ -104,23 +104,32 @@ class _RelatoriosBody extends StatelessWidget {
         const SizedBox(height: ExpoGoSpacing.xl),
         Text('Relatórios PDF', style: sectionStyle),
         const SizedBox(height: ExpoGoSpacing.md),
-        for (final (kind, description) in const [
-          (
-            ReportKind.summary,
-            'Indicadores, gráficos e destaques em uma página.',
+        // Os três PDFs num cartão só, uma linha por relatório, com a ação
+        // compacta à direita (antes, três cartões com botão largo cada).
+        ExpoGoCard(
+          padding: const EdgeInsets.symmetric(vertical: ExpoGoSpacing.xs),
+          child: Column(
+            children: [
+              for (final (i, (kind, description)) in const [
+                (
+                  ReportKind.summary,
+                  'Indicadores, gráficos e destaques em uma página.',
+                ),
+                (
+                  ReportKind.visits,
+                  'Expositores planejados, status e totais por categoria.',
+                ),
+                (
+                  ReportKind.finance,
+                  'Orçamento, despesas e resumos por data e agrupamento.',
+                ),
+              ].indexed) ...[
+                if (i > 0) const Divider(height: 1, indent: 68),
+                _PdfRow(exporter: exporter, kind: kind, description: description),
+              ],
+            ],
           ),
-          (
-            ReportKind.visits,
-            'Expositores planejados, status e totais por categoria.',
-          ),
-          (
-            ReportKind.finance,
-            'Orçamento, despesas e resumos por data e agrupamento.',
-          ),
-        ]) ...[
-          _PdfCard(exporter: exporter, kind: kind, description: description),
-          const SizedBox(height: ExpoGoSpacing.md),
-        ],
+        ),
       ],
     );
   }
@@ -246,20 +255,23 @@ class _ExportButton extends StatelessWidget {
           label: text,
         );
       }
+      // Ação compacta, na linha do relatório (área de toque mínima do app).
       return OutlinedButton.icon(
         key: buttonKey,
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: ExpoGoColors.primary,
-          minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight),
+          minimumSize: const Size(0, ExpoGoTouch.minHeight),
+          padding: const EdgeInsets.symmetric(horizontal: ExpoGoSpacing.md),
           side: BorderSide(
             color: onPressed == null
                 ? ExpoGoColors.border
                 : ExpoGoColors.primary,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+            borderRadius: BorderRadius.circular(999),
           ),
+          textStyle: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
         ),
         icon: icon,
         label: text,
@@ -308,7 +320,13 @@ class _ExcelCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Relatório Excel', style: theme.textTheme.titleSmall),
+                    Text(
+                      'Relatório Excel',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: ExpoGoColors.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       'Resumo, visitas e gastos em uma planilha com gráficos '
@@ -334,12 +352,12 @@ class _ExcelCard extends StatelessWidget {
   }
 }
 
-class _PdfCard extends StatelessWidget {
+class _PdfRow extends StatelessWidget {
   final _Exporter exporter;
   final ReportKind kind;
   final String description;
 
-  const _PdfCard({
+  const _PdfRow({
     required this.exporter,
     required this.kind,
     required this.description,
@@ -348,47 +366,73 @@ class _PdfCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Cartões mais compactos na vertical; o botão mantém a área de toque
-    // mínima (ExpoGoTouch.minHeight).
-    return ExpoGoCard(
+    final texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          kind.title,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: ExpoGoColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(description, style: theme.textTheme.bodySmall),
+      ],
+    );
+    final button = _ExportButton(
+      buttonKey: Key('relatorios-gerar-pdf-${kind.name}'),
+      exporter: exporter,
+      kind: kind,
+      label: 'Gerar PDF',
+      primary: false,
+    );
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
         ExpoGoSpacing.lg,
         ExpoGoSpacing.md,
-        ExpoGoSpacing.lg,
+        ExpoGoSpacing.md,
         ExpoGoSpacing.md,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Tela estreita ou fonte grande: a ação desce para baixo do
+          // texto, alinhada à direita — nada estoura.
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          final narrow = constraints.maxWidth / scale < 300;
+          if (narrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _CardIcon(
+                      Icons.picture_as_pdf_rounded,
+                      ExpoGoColors.primary,
+                    ),
+                    const SizedBox(width: ExpoGoSpacing.md),
+                    Expanded(child: texts),
+                  ],
+                ),
+                const SizedBox(height: ExpoGoSpacing.sm),
+                Align(alignment: Alignment.centerRight, child: button),
+              ],
+            );
+          }
+          return Row(
             children: [
               const _CardIcon(
                 Icons.picture_as_pdf_rounded,
                 ExpoGoColors.primary,
               ),
               const SizedBox(width: ExpoGoSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(kind.title, style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(description, style: theme.textTheme.bodySmall),
-                  ],
-                ),
-              ),
+              Expanded(child: texts),
+              const SizedBox(width: ExpoGoSpacing.sm),
+              button,
             ],
-          ),
-          const SizedBox(height: ExpoGoSpacing.sm),
-          _ExportButton(
-            buttonKey: Key('relatorios-gerar-pdf-${kind.name}'),
-            exporter: exporter,
-            kind: kind,
-            label: 'Gerar PDF',
-            primary: false,
-          ),
-        ],
+          );
+        },
       ),
     );
   }

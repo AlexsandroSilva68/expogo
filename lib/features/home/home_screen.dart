@@ -338,7 +338,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           fallbackCorridors: _corridorsFor(frame),
                           // Os controles de zoom sobem para dar lugar ao
                           // botão de começar rota.
-                          controlsBottom: ExpoGoSpacing.md + 56 + ExpoGoSpacing.md,
+                          controlsBottom: ExpoGoSpacing.md + 56 + ExpoGoSpacing.sm,
                         ),
                 ),
                 Positioned(

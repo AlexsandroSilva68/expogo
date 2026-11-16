@@ -146,27 +146,22 @@ void main() {
       expect(visualScale(tester), closeTo(max, 1e-6));
     });
 
-    testWidgets('gesto e botões compartilham a mesma escala, sem salto',
-        (tester) async {
+    testWidgets('"enquadrar" e a pinça compartilham a mesma escala, sem '
+        'salto', (tester) async {
       await tester.pumpWidget(screen(null));
       await tester.pumpAndSettle();
       final fit = visualScale(tester);
 
-      // Botão depois de gesto: parte da escala deixada pela pinça.
+      // Pinça, enquadrar volta ao enquadramento inteiro...
       await pinch(tester, 100, 200);
-      final afterPinch = visualScale(tester);
-      await tester.tap(find.byKey(const Key('map-zoom-in')));
-      await tester.pump();
-      expect(visualScale(tester), closeTo(afterPinch * 1.6, 1e-9));
-
-      // Gesto depois de botão: parte da escala deixada pelo botão.
+      expect(visualScale(tester), closeTo(fit * 2, fit * 2 * 0.05));
       await tester.tap(find.byKey(const Key('map-fit')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('map-zoom-in')));
-      await tester.pump();
-      expect(visualScale(tester), closeTo(fit * 1.6, 1e-9));
+      expect(visualScale(tester), closeTo(fit, 1e-9));
+
+      // ... e a pinça seguinte parte dele, sem salto.
       await pinch(tester, 100, 200);
-      expect(visualScale(tester), closeTo(fit * 3.2, fit * 3.2 * 0.05));
+      expect(visualScale(tester), closeTo(fit * 2, fit * 2 * 0.05));
     });
   });
 
@@ -269,7 +264,8 @@ void main() {
         await tester.tap(find.byKey(const Key('map-validation-toggle')));
         await tester.pump();
         expect(find.byKey(const Key('map-validation-legend')), findsOneWidget);
-        await tester.tap(find.byKey(const Key('map-zoom-in')));
+        // O mapa segue utilizável: a pinça aproxima sem exceção.
+        await pinch(tester, 100, 200);
         await tester.pump();
         expect(tester.takeException(), isNull);
       },

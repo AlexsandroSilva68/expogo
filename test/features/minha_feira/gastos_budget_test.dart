@@ -174,6 +174,20 @@ void main() {
 
   // Orçamento zero não chega à tela: o armazenamento recusa valor <= 0
   // (`setBudget`). A regra pura cobre o zero (grupo `budgetLevel`).
+  testWidgets('a folha mostra quanto sobra (ou passa) do orçamento com o '
+      'valor digitado', (tester) async {
+    final s = await store(tester, budget: 10000, gastos: [5000]);
+    await abrir(tester, s);
+    await tester.tap(find.byKey(const Key('gastos-adicionar')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('gasto-valor')), '30,00');
+    await tester.pump();
+    expect(find.text('Sobram R\$ 20,00 do orçamento.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('gasto-valor')), '70,00');
+    await tester.pump();
+    expect(find.text('Passa R\$ 20,00 do orçamento.'), findsOneWidget);
+  });
+
   testWidgets('sem orçamento: sem barra e sem pop-ups', (tester) async {
     final s = await store(tester, budget: null);
     await abrir(tester, s);
