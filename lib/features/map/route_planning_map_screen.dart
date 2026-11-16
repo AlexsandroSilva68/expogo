@@ -146,7 +146,7 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
       ...await catalog.listExpositores(),
       for (final lista in (await catalog.crossingsByRua()).values)
         for (final c in lista) c.asOriginPlace,
-      ...await catalog.listPois(),
+      ...await catalog.listPoiDestinations(),
     ];
   }
 

@@ -148,7 +148,7 @@ class _DestinationSelectionScreenState
   Future<List<Place>> _loadFromCatalog() async {
     final catalog = widget.controller.placeCatalog!;
     final expositores = await catalog.listExpositores();
-    final pois = await catalog.listPois();
+    final pois = await catalog.listPoiDestinations();
     // Ruas e Avenidas não entram na lista corrida: a aba usa a escolha em
     // duas etapas ([CrossingViaList]), com os cruzamentos da estrutura.
     return [...expositores, ...pois];

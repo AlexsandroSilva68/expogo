@@ -204,6 +204,29 @@ void main() {
       final total = (await catalogo.allPois()).length;
       expect(await places.listPois(), hasLength(total));
     });
+
+    test('destinos: gêmeos com mesmo nome **e** mesmo ponto aparecem uma vez; '
+        'gêmeos em pontos diferentes continuam separados', () async {
+      final destinos = await places.listPoiDestinations();
+      final ids = destinos.map((p) => p.technicalId).toSet();
+      // Mesmo nome e mesmo nó (x, y), conferidos em nos.csv/pois.csv: um só.
+      for (final (fica, sai) in const [
+        ('WC007', 'WC008'),
+        ('WC015', 'WC016'),
+        ('WC023', 'WC024'),
+        ('WC028', 'WC038'),
+      ]) {
+        expect(ids, contains(fica), reason: fica);
+        expect(ids, isNot(contains(sai)), reason: sai);
+      }
+      // Mesmo nome, pontos diferentes (1575 x 1514): os dois ficam.
+      expect(ids, containsAll(['WC017', 'WC018']));
+      // Mesmo ponto, nomes diferentes: os dois ficam.
+      expect(ids, containsAll(['WC028', 'WC029', 'POI009', 'POI010']));
+      // Sem nó (catálogo apenas): continuam listados.
+      expect(ids, contains('WC033'));
+      expect(destinos, hasLength((await places.listPois()).length - 4));
+    });
   });
 
   group('Origens (referências de ponto)', () {

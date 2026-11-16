@@ -45,6 +45,30 @@ class PlaceCatalog {
     return rows.map(_placeOfPoi).toList();
   }
 
+  /// POIs e banheiros **como destinos de escolha** (listas e buscas): os
+  /// módulos gêmeos — mesmo nome de apresentação **e** nó no mesmo ponto
+  /// (ex.: WC007/WC008, "Banheiro — Rua 16 / Avenida Q") — aparecem uma
+  /// vez só, pelo primeiro `id_poi`. É o mesmo destino físico, então nada
+  /// se perde; gêmeos em pontos diferentes (WC017/WC018) continuam
+  /// separados. Regra de catálogo, não de tela (`docs/base_espacial`).
+  ///
+  /// [listPois] continua sendo a listagem cadastral completa.
+  Future<List<Place>> listPoiDestinations() async {
+    final seen = <String>{};
+    final result = <Place>[];
+    final coordsByPoi = await _catalogo.poiNodeCoordinates();
+    for (final place in await listPois()) {
+      final coords = coordsByPoi[place.technicalId];
+      if (coords != null) {
+        final key = '${place.type.name}|${place.displayName}|'
+            '${coords.$1}|${coords.$2}';
+        if (!seen.add(key)) continue;
+      }
+      result.add(place);
+    }
+    return result;
+  }
+
   /// Pontos de aproximação com rótulo amigável, reconhecíveis pelo
   /// visitante como origem (`referencias_ponto.csv`).
   Future<List<Place>> listOrigins() async {

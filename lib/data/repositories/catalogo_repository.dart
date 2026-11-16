@@ -74,6 +74,24 @@ class CatalogoRepository {
   /// na zona pública, cuja circulação a planta disponível não desenha. A
   /// distinção é explícita — quem chama precisa tratar o `null`, em vez de
   /// receber um destino inexistente.
+  /// Coordenadas (x, y de imagem) dos nós de POI e banheiro, por `id_poi`
+  /// (o sufixo do id do nó: `W|WC001` → `WC001`), numa consulta só. Usado
+  /// para reconhecer módulos gêmeos no mesmo ponto.
+  Future<Map<String, (double, double)>> poiNodeCoordinates() async {
+    final rows = await _db.query(
+      'nodes',
+      columns: ['id', 'x', 'y'],
+      where: "tipo IN ('pointOfInterest', 'poiWc')",
+    );
+    return {
+      for (final row in rows)
+        (row['id'] as String).split('|').last: (
+          (row['x'] as num).toDouble(),
+          (row['y'] as num).toDouble(),
+        ),
+    };
+  }
+
   Future<String?> routableNodeIdOfPoi(String idPoi) async {
     final rows = await _db.query(
       'nodes',
