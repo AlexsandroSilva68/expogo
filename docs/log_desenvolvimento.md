@@ -20419,3 +20419,63 @@ referência visual. O relatório completo está em
 - Cadastrar as datas da ABCasa 2026, para valer a validade padrão (fim
   do último dia da feira).
 - Próximo passo: Atualizar e publicar em etapas.
+
+## [Painéis] — Cadastros em cartões e tabela de expositores no estilo planilha — 2026-11-16
+
+### O que foi implementado
+- **Página "Cadastros"** (`/admin/edicoes/{id}/cadastros`,
+  `registry_hub.html`; `/admin/expositores` leva até ela). São cartões
+  no formato da referência do autor:
+  - **Expositores**: a tabela, com contagens de expositores, com e-mail
+    e com acesso;
+  - **Importação**: planilha de expositores;
+  - **Exportação**: CSV com código, nome e e-mail, que serve de modelo
+    para importar os e-mails;
+  - **Estandes**;
+  - **Cadastro completo**.
+  - O item do menu passou a se chamar "Cadastros".
+- **Tabela de expositores** (`spaces_list.html`):
+  - topo com título, busca, "Novo expositor" e "Importar e-mails" numa
+    linha só;
+  - colunas **Código, Nome, E-mail, Categoria, Acesso, Convite e
+    Ações**, ordenáveis com um clique no cabeçalho (padrão: por código);
+  - cabeçalho fixo e rolagem dentro do cartão;
+  - **ações por ícone**:
+    - lápis: abre a janela de edição (e-mail de contato e atalhos para a
+      validade, os convites, a equipe e o cadastro);
+    - envio: manda o convite, ou reenvia;
+    - lixeira: exclui, só se o acesso nunca foi usado.
+  - Ícone apagado indica ação indisponível, com o motivo na dica.
+- **Ícones novos:** `i-edit`, `i-trash`, `i-send` e `i-sliders`.
+
+### Decisões técnicas e por quê
+- **Ordem por código:** é como o organizador enxerga a feira, na mesma
+  ordem da planilha e do pacote do app (EXP001…).
+- **E-mail na janela de edição:** a tabela fica limpa como uma planilha,
+  e a edição continua a um clique. Sem JavaScript, o lápis abre a página
+  do expositor.
+- **Mesmas regras e serviços de antes:** mudou só a apresentação. Os
+  endereços de volta continuam restritos à própria lista.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest tests/test_convites_lote.py tests/test_painel_navegacao.py tests/test_interface.py -q`
+- No painel: Cadastros → Expositores.
+
+### Resultados dos testes
+- **Testes novos:** 2 (página em cartões; tabela por código com os
+  ícones).
+- **Testes antigos:** os que esperavam o nome "Cadastro" e o endereço
+  antigo foram ajustados.
+- **Chrome, com os 372 expositores:** ordenação conferida (por nome, de
+  3UD PLASTIC a ZOOP TOYS, e o inverso); sem erros de JS e sem rolagem
+  horizontal, a 1440 px e a 390 px.
+
+### Problemas encontrados e como foram resolvidos
+- **Página arquivada com formulário:** a janela de edição levava um
+  formulário de envio para a página de uma edição arquivada, que é só de
+  leitura. Ela passou a aparecer só em edição aberta.
+
+### Pendências / próximos passos
+- "Como chegar" no feed antes de publicar a revisão 2: aguardando a
+  decisão do autor.
+- Atualizar e publicar em etapas.

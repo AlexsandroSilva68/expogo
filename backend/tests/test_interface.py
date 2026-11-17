@@ -56,7 +56,7 @@ def test_menu_em_grupos_com_o_item_ativo(logged, db):
     assert _grupos(pagina) == ["Visão geral", "Feira", "Expositores", "Conteúdo"]
     assert _itens(pagina) == [
         "Dashboard", "Edições", "Dados da feira", "Atualizar dados", "Publicar no app",
-        "Histórico", "Cadastro", "Convites e acessos", "Estandes", "Publicações"]
+        "Histórico", "Cadastros", "Convites e acessos", "Estandes", "Publicações"]
     # Estandes, posições e chegadas acendem Estandes; plantas, grafo e
     # rotas, Atualizar dados; o pacote, Publicar no app; a página da
     # edição, Dados da feira; a lista, Edições; o painel, Dashboard.
@@ -68,7 +68,7 @@ def test_menu_em_grupos_com_o_item_ativo(logged, db):
     assert _ativo(logged.get(f"{base(e)}/pacote").text) == ("upload", "Publicar no app")
     assert _ativo(logged.get(f"/admin/edicoes/{e.id}").text) == ("settings", "Dados da feira")
     assert _ativo(logged.get(f"/admin/edicoes/{e.id}/historico").text) == ("history", "Histórico")
-    assert _ativo(logged.get(f"{base(e)}/expositores").text) == ("store", "Cadastro")
+    assert _ativo(logged.get(f"{base(e)}/expositores").text) == ("store", "Cadastros")
     assert _ativo(logged.get("/admin/edicoes").text) == ("list", "Edições")
     assert _ativo(logged.get(f"/admin/edicoes/{e.id}/painel").text) == ("target", "Dashboard")
     assert _ativo(logged.get("/admin/moderacao").text) == ("flag", "Publicações")

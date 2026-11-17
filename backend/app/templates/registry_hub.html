@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Cadastros · {{ edition.name }}{% endblock %}
+{% block content %}
+{% set e = "/admin/edicoes/" ~ edition.id %}
+<div class="page-head">
+  <div>
+    <div class="crumbs">{{ edition.name }}{% if revision %} · revisão {{ revision.package_version }}{% if revision.status.value == 'rascunho' %} (em preparação){% endif %}{% endif %}</div>
+    <h1>Cadastros</h1>
+    <p class="hint">Gerencie os expositores da feira, importe planilhas ou exporte os dados atuais.</p>
+  </div>
+</div>
+<section class="hub-grid" aria-label="Cadastros">
+  <a class="hub-card" href="{{ e }}/acessos">
+    <span class="hub-ic"><svg><use href="#i-sliders"/></svg></span>
+    <b>Expositores</b>
+    <span>Código, nome, e-mail e convite de cada expositor. Edite, envie o convite ou exclua direto na tabela.</span>
+    <small>{{ spaces }} expositor(es) · {{ with_email }} com e-mail · {{ with_owner }} com acesso</small>
+  </a>
+  <a class="hub-card" href="{{ e }}/revisoes/{{ revision.id }}/expositores/importar">
+    <span class="hub-ic"><svg><use href="#i-download"/></svg></span>
+    <b>Importação</b>
+    <span>Planilha de expositores (CSV ou Excel): código, nome, categoria e estandes. Mostra o que muda antes de gravar.</span>
+    <small>Para os e-mails, use "Importar e-mails" na tabela de expositores.</small>
+  </a>
+  <a class="hub-card" href="{{ e }}/acessos/contatos/modelo.csv">
+    <span class="hub-ic"><svg><use href="#i-upload"/></svg></span>
+    <b>Exportação</b>
+    <span>Baixe a lista atual (código, nome e e-mail) em CSV. Serve também de modelo para importar os e-mails.</span>
+    <small>{{ exhibitors }} cadastro(s) na revisão</small>
+  </a>
+  <a class="hub-card" href="{{ e }}/expositores/gerenciar">
+    <span class="hub-ic"><svg><use href="#i-grid"/></svg></span>
+    <b>Estandes</b>
+    <span>Associe expositores a estandes e confira as posições na planta.</span>
+    <small>{{ stands }} estande(s) na revisão</small>
+  </a>
+  <a class="hub-card" href="{{ e }}/revisoes/{{ revision.id }}/expositores">
+    <span class="hub-ic"><svg><use href="#i-store"/></svg></span>
+    <b>Cadastro completo</b>
+    <span>Nome, categoria e estandes de cada expositor da revisão, com edição detalhada.</span>
+    <small>Revisão {{ revision.package_version }}</small>
+  </a>
+</section>
+{% endblock %}

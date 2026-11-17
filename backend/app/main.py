@@ -100,6 +100,7 @@ def create_app(
     app.include_router(api_packages.router)
     app.include_router(web_routes.router)
     app.include_router(web_access_bulk.router)
+    app.include_router(web_access_bulk.hub_router)
     app.include_router(web_spaces.router)
     # Painel Administrativo: edição padrão, revisões, indicadores, moderação.
     app.include_router(web_admin.router)

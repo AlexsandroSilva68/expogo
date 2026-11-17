@@ -241,3 +241,32 @@ def test_enviar_pela_linha_volta_para_a_lista(logged, db, mailer):
              voltar="https://outro.site/")
     # (volta para a lista sem filtro, nunca para fora do painel)
     assert r.status_code == 303 and r.headers["location"] == url(w.edition)
+
+
+def test_pagina_de_cadastros_em_cartoes(logged, db):
+    w = world(db)
+    w.space_a.contact_email = "a@a.com"
+    db.commit()
+    r = logged.get("/admin/expositores", follow_redirects=False)
+    assert r.headers["location"] == f"/admin/edicoes/{w.edition.id}/cadastros"
+    pagina = logged.get(r.headers["location"]).text
+    for cartao in ("Expositores", "Importação", "Exportação", "Estandes", "Cadastro completo"):
+        assert f"<b>{cartao}</b>" in pagina, cartao
+    assert "2 expositor(es) · 1 com e-mail" in pagina
+    assert f'href="/admin/edicoes/{w.edition.id}/acessos"' in pagina
+
+
+def test_tabela_por_codigo_com_icones(logged, db):
+    w = world(db)
+    w.space_b.contact_email = "b@b.com"
+    db.commit()
+    pagina = logged.get(url(w.edition)).text
+    for coluna in ("Código", "Nome", "E-mail", "Categoria", "Acesso", "Convite", "Ações"):
+        assert f">{coluna}</th>" in pagina, coluna
+    # Em ordem de código, com o e-mail na coluna própria.
+    assert pagina.index(">EXP001<") < pagina.index(">EXP002<")
+    assert "b@b.com" in pagina
+    # Editar (lápis), enviar convite (só para quem tem e-mail) e excluir.
+    assert pagina.count('aria-label="Editar ') == 2
+    assert 'aria-label="Enviar convite para Empresa B"' in pagina
+    assert 'aria-label="Enviar convite para Empresa A"' not in pagina

@@ -50,7 +50,8 @@ _RULES: list[tuple[str, re.Pattern[str]]] = [
         r"^/admin/estandes|" + _E + r"/expositores/gerenciar|"
         + _R + r"/(estandes|sugestoes-posicoes)(/|$)|"
         + _R + r"/plantas/\d+/(posicionar|posicoes|chegada)(/|$)")),
-    (CADASTRO, re.compile(r"^/admin/expositores|" + _R + r"/expositores(/|$)")),
+    (CADASTRO, re.compile(r"^/admin/expositores|" + _E + r"/cadastros(/|$)|"
+                          + _R + r"/expositores(/|$)")),
     (PUBLICAR, re.compile(r"^/admin/publicar|" + _R + r"/pacote(/|$)")),
     (HISTORICO, re.compile(
         r"^/admin/historico|" + _E + r"/(historico|duplicar)(/|$)|"
@@ -162,7 +163,7 @@ def build_sidebar(path: str, edition: Edition | None,
             NavItem(HISTORICO, "Histórico", "history", "/admin/historico"),
         ]),
         NavGroup("Expositores", [
-            NavItem(CADASTRO, "Cadastro", "store", "/admin/expositores"),
+            NavItem(CADASTRO, "Cadastros", "store", "/admin/expositores"),
             NavItem(CONVITES, "Convites e acessos", "mail", "/admin/convites"),
             NavItem(ESTANDES, "Estandes", "grid", "/admin/estandes"),
         ]),

@@ -5,19 +5,22 @@
 {{ exhibitor_header(edition|default(none), revision|default(none), 'acessos') }}
 {% set c = data.counts %}
 {% set base = "/admin/edicoes/" ~ edition.id ~ "/acessos" %}
-<div class="page-head">
-  <div>
-    <div class="crumbs">{{ edition.name }}</div>
-    <h1>Convites e acessos</h1>
-    <p class="hint">Grave o e-mail do expositor e envie o convite. Ele recebe um link com o código, cria a própria senha e já pode publicar.</p>
-  </div>
+<p class="back-link"><a href="/admin/edicoes/{{ edition.id }}/cadastros">‹ Cadastros</a></p>
+<div class="table-head">
+  <h1>Expositores</h1>
+  <form method="get" action="{{ base }}" class="search-box" role="search">
+    <svg><use href="#i-target"/></svg>
+    <input type="search" name="q" value="{{ query }}" placeholder="Buscar por código, nome ou e-mail…" aria-label="Buscar expositores">
+    {% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}
+    {% if categoria %}<input type="hidden" name="categoria" value="{{ categoria }}">{% endif %}
+    {% if situacao %}<input type="hidden" name="situacao" value="{{ situacao }}">{% endif %}
+  </form>
   {% if not archived %}
-  <div class="actions head-actions">
-    <button type="button" class="primary" data-open="novo-expositor"><svg><use href="#i-plus"/></svg>Novo expositor</button>
-    <button type="button" data-open="planilha"><svg><use href="#i-upload"/></svg>Importar e-mails</button>
-  </div>
+  <button type="button" class="primary" data-open="novo-expositor"><svg><use href="#i-plus"/></svg>Novo expositor</button>
+  <button type="button" data-open="planilha" title="Importar e-mails por planilha"><svg><use href="#i-upload"/></svg>Importar e-mails</button>
   {% endif %}
 </div>
+<p class="hint">Grave o e-mail do expositor e envie o convite: ele recebe um link com o código, cria a própria senha e já pode publicar.</p>
 {% if archived %}<p class="flash">Somente leitura: esta edição está arquivada.</p>{% endif %}
 
 <section class="integrations compact" aria-label="Integrações">
@@ -90,6 +93,22 @@
   </form>
 </dialog>
 {% endif %}
+{% if not archived %}
+<dialog id="editar" class="modal" aria-labelledby="editar-titulo">
+  <form method="post" action="" data-edit-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="voltar" value="{{ here }}">
+    <h2 id="editar-titulo" data-edit-name>Editar expositor</h2>
+    <label>E-mail de contato<input type="email" name="email" maxlength="254" placeholder="contato@empresa.com.br" data-edit-email>
+      <small>Para onde vai o convite. Deixe vazio para retirar.</small></label>
+    <p class="edit-links"><a href="#" data-edit-detail>Validade, convites e equipe</a><a href="#" data-edit-cadastro>Nome, categoria e estandes</a></p>
+    <div class="modal-actions">
+      <button type="button" data-close>Cancelar</button>
+      <button type="submit" class="primary">Salvar</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
 <dialog id="previa" class="modal wide" aria-labelledby="previa-titulo">
   <div>
     <h2 id="previa-titulo">E-mail do convite</h2>
@@ -102,26 +121,28 @@
   </div>
 </dialog>
 
-<nav class="quick-filters" aria-label="Filtros rápidos">
-  {% for key, label in buckets.items() %}
-  <a href="{{ filter_url(key) }}" class="qf{% if filtro == key %} on{% endif %}"{% if filtro == key %} aria-current="true"{% endif %}>{{ label }} <span>{{ bucket_counts[key] }}</span></a>
-  {% endfor %}
-</nav>
-<form method="get" action="{{ base }}" class="filter-bar" role="search">
-  <input type="hidden" name="filtro" value="{{ filtro }}">
-  <input type="search" name="q" value="{{ query }}" placeholder="Buscar por nome, código ou e-mail" aria-label="Buscar expositores">
-  <select name="categoria" aria-label="Categoria" data-autosubmit-filter>
-    <option value="">Todas as categorias</option>
-    {% for name, n in categories %}<option value="{{ name }}"{% if categoria == name %} selected{% endif %}>{{ name }} ({{ n }})</option>{% endfor %}
-  </select>
-  <select name="situacao" aria-label="Situação do acesso" data-autosubmit-filter>
-    <option value="">Qualquer situação</option>
-    {% for s in statuses %}<option value="{{ s.value }}"{% if situacao == s.value %} selected{% endif %}>{{ space_status_labels[s] }}</option>{% endfor %}
-  </select>
-  <button type="submit">Buscar</button>
-  {% if query or filtro or categoria or situacao %}<a class="button" href="{{ base }}">Limpar filtros</a>{% endif %}
-  <button type="button" class="link" data-open="previa">Ver o e-mail do convite</button>
-</form>
+<div class="filter-row">
+  <nav class="quick-filters" aria-label="Filtros rápidos">
+    {% for key, label in buckets.items() %}
+    <a href="{{ filter_url(key) }}" class="qf{% if filtro == key %} on{% endif %}"{% if filtro == key %} aria-current="true"{% endif %}>{{ label }} <span>{{ bucket_counts[key] }}</span></a>
+    {% endfor %}
+  </nav>
+  <form method="get" action="{{ base }}" class="filter-bar">
+    {% if filtro %}<input type="hidden" name="filtro" value="{{ filtro }}">{% endif %}
+    {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+    <select name="categoria" aria-label="Categoria" data-autosubmit-filter>
+      <option value="">Todas as categorias</option>
+      {% for name, n in categories %}<option value="{{ name }}"{% if categoria == name %} selected{% endif %}>{{ name }} ({{ n }})</option>{% endfor %}
+    </select>
+    <select name="situacao" aria-label="Situação do acesso" data-autosubmit-filter>
+      <option value="">Qualquer situação</option>
+      {% for s in statuses %}<option value="{{ s.value }}"{% if situacao == s.value %} selected{% endif %}>{{ space_status_labels[s] }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit">Filtrar</button></noscript>
+    {% if query or filtro or categoria or situacao %}<a class="button" href="{{ base }}">Limpar</a>{% endif %}
+    <button type="button" class="link" data-open="previa">Ver o e-mail do convite</button>
+  </form>
+</div>
 
 {% if c.total == 0 %}
 <div class="card empty-state">
@@ -155,64 +176,53 @@
   <span class="hint">Até {{ max_send }} convites por envio.</span>
 </form>
 {% endif %}
-<div class="table-wrap"><table class="list access-table">
+<div class="grid-card"><div class="grid-scroll"><table class="list access-table" data-sortable>
   <thead><tr>
-    {% if not archived %}<th class="sel"><input type="checkbox" data-bulk-all aria-label="Marcar todos da lista"></th>{% endif %}
-    <th>Expositor</th><th>E-mail de contato</th><th>Acesso</th><th>Convite</th><th>Ações</th>
+    {% if not archived %}<th class="sel" data-nosort><input type="checkbox" data-bulk-all aria-label="Marcar todos da lista"></th>{% endif %}
+    <th class="col-code" aria-sort="ascending" data-dir="asc">Código</th><th>Nome</th><th>E-mail</th><th>Categoria</th><th>Acesso</th><th>Convite</th><th class="col-actions" data-nosort>Ações</th>
   </tr></thead>
   <tbody>
-  {% for s in rows %}{% set bk = bucket_of(s) %}
+  {% for s in rows %}{% set bk = bucket_of(s) %}{% set link = s.current_link %}
     <tr>
       {% if not archived %}<td class="sel"><input type="checkbox" name="ids" value="{{ s.public_id }}" form="lote" aria-label="Marcar {{ s.name }}"></td>{% endif %}
-      <td class="who-cell">
-        <a href="{{ base }}/{{ s.public_id }}">{{ s.name }}</a>
-        <small>{% if s.current_link %}{% if s.current_link.exhibitor_code %}<code>{{ s.current_link.exhibitor_code }}</code>{% endif %}{% if s.current_link.exhibitor_category %} · {{ s.current_link.exhibitor_category }}{% endif %}{% elif s.linked %}Associado em revisão anterior{% else %}<span class="warn">Sem associação</span>{% endif %}</small>
-      </td>
-      <td class="mail-cell">
-        {% if archived %}{{ s.contact_email or '—' }}
-        {% else %}
-        <form method="post" action="{{ base }}/{{ s.public_id }}/contato" class="inline-mail">
-          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ here }}">
-          <input type="email" name="email" value="{{ s.contact_email or '' }}" maxlength="254" placeholder="e-mail do expositor" aria-label="E-mail de contato de {{ s.name }}">
-          <button type="submit" class="small" title="Gravar o e-mail">Salvar</button>
-        </form>
-        {% endif %}
-        {% if s.owner_email %}<small>Responsável: {{ s.owner_email }}</small>{% endif %}
-      </td>
-      <td><span class="badge sp-{{ s.access_state }}">{{ access_labels[s.access_state] }}</span>
-        {% if s.access_ends_at %}<br><small>até {{ format_end(s.access_ends_at) }}</small>{% elif s.access_state in ("ativo", "suspenso") %}<br><small class="warn">Sem validade</small>{% endif %}</td>
-      <td>
-        {% if bk == "com_acesso" %}<span class="badge inv-aceito">Aceito</span><br><small>{{ s.team_size }} na equipe</small>
-        {% elif s.pending_invitation %}{{ s.pending_invitation.email }}<br>
-          {% if s.pending_invitation.expired %}<span class="badge inv-expirado">Expirado</span>
-          {% else %}<span class="badge inv-pendente">Enviado</span> <small>até {{ s.pending_invitation.expires_at.strftime('%d/%m %H:%M') }} (UTC)</small>{% endif %}
+      <td class="col-code">{% if link and link.exhibitor_code %}{{ link.exhibitor_code }}{% else %}—{% endif %}</td>
+      <td class="who-cell"><a href="{{ base }}/{{ s.public_id }}">{{ s.name }}</a>{% if not link %}<small>{% if s.linked %}Associado em revisão anterior{% else %}<span class="warn">Sem associação</span>{% endif %}</small>{% endif %}</td>
+      <td class="mail-cell">{% if s.contact_email %}{{ s.contact_email }}{% else %}<span class="hint">—</span>{% endif %}{% if s.owner_email and s.owner_email != s.contact_email %}<small>Responsável: {{ s.owner_email }}</small>{% endif %}</td>
+      <td class="muted-cell">{{ (link.exhibitor_category if link else None) or '—' }}</td>
+      <td data-sort="{{ s.access_state }}"><span class="badge sp-{{ s.access_state }}">{{ access_labels[s.access_state] }}</span>{% if s.access_ends_at %}<small>até {{ format_end(s.access_ends_at) }}</small>{% endif %}</td>
+      <td data-sort="{{ bk }}">
+        {% if bk == "com_acesso" %}<span class="badge inv-aceito">Aceito</span><small>{{ s.team_size }} na equipe</small>
+        {% elif s.pending_invitation %}{% if s.pending_invitation.expired %}<span class="badge inv-expirado">Expirado</span>{% else %}<span class="badge inv-pendente">Enviado</span>{% endif %}<small>para {{ s.pending_invitation.email }}{% if not s.pending_invitation.expired %} · até {{ s.pending_invitation.expires_at.strftime('%d/%m %H:%M') }} (UTC){% endif %}</small>
         {% elif bk == "pronto" %}<span class="badge sem-conv">Não enviado</span>
         {% elif bk == "sem_email" %}<span class="hint">Falta o e-mail</span>
         {% else %}—{% endif %}
       </td>
-      <td class="row-actions">
+      <td class="col-actions">
         {% if not archived %}
+        <a class="icon-btn" href="{{ base }}/{{ s.public_id }}" title="Editar" aria-label="Editar {{ s.name }}"
+           data-edit data-name="{{ s.name }}" data-email="{{ s.contact_email or '' }}"
+           data-action="{{ base }}/{{ s.public_id }}/contato" data-detail="{{ base }}/{{ s.public_id }}"
+           {% if link %}data-cadastro="/admin/edicoes/{{ edition.id }}/revisoes/{{ link.revision_id }}/expositores/{{ link.exhibitor_id }}"{% endif %}><svg><use href="#i-edit"/></svg></a>
         {% if s.contact_email and not s.owner_email and s.access_state not in ("suspenso", "expirado") %}
         <form method="post" action="{{ base }}/lote" data-confirm="{{ 'Reenviar' if s.pending_invitation else 'Enviar' }} o convite para {{ s.contact_email }}?">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ here }}">
           <input type="hidden" name="ids" value="{{ s.public_id }}"><input type="hidden" name="acao" value="convite">
           {% if s.pending_invitation %}<input type="hidden" name="reenviar" value="sim">{% endif %}
-          <button type="submit" class="small{{ '' if s.pending_invitation else ' primary' }}">{{ 'Reenviar' if s.pending_invitation else 'Enviar convite' }}</button>
+          <button type="submit" class="icon-btn send" title="{{ 'Reenviar convite' if s.pending_invitation else 'Enviar convite' }}" aria-label="{{ 'Reenviar' if s.pending_invitation else 'Enviar' }} convite para {{ s.name }}"><svg><use href="#i-send"/></svg></button>
         </form>
-        {% endif %}
-        <a class="button small" href="{{ base }}/{{ s.public_id }}" title="Validade, convites, equipe e histórico">Editar</a>
+        {% else %}<span class="icon-btn off" title="{% if s.owner_email %}Já tem acesso{% elif not s.contact_email %}Grave o e-mail para enviar o convite{% else %}Acesso suspenso ou expirado{% endif %}"><svg><use href="#i-send"/></svg></span>{% endif %}
         {% if s.access_state == "pendente" and not s.pending_invitation and not s.owner_email and s.team_size == 0 %}
         <form method="post" action="{{ base }}/{{ s.public_id }}/excluir" data-confirm="Excluir o acesso de {{ s.name }}? O cadastro do expositor continua e pode ganhar um acesso novo depois.">
           <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ here }}"><input type="hidden" name="confirmar" value="sim">
-          <button type="submit" class="small danger" aria-label="Excluir o acesso de {{ s.name }}">Excluir</button>
+          <button type="submit" class="icon-btn danger" title="Excluir" aria-label="Excluir o acesso de {{ s.name }}"><svg><use href="#i-trash"/></svg></button>
         </form>
-        {% endif %}
+        {% else %}<span class="icon-btn off" title="Em uso: para bloquear, suspenda pelo Editar"><svg><use href="#i-trash"/></svg></span>{% endif %}
         {% endif %}
       </td>
     </tr>
   {% endfor %}
   </tbody>
-</table></div>
+</table></div></div>
 {% else %}
 <p class="empty">Nenhum expositor encontrado para o filtro.</p>
 {% endif %}
@@ -234,6 +244,47 @@
   });
   document.querySelectorAll("form[data-confirm]").forEach(function (f) {
     f.addEventListener("submit", function (e) { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
+  });
+  var edit = document.getElementById("editar");
+  document.querySelectorAll("[data-edit]").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      if (!edit || !edit.showModal) return;
+      e.preventDefault();
+      edit.querySelector("[data-edit-form]").action = a.dataset.action;
+      edit.querySelector("[data-edit-name]").textContent = a.dataset.name;
+      edit.querySelector("[data-edit-email]").value = a.dataset.email;
+      edit.querySelector("[data-edit-detail]").href = a.dataset.detail;
+      var cad = edit.querySelector("[data-edit-cadastro]");
+      cad.hidden = !a.dataset.cadastro;
+      if (a.dataset.cadastro) cad.href = a.dataset.cadastro;
+      edit.showModal();
+      edit.querySelector("[data-edit-email]").focus();
+    });
+  });
+  document.querySelectorAll("table[data-sortable]").forEach(function (table) {
+    table.querySelectorAll("th:not([data-nosort])").forEach(function (th) {
+      var col = Array.prototype.indexOf.call(th.parentNode.children, th);
+      th.tabIndex = 0;
+      function sort() {
+        var body = table.tBodies[0], rows = Array.prototype.slice.call(body.rows);
+        var asc = th.dataset.dir !== "asc";
+        table.querySelectorAll("th").forEach(function (h) { delete h.dataset.dir; h.removeAttribute("aria-sort"); });
+        th.dataset.dir = asc ? "asc" : "desc";
+        th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+        function key(r) { var c = r.cells[col]; return (c.dataset.sort || c.textContent).trim(); }
+        rows.sort(function (a, b) {
+          var x = key(a), y = key(b);
+          if (x === y) return 0;
+          if (x === "—") return 1;
+          if (y === "—") return -1;
+          var c = x.localeCompare(y, "pt-BR", { numeric: true });
+          return asc ? c : -c;
+        });
+        rows.forEach(function (r) { body.appendChild(r); });
+      }
+      th.addEventListener("click", sort);
+      th.addEventListener("keydown", function (e) { if (e.key === "Enter") sort(); });
+    });
   });
   document.querySelectorAll("[data-autosubmit-filter]").forEach(function (s) {
     s.addEventListener("change", function () { s.form.submit(); });

@@ -390,6 +390,11 @@ def list_context(request: Request, edition, data) -> dict:
         if (not filtro or bucket_of(s) == filtro)
         and (not categoria or (s.current_link and s.current_link.exhibitor_category == categoria))
     ]
+    # Como a planilha do organizador: pelo código oficial (sem código no fim).
+    rows.sort(key=lambda s: (
+        not (s.current_link and s.current_link.exhibitor_code),
+        (s.current_link.exhibitor_code or "") if s.current_link else "",
+        s.name.casefold()))
     default_end = validity.default_access_end(edition)
     sample = next(iter(rows), None)
     subject, body = bulk.invitation_preview(
@@ -422,3 +427,29 @@ def list_context(request: Request, edition, data) -> dict:
         "max_send": bulk.MAX_SEND,
         "with_contact": sum(1 for s in data.spaces if s.contact_email),
     }
+
+
+# ================================================ página inicial dos cadastros
+
+hub_router = APIRouter(prefix="/admin/edicoes/{edition_id}")
+
+
+@hub_router.get("/cadastros", response_class=HTMLResponse)
+def registry_hub(request: Request, edition_id: int, db: Db, admin: Admin) -> Response:
+    """Cadastros da edição, em cartões: expositores (a tabela de código,
+    nome, e-mail e convite), importação, exportação e estandes."""
+    from .editions import latest_revision
+    from . import space_overview as overview
+
+    edition = _edition_or_404(db, edition_id)
+    revision = latest_revision(edition)
+    spaces = overview.list_spaces(db, edition)
+    return _render(request, "registry_hub.html", {
+        "edition": edition,
+        "revision": revision,
+        "exhibitors": len(revision.exhibitors) if revision else 0,
+        "spaces": len(spaces),
+        "with_email": sum(1 for s in spaces if s.contact_email),
+        "with_owner": sum(1 for s in spaces if s.owner_email),
+        "stands": len(revision.stands) if revision else 0,
+    }, admin=admin)

@@ -71,7 +71,7 @@ def test_seletor_guarda_a_edicao_e_abre_a_mesma_area(logged, db):
     r = logged.get(f"/admin/edicao-atual?id={e26.id}&secao=expositores", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/admin/expositores"
     r = logged.get("/admin/expositores", follow_redirects=False)
-    assert r.headers["location"] == f"{base(e26)}/expositores"
+    assert r.headers["location"] == f"/admin/edicoes/{e26.id}/cadastros"
     r = logged.get(f"/admin/edicao-atual?id={e27.id}&secao=dashboard", follow_redirects=False)
     assert r.headers["location"] == "/admin/dashboard"
     for entrada in ("/admin/dashboard", "/admin/indicadores"):
@@ -104,7 +104,7 @@ def test_a_pagina_aberta_define_a_edicao_em_trabalho_sem_misturar(logged, db):
     pagina = logged.get(f"/admin/edicoes/{e27.id}").text
     assert re.search(rf'<option value="{e27.id}"\s+selected>ABCasa 2027', pagina)
     assert logged.get("/admin/expositores", follow_redirects=False).headers["location"] \
-        == f"{base(e27)}/expositores"
+        == f"/admin/edicoes/{e27.id}/cadastros"
     # Sem login, nada: nem seletor nem entradas.
     from fastapi.testclient import TestClient
     anon = TestClient(logged.app)

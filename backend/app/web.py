@@ -237,14 +237,12 @@ def _no_edition(request: Request, admin: AdminUser, area: str) -> Response:
 
 @router.get("/expositores")
 def exhibitors_home(request: Request, db: Db, admin: Admin) -> Response:
-    """Expositores da edição em trabalho: abre os cadastros da revisão mais
-    recente (aba Cadastros)."""
+    """Cadastros da edição em trabalho: a página inicial dos cadastros
+    (expositores, importação, exportação e estandes)."""
     edition = working_edition(request, db)
     if edition is None:
         return _no_edition(request, admin, "Expositores")
-    revision = svc.latest_revision(edition)
-    return RedirectResponse(
-        f"/admin/edicoes/{edition.id}/revisoes/{revision.id}/expositores", status_code=303)
+    return RedirectResponse(f"/admin/edicoes/{edition.id}/cadastros", status_code=303)
 
 
 @router.get("/dashboard")
