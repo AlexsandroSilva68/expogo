@@ -20574,3 +20574,34 @@ referência visual. O relatório completo está em
 - Ver no aparelho o aviso "Você agora é vendedor(a)" com uma conta real.
 - "Como chegar" no feed antes de publicar a revisão 2: aguardando a
   decisão do autor.
+
+## [App] — Perfil explica vendedor de outra edição — 2026-11-16
+
+### O que foi implementado
+- `BuyerAccount.otherEditionSellerLinks`: os vínculos de vendedor de
+  edições diferentes da que o app está usando.
+- O Perfil passa a dizer "Esta conta é vendedora de X (edição Y), mas o
+  app está na feira Z…", em vez de mostrar só "Comprador".
+
+### Decisões técnicas e por quê
+- **O que motivou:** um teste real do autor. A conta era responsável de
+  um expositor da edição de testes "abacasa" (rascunho), e o app estava
+  na ABCasa 2026. O app só libera publicar para vínculos da feira em uso
+  (correto), mas não explicava o motivo.
+- **Convites antigos não são liberados sozinhos:** foi avaliado liberar
+  pela conta também os convites de vendedor do fluxo anterior (enviados
+  por e-mail com código). A ideia foi descartada, porque mudaria o aceite
+  explícito que a API de convites garante e que os testes de segurança
+  cobrem. Para esses casos, o responsável usa "Reenviar aviso", que troca
+  o convite antigo pelo pré-cadastro novo.
+
+### Como testar
+- `flutter test test/app/seller_profile_test.dart test/app/buyer_app_test.dart`
+
+### Resultados dos testes
+- **App:** os 25 testes passaram.
+- **Aparelho:** APK de perfil instalado.
+
+### Pendências / próximos passos
+- Liberar o acesso na ABCasa 2026, a feira do app, para testar a
+  publicação.

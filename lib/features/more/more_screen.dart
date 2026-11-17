@@ -255,6 +255,18 @@ class _AccountCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: ExpoGoSpacing.md),
                   child: _NewSellerNotice(account: account, company: company),
                 ),
+              if (!seller && expired.isEmpty && account.otherEditionSellerLinks(controller.activeEditionId).isNotEmpty)
+                Padding(
+                  key: const Key('perfil-vendedor-outra-edicao'),
+                  padding: const EdgeInsets.only(top: ExpoGoSpacing.md),
+                  child: ExpoGoInlineMessage(
+                    tone: MessageTone.info,
+                    text: 'Esta conta é vendedora de '
+                        '${account.otherEditionSellerLinks(controller.activeEditionId).map((l) => '${l.exhibitorName} (edição ${l.edition})').join(', ')}, '
+                        'mas o app está na feira ${controller.activeEditionId ?? 'atual'}. '
+                        'Para publicar aqui, o acesso precisa ser liberado nesta feira.',
+                  ),
+                ),
               if (!seller && expired.isNotEmpty)
                 Padding(
                   key: const Key('perfil-acesso-expirado'),

@@ -180,6 +180,13 @@ class BuyerAccount extends ChangeNotifier {
           if (l.active && l.canPublish && l.edition == editionId) l,
       ];
 
+  /// Empresas de **outras** edições em que a conta pode publicar: para o
+  /// Perfil explicar por que o "Publicar" não aparece nesta feira.
+  List<ExhibitorLink> otherEditionSellerLinks(String? editionId) => [
+        for (final l in _links)
+          if (l.active && l.canPublish && l.edition != editionId) l,
+      ];
+
   /// Empresas da [editionId] em que a conta publicava, mas o prazo do
   /// acesso terminou (para explicar por que o "Publicar" sumiu).
   List<ExhibitorLink> expiredSellerLinks(String? editionId) => [
