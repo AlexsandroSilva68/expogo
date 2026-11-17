@@ -53,6 +53,7 @@ def _payload(ctx: ExhibitorContext, p: Publication, engagement) -> dict[str, obj
         "published_at": _iso(p.published_at),
         "updated_at": _iso(p.updated_at),
         "images": len(p.images),
+        "image_ids": [i.id for i in p.images],
         "mine": p.author_membership_id == ctx.membership.id,
         "can_manage": pubs.can_manage(ctx, p),
         "likes": counts.likes,
@@ -110,6 +111,34 @@ async def create_publication(
 
 def _action(db, ctx: ExhibitorContext, pub_id: str, fn) -> dict[str, object]:
     publication = fn(db, ctx, pub_id)
+    db.flush()
+    return _payload(ctx, publication, pubs.engagement(db, [publication.id]))
+
+
+@router.post("/exhibitors/{space_id}/publicacoes/{pub_id}/editar")
+async def edit_publication(
+    request: Request,
+    ctx: AppWriter,
+    db: ApiDb,
+    pub_id: PubId,
+    titulo: Annotated[str, Form(max_length=pubs.TITLE_MAX * 2)],
+    texto: Annotated[str, Form(max_length=pubs.BODY_MAX * 2)] = "",
+    remover: Annotated[list[int] | None, Form()] = None,
+    imagens: Annotated[list[UploadFile] | None, File()] = None,
+):
+    """Edita pelo app: legenda (título e texto), fotos retiradas
+    ([remover], ids) e fotos novas. Mesmas regras do painel: só quem pode
+    gerir a publicação, e tudo numa transação."""
+    datas: list[bytes] = []
+    for upload in imagens or []:
+        datas.append(await upload.read(pubs.MAX_IMAGE_BYTES + 1))
+        await upload.close()
+    publication = pubs.update(db, ctx, pub_id, titulo, texto)
+    for image_id in remover or []:
+        pubs.remove_image(db, ctx, pub_id, image_id)
+    storage = pubs.image_storage(request.app.state.settings.storage_dir)
+    for data in datas:
+        pubs.add_image(db, ctx, pub_id, data, storage)
     db.flush()
     return _payload(ctx, publication, pubs.engagement(db, [publication.id]))
 

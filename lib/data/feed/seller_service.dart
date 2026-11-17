@@ -16,7 +16,11 @@ class SellerPost {
     required this.canManage,
     required this.likes,
     required this.comments,
+    this.imageIds = const [],
   });
+
+  /// As fotos da publicação (para editar: retirar uma delas).
+  final List<int> imageIds;
 
   final String id;
   final String title;
@@ -34,6 +38,14 @@ class SellerPost {
 
   bool get published => status == 'publicada';
 
+  /// A legenda (título na frente, se o texto não começar por ele).
+  String get caption {
+    final t = title.trim(), b = body.trim();
+    if (b.isEmpty) return t;
+    if (b.startsWith(t)) return b;
+    return '$t\n$b';
+  }
+
   static SellerPost? parse(Object? raw) {
     if (raw is! Map) return null;
     final id = raw['id'], title = raw['title'], status = raw['status'];
@@ -49,6 +61,9 @@ class SellerPost {
       canManage: raw['can_manage'] == true,
       likes: n(raw['likes']),
       comments: n(raw['comments']),
+      imageIds: [
+        if (raw['image_ids'] is List) ...(raw['image_ids'] as List).whereType<int>(),
+      ],
     );
   }
 }
@@ -117,6 +132,26 @@ class SellerService {
       _authed((token) async {
         final json = await api.postMultipart(_base(spaceId),
             fields: {'titulo': title, 'texto': body, 'publicar': publish ? 'true' : 'false'},
+            files: [
+              for (var i = 0; i < images.length; i++)
+                MultipartFile('imagens',
+                    'foto$i.${images[i].contentType == 'image/png' ? 'png' : 'jpg'}',
+                    images[i].contentType, images[i].bytes),
+            ],
+            token: token);
+        return SellerPost.parse(json) ?? (throw const ApiException('resposta inválida'));
+      });
+
+  /// Edita: legenda, fotos retiradas ([removeImages], ids) e fotos novas.
+  Future<SellerPost> update(String spaceId, String id,
+          {required String title,
+          required String body,
+          List<int> removeImages = const [],
+          List<SellerImage> images = const []}) =>
+      _authed((token) async {
+        final json = await api.postMultipart([..._base(spaceId), id, 'editar'],
+            fields: {'titulo': title, 'texto': body},
+            repeated: {'remover': [for (final r in removeImages) '$r']},
             files: [
               for (var i = 0; i < images.length; i++)
                 MultipartFile('imagens',

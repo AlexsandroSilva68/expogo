@@ -1196,6 +1196,21 @@ class PublicationLike(Base):
                                       server_default="curtir")
 
 
+class PublicationSave(Base):
+    """Publicação salva por uma conta do app ("Salvos", como nas redes).
+    Só a própria conta vê; não entra em nenhum indicador."""
+
+    __tablename__ = "publication_saves"
+
+    publication_id: Mapped[int] = mapped_column(
+        ForeignKey("publications.id"), primary_key=True
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_users.id"), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, index=True
+    )
+
+
 class PublicationComment(Base):
     """Comentário de um comprador autenticado. A exclusão é lógica."""
 

@@ -66,6 +66,7 @@ class ApiClient {
   /// vendedor). [files]: campo, nome do arquivo, tipo e bytes.
   Future<Object?> postMultipart(List<String> segments,
       {required Map<String, String> fields,
+      Map<String, List<String>> repeated = const {},
       List<MultipartFile> files = const [],
       String? token}) {
     final boundary = 'expogo-${DateTime.now().microsecondsSinceEpoch}';
@@ -75,6 +76,13 @@ class ApiClient {
     for (final e in fields.entries) {
       text('--$boundary${crlf}Content-Disposition: form-data; name="${e.key}"$crlf$crlf');
       text('${e.value}$crlf');
+    }
+    // Campos com vários valores (ex.: as fotos a retirar).
+    for (final e in repeated.entries) {
+      for (final v in e.value) {
+        text('--$boundary${crlf}Content-Disposition: form-data; name="${e.key}"$crlf$crlf');
+        text('$v$crlf');
+      }
     }
     for (final f in files) {
       text('--$boundary${crlf}Content-Disposition: form-data; name="${f.field}"; '

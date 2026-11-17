@@ -469,7 +469,7 @@ def test_comentarios(app, client, cenario, mailer):
     t1, t2 = login(client, "c1@x.com"), login(client, "c2@x.com")
     r = client.post(path, json={"body": "  Adorei   a coleção  "}, headers=auth(t1))
     assert r.status_code == 201 and r.json()["body"] == "Adorei a coleção"
-    assert r.json()["author"] == "Visitante"  # sem nome público, nunca o e-mail
+    assert r.json()["author"] == "Comprador Um"  # sem nome público: o nome da conta, nunca o e-mail
     cid = r.json()["id"]
     assert client.post(path, json={"body": "x" * 501}, headers=auth(t1)).status_code == 422
     assert client.delete(f"{path}/{cid}", headers=auth(t2)).status_code == 403

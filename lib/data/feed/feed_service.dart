@@ -39,7 +39,19 @@ class FeedPost {
     required this.likedByMe,
     this.reactions = const {},
     this.myReaction,
+    this.spaceId,
+    this.savedByMe,
+    this.mine,
   });
+
+  /// Espaço da empresa (para o vendedor editar/excluir pelo feed).
+  final String? spaceId;
+
+  /// `null` sem sessão do app.
+  final bool? savedByMe;
+
+  /// Publicação escrita por esta conta (`null` sem sessão).
+  final bool? mine;
 
   final String id;
   final String title;
@@ -76,8 +88,10 @@ class FeedPost {
   }
 
   FeedPost copyWith({int? likes, bool? likedByMe, int? comments,
-          Map<String, int>? reactions, String? myReaction, bool clearReaction = false}) =>
+          Map<String, int>? reactions, String? myReaction, bool clearReaction = false,
+          bool? savedByMe}) =>
       FeedPost(
+        spaceId: spaceId, mine: mine, savedByMe: savedByMe ?? this.savedByMe,
         id: id, title: title, body: body, publishedAt: publishedAt, images: images,
         exhibitorName: exhibitorName, exhibitorCategory: exhibitorCategory,
         exhibitorCode: exhibitorCode, stands: stands,
@@ -129,6 +143,9 @@ class FeedPost {
       comments: (json['comments'] as num?)?.toInt() ?? 0,
       likedByMe: json['liked_by_me'] as bool?,
       reactions: _counts(json['reactions']),
+      spaceId: exhibitor['space_id'] as String?,
+      savedByMe: json['saved_by_me'] as bool?,
+      mine: json['mine'] as bool?,
       myReaction: json['my_reaction'] is String
           ? json['my_reaction'] as String
           : (json['liked_by_me'] == true ? 'curtir' : null),
@@ -221,6 +238,27 @@ class FeedService {
           throw const ApiException('resposta inválida do servidor');
         }
         return (liked: json['liked'] as bool, likes: json['likes'] as int);
+      });
+
+  /// Salva ([save] = true) ou retira dos salvos. Devolve o estado
+  /// confirmado pelo servidor.
+  Future<bool> setSaved(String postId, bool save) => _authed((token) async {
+        final json = save
+            ? await api.postJson(['feed', 'publicacoes', postId, 'salvar'], null, token: token)
+            : await api.deleteJson(['feed', 'publicacoes', postId, 'salvar'], token: token);
+        if (json is! Map || json['saved'] is! bool) {
+          throw const ApiException('resposta inválida do servidor');
+        }
+        return json['saved'] as bool;
+      });
+
+  /// As publicações salvas pela conta, nesta edição.
+  Future<FeedPage> saved(String editionId) => _authed((token) async {
+        final json = await api.getJson(['feed', editionId, 'salvos'], token: token);
+        if (json is! Map || json['items'] is! List) {
+          throw const FormatException('salvos inválidos');
+        }
+        return FeedPage([for (final i in json['items'] as List) FeedPost.parse(i)], null);
       });
 
   /// Reage com [kind] (`curtir`, `amei`, `quero_ver`, `parabens`, `uau`) ou

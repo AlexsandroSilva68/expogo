@@ -56,6 +56,7 @@ from .models import (
     PublicationComment,
     PublicationImage,
     PublicationLike,
+    PublicationSave,
     PublicationStatus,
     RevisionStatus,
     SessionPurpose,
@@ -115,8 +116,21 @@ def reference_revision(db: Session, edition_id: int) -> EditionRevision | None:
 
 
 def exhibitor_card(db: Session, space: ExhibitorSpace,
-                   revision: EditionRevision | None) -> dict[str, object]:
+                   revision: EditionRevision | None, *,
+                   fallback: EditionRevision | None = None,
+                   app_codes: set[str] | None = None) -> dict[str, object]:
+    """O expositor da publicação, pela associação da revisão publicada.
+
+    [fallback]: a revisão em preparação. Sem associação na publicada (ex.:
+    os cadastros entraram depois da publicação), usa a dela, **só** se o
+    código existir no pacote que o app já usa ([app_codes]): assim o "Como
+    chegar" acha o expositor no catálogo do aparelho, e nunca aponta para
+    um código que o app não conhece."""
     exhibitor = linked_exhibitor(db, space, revision) if revision else None
+    if exhibitor is None and fallback is not None and app_codes:
+        candidate = linked_exhibitor(db, space, fallback)
+        if candidate is not None and candidate.external_code in app_codes:
+            exhibitor = candidate
     stands = sorted(exhibitor.stands, key=lambda s: s.code) if exhibitor else []
     return {
         "space_id": space.public_id,
@@ -143,15 +157,17 @@ def _image_payload(image: PublicationImage) -> dict[str, object]:
 
 def _item(db: Session, publication: Publication, revision, engagement,
           liked: bool | None, reactions: dict | None = None,
-          mine: str | None = None) -> dict[str, object]:
+          mine: str | None = None, *, ctx: "_FeedContext | None" = None) -> dict[str, object]:
     counts = engagement.get(publication.id, pubs.Engagement(0, 0))
+    ctx = ctx or _FeedContext()
     return {
         "id": publication.public_id,
         "title": publication.title,
         "body": publication.body,
         "published_at": _iso(publication.published_at),
         "images": [_image_payload(i) for i in publication.images],
-        "exhibitor": exhibitor_card(db, publication.space, revision),
+        "exhibitor": exhibitor_card(db, publication.space, revision,
+                                    fallback=ctx.fallback, app_codes=ctx.app_codes),
         "likes": counts.likes,
         "comments": counts.comments,
         "liked_by_me": liked,
@@ -159,7 +175,46 @@ def _item(db: Session, publication: Publication, revision, engagement,
         # `null`; sem sessão, também `null`).
         "reactions": (reactions or {}).get(publication.id, {}),
         "my_reaction": mine,
+        # Sem sessão: `null`.
+        "saved_by_me": None if ctx.user_id is None else publication.id in ctx.saved,
+        # Publicação escrita por esta conta (o app mostra editar/excluir;
+        # o servidor confere de novo em cada operação).
+        "mine": None if ctx.user_id is None else publication.id in ctx.authored,
     }
+
+
+class _FeedContext:
+    """O que vale para a página inteira do feed: a revisão em preparação e
+    os códigos do pacote do app (para o "Como chegar"), e o que a conta
+    salvou e escreveu."""
+
+    def __init__(self, fallback=None, app_codes=None, user_id=None,
+                 saved=frozenset(), authored=frozenset()):
+        self.fallback, self.app_codes = fallback, app_codes
+        self.user_id, self.saved, self.authored = user_id, saved, authored
+
+
+def _feed_context(request: Request, db: Session, edition: Edition,
+                  principal: Principal | None, ids: list[int]) -> _FeedContext:
+    from . import dashboard_insights
+    from .editions import latest_revision
+    from .models import ExhibitorMembership
+
+    _rev, _exp, counts = dashboard_insights._published(
+        db, getattr(request.app.state, "plan_storage", None), edition)
+    codes = {code for code, _n, _c in counts["catalog"]} if counts else None
+    latest = latest_revision(edition)
+    saved = authored = frozenset()
+    user_id = principal.user.id if principal else None
+    if user_id is not None and ids:
+        saved = frozenset(db.scalars(select(PublicationSave.publication_id).where(
+            PublicationSave.user_id == user_id, PublicationSave.publication_id.in_(ids))))
+        authored = frozenset(db.scalars(
+            select(Publication.id)
+            .join(ExhibitorMembership,
+                  ExhibitorMembership.id == Publication.author_membership_id)
+            .where(Publication.id.in_(ids), ExhibitorMembership.user_id == user_id)))
+    return _FeedContext(latest, codes, user_id, saved, authored)
 
 
 def _reaction_counts(db: Session, ids: list[int]) -> dict[int, dict[str, int]]:
@@ -239,11 +294,12 @@ def feed(
     principal = _optional_principal(request, db)
     liked = _liked_set(db, principal, ids)
     reactions, mine = _reaction_counts(db, ids), _my_reactions(db, principal, ids)
+    ctx = _feed_context(request, db, edition, principal, ids)
     return {
         "edition": edition.slug,
         "items": [_item(db, p, revision, engagement,
                         None if liked is None else p.id in liked,
-                        reactions, mine.get(p.id)) for p in page],
+                        reactions, mine.get(p.id), ctx=ctx) for p in page],
         "next_before": page[-1].public_id if more and page else None,
     }
 
@@ -260,7 +316,55 @@ def feed_detail(edition_slug: str, publication_id: str, request: Request, db: Ap
     return _item(db, publication, reference_revision(db, edition.id), engagement,
                  None if liked is None else publication.id in liked,
                  _reaction_counts(db, [publication.id]),
-                 _my_reactions(db, principal, [publication.id]).get(publication.id))
+                 _my_reactions(db, principal, [publication.id]).get(publication.id),
+                 ctx=_feed_context(request, db, edition, principal, [publication.id]))
+
+
+@router.get("/feed/{edition_slug}/salvos")
+def saved_feed(edition_slug: str, request: Request, principal: MobileSession, db: ApiDb):
+    """As publicações que a conta salvou, nesta edição (ainda visíveis),
+    das salvas mais recentemente para as mais antigas."""
+    edition = _edition(db, edition_slug)
+    rows = list(db.scalars(
+        select(Publication)
+        .join(PublicationSave, PublicationSave.publication_id == Publication.id)
+        .join(ExhibitorSpace, ExhibitorSpace.id == Publication.space_id)
+        .where(PublicationSave.user_id == principal.user.id,
+               Publication.edition_id == edition.id, *_visible())
+        .order_by(PublicationSave.created_at.desc()).limit(FEED_MAX)))
+    ids = [p.id for p in rows]
+    liked = _liked_set(db, principal, ids)
+    reactions, mine = _reaction_counts(db, ids), _my_reactions(db, principal, ids)
+    ctx = _feed_context(request, db, edition, principal, ids)
+    revision = reference_revision(db, edition.id)
+    engagement = pubs.engagement(db, ids)
+    return {"edition": edition.slug, "next_before": None,
+            "items": [_item(db, p, revision, engagement, p.id in liked, reactions,
+                            mine.get(p.id), ctx=ctx) for p in rows]}
+
+
+@router.post("/feed/publicacoes/{publication_id}/salvar")
+def save_publication(publication_id: str, principal: MobileSession, db: ApiDb):
+    publication = _visible_publication(db, publication_id)
+    if db.get(PublicationSave, (publication.id, principal.user.id)) is None:
+        try:
+            with db.begin_nested():
+                db.add(PublicationSave(publication_id=publication.id,
+                                       user_id=principal.user.id, created_at=utcnow()))
+                db.flush()
+        except IntegrityError:
+            pass  # salva ao mesmo tempo por outra requisição da mesma conta
+    return {"saved": True}
+
+
+@router.delete("/feed/publicacoes/{publication_id}/salvar")
+def unsave_publication(publication_id: str, principal: MobileSession, db: ApiDb):
+    publication = _visible_publication(db, publication_id)
+    row = db.get(PublicationSave, (publication.id, principal.user.id))
+    if row is not None:
+        db.delete(row)
+        db.flush()
+    return {"saved": False}
 
 
 def image_response(request: Request, image: PublicationImage, *, public: bool) -> Response:
@@ -351,7 +455,8 @@ def _likes(db: Session, publication_id: int) -> int:
 def _comment_payload(comment: PublicationComment, me: Principal | None) -> dict[str, object]:
     return {
         "id": comment.id,
-        "author": comment.user.public_name or "Visitante",
+        # O nome público, se a pessoa escolheu um; senão, o nome da conta.
+        "author": comment.user.public_name or comment.user.name or "Visitante",
         "body": comment.body,
         "created_at": _iso(comment.created_at),
         "mine": None if me is None else comment.user_id == me.user.id,

@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app/navigation_session_controller.dart';
 import '../common/expogo_messages.dart';
 import '../common/navy_header.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
+import '../../data/account/buyer_account.dart';
 import '../../data/api/api_client.dart';
 import '../../data/feed/feed_service.dart';
+import '../../data/feed/seller_service.dart';
 import '../../data/metrics/metrics_queue.dart';
+import '../../data/user/minha_feira_store.dart';
+import '../common/store_feedback.dart';
 import '../account/account_screen.dart';
 import '../seller/seller_screens.dart';
-import '../shell/app_shell.dart';
+import '../shell/app_shell.dart' show AppShellScope, ExpoGoAppScope;
 
 /// Novidades dos expositores da edição em uso (o feed do backend), no
 /// formato das redes sociais: cartão com a empresa, legenda, fotos em
@@ -39,6 +44,9 @@ class _FeedScreenState extends State<FeedScreen> {
   String? _error;
   bool _loaded = false;
 
+  /// "Salvos" em vez de "Para você".
+  bool _savedView = false;
+
   NavigationSessionController get c => widget.controller;
 
   @override
@@ -56,7 +64,18 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   void _onAccount() {
+    if (!c.account.signedIn) _savedView = false;
     if (mounted && _loaded) _refresh();
+  }
+
+  Future<void> _showSaved(bool saved) async {
+    if (saved == _savedView) return;
+    if (saved && !c.account.signedIn) {
+      await askToSignIn(context, c, 'ver as publicações salvas');
+      return;
+    }
+    setState(() => _savedView = saved);
+    await _refresh();
   }
 
   Future<void> _refresh() async {
@@ -74,7 +93,9 @@ class _FeedScreenState extends State<FeedScreen> {
       _error = null;
     });
     try {
-      final page = await service.page(edition, before: _next);
+      final page = _savedView
+          ? await service.saved(edition)
+          : await service.page(edition, before: _next);
       if (!mounted) return;
       setState(() {
         _items.addAll(page.items);
@@ -150,19 +171,32 @@ class _FeedScreenState extends State<FeedScreen> {
                     company: c.account.sellerLinks(c.activeEditionId).first.exhibitorName,
                     onTap: _compose),
           ),
+          _FeedTabs(saved: _savedView, onChanged: _showSaved),
           if (_error != null)
             _Message(icon: Icons.wifi_off_rounded, title: 'Novidades indisponíveis',
                 text: _error!, onRetry: _refresh),
           if (_loaded && _items.isEmpty && _error == null)
-            const _Message(icon: Icons.campaign_outlined, title: 'Nenhuma novidade',
-                text: 'Os expositores desta edição ainda não publicaram nada.'),
+            _savedView
+                ? const _Message(icon: Icons.bookmark_border_rounded,
+                    title: 'Nenhuma publicação salva',
+                    text: 'Toque no marcador de uma publicação para guardá-la aqui.')
+                : const _Message(icon: Icons.campaign_outlined, title: 'Nenhuma novidade',
+                    text: 'Os expositores desta edição ainda não publicaram nada.'),
           for (final post in _items)
             PostCard(
               key: Key('feed-${post.id}'),
               post: post,
               service: _service!,
               controller: c,
-              onChanged: _replace,
+              onChanged: (p) {
+                // Retirada dos salvos na aba Salvos: sai da lista.
+                if (_savedView && p.savedByMe == false) {
+                  setState(() => _items.removeWhere((i) => i.id == p.id));
+                } else {
+                  _replace(p);
+                }
+              },
+              onReload: _refresh,
             ),
           if (_loading)
             const Padding(
@@ -191,6 +225,8 @@ class FeedReaction {
   final String label;
   final Color color;
 }
+
+const feedReactionsCount = 5;
 
 const feedReactions = [
   FeedReaction('curtir', '👍', 'Curtir', ExpoGoColors.primary),
@@ -297,7 +333,11 @@ class _ComposerPrompt extends StatelessWidget {
 /// Cartão de uma publicação, como nas redes.
 class PostCard extends StatefulWidget {
   const PostCard({super.key, required this.post, required this.service,
-      required this.controller, required this.onChanged, this.expanded = false});
+      required this.controller, required this.onChanged, this.expanded = false,
+      this.onReload});
+
+  /// Depois de editar ou excluir a publicação (o feed recarrega).
+  final Future<void> Function()? onReload;
 
   final FeedPost post;
   final FeedService service;
@@ -365,6 +405,175 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
     if (kind != null) await _react(kind);
   }
 
+  // Segurar "Reagir" e arrastar o dedo pelos emojis, como no Facebook.
+  _ReactionDrag? _drag;
+
+  void _dragStart(BuildContext anchor) {
+    if (!widget.controller.account.signedIn) {
+      askToSignIn(context, widget.controller, 'reagir às publicações');
+      return;
+    }
+    if (_busy) return;
+    HapticFeedback.mediumImpact();
+    _drag = _ReactionDrag.show(anchor, selected: post.myReaction);
+  }
+
+  void _dragMove(Offset global) => _drag?.update(global);
+
+  void _dragEnd(BuildContext anchor) {
+    final drag = _drag;
+    _drag = null;
+    if (drag == null) return;
+    final kind = drag.finish();
+    if (kind != null) {
+      _react(kind);
+    } else if (!drag.moved) {
+      // Segurou e soltou sem arrastar: a barra fica aberta para tocar.
+      _pickReaction(anchor);
+    }
+  }
+
+  Future<void> _toggleSaved() async {
+    if (!widget.controller.account.signedIn) {
+      await askToSignIn(context, widget.controller, 'salvar publicações');
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final save = post.savedByMe != true;
+    try {
+      final saved = await widget.service.setSaved(post.id, save);
+      widget.onChanged(post.copyWith(savedByMe: saved));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            duration: const Duration(seconds: 3),
+            content: Text(saved ? 'Publicação salva. Veja em "Salvos".'
+                : 'Publicação retirada dos salvos.')));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.unavailable
+          ? 'Sem conexão: não foi possível salvar.'
+          : 'Não foi possível salvar (${e.message}).')));
+    }
+  }
+
+  Future<void> _addToVisits() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final store = ExpoGoAppScope.storeOf(context);
+    final code = post.exhibitorCode;
+    final place = code == null
+        ? null
+        : await widget.controller.placeCatalog?.placeById('expositor:$code');
+    if (!mounted) return;
+    if (store == null || code == null || place == null) {
+      messenger.showSnackBar(const SnackBar(content: Text(
+          'Este expositor não está no mapa da edição em uso: não dá para '
+          'colocá-lo nas visitas.')));
+      return;
+    }
+    if (store.isInVisits(code)) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${post.exhibitorName} já está nas suas visitas.')));
+      return;
+    }
+    final saved = SavedPlace(kind: SavedPlaceKind.expositor, id: code,
+        name: place.displayName, category: post.exhibitorCategory);
+    final ok = await saveWithFeedback(context, () => store.addVisit(saved));
+    if (!ok || !mounted) return;
+    setState(() {});
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 4),
+        content: Text('${post.exhibitorName} adicionado às suas visitas.'),
+        action: SnackBarAction(
+          label: 'Desfazer',
+          onPressed: () async {
+            try {
+              await store.removeVisit(code);
+            } on MinhaFeiraStoreException {
+              // a visita fica; nada a desfazer
+            }
+          },
+        ),
+      ));
+  }
+
+  /// A empresa da publicação entre as da conta (vendedor), se houver.
+  ExhibitorLink? get _myCompany {
+    if (post.mine != true || post.spaceId == null) return null;
+    for (final l in widget.controller.account.sellerLinks(widget.controller.activeEditionId)) {
+      if (l.spaceId == post.spaceId) return l;
+    }
+    return null;
+  }
+
+  Future<void> _edit() async {
+    final company = _myCompany;
+    final api = widget.controller.apiClient;
+    if (company == null || api == null) return;
+    final saved = await Navigator.of(context, rootNavigator: true).push<bool>(MaterialPageRoute(
+      builder: (_) => NewPublicationScreen(
+        service: SellerService(api, widget.controller.account),
+        link: company,
+        editing: PublicationDraft(id: post.id, caption: post.caption,
+            imageIds: [for (final i in post.images) i.id]),
+        loadImage: widget.service.image,
+      ),
+    ));
+    if (saved == true) await widget.onReload?.call();
+  }
+
+  Future<void> _delete() async {
+    final company = _myCompany;
+    final api = widget.controller.apiClient;
+    if (company == null || api == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Excluir publicação?'),
+        content: const Text('Ela sai do feed, com as reações e os comentários. '
+            'Não dá para desfazer.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: ExpoGoColors.error),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Excluir')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await SellerService(api, widget.controller.account).delete(company.spaceId, post.id);
+      messenger.showSnackBar(const SnackBar(content: Text('Publicação excluída.')));
+      if (widget.expanded && navigator.canPop()) navigator.pop();
+      await widget.onReload?.call();
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Não foi possível excluir (${e.message}).')));
+    }
+  }
+
+  void _menu(String action) {
+    switch (action) {
+      case 'rota':
+        goToExhibitor(context, widget.controller, post);
+      case 'abrir':
+        _open();
+      case 'visitas':
+        _addToVisits();
+      case 'salvar':
+        _toggleSaved();
+      case 'editar':
+        _edit();
+      case 'excluir':
+        _delete();
+    }
+  }
+
   void _doubleTap() {
     _burst.forward(from: 0);
     if (post.myReaction == null) _react(feedReactions.first.key);
@@ -387,10 +596,8 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(post: post, onMenu: (action) {
-            if (action == 'rota') goToExhibitor(context, widget.controller, post);
-            if (action == 'abrir') _open();
-          }),
+          _Header(post: post, onMenu: _menu, mine: _myCompany != null,
+              onSave: _toggleSaved),
           if (caption.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.lg, 0, ExpoGoSpacing.lg,
@@ -435,15 +642,21 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
                 ),
               ]),
             ),
+          _RouteStrip(post: post,
+              onRoute: () => goToExhibitor(context, widget.controller, post)),
           _Summary(post: post, onComments: _comments),
           const Divider(height: 1, indent: ExpoGoSpacing.lg, endIndent: ExpoGoSpacing.lg),
           _ActionBar(
             post: post,
             busy: _busy,
+            inVisits: post.exhibitorCode != null &&
+                (ExpoGoAppScope.storeOf(context)?.isInVisits(post.exhibitorCode!) ?? false),
             onReact: _tapReact,
-            onPick: _pickReaction,
+            onDragStart: _dragStart,
+            onDragMove: _dragMove,
+            onDragEnd: _dragEnd,
             onComment: _comments,
-            onRoute: () => goToExhibitor(context, widget.controller, post),
+            onVisit: _addToVisits,
           ),
         ],
       ),
@@ -459,10 +672,13 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.post, required this.onMenu});
+  const _Header({required this.post, required this.onMenu, required this.mine,
+      required this.onSave});
 
   final FeedPost post;
   final ValueChanged<String> onMenu;
+  final bool mine;
+  final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
@@ -488,15 +704,43 @@ class _Header extends StatelessWidget {
                   style: theme.textTheme.bodySmall?.copyWith(color: ExpoGoColors.textSecondary)),
           ]),
         ),
+        IconButton(
+          key: Key('salvar-${post.id}'),
+          tooltip: post.savedByMe == true ? 'Retirar dos salvos' : 'Salvar publicação',
+          onPressed: onSave,
+          icon: Icon(post.savedByMe == true ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              color: post.savedByMe == true ? ExpoGoColors.primary : ExpoGoColors.textSecondary),
+        ),
         PopupMenuButton<String>(
+          key: Key('menu-${post.id}'),
           tooltip: 'Mais opções',
           icon: const Icon(Icons.more_horiz_rounded, color: ExpoGoColors.textSecondary),
           onSelected: onMenu,
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'rota', child: ListTile(
+          itemBuilder: (_) => [
+            if (mine) ...[
+              const PopupMenuItem(value: 'editar', child: ListTile(
+                  leading: Icon(Icons.edit_outlined), title: Text('Editar publicação'),
+                  contentPadding: EdgeInsets.zero)),
+              const PopupMenuItem(value: 'excluir', child: ListTile(
+                  leading: Icon(Icons.delete_outline_rounded, color: ExpoGoColors.error),
+                  title: Text('Excluir publicação',
+                      style: TextStyle(color: ExpoGoColors.error)),
+                  contentPadding: EdgeInsets.zero)),
+              const PopupMenuDivider(),
+            ],
+            PopupMenuItem(value: 'salvar', child: ListTile(
+                leading: Icon(post.savedByMe == true
+                    ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined),
+                title: Text(post.savedByMe == true ? 'Retirar dos salvos' : 'Salvar publicação'),
+                contentPadding: EdgeInsets.zero)),
+            const PopupMenuItem(value: 'visitas', child: ListTile(
+                leading: Icon(Icons.playlist_add_rounded),
+                title: Text('Adicionar às minhas visitas'),
+                contentPadding: EdgeInsets.zero)),
+            const PopupMenuItem(value: 'rota', child: ListTile(
                 leading: Icon(Icons.directions_rounded), title: Text('Como chegar ao estande'),
                 contentPadding: EdgeInsets.zero)),
-            PopupMenuItem(value: 'abrir', child: ListTile(
+            const PopupMenuItem(value: 'abrir', child: ListTile(
                 leading: Icon(Icons.open_in_full_rounded), title: Text('Abrir publicação'),
                 contentPadding: EdgeInsets.zero)),
           ],
@@ -615,16 +859,60 @@ class _Summary extends StatelessWidget {
   }
 }
 
+/// Faixa de destaque "Como chegar", como o botão de ação dos anúncios das
+/// redes: o estande e o botão, logo abaixo das fotos.
+class _RouteStrip extends StatelessWidget {
+  const _RouteStrip({required this.post, required this.onRoute});
+
+  final FeedPost post;
+  final VoidCallback onRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final stands = post.stands.map((s) => s.code).join(', ');
+    return Container(
+      color: ExpoGoColors.background,
+      padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.lg, 10, ExpoGoSpacing.md, 10),
+      child: Row(children: [
+        const Icon(Icons.storefront_rounded, size: 20, color: ExpoGoColors.textSecondary),
+        const SizedBox(width: ExpoGoSpacing.sm),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(post.exhibitorName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800,
+                    color: ExpoGoColors.textPrimary)),
+            Text(stands.isEmpty ? 'Visite o estande na feira' : 'Estande $stands',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: ExpoGoColors.textSecondary)),
+          ]),
+        ),
+        FilledButton.icon(
+          key: Key('como-chegar-${post.id}'),
+          onPressed: onRoute,
+          style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+          icon: const Icon(Icons.directions_rounded, size: 18),
+          label: const Text('Como chegar'),
+        ),
+      ]),
+    );
+  }
+}
+
 class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.post, required this.busy, required this.onReact,
-      required this.onPick, required this.onComment, required this.onRoute});
+  const _ActionBar({required this.post, required this.busy, required this.inVisits,
+      required this.onReact, required this.onDragStart, required this.onDragMove,
+      required this.onDragEnd, required this.onComment, required this.onVisit});
 
   final FeedPost post;
   final bool busy;
+  final bool inVisits;
   final VoidCallback onReact;
-  final Future<void> Function(BuildContext anchor) onPick;
+  final void Function(BuildContext anchor) onDragStart;
+  final ValueChanged<Offset> onDragMove;
+  final void Function(BuildContext anchor) onDragEnd;
   final VoidCallback onComment;
-  final VoidCallback onRoute;
+  final VoidCallback onVisit;
 
   @override
   Widget build(BuildContext context) {
@@ -634,16 +922,20 @@ class _ActionBar extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Builder(
-            builder: (anchor) => _BarButton(
-              key: Key('like-${post.id}'),
-              onTap: busy ? null : onReact,
-              onLongPress: busy ? null : () => onPick(anchor),
-              color: mine?.color,
-              icon: mine == null
-                  ? const Icon(Icons.thumb_up_alt_outlined, size: 20)
-                  : Text(mine.emoji, style: const TextStyle(fontSize: 18)),
-              label: mine?.label ?? 'Reagir',
-              tooltip: 'Toque para curtir; segure para escolher a reação',
+            builder: (anchor) => GestureDetector(
+              onLongPressStart: busy ? null : (_) => onDragStart(anchor),
+              onLongPressMoveUpdate: busy ? null : (d) => onDragMove(d.globalPosition),
+              onLongPressEnd: busy ? null : (_) => onDragEnd(anchor),
+              child: _BarButton(
+                key: Key('like-${post.id}'),
+                onTap: busy ? null : onReact,
+                color: mine?.color,
+                icon: mine == null
+                    ? const Icon(Icons.thumb_up_alt_outlined, size: 20)
+                    : Text(mine.emoji, style: const TextStyle(fontSize: 18)),
+                label: mine?.label ?? 'Reagir',
+                tooltip: 'Toque para curtir; segure e arraste para escolher a reação',
+              ),
             ),
           ),
         ),
@@ -657,12 +949,144 @@ class _ActionBar extends StatelessWidget {
         ),
         Expanded(
           child: _BarButton(
-            key: Key('como-chegar-${post.id}'),
-            onTap: onRoute,
-            color: ExpoGoColors.primary,
-            icon: const Icon(Icons.directions_rounded, size: 20),
-            label: 'Como chegar',
+            key: Key('visitar-${post.id}'),
+            onTap: onVisit,
+            color: inVisits ? ExpoGoColors.success : null,
+            icon: Icon(inVisits ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded,
+                size: 22),
+            label: inVisits ? 'Nas visitas' : 'Visitar',
+            tooltip: 'Adicionar às minhas visitas',
           ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A barra de reações enquanto o dedo está pressionado: o emoji sob o dedo
+/// cresce e mostra o nome; soltar escolhe.
+class _ReactionDrag {
+  _ReactionDrag._(this._entry, this._hover, this._left, this._top);
+
+  static const _cell = 52.0, _pad = 8.0, _height = 60.0;
+
+  final OverlayEntry _entry;
+  final ValueNotifier<int?> _hover;
+  final double _left, _top;
+  bool moved = false;
+
+  static _ReactionDrag show(BuildContext anchor, {String? selected}) {
+    final overlay = Overlay.of(anchor, rootOverlay: true);
+    final box = anchor.findRenderObject() as RenderBox?;
+    final origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+    final width = MediaQuery.sizeOf(anchor).width;
+    const pickerWidth = feedReactionsCount * _cell + 2 * _pad;
+    final left = origin.dx.clamp(8.0, width - pickerWidth - 8);
+    final top = (origin.dy - _height - 16).clamp(8.0, double.infinity);
+    final hover = ValueNotifier<int?>(null);
+    late final OverlayEntry entry;
+    entry = OverlayEntry(builder: (context) => Positioned(
+      left: left,
+      top: top,
+      child: IgnorePointer(
+        child: Material(
+          elevation: 10,
+          shadowColor: Colors.black45,
+          borderRadius: BorderRadius.circular(999),
+          color: ExpoGoColors.surface,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _pad, vertical: 6),
+            child: ValueListenableBuilder<int?>(
+              valueListenable: hover,
+              builder: (_, current, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < feedReactions.length; i++)
+                  SizedBox(
+                    width: _cell,
+                    height: 48,
+                    child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+                      AnimatedSlide(
+                        duration: const Duration(milliseconds: 120),
+                        offset: Offset(0, current == i ? -0.45 : 0),
+                        child: AnimatedScale(
+                          duration: const Duration(milliseconds: 120),
+                          scale: current == i ? 1.7 : (current == null &&
+                              feedReactions[i].key == selected ? 1.2 : 1),
+                          child: Text(feedReactions[i].emoji,
+                              style: const TextStyle(fontSize: 28)),
+                        ),
+                      ),
+                      if (current == i)
+                        Positioned(
+                          top: -46,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(color: Colors.black87,
+                                borderRadius: BorderRadius.circular(999)),
+                            child: Text(feedReactions[i].label,
+                                style: const TextStyle(color: Colors.white, fontSize: 12,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                    ]),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    ));
+    overlay.insert(entry);
+    return _ReactionDrag._(entry, hover, left, top);
+  }
+
+  void update(Offset global) {
+    moved = true;
+    final x = global.dx - _left - _pad;
+    final inside = global.dy > _top - 80 && global.dy < _top + _height + 90 &&
+        x >= 0 && x < feedReactionsCount * _cell;
+    final next = inside ? (x ~/ _cell).clamp(0, feedReactionsCount - 1) : null;
+    if (next != _hover.value) {
+      if (next != null) HapticFeedback.selectionClick();
+      _hover.value = next;
+    }
+  }
+
+  /// Fecha a barra e devolve a reação sob o dedo (ou `null`).
+  String? finish() {
+    final index = _hover.value;
+    _entry.remove();
+    _hover.dispose();
+    return index == null ? null : feedReactions[index].key;
+  }
+}
+
+/// Abas do feed: "Para você" e "Salvos".
+class _FeedTabs extends StatelessWidget {
+  const _FeedTabs({required this.saved, required this.onChanged});
+
+  final bool saved;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.lg, ExpoGoSpacing.sm,
+          ExpoGoSpacing.lg, ExpoGoSpacing.sm),
+      child: Row(children: [
+        ChoiceChip(
+          key: const Key('feed-aba-todos'),
+          label: const Text('Para você'),
+          avatar: const Icon(Icons.dynamic_feed_rounded, size: 18),
+          selected: !saved,
+          onSelected: (_) => onChanged(false),
+        ),
+        const SizedBox(width: ExpoGoSpacing.sm),
+        ChoiceChip(
+          key: const Key('feed-aba-salvos'),
+          label: const Text('Salvos'),
+          avatar: const Icon(Icons.bookmark_rounded, size: 18),
+          selected: saved,
+          onSelected: (_) => onChanged(true),
         ),
       ]),
     );
@@ -671,10 +1095,9 @@ class _ActionBar extends StatelessWidget {
 
 class _BarButton extends StatelessWidget {
   const _BarButton({super.key, required this.onTap, required this.icon, required this.label,
-      this.onLongPress, this.color, this.tooltip});
+      this.color, this.tooltip});
 
   final VoidCallback? onTap;
-  final VoidCallback? onLongPress;
   final Widget icon;
   final String label;
   final Color? color;
@@ -686,7 +1109,6 @@ class _BarButton extends StatelessWidget {
     final child = InkWell(
       borderRadius: BorderRadius.circular(ExpoGoRadius.md),
       onTap: onTap,
-      onLongPress: onLongPress,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: IconTheme(

@@ -6,6 +6,7 @@ import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/data/account/buyer_account.dart';
 import 'package:expogo/data/api/api_client.dart';
+import 'package:expogo/data/feed/feed_service.dart';
 import 'package:expogo/data/feed/seller_service.dart';
 import 'package:expogo/data/sync/package_server_client.dart';
 import 'package:expogo/features/more/more_screen.dart';
@@ -190,6 +191,48 @@ void main() {
           {'error': {'code': 'not_authenticated', 'message': 'x'}});
       await expectLater(SellerService(client, a).list('A'), throwsA(isA<ApiException>()));
       expect(a.signedIn, isFalse);
+    });
+  });
+
+  group('feed: salvar, editar e campos novos', () {
+    Future<BuyerAccount> signed() async {
+      loginAs(links: [link('A')]);
+      final a = BuyerAccount(client, store: MemoryTokenStore());
+      await a.signIn('v@a.com', 'senha-forte-123');
+      return a;
+    }
+
+    test('salvar e ler os campos do feed (salvo, minha, empresa)', () async {
+      final a = await signed();
+      final feed = FeedService(client, a);
+      api.on('GET', '/api/v1/feed/abcasa-2026/salvos', 200, {'items': [
+        {'id': 'p1', 'title': 'Coleção', 'body': 'Coleção\nNovas cores', 'published_at': null,
+         'images': [], 'likes': 2, 'comments': 0, 'liked_by_me': true,
+         'reactions': {'amei': 2}, 'my_reaction': 'amei', 'saved_by_me': true, 'mine': true,
+         'exhibitor': {'space_id': 'A', 'name': 'Empresa A', 'category': null,
+                       'code': 'EXP001', 'stands': []}},
+      ], 'next_before': null});
+      final page = await feed.saved('abcasa-2026');
+      final p = page.items.single;
+      expect((p.savedByMe, p.mine, p.spaceId, p.myReaction), (true, true, 'A', 'amei'));
+      expect(p.caption, 'Coleção\nNovas cores');
+      api.on('POST', '/api/v1/feed/publicacoes/p1/salvar', 200, {'saved': true});
+      expect(await feed.setSaved('p1', true), isTrue);
+      api.on('DELETE', '/api/v1/feed/publicacoes/p1/salvar', 200, {'saved': false});
+      expect(await feed.setSaved('p1', false), isFalse);
+    });
+
+    test('editar manda a legenda, as fotos retiradas e as novas', () async {
+      final a = await signed();
+      api.on('POST', '/api/v1/exhibitors/A/publicacoes/p1/editar', 200, {
+        'id': 'p1', 'title': 'Novo título', 'body': 'Novo título\nmais', 'status': 'publicada',
+        'images': 1, 'image_ids': [7], 'can_manage': true});
+      final post = await SellerService(client, a).update('A', 'p1',
+          title: 'Novo título', body: 'Novo título\nmais', removeImages: [5, 6]);
+      expect(post.imageIds, [7]);
+      final raw = latin1.decode(api.lastRaw);
+      expect(raw, contains('name="titulo"'));
+      expect(RegExp('name="remover"').allMatches(raw).length, 2);
     });
   });
 

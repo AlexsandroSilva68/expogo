@@ -227,3 +227,73 @@ def test_menu_em_grupos_e_dashboard_da_empresa(app, cenario):  # noqa: F811
                   "Publicações que trouxeram visitantes", "Desempenho de cada publicação"):
         assert secao in pagina, secao
     assert "gastos do visitante nunca são enviados" in pagina
+
+
+# ---------------------------------------------- feed: ajustes de 2026-11-16
+
+
+def _publicada(client, w, token, titulo="Coleção nova", texto="Venha conhecer."):
+    r = client.post(f"{API}/exhibitors/{w.space_a.public_id}/publicacoes",
+                    data={"titulo": titulo, "texto": texto, "publicar": "true"},
+                    headers=auth(token))
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def _vendedor_app(app, client, w, mailer, email="v@empresa-a.com"):
+    _cadastrar_vendedor(app, w, email)
+    verified_account(client, mailer, email, "Vera Vendedora")
+    return login(client, email)
+
+
+def test_comentario_mostra_o_nome_da_conta(app, client, cenario, mailer):  # noqa: F811
+    w, _ = cenario
+    token = _vendedor_app(app, client, w, mailer)
+    pid = _publicada(client, w, token)
+    verified_account(client, mailer, "comprador@x.com", "Carla Compradora")
+    comprador = login(client, "comprador@x.com")
+    client.post(f"{API}/feed/publicacoes/{pid}/comentarios", json={"body": "Lindo!"},
+                headers=auth(comprador))
+    c = client.get(f"{API}/feed/publicacoes/{pid}/comentarios").json()["comments"][0]
+    assert c["author"] == "Carla Compradora"
+
+
+def test_salvar_publicacao_e_lista_de_salvos(app, client, cenario, mailer):  # noqa: F811
+    w, _ = cenario
+    token = _vendedor_app(app, client, w, mailer)
+    pid = _publicada(client, w, token)
+    verified_account(client, mailer, "comprador@x.com", "Carla")
+    h = auth(login(client, "comprador@x.com"))
+    assert client.post(f"{API}/feed/publicacoes/{pid}/salvar").status_code == 401
+    assert client.post(f"{API}/feed/publicacoes/{pid}/salvar", headers=h).json() == {"saved": True}
+    assert client.post(f"{API}/feed/publicacoes/{pid}/salvar", headers=h).json() == {"saved": True}
+    item = client.get(f"{API}/feed/abcasa-2026", headers=h).json()["items"][0]
+    assert item["saved_by_me"] is True and item["mine"] is False
+    salvos = client.get(f"{API}/feed/abcasa-2026/salvos", headers=h).json()["items"]
+    assert [i["id"] for i in salvos] == [pid]
+    assert client.delete(f"{API}/feed/publicacoes/{pid}/salvar", headers=h).json() == {"saved": False}
+    assert client.get(f"{API}/feed/abcasa-2026/salvos", headers=h).json()["items"] == []
+    # Sem sessão, nada de "salvo" nem "minha".
+    anon = client.get(f"{API}/feed/abcasa-2026").json()["items"][0]
+    assert anon["saved_by_me"] is None and anon["mine"] is None
+
+
+def test_vendedor_edita_e_exclui_pelo_app(app, client, cenario, mailer):  # noqa: F811
+    w, _ = cenario
+    token = _vendedor_app(app, client, w, mailer)
+    pid = _publicada(client, w, token)
+    item = client.get(f"{API}/feed/abcasa-2026", headers=auth(token)).json()["items"][0]
+    assert item["mine"] is True
+    base_pub = f"{API}/exhibitors/{w.space_a.public_id}/publicacoes/{pid}"
+    r = client.post(f"{base_pub}/editar", data={"titulo": "Coleção revista",
+                                                "texto": "Coleção revista\nNovas cores."},
+                    headers=auth(token))
+    assert r.status_code == 200, r.text
+    assert r.json()["title"] == "Coleção revista" and "Novas cores" in r.json()["body"]
+    # Outra conta não edita.
+    verified_account(client, mailer, "intruso@x.com", "Intruso")
+    r = client.post(f"{base_pub}/editar", data={"titulo": "Hack"},
+                    headers=auth(login(client, "intruso@x.com")))
+    assert r.status_code in (403, 404)
+    assert client.delete(base_pub, headers=auth(token)).status_code == 204
+    assert client.get(f"{API}/feed/abcasa-2026").json()["items"] == []

@@ -7,6 +7,7 @@ import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../data/account/buyer_account.dart';
 import '../../data/api/api_client.dart';
+import '../../data/feed/feed_service.dart';
 import '../../data/feed/seller_service.dart';
 import '../common/expogo_messages.dart';
 
@@ -145,6 +146,27 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
       _release();
     }
     if (created == true) await _load();
+  }
+
+  Future<void> _edit(SellerPost post) async {
+    if (!_claim()) return;
+    bool? saved;
+    try {
+      final feed = FeedService(widget.service.api, widget.service.account);
+      saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+        builder: (_) => NewPublicationScreen(
+          service: widget.service,
+          link: widget.link,
+          maxImages: _page?.maxImages ?? 6,
+          editing: PublicationDraft(id: post.id, caption: post.caption,
+              imageIds: post.imageIds, published: post.published),
+          loadImage: feed.image,
+        ),
+      ));
+    } finally {
+      _release();
+    }
+    if (saved == true) await _load();
   }
 
   Future<void> _confirmDelete(SellerPost post) async {
@@ -317,6 +339,14 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                                 icon: const Icon(Icons.visibility_off_outlined),
                                 label: const Text('Retirar do feed'),
                               ),
+                            if (!post.moderated)
+                              TextButton.icon(
+                                key: Key('editar-${post.id}'),
+                                onPressed: _busy ? null : () => _edit(post),
+                                style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+                                icon: const Icon(Icons.edit_outlined),
+                                label: const Text('Editar'),
+                              ),
                             TextButton.icon(
                               key: Key('excluir-${post.id}'),
                               onPressed: _busy ? null : () => _confirmDelete(post),
@@ -395,6 +425,17 @@ class _Stat extends StatelessWidget {
 
 /// Nova publicação: título, texto e fotos (galeria ou câmera). "Publicar
 /// agora" a coloca direto no feed; senão fica como rascunho.
+/// Uma publicação existente, para a tela de edição.
+class PublicationDraft {
+  const PublicationDraft({required this.id, required this.caption,
+      this.imageIds = const [], this.published = true});
+
+  final String id;
+  final String caption;
+  final List<int> imageIds;
+  final bool published;
+}
+
 class NewPublicationScreen extends StatefulWidget {
   const NewPublicationScreen({
     super.key,
@@ -402,11 +443,19 @@ class NewPublicationScreen extends StatefulWidget {
     required this.link,
     this.maxImages = 6,
     this.picker,
+    this.editing,
+    this.loadImage,
   });
 
   final SellerService service;
   final ExhibitorLink link;
   final int maxImages;
+
+  /// Editar esta publicação (em vez de criar uma nova).
+  final PublicationDraft? editing;
+
+  /// Carrega uma foto já publicada (as da edição).
+  final Future<Uint8List> Function(int id)? loadImage;
 
   /// Para testes.
   final Future<SellerImage?> Function(ImageSource source)? picker;
@@ -434,10 +483,92 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
   bool _closed = false;
   String? _error;
 
+  /// Fotos já publicadas que continuam (edição).
+  late final List<int> _kept = [...?widget.editing?.imageIds];
+
+  bool get _editing => widget.editing != null;
+  int get _total => _kept.length + _images.length;
+
   @override
   void initState() {
     super.initState();
+    final draft = widget.editing;
+    if (draft != null) {
+      _title.text = draft.caption;
+      _publish = draft.published;
+    }
     _title.addListener(() => setState(() {}));
+  }
+
+  /// Algo foi escrito ou mudado e ainda não foi enviado.
+  bool get _dirty {
+    // Já enviando (ou enviada): sair não descarta nada.
+    if (_closed || _busy) return false;
+    final draft = widget.editing;
+    if (draft == null) return _title.text.trim().isNotEmpty || _images.isNotEmpty;
+    return _title.text.trim() != draft.caption.trim() || _images.isNotEmpty ||
+        _kept.length != draft.imageIds.length;
+  }
+
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(_editing ? 'Descartar alterações?' : 'Descartar publicação?'),
+        content: Text(_editing
+            ? 'As mudanças que você fez nesta publicação não serão salvas.'
+            : 'O texto e as fotos que você escolheu serão perdidos.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Continuar editando')),
+          FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: ExpoGoColors.error),
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Descartar')),
+        ],
+      ),
+    );
+    if (leave == true && mounted) {
+      _closed = true;
+      Navigator.of(context).pop(false);
+    }
+  }
+
+  Future<void> _chooseAudience() async {
+    final choice = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Align(alignment: Alignment.centerLeft,
+                child: Text('Quem pode ver', style: TextStyle(
+                    fontSize: 18, fontWeight: FontWeight.w800))),
+          ),
+          RadioGroup<bool>(
+            groupValue: _publish,
+            onChanged: (v) => Navigator.pop(sheet, v),
+            child: const Column(children: [
+              RadioListTile<bool>(
+                value: true,
+                secondary: Icon(Icons.public_rounded),
+                title: Text('Feed da feira'),
+                subtitle: Text('Todos os visitantes veem assim que você publicar.'),
+              ),
+              RadioListTile<bool>(
+                value: false,
+                secondary: Icon(Icons.edit_note_rounded),
+                title: Text('Rascunho'),
+                subtitle: Text('Só a sua empresa vê; você publica depois.'),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (choice != null && mounted) setState(() => _publish = choice);
   }
 
   @override
@@ -476,7 +607,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     setState(() => _error = null);
     try {
       final image = await (widget.picker ?? _pick)(source);
-      if (image != null && mounted && _images.length < widget.maxImages) {
+      if (image != null && mounted && _total < widget.maxImages) {
         _images.add(image);
       }
     } on PlatformException {
@@ -506,13 +637,23 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     var created = false;
     try {
       final text = _split();
-      await widget.service.create(widget.link.spaceId,
-          title: text.title, body: text.body, publish: _publish,
-          images: List.of(_images));
+      final draft = widget.editing;
+      if (draft != null) {
+        await widget.service.update(widget.link.spaceId, draft.id,
+            title: text.title, body: text.body,
+            removeImages: [for (final id in draft.imageIds) if (!_kept.contains(id)) id],
+            images: List.of(_images));
+      } else {
+        await widget.service.create(widget.link.spaceId,
+            title: text.title, body: text.body, publish: _publish,
+            images: List.of(_images));
+      }
       created = true;
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(_publish ? 'Publicada no feed da feira.' : 'Rascunho salvo.')));
+          content: Text(draft != null
+              ? 'Publicação atualizada.'
+              : (_publish ? 'Publicada no feed da feira.' : 'Rascunho salvo.'))));
       _close();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = _apiMessage(e));
@@ -539,13 +680,25 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final full = _images.length >= widget.maxImages;
+    final full = _total >= widget.maxImages;
     final ready = _split().title.length >= 3;
     final name = widget.link.exhibitorName;
-    return Scaffold(
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        // Conferido agora (o último desenho pode ser anterior ao envio).
+        if (_dirty) {
+          _confirmLeave();
+        } else {
+          _closed = true;
+          Navigator.of(context).pop(false);
+        }
+      },
+      child: Scaffold(
       backgroundColor: ExpoGoColors.surface,
       appBar: AppBar(
-        title: const Text('Criar publicação'),
+        title: Text(_editing ? 'Editar publicação' : 'Criar publicação'),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: ExpoGoSpacing.md),
@@ -557,7 +710,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
               child: _busy
                   ? const SizedBox(width: 18, height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(_publish ? 'Publicar' : 'Salvar rascunho'),
+                  : Text(_editing ? 'Salvar' : (_publish ? 'Publicar' : 'Salvar rascunho')),
             ),
           ),
         ],
@@ -582,10 +735,11 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                         style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
                     // Publicar agora ou rascunho, como o "público" das redes.
+                    if (!_editing)
                     InkWell(
                       key: const Key('nova-visibilidade'),
                       borderRadius: BorderRadius.circular(999),
-                      onTap: _busy ? null : () => setState(() => _publish = !_publish),
+                      onTap: _busy ? null : _chooseAudience,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
@@ -626,16 +780,41 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                   helperText: 'A primeira linha aparece como título no painel.',
                 ),
               ),
-              if (_images.isNotEmpty) ...[
+              if (_total > 0) ...[
                 const SizedBox(height: ExpoGoSpacing.sm),
                 GridView.count(
-                  crossAxisCount: _images.length == 1 ? 1 : 3,
+                  crossAxisCount: _total == 1 ? 1 : (_total == 2 || _total == 4 ? 2 : 3),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   mainAxisSpacing: 6,
                   crossAxisSpacing: 6,
-                  childAspectRatio: _images.length == 1 ? 4 / 3 : 1,
+                  childAspectRatio: _total == 1 ? 4 / 3 : 1,
                   children: [
+                    for (final id in List.of(_kept))
+                      Stack(fit: StackFit.expand, children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                          child: widget.loadImage == null
+                              ? const ColoredBox(color: ExpoGoColors.border,
+                                  child: Icon(Icons.photo_outlined))
+                              : FutureBuilder<Uint8List>(
+                                  future: widget.loadImage!(id),
+                                  builder: (_, snap) => snap.hasData
+                                      ? Image.memory(snap.data!, fit: BoxFit.cover)
+                                      : const ColoredBox(color: ExpoGoColors.border,
+                                          child: Icon(Icons.photo_outlined))),
+                        ),
+                        Positioned(
+                          right: 4,
+                          top: 4,
+                          child: IconButton.filledTonal(
+                            tooltip: 'Remover foto',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _busy ? null : () => setState(() => _kept.remove(id)),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                        ),
+                      ]),
                     for (var i = 0; i < _images.length; i++)
                       Stack(fit: StackFit.expand, children: [
                         ClipRRect(
@@ -673,7 +852,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                 ExpoGoSpacing.sm, ExpoGoSpacing.sm),
             child: Row(children: [
               Expanded(
-                child: Text('Fotos (${_images.length}/${widget.maxImages})',
+                child: Text('Fotos ($_total/${widget.maxImages})',
                     style: theme.textTheme.labelLarge),
               ),
               TextButton.icon(
@@ -692,6 +871,7 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
           ),
         ),
       ]),
+      ),
     );
   }
 }

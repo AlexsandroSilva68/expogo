@@ -20681,3 +20681,93 @@ referência visual. O relatório completo está em
 ### Pendências / próximos passos
 - Conferir o visual no aparelho com publicações reais.
 - "Minhas publicações" do vendedor no mesmo estilo de cartão.
+
+## [App/Feed] — Reagir arrastando, Como chegar, visitas, salvos, nome no comentário, editar e excluir — 2026-11-16
+
+### O que foi implementado
+- **Reagir arrastando** (`_ReactionDrag`):
+  - ao segurar "Reagir", a barra de emojis aparece;
+  - passando o dedo, o emoji sob ele cresce, sobe e mostra o nome, com
+    vibração leve a cada troca;
+  - soltar escolhe a reação; segurar e soltar sem arrastar deixa a barra
+    aberta para tocar.
+- **"Como chegar" funcionando:** o cartão do expositor no feed usa a
+  associação da revisão em preparação quando a publicada não tem
+  (`exhibitor_card(..., fallback, app_codes)`), só se o código existir no
+  pacote que o app usa. A publicação de teste passou a chegar com
+  `EXP001`.
+  - O botão virou uma **faixa de destaque** abaixo das fotos (empresa,
+    estande e "Como chegar"), como o botão de ação das redes.
+- **"Visitar"** na barra (e no menu ⋯): coloca o expositor nas visitas do
+  Minha Feira, com "Desfazer". Mostra "Nas visitas" quando já está.
+- **Salvar publicação:**
+  - migração `0022_publicacoes_salvas`;
+  - `POST`/`DELETE /feed/publicacoes/{id}/salvar` e
+    `GET /feed/{edição}/salvos`;
+  - `saved_by_me` no feed;
+  - no app: marcador no cartão, opção no menu e as abas **Para você** e
+    **Salvos**.
+- **Nome no comentário:** o servidor usa o nome público e, sem ele, o
+  nome da conta (nunca o e-mail). Antes aparecia "Visitante".
+- **Editar e excluir:**
+  - no feed, o menu ⋯ das próprias publicações (`mine`) tem **Editar
+    publicação** e **Excluir publicação**, com confirmação;
+  - em "Minhas publicações", o botão **Editar**;
+  - API nova `POST /exhibitors/{espaço}/publicacoes/{id}/editar` (legenda,
+    fotos retiradas e fotos novas, numa transação, com as regras do
+    painel);
+  - `image_ids` nas publicações do vendedor.
+- **Criar/editar publicação, no estilo das redes:**
+  - a mesma tela serve para editar: legenda, fotos atuais com "remover" e
+    fotos novas;
+  - "Quem pode ver" numa lista (Feed da feira ou Rascunho);
+  - fotos em mosaico (1, 2, 3 ou 4 colunas);
+  - "Descartar publicação?" ao sair com algo escrito.
+
+### Decisões técnicas e por quê
+- **"Como chegar" sem publicar a revisão 2:** a associação da revisão em
+  preparação só é usada se o código estiver no pacote do app. Assim o
+  botão nunca aponta para um expositor que o aparelho não conhece. Quando
+  a revisão 2 for publicada, vale a dela.
+- **Salvos no servidor, por conta:** o banco do visitante no aparelho não
+  é migrado à toa (regra do projeto), e os salvos acompanham a conta em
+  outro aparelho. Salvos não entram em indicador nenhum.
+- **Editar pelo app:** usa os mesmos serviços do painel (`pubs.update`,
+  `remove_image`, `add_image`). Só quem pode gerir edita; uma conta de
+  fora recebe 403 ou 404.
+- **Sair durante o envio:** a pergunta "Descartar?" é decidida no momento
+  da volta. Com o envio já em andamento, a tela sai sem perguntar e sem
+  fechar a tela de baixo.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest tests/test_portal_fluxo.py tests/test_painel_expositores.py -q`
+- `flutter test`
+- No celular:
+  - Novidades → segurar "Reagir" e arrastar;
+  - "Como chegar" na faixa abaixo da foto;
+  - "Visitar";
+  - o marcador e a aba Salvos;
+  - ⋯ → Editar ou Excluir numa publicação sua.
+
+### Resultados dos testes
+- **Backend:** 724 passaram e 90 foram pulados. Testes novos:
+  - nome da conta no comentário;
+  - salvar e lista de salvos (com e sem sessão);
+  - o vendedor edita e exclui pelo app, e outra conta não edita.
+- **App:** 1.904 verificações, todas aprovadas. Testes novos: campos do
+  feed (salvo, minha, empresa, legenda) e edição com as fotos retiradas
+  no envio.
+- **Demonstração:** banco migrado para 0022, servidor reiniciado e APK
+  de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **"Descartar?" num teste de envio:** o teste aperta "Publicar" e volta
+  logo; a pergunta aparecia porque o valor "pode sair" vinha do desenho
+  anterior ao envio. A decisão passou a ser conferida na hora.
+- **Quebras de linha em textos:** os scripts de alteração gravavam `\n`
+  como quebra real dentro de textos do Dart. Isso foi corrigido nos
+  arquivos e virou cuidado nos scripts.
+
+### Pendências / próximos passos
+- Conferir no aparelho o arrastar das reações e o "Como chegar" com uma
+  publicação real.
