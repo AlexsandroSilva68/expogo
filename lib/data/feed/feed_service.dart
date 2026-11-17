@@ -37,6 +37,8 @@ class FeedPost {
     required this.likes,
     required this.comments,
     required this.likedByMe,
+    this.reactions = const {},
+    this.myReaction,
   });
 
   final String id;
@@ -57,12 +59,32 @@ class FeedPost {
   /// `null` sem sessão do app.
   final bool? likedByMe;
 
-  FeedPost copyWith({int? likes, bool? likedByMe, int? comments}) => FeedPost(
+  /// Reações por tipo (`curtir`, `amei`, `quero_ver`, `parabens`, `uau`),
+  /// só as que têm registro. [likes] é o total.
+  final Map<String, int> reactions;
+
+  /// A reação desta conta, ou `null`.
+  final String? myReaction;
+
+  /// A legenda, como nas redes: o texto completo. Publicações feitas no
+  /// painel têm título e texto separados; aí o título vem na frente.
+  String get caption {
+    final t = title.trim(), b = body.trim();
+    if (b.isEmpty) return t;
+    if (b.startsWith(t)) return b;
+    return '$t\n$b';
+  }
+
+  FeedPost copyWith({int? likes, bool? likedByMe, int? comments,
+          Map<String, int>? reactions, String? myReaction, bool clearReaction = false}) =>
+      FeedPost(
         id: id, title: title, body: body, publishedAt: publishedAt, images: images,
         exhibitorName: exhibitorName, exhibitorCategory: exhibitorCategory,
         exhibitorCode: exhibitorCode, stands: stands,
         likes: likes ?? this.likes, comments: comments ?? this.comments,
         likedByMe: likedByMe ?? this.likedByMe,
+        reactions: reactions ?? this.reactions,
+        myReaction: clearReaction ? null : (myReaction ?? this.myReaction),
       );
 
   /// Lança [FormatException] para um item malformado.
@@ -106,8 +128,27 @@ class FeedPost {
       likes: (json['likes'] as num?)?.toInt() ?? 0,
       comments: (json['comments'] as num?)?.toInt() ?? 0,
       likedByMe: json['liked_by_me'] as bool?,
+      reactions: _counts(json['reactions']),
+      myReaction: json['my_reaction'] is String
+          ? json['my_reaction'] as String
+          : (json['liked_by_me'] == true ? 'curtir' : null),
     );
   }
+
+  static Map<String, int> _counts(Object? raw) => {
+        if (raw is Map)
+          for (final e in raw.entries)
+            if (e.key is String && e.value is num) e.key as String: (e.value as num).toInt(),
+      };
+}
+
+/// Resultado de uma reação confirmada pelo servidor.
+class ReactionResult {
+  const ReactionResult(this.reaction, this.likes, this.reactions);
+
+  final String? reaction;
+  final int likes;
+  final Map<String, int> reactions;
 }
 
 class FeedPage {
@@ -180,6 +221,23 @@ class FeedService {
           throw const ApiException('resposta inválida do servidor');
         }
         return (liked: json['liked'] as bool, likes: json['likes'] as int);
+      });
+
+  /// Reage com [kind] (`curtir`, `amei`, `quero_ver`, `parabens`, `uau`) ou
+  /// retira a reação (`null`). Devolve o estado confirmado pelo servidor;
+  /// nada é simulado.
+  Future<ReactionResult> react(String postId, String? kind) => _authed((token) async {
+        final json = kind != null
+            ? await api.postJson(['feed', 'publicacoes', postId, 'curtida'],
+                {'reacao': kind}, token: token)
+            : await api.deleteJson(['feed', 'publicacoes', postId, 'curtida'], token: token);
+        if (json is! Map || json['likes'] is! int) {
+          throw const ApiException('resposta inválida do servidor');
+        }
+        return ReactionResult(
+            json['reaction'] is String ? json['reaction'] as String : null,
+            json['likes'] as int,
+            FeedPost._counts(json['reactions']));
       });
 
   Future<List<FeedComment>> comments(String postId) async {

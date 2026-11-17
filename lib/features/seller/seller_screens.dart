@@ -416,8 +416,9 @@ class NewPublicationScreen extends StatefulWidget {
 }
 
 class _NewPublicationScreenState extends State<NewPublicationScreen> {
+  /// A legenda (como nas redes): o texto todo. A primeira linha vira o
+  /// título que o painel e o servidor usam.
   final _title = TextEditingController();
-  final _body = TextEditingController();
   final List<SellerImage> _images = [];
   bool _publish = true;
 
@@ -434,10 +435,24 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _title.addListener(() => setState(() {}));
+  }
+
+  @override
   void dispose() {
     _title.dispose();
-    _body.dispose();
     super.dispose();
+  }
+
+  /// Título (primeira linha, até 120 caracteres) e texto (a legenda
+  /// inteira, quando ela tem mais do que a primeira linha).
+  ({String title, String body}) _split() {
+    final caption = _title.text.trim();
+    final first = caption.split('\n').first.trim();
+    final title = first.length > 120 ? '${first.substring(0, 117).trimRight()}…' : first;
+    return (title: title, body: caption == title ? '' : caption);
   }
 
   /// A foto sai já reduzida (até 2000 px, JPEG 85%), abaixo do limite de
@@ -482,16 +497,17 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
     // Trava síncrona: nenhum `await` antes desta linha. Com uma foto ainda
     // sendo escolhida, não envia (a publicação sairia sem ela).
     if (_busy || _closed || _picking) return;
-    if (_title.text.trim().length < 3) {
-      setState(() => _error = 'O título precisa ter pelo menos 3 caracteres.');
+    if (_split().title.length < 3) {
+      setState(() => _error = 'Escreva pelo menos 3 caracteres.');
       return;
     }
     _busy = true;
     setState(() => _error = null);
     var created = false;
     try {
+      final text = _split();
       await widget.service.create(widget.link.spaceId,
-          title: _title.text, body: _body.text, publish: _publish,
+          title: text.title, body: text.body, publish: _publish,
           images: List.of(_images));
       created = true;
       if (!mounted) return;
@@ -522,120 +538,160 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final full = _images.length >= widget.maxImages;
+    final ready = _split().title.length >= 3;
+    final name = widget.link.exhibitorName;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nova publicação')),
-      // Formulário curto: tudo montado de uma vez (o teclado e a rolagem
-      // não descartam campos nem botões fora da tela).
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(ExpoGoSpacing.screen),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-          Row(children: [
-            const Icon(Icons.storefront_rounded, size: 18, color: ExpoGoColors.primary),
-            const SizedBox(width: ExpoGoSpacing.sm),
-            Expanded(
-              child: Text('Publicando como ${widget.link.exhibitorName}',
-                  style: Theme.of(context).textTheme.labelMedium),
+      backgroundColor: ExpoGoColors.surface,
+      appBar: AppBar(
+        title: const Text('Criar publicação'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: ExpoGoSpacing.md),
+            child: FilledButton(
+              key: const Key('nova-enviar'),
+              onPressed: _busy || _picking ? null : _submit,
+              style: FilledButton.styleFrom(
+                  backgroundColor: ready ? ExpoGoColors.primary : ExpoGoColors.borderStrong),
+              child: _busy
+                  ? const SizedBox(width: 18, height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text(_publish ? 'Publicar' : 'Salvar rascunho'),
             ),
-          ]),
-          const SizedBox(height: ExpoGoSpacing.lg),
-          TextField(
-            key: const Key('nova-titulo'),
-            controller: _title,
-            maxLength: 120,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-                labelText: 'Título', helperText: 'Pelo menos 3 caracteres.'),
-          ),
-          const SizedBox(height: ExpoGoSpacing.sm),
-          TextField(
-            key: const Key('nova-texto'),
-            controller: _body,
-            maxLength: 2000,
-            minLines: 3,
-            maxLines: 8,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-                labelText: 'Descrição (opcional)', alignLabelWithHint: true),
-          ),
-          const SizedBox(height: ExpoGoSpacing.md),
-          Text('Fotos (${_images.length}/${widget.maxImages})',
-              style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: ExpoGoSpacing.sm),
-          Wrap(
-            spacing: ExpoGoSpacing.sm,
-            runSpacing: ExpoGoSpacing.sm,
-            children: [
-              for (var i = 0; i < _images.length; i++)
-                Stack(children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(ExpoGoRadius.md),
-                    child: Image.memory(_images[i].bytes, width: 96, height: 96, fit: BoxFit.cover),
-                  ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: IconButton.filledTonal(
-                      tooltip: 'Remover foto',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _busy ? null : () => setState(() => _images.removeAt(i)),
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                    ),
-                  ),
-                ]),
-            ],
-          ),
-          const SizedBox(height: ExpoGoSpacing.sm),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                key: const Key('nova-galeria'),
-                onPressed: _busy || _picking || full ? null : () => _add(ImageSource.gallery),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: const Text('Galeria'),
-              ),
-            ),
-            const SizedBox(width: ExpoGoSpacing.sm),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _busy || _picking || full ? null : () => _add(ImageSource.camera),
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Câmera'),
-              ),
-            ),
-          ]),
-          const SizedBox(height: ExpoGoSpacing.lg),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Publicar agora'),
-            subtitle: Text(_publish
-                ? 'Aparece no feed da feira assim que for enviada.'
-                : 'Fica como rascunho; você publica depois.'),
-            value: _publish,
-            onChanged: _busy ? null : (v) => setState(() => _publish = v),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: ExpoGoSpacing.sm),
-            ExpoGoInlineMessage(text: _error!, tone: MessageTone.error),
-          ],
-          const SizedBox(height: ExpoGoSpacing.lg),
-          FilledButton(
-            key: const Key('nova-enviar'),
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(ExpoGoTouch.minHeight)),
-            onPressed: _busy || _picking ? null : _submit,
-            child: _busy
-                ? const SizedBox(
-                    width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                : Text(_publish ? 'Publicar' : 'Salvar rascunho'),
           ),
         ],
-        ),
       ),
+      body: Column(children: [
+        Expanded(
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.all(ExpoGoSpacing.lg),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                CircleAvatar(
+                  radius: 22,
+                  backgroundColor: ExpoGoColors.navy,
+                  child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: ExpoGoSpacing.md),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    // Publicar agora ou rascunho, como o "público" das redes.
+                    InkWell(
+                      key: const Key('nova-visibilidade'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: _busy ? null : () => setState(() => _publish = !_publish),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: ExpoGoColors.borderStrong),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(_publish ? Icons.public_rounded : Icons.edit_note_rounded,
+                              size: 15, color: ExpoGoColors.textSecondary),
+                          const SizedBox(width: 4),
+                          Text(_publish ? 'Feed da feira' : 'Rascunho',
+                              style: theme.textTheme.labelMedium),
+                          const Icon(Icons.arrow_drop_down_rounded, size: 18,
+                              color: ExpoGoColors.textSecondary),
+                        ]),
+                      ),
+                    ),
+                  ]),
+                ),
+              ]),
+              const SizedBox(height: ExpoGoSpacing.md),
+              TextField(
+                key: const Key('nova-titulo'),
+                controller: _title,
+                autofocus: true,
+                maxLength: 2000,
+                minLines: 4,
+                maxLines: 12,
+                textCapitalization: TextCapitalization.sentences,
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w400,
+                    height: 1.4),
+                decoration: const InputDecoration(
+                  hintText: 'O que há de novo no seu estande?',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                  helperText: 'A primeira linha aparece como título no painel.',
+                ),
+              ),
+              if (_images.isNotEmpty) ...[
+                const SizedBox(height: ExpoGoSpacing.sm),
+                GridView.count(
+                  crossAxisCount: _images.length == 1 ? 1 : 3,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 6,
+                  crossAxisSpacing: 6,
+                  childAspectRatio: _images.length == 1 ? 4 / 3 : 1,
+                  children: [
+                    for (var i = 0; i < _images.length; i++)
+                      Stack(fit: StackFit.expand, children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+                          child: Image.memory(_images[i].bytes, fit: BoxFit.cover),
+                        ),
+                        Positioned(
+                          right: 4,
+                          top: 4,
+                          child: IconButton.filledTonal(
+                            tooltip: 'Remover foto',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: _busy ? null : () => setState(() => _images.removeAt(i)),
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                          ),
+                        ),
+                      ]),
+                  ],
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: ExpoGoSpacing.md),
+                ExpoGoInlineMessage(text: _error!, tone: MessageTone.error),
+              ],
+            ]),
+          ),
+        ),
+        // "Adicionar à publicação", fixo embaixo, como nas redes.
+        SafeArea(
+          top: false,
+          child: Container(
+            decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: ExpoGoColors.border))),
+            padding: const EdgeInsets.fromLTRB(ExpoGoSpacing.lg, ExpoGoSpacing.sm,
+                ExpoGoSpacing.sm, ExpoGoSpacing.sm),
+            child: Row(children: [
+              Expanded(
+                child: Text('Fotos (${_images.length}/${widget.maxImages})',
+                    style: theme.textTheme.labelLarge),
+              ),
+              TextButton.icon(
+                key: const Key('nova-galeria'),
+                onPressed: _busy || _picking || full ? null : () => _add(ImageSource.gallery),
+                icon: const Icon(Icons.photo_library_rounded, color: ExpoGoColors.success),
+                label: const Text('Galeria'),
+              ),
+              TextButton.icon(
+                key: const Key('nova-camera'),
+                onPressed: _busy || _picking || full ? null : () => _add(ImageSource.camera),
+                icon: const Icon(Icons.photo_camera_rounded, color: ExpoGoColors.primary),
+                label: const Text('Câmera'),
+              ),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 }

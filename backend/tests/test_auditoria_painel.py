@@ -451,8 +451,8 @@ def test_curtida_duplicada_continua_idempotente(app, client, mailer, cenario):
     pid = publish(enter(app, DONO_A), w.space_a)
     h = app_session(client, mailer)
     for _ in range(3):
-        assert client.post(f"{API}/feed/publicacoes/{pid}/curtida",
-                           headers=h).json() == {"liked": True, "likes": 1}
+        r = client.post(f"{API}/feed/publicacoes/{pid}/curtida", headers=h).json()
+        assert (r["liked"], r["likes"], r["reactions"]) == (True, 1, {"curtir": 1})
 
 
 # ================================================== P2 — taxa de conclusão

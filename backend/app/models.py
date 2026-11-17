@@ -1189,6 +1189,11 @@ class PublicationLike(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, index=True
     )
+    #: Tipo da reação (`curtir`, `amei`, `quero_ver`, `parabens`, `uau`):
+    #: uma por conta e publicação, trocável. As curtidas antigas são
+    #: `curtir`. Todas contam como curtida nos indicadores.
+    kind: Mapped[str] = mapped_column(String(20), default="curtir",
+                                      server_default="curtir")
 
 
 class PublicationComment(Base):

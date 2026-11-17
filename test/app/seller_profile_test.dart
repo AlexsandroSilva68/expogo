@@ -232,7 +232,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('nova-enviar')));
       await tester.pump();
-      expect(find.text('O título precisa ter pelo menos 3 caracteres.'), findsOneWidget);
+      expect(find.text('Escreva pelo menos 3 caracteres.'), findsOneWidget);
       expect(api.calls, isEmpty);
     });
   });

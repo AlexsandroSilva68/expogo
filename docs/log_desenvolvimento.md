@@ -20605,3 +20605,79 @@ referência visual. O relatório completo está em
 ### Pendências / próximos passos
 - Liberar o acesso na ABCasa 2026, a feira do app, para testar a
   publicação.
+
+## [App/Feed] — Feed no estilo das redes sociais: reações, comentários e criar publicação — 2026-11-16
+
+### O que foi implementado
+- **Reações no servidor:**
+  - migração `0021_reacoes` (`publication_likes.kind`; as curtidas
+    antigas viram `curtir`);
+  - `POST /feed/publicacoes/{id}/curtida` aceita `{"reacao": ...}` (sem
+    corpo, continua `curtir`); reagir de novo troca a reação, que
+    continua uma por conta;
+  - o feed devolve `reactions` (contagem por tipo) e `my_reaction`.
+  - Reações da feira: 👍 Curtir, ❤️ Amei, 🤩 Quero ver, 👏 Parabéns,
+    😮 Uau.
+- **Feed do app** (`lib/features/feed/feed_screen.dart`, reescrito):
+  - faixa "O que há de novo no seu estande?" no topo para o vendedor;
+  - cartão no estilo LinkedIn/Facebook:
+    - avatar com as iniciais e cor estável da empresa;
+    - "Estande · categoria · há 2 h" e menu ⋯;
+    - legenda com "…ver mais";
+    - fotos em carrossel com "1/3" e pontinhos; dois toques na foto
+      reagem, com animação;
+    - linha "👍❤️ Você e mais 3 · 2 comentários";
+    - barra **Reagir · Comentar · Como chegar**. O toque curto curte ou
+      desfaz; segurar abre a barra de reações.
+  - **Comentários** num painel que sobe de baixo, com balões, avatar,
+    "há 5 min", "Apagar" no próprio comentário e campo fixo embaixo.
+  - A publicação aberta mostra o cartão com a legenda inteira e os
+    comentários logo abaixo, tudo rolando junto.
+- **Criar publicação** (`NewPublicationScreen`):
+  - "Criar publicação" com **Publicar** no topo;
+  - avatar e empresa, com seletor "Feed da feira" ou "Rascunho";
+  - **campo único de legenda**; a primeira linha vira o título usado
+    pelo painel;
+  - grade de fotos e barra fixa com Galeria e Câmera.
+- **Dados do app:** `FeedPost.reactions`, `myReaction` e `caption` (as
+  publicações do painel, com título e texto separados, aparecem com o
+  título na frente); `FeedService.react`.
+
+### Decisões técnicas e por quê
+- **Uma reação por pessoa, trocável:** como nas redes, e sem mudar a
+  chave da tabela. Nos indicadores, toda reação conta como curtida, e o
+  dashboard do expositor não muda.
+- **Só legenda:** o servidor e o painel continuam com título e texto
+  (nada muda no modelo). O app deriva o título da primeira linha
+  (`_split`), e a exibição evita repetir o título (`caption`).
+- **Nada é simulado:** a reação e o comentário aparecem depois da
+  confirmação do servidor, com os números que ele devolveu, como antes.
+- **"Quero ver":** reação pensada para a feira, que sinaliza a intenção
+  de visitar o estande.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest tests/test_painel_expositores.py tests/test_auditoria_painel.py -q`
+- `flutter test`
+- No celular: Novidades → segurar "Reagir", comentar, dois toques na
+  foto; vendedor: "O que há de novo no seu estande?".
+
+### Resultados dos testes
+- **Backend:** 721 passaram e 90 foram pulados. O teste de curtida
+  ganhou a troca de reação e a reação inválida (422).
+- **App:** 1.902 verificações. A única falha foi a do teste de deslizar
+  em "Visitados", já conhecido como instável, que passou ao rodar
+  sozinho.
+- **APK de perfil:** instalado no aparelho; servidor de demonstração
+  migrado para 0021 e reiniciado.
+
+### Problemas encontrados e como foram resolvidos
+- **Rolagem da publicação aberta:** comentários numa área de altura fixa
+  estourariam o espaço com fotos altas. A lista passou a incluir o
+  cartão no topo (`CommentsPanel.header`), e tudo rola junto.
+- **Testes de foto:** eles tratam a galeria como botão com rótulo. A
+  barra ficou com "Galeria" e "Câmera" escritos, o que também é mais
+  claro.
+
+### Pendências / próximos passos
+- Conferir o visual no aparelho com publicações reais.
+- "Minhas publicações" do vendedor no mesmo estilo de cartão.

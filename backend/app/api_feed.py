@@ -66,6 +66,8 @@ from .models import (
 router = APIRouter(prefix=API_PREFIX)
 
 COMMENT_MAX = 500
+#: Reações da feira, na ordem da barra do app. A primeira é a do toque curto.
+REACTIONS = ("curtir", "amei", "quero_ver", "parabens", "uau")
 COMMENT_USER = throttle.Rule("comentario_conta", 20, timedelta(minutes=10))
 FEED_MAX = 50
 
@@ -140,7 +142,8 @@ def _image_payload(image: PublicationImage) -> dict[str, object]:
 
 
 def _item(db: Session, publication: Publication, revision, engagement,
-          liked: bool | None) -> dict[str, object]:
+          liked: bool | None, reactions: dict | None = None,
+          mine: str | None = None) -> dict[str, object]:
     counts = engagement.get(publication.id, pubs.Engagement(0, 0))
     return {
         "id": publication.public_id,
@@ -152,7 +155,32 @@ def _item(db: Session, publication: Publication, revision, engagement,
         "likes": counts.likes,
         "comments": counts.comments,
         "liked_by_me": liked,
+        # Reações por tipo (só as que têm registro) e a da conta (ou
+        # `null`; sem sessão, também `null`).
+        "reactions": (reactions or {}).get(publication.id, {}),
+        "my_reaction": mine,
     }
+
+
+def _reaction_counts(db: Session, ids: list[int]) -> dict[int, dict[str, int]]:
+    out: dict[int, dict[str, int]] = {}
+    if not ids:
+        return out
+    for pid, kind, n in db.execute(
+        select(PublicationLike.publication_id, PublicationLike.kind, func.count())
+        .where(PublicationLike.publication_id.in_(ids))
+        .group_by(PublicationLike.publication_id, PublicationLike.kind)
+    ).all():
+        out.setdefault(pid, {})[kind] = n
+    return out
+
+
+def _my_reactions(db: Session, principal: Principal | None, ids: list[int]) -> dict[int, str]:
+    if principal is None or not ids:
+        return {}
+    return dict(db.execute(select(PublicationLike.publication_id, PublicationLike.kind).where(
+        PublicationLike.user_id == principal.user.id,
+        PublicationLike.publication_id.in_(ids))).all())
 
 
 def _optional_principal(request: Request, db: Session) -> Principal | None:
@@ -208,11 +236,14 @@ def feed(
     revision = reference_revision(db, edition.id)
     ids = [p.id for p in page]
     engagement = pubs.engagement(db, ids)
-    liked = _liked_set(db, _optional_principal(request, db), ids)
+    principal = _optional_principal(request, db)
+    liked = _liked_set(db, principal, ids)
+    reactions, mine = _reaction_counts(db, ids), _my_reactions(db, principal, ids)
     return {
         "edition": edition.slug,
         "items": [_item(db, p, revision, engagement,
-                        None if liked is None else p.id in liked) for p in page],
+                        None if liked is None else p.id in liked,
+                        reactions, mine.get(p.id)) for p in page],
         "next_before": page[-1].public_id if more and page else None,
     }
 
@@ -224,9 +255,12 @@ def feed_detail(edition_slug: str, publication_id: str, request: Request, db: Ap
     if publication.edition_id != edition.id:
         raise AccessError(404, "not_found", "Publicação não encontrada.")
     engagement = pubs.engagement(db, [publication.id])
-    liked = _liked_set(db, _optional_principal(request, db), [publication.id])
+    principal = _optional_principal(request, db)
+    liked = _liked_set(db, principal, [publication.id])
     return _item(db, publication, reference_revision(db, edition.id), engagement,
-                 None if liked is None else publication.id in liked)
+                 None if liked is None else publication.id in liked,
+                 _reaction_counts(db, [publication.id]),
+                 _my_reactions(db, principal, [publication.id]).get(publication.id))
 
 
 def image_response(request: Request, image: PublicationImage, *, public: bool) -> Response:
@@ -254,14 +288,28 @@ def feed_image(image_id: int, request: Request, db: ApiDb):
     return image_response(request, image, public=True)
 
 
+class ReactionBody(Body):
+    reacao: str = Field(default="curtir", max_length=20)
+
+
 @router.post("/feed/publicacoes/{publication_id}/curtida")
-def like(publication_id: str, principal: MobileSession, db: ApiDb):
+def like(publication_id: str, principal: MobileSession, db: ApiDb,
+         body: ReactionBody | None = None):
+    """Reage à publicação (sem corpo: `curtir`). Reagir de novo com outro
+    tipo troca a reação; continua uma por conta e publicação."""
+    kind = (body.reacao if body else "curtir")
+    if kind not in REACTIONS:
+        raise AccessError(422, "invalid_reaction", "Reação desconhecida.")
     publication = _visible_publication(db, publication_id)
+    existing = db.get(PublicationLike, (publication.id, principal.user.id))
+    if existing is not None:
+        existing.kind = kind
+        db.flush()
     if not _liked(db, publication.id, principal.user.id):
         try:
             with db.begin_nested():
                 db.add(PublicationLike(publication_id=publication.id,
-                                       user_id=principal.user.id))
+                                       user_id=principal.user.id, kind=kind))
                 db.flush()
         except IntegrityError:
             # Só a duplicidade esperada (curtida simultânea da mesma conta)
@@ -273,7 +321,8 @@ def like(publication_id: str, principal: MobileSession, db: ApiDb):
                 409, "concurrent_change",
                 "Não foi possível registrar a curtida. Tente novamente.",
             )
-    return {"liked": True, "likes": _likes(db, publication.id)}
+    return {"liked": True, "likes": _likes(db, publication.id), "reaction": kind,
+            "reactions": _reaction_counts(db, [publication.id]).get(publication.id, {})}
 
 
 def _liked(db: Session, publication_id: int, user_id: int) -> bool:
@@ -290,7 +339,8 @@ def unlike(publication_id: str, principal: MobileSession, db: ApiDb):
     if row is not None:
         db.delete(row)
         db.flush()
-    return {"liked": False, "likes": _likes(db, publication.id)}
+    return {"liked": False, "likes": _likes(db, publication.id), "reaction": None,
+            "reactions": _reaction_counts(db, [publication.id]).get(publication.id, {})}
 
 
 def _likes(db: Session, publication_id: int) -> int:

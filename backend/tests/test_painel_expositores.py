@@ -441,12 +441,21 @@ def test_curtidas_exigem_conta_e_nao_duplicam(app, client, cenario, mailer):
     assert client.post(path, headers=auth(token_portal)).status_code == 403
     verified_account(client, mailer, "comprador@x.com", "Comprador")
     token = login(client, "comprador@x.com")
-    assert client.post(path, headers=auth(token)).json() == {"liked": True, "likes": 1}
-    assert client.post(path, headers=auth(token)).json() == {"liked": True, "likes": 1}
+    curtida = {"liked": True, "likes": 1, "reaction": "curtir", "reactions": {"curtir": 1}}
+    assert client.post(path, headers=auth(token)).json() == curtida
+    assert client.post(path, headers=auth(token)).json() == curtida
     item = client.get(f"{API}/feed/abcasa-2026", headers=auth(token)).json()["items"][0]
     assert item["likes"] == 1 and item["liked_by_me"] is True
+    assert item["my_reaction"] == "curtir" and item["reactions"] == {"curtir": 1}
     assert client.get(f"{API}/feed/abcasa-2026").json()["items"][0]["liked_by_me"] is None
-    assert client.delete(path, headers=auth(token)).json() == {"liked": False, "likes": 0}
+    # Trocar de reação não duplica: continua uma por conta.
+    r = client.post(path, json={"reacao": "quero_ver"}, headers=auth(token)).json()
+    assert r == {"liked": True, "likes": 1, "reaction": "quero_ver",
+                 "reactions": {"quero_ver": 1}}
+    assert client.post(path, json={"reacao": "inventada"},
+                       headers=auth(token)).status_code == 422
+    assert client.delete(path, headers=auth(token)).json() == {
+        "liked": False, "likes": 0, "reaction": None, "reactions": {}}
 
 
 def test_comentarios(app, client, cenario, mailer):
