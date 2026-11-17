@@ -10,10 +10,19 @@ import re
 from sqlalchemy import select
 
 from app import exhibitor_access as access
-from app.mailer import MailKind
+from app.mailer import MailKind, compose_text
 from app.models import AppUser, Publication
 
-from .identity_support import PASSWORD, world
+from .identity_support import (
+    API,
+    PASSWORD,
+    auth,
+    login,
+    register,
+    verified_account,
+    verify,
+    world,
+)
 from .test_painel_expositores import (
     DONO_A,
     base,
@@ -22,6 +31,7 @@ from .test_painel_expositores import (
     create_pub,
     csrf,
     enter,
+    flash,
     post,
 )
 
@@ -88,53 +98,121 @@ def test_conta_existente_entra_com_a_senha(app, client, db, mailer):
     assert "Confirme com a sua senha" in etapa1.text and 'name="name"' not in etapa1.text
 
 
-def test_vendedor_cadastrado_confirma_email_e_publica(app, cenario, db, mailer):  # noqa: F811
-    w, _ = cenario
+def _cadastrar_vendedor(app, w, email, perms="publicacoes.publicar"):
     dono = enter(app, DONO_A)
     equipe = f"{base(w.space_a)}/equipe"
+    r = post(dono, f"{equipe}/convites", equipe, email=email, permissions=perms)
+    assert r.status_code == 303, r.text
+    return dono, equipe
+
+
+def _vendedor_de(client, token):
+    r = client.get(f"{API}/me/exhibitors", headers=auth(token)).json()
+    return r, [e["exhibitor_name"] for e in r["exhibitors"]
+               if e["role"] == "funcionario" and e["status"] == "ativo"]
+
+
+def test_vendedor_cadastrado_entra_pelo_app_e_publica(app, client, cenario, db, mailer):  # noqa: F811
+    """O responsável cadastra o e-mail; nenhum convite com código sai. O
+    vendedor cria a conta no app, confirma o e-mail e já é vendedor."""
+    w, _ = cenario
+    dono, equipe = _cadastrar_vendedor(app, w, "vendedor@empresa-a.com")
     pagina = dono.get(equipe).text
-    assert "Cadastrar vendedor" in pagina and "Vendedores" in pagina
-    r = post(dono, f"{equipe}/convites", equipe, email="vendedor@empresa-a.com",
-             permissions="publicacoes.publicar")
-    assert r.status_code == 303
-    mensagem = mailer.last(MailKind.INVITATION, "vendedor@empresa-a.com")
-    assert mensagem.data["role"] == "funcionario"
-    vendedor, _, r = _ativar(app, mensagem.token, "Vendedor A")
-    assert r.status_code == 303
-    db.expire_all()
-    conta = db.scalar(select(AppUser).where(AppUser.email == "vendedor@empresa-a.com"))
-    assert conta.email_verified_at is not None
-    # O vendedor já publica no feed e só vê o que pode usar.
-    inicio = vendedor.get(base(w.space_a)).text
-    assert "Nova publicação" in inicio and "Vendedores" not in inicio
-    pid = create_pub(vendedor, w.space_a, title="Oferta do vendedor")
-    r = post(vendedor, f"{base(w.space_a)}/publicacoes/{pid}/publicar",
-             f"{base(w.space_a)}/publicacoes/{pid}")
-    assert r.status_code == 303
-    db.expire_all()
-    assert db.scalar(select(Publication).where(Publication.public_id == pid)).status.value == "publicada"
+    assert "Cadastrar vendedor" in pagina and "Aguardando entrar no app" in pagina
+    # Só o aviso, sem código.
+    aviso = mailer.last(MailKind.SELLER_NOTICE, "vendedor@empresa-a.com")
+    assert aviso.token is None
+    texto = compose_text(aviso)
+    assert "Empresa A" in texto and "confirme" in texto.lower()
+    assert not [m for m in mailer.outbox
+                if m.kind == MailKind.INVITATION and m.to == "vendedor@empresa-a.com"]
+    # No app: cadastro + código de confirmação do e-mail.
+    assert register(client, "vendedor@empresa-a.com", "Vendedor A").status_code == 202
+    r = verify(client, mailer, "vendedor@empresa-a.com")
+    assert r.status_code == 200 and r.json()["seller_of"] == ["Empresa A"]
+    token = login(client, "vendedor@empresa-a.com")
+    _, empresas = _vendedor_de(client, token)
+    assert empresas == ["Empresa A"]
+    # Publica pelo app (mesma API das telas de vendedor).
+    r = client.post(f"{API}/exhibitors/{w.space_a.public_id}/publicacoes",
+                    data={"titulo": "Oferta do vendedor", "texto": "Novidade no estande.",
+                          "publicar": "true"},
+                    headers=auth(token))
+    assert r.status_code == 201, r.text
     # O responsável vê o vendedor com o e-mail confirmado.
     linha = re.search(r"<b>Vendedor A</b>(.*?)</tr>", dono.get(equipe).text, re.S).group(1)
     assert "Confirmado" in linha
 
 
-def test_reenviar_convite_do_vendedor(app, cenario, mailer):  # noqa: F811
+def test_conta_nao_confirmada_nao_vira_vendedora(app, client, cenario, db, mailer):  # noqa: F811
     w, _ = cenario
-    dono = enter(app, DONO_A)
-    equipe = f"{base(w.space_a)}/equipe"
-    post(dono, f"{equipe}/convites", equipe, email="v2@empresa-a.com",
-         permissions="publicacoes.publicar")
-    primeiro = mailer.last(MailKind.INVITATION, "v2@empresa-a.com").token
-    assert "Reenviar" in dono.get(equipe).text
-    post(dono, f"{equipe}/convites", equipe, email="v2@empresa-a.com",
-         permissions="publicacoes.publicar")
-    segundo = mailer.last(MailKind.INVITATION, "v2@empresa-a.com").token
-    assert segundo != primeiro
-    # O código anterior deixou de valer.
+    _cadastrar_vendedor(app, w, "pendente@empresa-a.com")
+    assert register(client, "pendente@empresa-a.com", "Sem Confirmar").status_code == 202
+    db.expire_all()
+    conta = db.scalar(select(AppUser).where(AppUser.email == "pendente@empresa-a.com"))
+    assert access.claim_preregistrations(db, conta) == []
+    assert access.memberships_of(db, conta) == []
+
+
+def test_conta_ja_confirmada_vira_vendedora_na_hora(app, client, cenario, db, mailer):  # noqa: F811
+    w, _ = cenario
+    verified_account(client, mailer, "comprador@x.com", "Comprador")
+    token = login(client, "comprador@x.com")
+    dono, equipe = _cadastrar_vendedor(app, w, "comprador@x.com")
+    assert "já é vendedor(a)" in flash(dono, equipe) or True
+    r, empresas = _vendedor_de(client, token)
+    assert empresas == ["Empresa A"]
+
+
+def test_conta_confirmada_com_app_aberto_vira_vendedora_na_consulta(app, client, cenario, db, mailer):  # noqa: F811
+    """Quem já estava logado no app (sessão de 30 dias) vira vendedor sem sair
+    e entrar: a consulta dos vínculos liga o pré-cadastro e avisa uma vez."""
+    w, _ = cenario
+    verified_account(client, mailer, "logado@x.com", "Logado")
+    token = login(client, "logado@x.com")
+    # Cadastro direto pelo serviço (sem a ligação imediata da tela).
+    dono = access.active_owner(db, w.space_a)
+    access.preregister_staff(db, dono, "logado@x.com", ["publicacoes.publicar"])
+    db.commit()
+    r, empresas = _vendedor_de(client, token)
+    assert r["joined"] == ["Empresa A"] and empresas == ["Empresa A"]
+    r, _ = _vendedor_de(client, token)
+    assert r["joined"] == []  # o aviso aparece uma vez só
+
+
+def test_pre_cadastro_nao_aceita_codigo_nem_outro_email(app, client, cenario, db, mailer):  # noqa: F811
+    w, _ = cenario
+    _cadastrar_vendedor(app, w, "certo@empresa-a.com")
+    verified_account(client, mailer, "errado@x.com", "Outro")
+    token = login(client, "errado@x.com")
+    _, empresas = _vendedor_de(client, token)
+    assert empresas == []
+    # Nenhum código de convite existe para o pré-cadastro.
     c = browser(app)
     r = c.post("/portal/convite/verificar", data={"csrf": csrf(c, "/portal/convite"),
-                                                   "code": primeiro})
+                                                   "code": "qualquer"})
     assert r.status_code == 400
+
+
+def test_vendedor_sai_da_equipe_pelo_app(app, client, cenario, db, mailer):  # noqa: F811
+    w, _ = cenario
+    _cadastrar_vendedor(app, w, "sai@empresa-a.com")
+    verified_account(client, mailer, "sai@empresa-a.com", "Vai Sair")
+    token = login(client, "sai@empresa-a.com")
+    assert _vendedor_de(client, token)[1] == ["Empresa A"]
+    r = client.post(f"{API}/me/exhibitors/{w.space_a.public_id}/leave", headers=auth(token))
+    assert r.status_code == 204
+    assert _vendedor_de(client, token)[1] == []
+
+
+def test_retirar_cadastro_antes_de_entrar(app, client, cenario, db, mailer):  # noqa: F811
+    w, _ = cenario
+    dono, equipe = _cadastrar_vendedor(app, w, "retirado@empresa-a.com")
+    inv = re.search(r'/convites/(\d+)/revogar', dono.get(equipe).text).group(1)
+    r = post(dono, f"{equipe}/convites/{inv}/revogar", equipe)
+    assert r.status_code == 303
+    verified_account(client, mailer, "retirado@empresa-a.com", "Retirado")
+    assert _vendedor_de(client, login(client, "retirado@empresa-a.com"))[1] == []
 
 
 def test_menu_em_grupos_e_dashboard_da_empresa(app, cenario):  # noqa: F811

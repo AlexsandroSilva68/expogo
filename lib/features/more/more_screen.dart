@@ -6,6 +6,8 @@ import '../../core/design/expogo_card.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
 import '../../core/design/expogo_wordmark.dart';
+import '../../data/account/buyer_account.dart';
+import '../../data/api/api_client.dart';
 import '../../data/sync/package_updater.dart';
 import '../account/account_screen.dart';
 import '../common/expogo_messages.dart';
@@ -247,6 +249,12 @@ class _AccountCard extends StatelessWidget {
                   ),
                 ]),
               ),
+              for (final company in account.joined)
+                Padding(
+                  key: Key('perfil-novo-vendedor-$company'),
+                  padding: const EdgeInsets.only(top: ExpoGoSpacing.md),
+                  child: _NewSellerNotice(account: account, company: company),
+                ),
               if (!seller && expired.isNotEmpty)
                 Padding(
                   key: const Key('perfil-acesso-expirado'),
@@ -279,6 +287,68 @@ class _AccountCard extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Aviso de uma vez: a empresa cadastrou o e-mail desta conta como
+/// vendedor, e o servidor ligou a conta ao confirmar o e-mail (ou ao
+/// entrar). Dá para continuar ou sair da equipe.
+class _NewSellerNotice extends StatelessWidget {
+  final BuyerAccount account;
+  final String company;
+
+  const _NewSellerNotice({required this.account, required this.company});
+
+  Future<void> _leave(BuildContext context) async {
+    ExhibitorLink? link;
+    for (final l in account.links) {
+      if (l.exhibitorName == company) link = l;
+    }
+    if (link == null) return account.dismissJoined();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sair da equipe?'),
+        content: Text('Você deixa de ser vendedor(a) de $company e não poderá mais '
+            'publicar por ela. Para voltar, a empresa precisa cadastrar você de novo.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sair')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await account.leaveTeam(link);
+      messenger.showSnackBar(SnackBar(content: Text('Você saiu da equipe de $company.')));
+    } on ApiException {
+      messenger.showSnackBar(
+          const SnackBar(content: Text('Não foi possível sair agora. Tente novamente.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ExpoGoInlineMessage(
+        tone: MessageTone.success,
+        text: 'Você agora é vendedor(a) de $company. Já pode publicar no feed da feira.',
+      ),
+      const SizedBox(height: ExpoGoSpacing.xs),
+      Wrap(spacing: ExpoGoSpacing.sm, children: [
+        TextButton(
+          key: const Key('novo-vendedor-ok'),
+          onPressed: account.dismissJoined,
+          child: const Text('Entendi'),
+        ),
+        TextButton(
+          key: const Key('novo-vendedor-sair'),
+          onPressed: () => _leave(context),
+          child: const Text('Sair da equipe'),
+        ),
+      ]),
+    ]);
   }
 }
 

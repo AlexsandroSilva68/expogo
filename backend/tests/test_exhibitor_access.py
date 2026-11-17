@@ -385,7 +385,7 @@ def test_comprador_sem_vinculo_nao_acessa_expositor(client, db, mailer):
         r = client.get(f"{API}/exhibitors/{space.public_id}/context", headers=auth(t))
         assert r.status_code == 404
     assert client.get(f"{API}/exhibitors/inexistente/context", headers=auth(t)).status_code == 404
-    assert client.get(f"{API}/me/exhibitors", headers=auth(t)).json() == {"exhibitors": []}
+    assert client.get(f"{API}/me/exhibitors", headers=auth(t)).json() == {"joined": [], "exhibitors": []}
 
 
 def test_funcionario_nao_gere_a_equipe(client, db, mailer):

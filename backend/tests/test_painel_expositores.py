@@ -163,26 +163,20 @@ def test_convite_de_outro_email_e_recusado(app, client, db, mailer):
     assert r.status_code == 403 and "outro e-mail" in r.text
 
 
-def test_convite_da_equipe_sem_email_mostra_o_codigo_uma_vez(app, cenario, db):
+def test_cadastro_de_vendedor_sem_email_configurado_nao_mostra_codigo(app, cenario, db):
+    """Sem provedor de e-mail, o vendedor é cadastrado do mesmo jeito (o
+    pré-cadastro não entrega código nenhum); a tela pede para avisá-lo."""
     w, _ = cenario
     app.state.mailer = UnconfiguredMailer()
     c = enter(app, DONO_A)
     r = c.post(f"{base(w.space_a)}/equipe/convites", data={
         "csrf": csrf(c, f"{base(w.space_a)}/equipe"), "email": "vendedor@a.com",
-        "permissions": ["publicacoes.publicar"]})
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    code = re.search(r'<code id="invite-code">([^<]+)</code>', r.text).group(1)
-    assert "vendedor@a.com" in c.get(f"{base(w.space_a)}/equipe").text
-    assert code not in c.get(f"{base(w.space_a)}/equipe").text
-    v = browser(app)
-    r = v.post("/portal/convite", data={
-        "csrf": csrf(v, "/portal/convite"), "code": code, "mode": "criar",
-        "name": "Vendedor", "password": PASSWORD, "password2": PASSWORD},
-        follow_redirects=False)
+        "permissions": ["publicacoes.publicar"]}, follow_redirects=False)
     assert r.status_code == 303
-    page = v.get(base(w.space_a)).text
-    # Sem "Ver indicadores": não vê o painel de desempenho nem a equipe.
-    assert "Rotas solicitadas" not in page and "/equipe" not in page
+    pagina = c.get(f"{base(w.space_a)}/equipe").text
+    assert "Avise a pessoa para entrar no aplicativo" in pagina
+    assert "Aguardando entrar no app" in pagina
+    assert 'id="invite-code"' not in pagina
 
 
 def test_vendedor_sem_gestao_nao_acessa_a_equipe(app, cenario, client, mailer):

@@ -113,6 +113,9 @@ def open_portal_session(db: Session, auth: identity.Authentication):
     do app.
     """
     user_id = auth.user.id
+    # Pré-cadastros de vendedor do e-mail (conta verificada) viram vínculo
+    # antes de conferir o acesso ao painel.
+    access.claim_preregistrations(db, auth.user)
 
     def require_portal_access() -> None:
         if not access.portal_eligible(db, user_id):

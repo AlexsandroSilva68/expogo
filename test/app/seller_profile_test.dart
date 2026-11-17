@@ -75,6 +75,31 @@ void main() {
       expect(a.expiredSellerLinks('abcasa-2027'), isEmpty);
     });
 
+    test('pré-cadastro: o servidor liga a conta e o app avisa uma vez', () async {
+      api.on('POST', '/api/v1/auth/login', 200,
+          {'access_token': 'tok-v', 'seller_of': ['Empresa A']});
+      api.on('GET', '/api/v1/me', 200,
+          {'name': 'Vera', 'public_name': null, 'email': 'v@a.com', 'email_verified': true});
+      api.on('GET', '/api/v1/me/exhibitors', 200,
+          {'joined': <String>[], 'exhibitors': [link('A')]});
+      final a = BuyerAccount(client, store: MemoryTokenStore());
+      await a.signIn('v@a.com', 'senha-forte-123');
+      expect(a.joined, ['Empresa A']);
+      expect(a.sellerLinks('abcasa-2026').map((l) => l.spaceId), ['A']);
+      a.dismissJoined();
+      expect(a.joined, isEmpty);
+    });
+
+    test('sair da equipe: chama o servidor e some o vínculo', () async {
+      loginAs(links: [link('A')]);
+      final a = BuyerAccount(client, store: MemoryTokenStore());
+      await a.signIn('v@a.com', 'senha-forte-123');
+      api.on('POST', '/api/v1/me/exhibitors/A/leave', 204, null);
+      api.on('GET', '/api/v1/me/exhibitors', 200, {'joined': <String>[], 'exhibitors': []});
+      await a.leaveTeam(a.links.single);
+      expect(a.sellerLinks('abcasa-2026'), isEmpty);
+    });
+
     test('comprador: sem vínculos, nenhum acesso de vendedor', () async {
       loginAs(links: []);
       final a = BuyerAccount(client, store: MemoryTokenStore());

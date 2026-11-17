@@ -3,7 +3,7 @@
 {% block content %}
 {% set base = '/portal/e/' ~ ctx.space.public_id ~ '/equipe' %}
 <div class="page-head"><div><div class="crumbs">{{ ctx.space.display_name }}</div><h1>Vendedores</h1>
-<p class="hint">Cada vendedor recebe um convite no e-mail cadastrado, cria a própria senha e já pode publicar no feed. As permissões valem só nesta empresa e podem ser alteradas ou revogadas a qualquer momento.</p></div></div>
+<p class="hint">Cadastre o e-mail do vendedor: ele entra pelo aplicativo ExpoGo com esse e-mail, confirma pelo código que o app envia e já pode publicar no feed. As permissões valem só nesta empresa e podem ser alteradas ou revogadas a qualquer momento.</p></div></div>
 
 <section class="card pad">
   <h2>Cadastrar vendedor</h2>
@@ -18,9 +18,9 @@
         <span>{{ perm[p][0] }}<small>{{ perm[p][1] }}</small></span></label>
       {% endfor %}
     </div>
-    <button type="submit" class="primary"><svg><use href="#i-plus"/></svg>Cadastrar e enviar convite</button>
-    <p class="hint spaced">{% if email_available %}O convite é enviado por e-mail.{% else %}Sem envio de e-mail configurado: o código do convite aparece uma única vez para você repassar ao vendedor por um canal seguro.{% endif %}
-      O convite vale por 7 dias, uma única vez, só para esse e-mail.</p>
+    <button type="submit" class="primary"><svg><use href="#i-plus"/></svg>Cadastrar vendedor</button>
+    <p class="hint spaced">Não vai código nenhum: {% if email_available %}o vendedor recebe só um aviso por e-mail para entrar no aplicativo.{% else %}avise o vendedor para entrar no aplicativo com esse e-mail.{% endif %}
+      O acesso só é liberado quando ele confirma esse e-mail no app. Se ele já tiver conta confirmada, vira vendedor na hora.</p>
   </form>
   {% else %}
   <p class="hint">Você não pode conceder permissões a outras pessoas.</p>
@@ -74,7 +74,7 @@
 </table>
 </div>
 
-<h2 class="section-heading"><svg><use href="#i-upload"/></svg>Convites</h2>
+<h2 class="section-heading"><svg><use href="#i-upload"/></svg>Cadastrados e convites</h2>
 {% if invitations %}
 <div class="table-wrap">
 <table class="list">
@@ -85,15 +85,17 @@
   <tr>
     <td>{{ inv.email }}{% if inv.role.value == 'responsavel' %} <small class="hint">(acesso principal)</small>{% endif %}</td>
     <td><div class="member-perms">{% for row in inv.permission_rows %}<span class="chip">{{ perm[row.permission][0] if row.permission in perm else row.permission }}</span>{% else %}<span class="hint">—</span>{% endfor %}</div></td>
-    <td><span class="chip st-{{ st }}">{{ invitation_states[st] }}</span></td>
+    <td>{% if inv.delivery == 'app' and st == 'pendente' %}<span class="chip st-pendente">Aguardando entrar no app</span>
+      {% elif inv.delivery == 'app' and st == 'aceito' %}<span class="chip st-aceito">Entrou pelo app</span>
+      {% else %}<span class="chip st-{{ st }}">{{ invitation_states[st] }}</span>{% endif %}</td>
     <td>{{ inv.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</td>
     <td><div class="actions">{% if st in ('pendente', 'expirado') and inv.role.value != 'responsavel' and grantable %}
-      <form method="post" action="{{ base }}/convites" data-confirm="Enviar um convite novo para {{ inv.email }}? O código anterior deixa de valer.">
+      <form method="post" action="{{ base }}/convites" data-confirm="Enviar o aviso de novo para {{ inv.email }}?">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="email" value="{{ inv.email }}">
         {% for row in inv.permission_rows if row.permission in grantable %}<input type="hidden" name="permissions" value="{{ row.permission }}">{% endfor %}
-        <button type="submit">Reenviar</button></form>
+        <button type="submit">Reenviar aviso</button></form>
     {% endif %}{% if st == 'pendente' and inv.role.value != 'responsavel' %}
-      <form method="post" action="{{ base }}/convites/{{ inv.id }}/revogar" data-confirm="Revogar o convite para {{ inv.email }}?"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="danger">Revogar</button></form>
+      <form method="post" action="{{ base }}/convites/{{ inv.id }}/revogar" data-confirm="Retirar o cadastro de {{ inv.email }}?"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="danger">Retirar</button></form>
     {% endif %}</div></td>
   </tr>
   {% endfor %}

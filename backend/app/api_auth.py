@@ -101,8 +101,11 @@ class TokenBody(Body):
 
 @router.post("/auth/email/verify")
 def verify_email(body: TokenBody, db: ApiDb):
-    identity.verify_email(db, body.token)
-    return {"status": "verified"}
+    """Confirma o e-mail. Se ele tiver sido cadastrado como vendedor por
+    alguma empresa (pré-cadastro), a conta já sai vendedora:
+    `seller_of` traz os nomes das empresas."""
+    user = identity.verify_email(db, body.token)
+    return {"status": "verified", "seller_of": access.claim_preregistrations(db, user)}
 
 
 class EmailBody(Body):
@@ -135,8 +138,9 @@ class LoginBody(Body):
 def login(body: LoginBody, request: Request, db: ApiDb):
     """Sessão do app (`mobile`, 30 dias)."""
     auth = identity.authenticate(db, body.email, body.password, client_ip(request))
+    joined = access.claim_preregistrations(db, auth.user)
     raw, record = identity.create_session(db, auth, SessionPurpose.MOBILE)
-    return session_payload(raw, record)
+    return {**session_payload(raw, record), "seller_of": joined}
 
 
 @router.post("/auth/session/refresh")
@@ -244,14 +248,28 @@ def me(principal: AnySession):
 @router.get("/me/exhibitors")
 def my_exhibitors(principal: AnySession, db: ApiDb):
     """Vínculos da conta com expositores (inclusive suspensos), para a
-    escolha explícita do expositor ativo nas interfaces futuras."""
+    escolha explícita do expositor ativo nas interfaces futuras.
+
+    Antes, liga a conta (verificada) aos pré-cadastros de vendedor do
+    e-mail dela: quem já estava com o app aberto vira vendedor sem precisar
+    sair e entrar. `joined` traz as empresas novas desta consulta (o app
+    mostra o aviso uma vez)."""
+    joined = access.claim_preregistrations(db, principal.user)
     return {
+        "joined": joined,
         "exhibitors": [
             membership_payload(m)
             for m in access.memberships_of(db, principal.user)
             if m.status != access.MembershipStatus.REVOGADO
         ]
     }
+
+
+@router.post("/me/exhibitors/{space_id}/leave", status_code=204)
+def leave_exhibitor(space_id: str, principal: AnySession, db: ApiDb):
+    """O próprio vendedor sai da equipe de uma empresa."""
+    access.leave_team(db, principal.user, space_id[:64])
+    return Response(status_code=204)
 
 
 @router.post("/invitations/accept")

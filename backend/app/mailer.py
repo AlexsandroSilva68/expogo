@@ -36,6 +36,10 @@ class MailKind(enum.StrEnum):
     ACCOUNT_EXISTS = "conta_existente"
     RESET_PASSWORD = "redefinir_senha"
     INVITATION = "convite_expositor"
+    #: Aviso ao vendedor pré-cadastrado: sem código e sem acesso nenhum;
+    #: só diz para entrar no app com este e-mail (a liberação vem da
+    #: confirmação do e-mail na conta).
+    SELLER_NOTICE = "aviso_vendedor"
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,9 @@ class DeliveryChannel(enum.StrEnum):
     EMAIL = "email"
     #: Gerada e mostrada ao administrador, que a repassa ([ManualDelivery]).
     MANUAL = "manual"
+    #: Pré-cadastro de vendedor: nada é entregue; a conta do e-mail, ao ser
+    #: verificada no app, recebe o vínculo (`claim_preregistrations`).
+    APP = "app"
 
 
 class Mailer(Protocol):
@@ -178,6 +185,7 @@ _SUBJECTS = {
     MailKind.ACCOUNT_EXISTS: "ExpoGo: tentativa de cadastro com o seu e-mail",
     MailKind.RESET_PASSWORD: "ExpoGo: redefinição de senha",
     MailKind.INVITATION: "ExpoGo: convite para o Painel dos Expositores",
+    MailKind.SELLER_NOTICE: "ExpoGo: você foi cadastrado(a) como vendedor(a)",
 }
 
 
@@ -207,6 +215,23 @@ def compose_text(message: OutgoingEmail, invite_base_url: str = "") -> str:
             f"{message.token}\n\n"
             "O código vale por 1 hora e só pode ser usado uma vez.\n"
             "Se você não pediu isso, ignore esta mensagem."
+        )
+    if message.kind == MailKind.SELLER_NOTICE:
+        exhibitor = message.data.get("exhibitor", "uma empresa")
+        edition = message.data.get("edition")
+        onde = f" na {edition}" if edition else ""
+        return (
+            "Olá!\n\n"
+            f"{exhibitor} cadastrou você como vendedor(a){onde} no ExpoGo.\n\n"
+            "Como começar:\n"
+            "1. Baixe o aplicativo ExpoGo.\n"
+            "2. Em Mais → Entrar, crie a sua conta com ESTE e-mail (ou entre, se já "
+            "tiver conta).\n"
+            "3. Confirme o e-mail com o código que o aplicativo enviar.\n"
+            "Pronto: com o e-mail confirmado, você já aparece como vendedor(a) e "
+            "pode publicar no feed da feira.\n\n"
+            "Esta mensagem não tem código nem link de acesso. Se você não esperava "
+            "este cadastro, ignore: nada acontece sem a confirmação do seu e-mail."
         )
     exhibitor = message.data.get("exhibitor", "um expositor")
     role = message.data.get("role", "")

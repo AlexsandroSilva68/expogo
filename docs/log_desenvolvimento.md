@@ -20479,3 +20479,98 @@ referência visual. O relatório completo está em
 - "Como chegar" no feed antes de publicar a revisão 2: aguardando a
   decisão do autor.
 - Atualizar e publicar em etapas.
+
+## [Painéis/App] — Vendedor cadastrado entra direto pelo aplicativo (sem convite com código) — 2026-11-16
+
+### O que foi implementado
+- **Pré-cadastro de vendedor** (`exhibitor_access.preregister_staff`):
+  o responsável cadastra o e-mail e as permissões no portal
+  (Vendedores → "Cadastrar vendedor").
+  - Nenhum convite com código é entregue. O registro é um convite de
+    canal `app` (`DeliveryChannel.APP`) com token aleatório que nunca sai
+    do servidor.
+  - Ele vale até o fim do acesso da empresa (ou 120 dias, sem prazo).
+- **Aviso por e-mail sem código** (`MailKind.SELLER_NOTICE`): "a empresa X
+  cadastrou você; baixe o app, entre com este e-mail e confirme". Se o
+  envio falhar, o cadastro não é desfeito: a tela pede para avisar a
+  pessoa.
+- **Liberação automática** (`claim_preregistrations`): a conta com o
+  e-mail **confirmado** vira vendedora, usando o mesmo aceite do convite
+  (`_accept`, separado de `accept_invitation`).
+  - Acontece em quatro momentos:
+    - na confirmação do e-mail no app (`POST /auth/email/verify` devolve
+      `seller_of`);
+    - no login do app (`seller_of`);
+    - na consulta dos vínculos (`GET /me/exhibitors` devolve `joined`),
+      que cobre quem já estava logado;
+    - no login do portal.
+  - Conta que já existia, confirmada, vira vendedora na hora do
+    cadastro.
+- **Sair da equipe:** `POST /me/exhibitors/{id}/leave`
+  (`exhibitor_access.leave_team`); o vínculo fica revogado no histórico.
+- **App:**
+  - `BuyerAccount.joined` guarda as empresas novas;
+  - o Perfil mostra uma vez "Você agora é vendedor(a) de X", com os
+    botões **Entendi** e **Sair da equipe**;
+  - `leaveTeam` chama o servidor.
+- **Portal:** textos de Vendedores; "Aguardando entrar no app" e "Entrou
+  pelo app" na lista; botões "Reenviar aviso" e "Retirar".
+
+### Decisões técnicas e por quê
+- **Por que a segurança é a mesma do convite com código:** a confirmação
+  do e-mail no app manda um código para o endereço, e só confirma quem o
+  digita. Um e-mail confirmado igual ao cadastrado pelo responsável prova
+  o controle do endereço tanto quanto o código do convite.
+- **Por que menos atrito:** o vendedor trabalha no app (publicar, editar).
+  Antes ele precisava ativar o convite no portal; agora usa o fluxo de
+  conta que o app já tem.
+- **Uma transação por empresa:** a liberação confirma a transação atual e
+  cada ligação numa transação própria. O login e a confirmação do e-mail
+  já travam a conta, e o aceite trava também a de quem cadastrou, sempre
+  em ordem crescente (regra `AccountLockOrderError`). Assim uma empresa
+  recusada não desfaz as outras.
+- **O pré-cadastro não aceita código** (`accept_invitation` o recusa).
+  Conta não confirmada nunca vira vendedora. Um e-mail diferente do
+  cadastrado não recebe nada.
+- **O responsável não muda:** o acesso principal continua por convite
+  com código, emitido pela organização (é um acesso mais poderoso).
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest tests/test_portal_fluxo.py tests/test_painel_expositores.py -q`
+- `flutter test test/app/seller_profile_test.dart`
+- No celular:
+  1. No portal, o responsável cadastra o e-mail do vendedor em
+     Vendedores.
+  2. No app: Mais → Entrar ou criar conta, com esse e-mail.
+  3. Confirmar o código: o Perfil mostra "Você agora é vendedor(a)" e
+     "Minhas publicações".
+
+### Resultados dos testes
+- **Backend, 7 testes novos:**
+  - o vendedor entra pelo app e publica (aviso sem código, nenhum convite
+    com código, `seller_of` na confirmação);
+  - conta não confirmada não vira vendedora;
+  - conta já confirmada vira vendedora na hora;
+  - quem já estava com o app aberto vira vendedor na consulta (o aviso
+    aparece uma vez);
+  - o pré-cadastro não aceita código nem outro e-mail;
+  - sair da equipe pelo app;
+  - retirar o cadastro antes de o vendedor entrar.
+  - O teste do código manual da equipe foi trocado pelo do cadastro sem
+    e-mail configurado.
+- **App:** 2 testes novos (aviso uma vez; sair da equipe). Os 51 testes
+  de conta e vendedor passaram.
+- **APK de perfil:** instalado no aparelho de teste.
+
+### Problemas encontrados e como foram resolvidos
+- **`AccountLockOrderError`:** ligar o vendedor dentro do login travava a
+  conta de quem cadastrou (id menor) depois da do vendedor. Resolvido
+  confirmando a transação antes e fazendo cada ligação numa transação
+  própria.
+- **Formato da API de publicações:** o teste usava JSON, mas a API é
+  `multipart` (`titulo`, `texto`, `publicar`), como no app.
+
+### Pendências / próximos passos
+- Ver no aparelho o aviso "Você agora é vendedor(a)" com uma conta real.
+- "Como chegar" no feed antes de publicar a revisão 2: aguardando a
+  decisão do autor.

@@ -831,23 +831,45 @@ def team_invite(
     _check_csrf(request, csrf)
     ctx = context(db, me, space_id, permission=Permission.EQUIPE_GERIR, writable=True,
                   request=request)
-    mailer = request.app.state.mailer
-    manual = None if mailer.available else ManualDelivery(role="funcionario")
-    invitation, error = _attempt(db, lambda: access.invite_staff(
-        db, manual or mailer, ctx.membership, email, permissions or []))
+    # Pré-cadastro: sem convite com código. O vendedor entra pelo app com
+    # este e-mail; ao confirmar o e-mail, já vira vendedor.
+    invitation, error = _attempt(db, lambda: access.preregister_staff(
+        db, ctx.membership, email, permissions or []))
     if error is not None:
         return _team_page(request, db, ctx, {"invite_error": error.message,
                                              "invite_email": email},
                           status_code=error.status)
-    if manual is None:
-        return _go(request, _team_url(space_id), f"Convite enviado para {invitation.email}.")
-    message = manual.take()
-    base = request.app.state.settings.invite_base_url
-    return _render(request, "portal/convite_gerado.html", {
-        "invitation": invitation, "code": message.token,
-        "link": manual_invitation_link(base, message.token),
-        "permissions": [row.permission for row in invitation.permission_rows],
-    }, ctx=ctx, db=db)
+    joined = []
+    existing = identity.find_user(db, invitation.email)
+    if existing is not None and existing.email_verified_at is not None:
+        # A conta já existe e está confirmada: vira vendedora agora.
+        joined = access.claim_preregistrations(db, existing)
+    notice = _send_seller_notice(request, ctx, invitation.email)
+    if joined:
+        return _go(request, _team_url(space_id),
+                   f"{invitation.email} já tinha conta confirmada no ExpoGo e já é vendedor(a).")
+    return _go(request, _team_url(space_id),
+               f"{invitation.email} cadastrado(a). " + (
+                   "Enviamos um aviso por e-mail: é só entrar no aplicativo com este "
+                   "e-mail e confirmá-lo." if notice else
+                   "Avise a pessoa para entrar no aplicativo com este e-mail e "
+                   "confirmá-lo (o aviso por e-mail não pôde ser enviado)."))
+
+
+def _send_seller_notice(request: Request, ctx: ExhibitorContext, email: str) -> bool:
+    """Aviso ao vendedor, sem código: só orienta a entrar no app. Uma falha
+    no envio não desfaz o cadastro (o aviso é só informativo)."""
+    from .mailer import MailKind, OutgoingEmail
+
+    mailer = request.app.state.mailer
+    if not getattr(mailer, "available", False):
+        return False
+    try:
+        mailer.send(OutgoingEmail(MailKind.SELLER_NOTICE, email, None, {
+            "exhibitor": ctx.space.display_name, "edition": ctx.space.edition.name}))
+    except Exception:  # noqa: BLE001 - aviso opcional
+        return False
+    return True
 
 
 @router.post("/e/{space_id}/equipe/convites/{invitation_id}/revogar")

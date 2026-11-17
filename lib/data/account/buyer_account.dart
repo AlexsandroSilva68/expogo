@@ -133,8 +133,36 @@ class BuyerAccount extends ChangeNotifier {
   String? _email;
   bool _restored = false;
   List<ExhibitorLink> _links = const [];
+  List<String> _joined = const [];
 
   bool get available => api != null;
+
+  /// Empresas em que a conta acabou de virar vendedora (pré-cadastro do
+  /// responsável, ligado pelo servidor ao confirmar o e-mail ou ao entrar).
+  /// O app mostra o aviso uma vez; [dismissJoined] o retira.
+  List<String> get joined => _joined;
+
+  void _addJoined(Object? raw) {
+    if (raw is! List) return;
+    final names = raw.whereType<String>().where((n) => !_joined.contains(n));
+    if (names.isEmpty) return;
+    _joined = [..._joined, ...names];
+  }
+
+  void dismissJoined() {
+    if (_joined.isEmpty) return;
+    _joined = const [];
+    notifyListeners();
+  }
+
+  /// O próprio vendedor sai da equipe da empresa [link] (o servidor revoga
+  /// o vínculo; o responsável pode cadastrá-lo de novo).
+  Future<void> leaveTeam(ExhibitorLink link) async {
+    await _api.postJson(['me', 'exhibitors', link.spaceId, 'leave'], null, token: _token);
+    _joined = [for (final n in _joined) if (n != link.exhibitorName) n];
+    await refreshLinks();
+    notifyListeners();
+  }
   bool get signedIn => _token != null;
   String? get name => _name;
   String? get email => _email;
@@ -223,6 +251,7 @@ class BuyerAccount extends ChangeNotifier {
     try {
       final json = await api!.getJson(const ['me', 'exhibitors'], token: _token);
       final list = json is Map ? json['exhibitors'] : null;
+      if (json is Map) _addJoined(json['joined']);
       _links = [
         if (list is List)
           for (final raw in list) ?ExhibitorLink.parse(raw),
@@ -239,6 +268,7 @@ class BuyerAccount extends ChangeNotifier {
     if (token is! String || token.isEmpty) {
       throw const ApiException('resposta de login inválida');
     }
+    if (response is Map) _addJoined(response['seller_of']);
     _token = token;
     try {
       await _loadProfile();
@@ -262,8 +292,11 @@ class BuyerAccount extends ChangeNotifier {
     });
   }
 
-  Future<void> verifyEmail(String code) =>
-      _api.postJson(const ['auth', 'email', 'verify'], {'token': code.trim()});
+  Future<void> verifyEmail(String code) async {
+    final response =
+        await _api.postJson(const ['auth', 'email', 'verify'], {'token': code.trim()});
+    if (response is Map) _addJoined(response['seller_of']);
+  }
 
   Future<void> resendVerification(String email) =>
       _api.postJson(const ['auth', 'email', 'resend'], {'email': email.trim()});
@@ -292,6 +325,7 @@ class BuyerAccount extends ChangeNotifier {
     _name = null;
     _email = null;
     _links = const [];
+    _joined = const [];
     try {
       await _store.delete();
     } on Object {

@@ -1014,6 +1014,7 @@ def _create_invitation(
     *,
     issued_by_admin: AdminUser | None = None,
     issued_by_user: AppUser | None = None,
+    preregister: bool = False,
 ) -> ExhibitorInvitation:
     # Trava o vínculo do destinatário, se existir: a emissão (de funcionário
     # ou de acesso principal) fica em série com as decisões sobre ele
@@ -1045,12 +1046,13 @@ def _create_invitation(
         role=role,
         token_hash=digest,
         created_at=now,
-        expires_at=now + INVITATION_TTL,
+        expires_at=_preregister_end(space, now) if preregister else now + INVITATION_TTL,
         issued_by_admin_id=issued_by_admin.id if issued_by_admin else None,
         issued_by_user_id=issued_by_user.id if issued_by_user else None,
         # O canal de quem entrega (provedor de e-mail ou repasse manual):
         # decide se o aceite confirma o e-mail da conta.
-        delivery=str(getattr(mailer, "channel", "")) or None,
+        delivery=(DeliveryChannel.APP.value if preregister
+                  else str(getattr(mailer, "channel", "")) or None),
     )
     invitation.permission_rows = [
         InvitationPermission(permission=p) for p in sorted(permissions)
@@ -1069,16 +1071,128 @@ def _create_invitation(
                 "Confira os convites e tente novamente.",
             ) from None
         raise
-    mailer.send(
-        OutgoingEmail(
-            MailKind.INVITATION,
-            email,
-            raw,
-            {"exhibitor": space.display_name, "role": role.value,
-             "edition": space.edition.name},
+    if not preregister:
+        mailer.send(
+            OutgoingEmail(
+                MailKind.INVITATION,
+                email,
+                raw,
+                {"exhibitor": space.display_name, "role": role.value,
+                 "edition": space.edition.name},
+            )
         )
-    )
     return invitation
+
+
+#: Validade do pré-cadastro sem prazo de acesso definido na empresa.
+PREREGISTER_TTL = timedelta(days=120)
+
+
+def _preregister_end(space: ExhibitorSpace, now):
+    """O pré-cadastro vale até o fim do acesso da empresa (ou 120 dias, sem
+    prazo): não vence em 7 dias como o convite com código."""
+    end = as_utc(space.access_ends_at) if space.access_ends_at else None
+    return end if end is not None and end > now else now + PREREGISTER_TTL
+
+
+def preregister_staff(
+    session: Session,
+    actor: ExhibitorMembership,
+    email: str,
+    permissions: Iterable[str],
+) -> ExhibitorInvitation:
+    """Cadastra o e-mail de um vendedor **sem convite com código**.
+
+    Mesmas regras e travas de [invite_staff] (quem pode conceder o quê,
+    convite pendente substituído). Nada é entregue: o vínculo nasce quando
+    a conta desse e-mail estiver **verificada** ([claim_preregistrations]),
+    porque confirmar o e-mail prova o controle do endereço, como o código
+    do convite. O aviso por e-mail (sem código) é de quem chama."""
+    space, actor, _ = _lock_team(session, actor)
+    email = clean_email(email)
+    granted = _grantable(actor, parse_permissions(permissions))
+    if email == actor.user.email:
+        raise AccessError(
+            422, "self_invitation", "Não é possível cadastrar o próprio acesso."
+        )
+    _check_issuance(session, actor, space, email)
+    return _create_invitation(
+        session, None, space, email, MembershipRole.FUNCIONARIO, granted,
+        issued_by_user=actor.user, preregister=True,
+    )
+
+
+def claim_preregistrations(session: Session, user: AppUser) -> list[str]:
+    """Liga a conta **verificada** aos pré-cadastros de vendedor do e-mail
+    dela (de qualquer empresa). Cada um passa pelo mesmo aceite do convite
+    ([_accept]); um que não valha mais (empresa suspensa, quem cadastrou
+    perdeu a permissão...) fica de fora sem afetar os outros. Devolve os
+    nomes das empresas em que a conta passou a ser vendedora.
+
+    **Confirma a transação:** a atual antes (o login ou a confirmação do
+    e-mail já travou a conta, e o aceite trava também a de quem cadastrou,
+    em ordem crescente) e cada ligação depois, numa transação própria.
+    Assim nenhuma trava de conta fica fora de ordem, e uma empresa recusada
+    não desfaz as outras. Sem pré-cadastro pendente, nada é confirmado."""
+    if user.email_verified_at is None:
+        return []
+    user_id, email = user.id, user.email
+    ids = session.scalars(
+        select(ExhibitorInvitation.id).where(
+            ExhibitorInvitation.email == email,
+            ExhibitorInvitation.delivery == DeliveryChannel.APP.value,
+            ExhibitorInvitation.role == MembershipRole.FUNCIONARIO,
+            ExhibitorInvitation.accepted_at.is_(None),
+            ExhibitorInvitation.revoked_at.is_(None),
+            ExhibitorInvitation.expires_at > utcnow(),
+        ).order_by(ExhibitorInvitation.id)
+    ).all()
+    if not ids:
+        return []
+    session.commit()
+    joined: list[str] = []
+    for invitation_id in ids:
+        try:
+            account = session.get(AppUser, user_id)
+            invitation = session.get(ExhibitorInvitation, invitation_id)
+            membership = _accept(session, account, invitation)
+            name = membership.space.display_name
+            session.commit()
+        except AccessError:
+            session.rollback()
+            continue
+        joined.append(name)
+    return joined
+
+
+def leave_team(session: Session, user: AppUser, space_public_id: str) -> bool:
+    """O próprio vendedor sai da equipe de uma empresa (o vínculo fica
+    revogado, no histórico). O acesso principal não sai por aqui."""
+    space_id = session.scalar(
+        select(ExhibitorSpace.id).where(ExhibitorSpace.public_id == space_public_id))
+    if space_id is None:
+        raise _not_found()
+    _lock_space(session, space_id)
+    membership = _lock_membership(
+        session,
+        ExhibitorMembership.user_id == user.id,
+        ExhibitorMembership.space_id == space_id,
+    )
+    if membership is None or membership.status == MembershipStatus.REVOGADO:
+        return False
+    if membership.role != MembershipRole.FUNCIONARIO:
+        raise AccessError(409, "owner_cannot_leave",
+                          "O acesso principal é retirado pela organização do evento.")
+    was_delegate = portal_capable(membership)
+    membership.status = MembershipStatus.REVOGADO
+    membership.revoked_at = utcnow()
+    _close_pending_invitations(session, space_id, user.email)
+    session.flush()
+    _record(session, membership, MembershipEventKind.REVOGADO, actor_user_id=user.id)
+    session.flush()
+    if was_delegate:
+        _revoke_portal_if_not_eligible(session, user.id)
+    return True
 
 
 def invite_staff(
@@ -1209,6 +1323,17 @@ def accept_invitation(
     invitation = session.scalar(
         select(ExhibitorInvitation).where(ExhibitorInvitation.token_hash == digest)
     )
+    if invitation is not None and invitation.delivery == DeliveryChannel.APP.value:
+        # Pré-cadastro: o código nunca saiu do servidor; só vale pela conta.
+        raise _invalid_invitation()
+    return _accept(session, user, invitation, allow_unverified=allow_unverified)
+
+
+def _accept(
+    session: Session, user: AppUser, invitation: ExhibitorInvitation | None,
+    *, allow_unverified: bool = False,
+) -> ExhibitorMembership:
+    """O aceite em si (de [accept_invitation] e dos pré-cadastros)."""
     now = utcnow()
     if (
         invitation is None
