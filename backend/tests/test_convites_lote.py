@@ -3,6 +3,7 @@ envio de convites e validade para vários expositores de uma vez."""
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from sqlalchemy import select
@@ -34,7 +35,7 @@ def test_pagina_mostra_integracoes_passos_e_previa(logged, db):
     w = world(db)
     pagina = logged.get(url(w.edition)).text
     for texto in ("Convites e acessos", "Link de ativação", "Validade padrão",
-                  "Criar os acessos", "Informar os e-mails", "Enviar os convites",
+                  "Novo expositor", "Importar e-mails", "Prontos para convidar",
                   "Ver o e-mail do convite", "CODIGO-DE-EXEMPLO", "Baixar modelo"):
         assert texto in pagina, texto
     # Sem datas da feira, a validade padrão avisa em vez de inventar.
@@ -106,7 +107,7 @@ def test_contato_manual_no_detalhe(logged, db):
     w = world(db)
     destino = f"{url(w.edition, w.space_a.public_id)}/contato"
     texto = mensagem(logged, post(logged, destino, email="dono@a.com"))
-    assert "Contato gravado." in texto
+    assert "Empresa A: contato gravado." in texto
     assert _space(db, w.space_a.public_id).contact_email == "dono@a.com"
     assert 'value="dono@a.com"' in texto
     texto = mensagem(logged, post(logged, destino, email="invalido"))
@@ -169,3 +170,74 @@ def test_lote_recusa_sem_selecao_sem_email_e_acima_do_limite(logged, db, app):
                                   ids=[w.space_a.public_id], acao="convite"))
     assert "não está configurado" in texto
     assert access.active_owner(db, w.space_a) is None
+
+
+def test_novo_expositor_cria_cadastro_acesso_e_contato(logged, db):
+    w = world(db)
+    texto = mensagem(logged, post(logged, f"{url(w.edition)}/novo", nome="Casa Nova",
+                                  codigo="EXP900", categoria="Decoração",
+                                  email="contato@casanova.com"))
+    assert "Expositor CASA NOVA cadastrado" in texto or "Expositor Casa Nova cadastrado" in texto
+    db.expire_all()
+    space = db.scalar(select(ExhibitorSpace).where(ExhibitorSpace.contact_email == "contato@casanova.com"))
+    assert space is not None and space.status == SpaceStatus.PENDENTE
+    assert db.scalar(select(Exhibitor).where(Exhibitor.external_code == "EXP900")) is not None
+    # Código repetido é recusado e nada é criado.
+    texto = mensagem(logged, post(logged, f"{url(w.edition)}/novo", nome="Outra", codigo="EXP900"))
+    assert "EXP900" in texto
+    db.expire_all()
+    assert db.scalar(select(Exhibitor).where(Exhibitor.name == "OUTRA")) is None
+
+
+def test_excluir_so_acesso_nunca_usado(logged, db, mailer):
+    w = world(db)
+    novo = linked_space(db, w, "Empresa C", "EXP003")
+    db.commit()
+    voltar = f"{url(w.edition)}?filtro=sem_email"
+    r = post(logged, f"{url(w.edition, novo.public_id)}/excluir", confirmar="sim", voltar=voltar)
+    assert r.headers["location"] == voltar
+    assert "Acesso de Empresa C excluído" in mensagem(logged, r)
+    assert _space(db, novo.public_id) is None
+    # O cadastro continua.
+    assert db.scalar(select(Exhibitor).where(Exhibitor.external_code == "EXP003")) is not None
+    # Acesso já habilitado (com histórico de uso) não se exclui.
+    texto = mensagem(logged, post(logged, f"{url(w.edition, w.space_a.public_id)}/excluir",
+                                  confirmar="sim"))
+    assert "suspenda em vez de excluir" in texto
+    assert _space(db, w.space_a.public_id) is not None
+
+
+def test_filtros_rapidos_e_categoria(logged, db, mailer):
+    w = world(db)
+    w.exhibitor_a.category = "Utilidades"
+    w.exhibitor_b.category = "Decoração"
+    w.space_a.contact_email = "a@a.com"
+    db.commit()
+
+    def nomes(**params):
+        pagina = logged.get(url(w.edition), params=params).text
+        return sorted(set(re.findall(r">(Empresa [AB])</a>", pagina)))
+
+    assert nomes(filtro="pronto") == ["Empresa A"]
+    assert nomes(filtro="sem_email") == ["Empresa B"]
+    assert nomes(categoria="Decoração") == ["Empresa B"]
+    assert nomes(filtro="convidado") == []
+    pagina = logged.get(url(w.edition)).text
+    assert re.search(r"Prontos para convidar <span>1</span>", pagina)
+    assert re.search(r"Sem e-mail <span>1</span>", pagina)
+
+
+def test_enviar_pela_linha_volta_para_a_lista(logged, db, mailer):
+    w = world(db)
+    w.space_a.contact_email = "a@a.com"
+    db.commit()
+    voltar = f"{url(w.edition)}?filtro=pronto"
+    r = post(logged, f"{url(w.edition)}/lote", ids=[w.space_a.public_id], acao="convite",
+             voltar=voltar)
+    assert r.status_code == 303 and r.headers["location"] == voltar
+    assert "Empresa A: Convite enviado para a@a.com" in mensagem(logged, r)
+    # Endereço de volta de fora da lista é ignorado.
+    r = post(logged, f"{url(w.edition)}/lote", ids=[w.space_a.public_id], acao="convite",
+             voltar="https://outro.site/")
+    # (volta para a lista sem filtro, nunca para fora do painel)
+    assert r.status_code == 303 and r.headers["location"] == url(w.edition)

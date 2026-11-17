@@ -54,6 +54,7 @@ class LinkView:
     exhibitor_name: str
     exhibitor_code: str | None
     copied: bool
+    exhibitor_category: str | None = None
 
 
 @dataclass(frozen=True)
@@ -222,6 +223,7 @@ def list_spaces(session: Session, edition: Edition) -> list[SpaceSummary]:
                 exhibitor_name=exhibitor.name,
                 exhibitor_code=exhibitor.external_code,
                 copied=link.copied_from_id is not None,
+                exhibitor_category=exhibitor.category,
             )
 
     owners = dict(
@@ -380,6 +382,7 @@ def _links(session: Session, space: ExhibitorSpace) -> list[LinkView]:
             exhibitor_name=exhibitor.name,
             exhibitor_code=exhibitor.external_code,
             copied=link.copied_from_id is not None,
+            exhibitor_category=exhibitor.category,
         )
         for link, revision, exhibitor in rows
     ]

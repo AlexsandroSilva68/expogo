@@ -104,7 +104,7 @@ def test_fluxo_administrativo_completo(logged, db, mailer):
     d2 = f"{lista}/{casa.public_id}"
     r = post(c, f"{d2}/associar", exhibitor_id=str(_cadastro_id(db, e, "EXP002")))
     assert "Cadastro associado: CASA FINA." in mensagem(c, r)
-    assert "Cadastros sem espaço" in c.get(lista).text
+    assert "Prontos para convidar" in c.get(lista).text
 
     # 4. Habilitação (e repetição sem efeito).
     for d in (d1, d2):

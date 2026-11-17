@@ -320,3 +320,72 @@ def invitation_preview(edition: Edition, invite_base_url: str, name: str, email:
     )
     return _SUBJECTS[MailKind.INVITATION], compose_text(message, invite_base_url)
 
+
+
+# ================================================= criar e excluir
+
+
+def create_with_access(
+    session: Session,
+    edition: Edition,
+    admin: AdminUser,
+    *,
+    name: str,
+    code: str = "",
+    category: str = "",
+    email: str = "",
+) -> ExhibitorSpace:
+    """Expositor novo, de uma vez: o cadastro na revisão em preparação, o
+    acesso (pendente) associado a ele e, se informado, o e-mail de
+    contato. Tudo na mesma transação de quem chama."""
+    from .exhibitors import ExhibitorInput, add_exhibitor
+    from .revision_data import RevisionDataError
+
+    revision = _editable_revision(edition)
+    try:
+        exhibitor = add_exhibitor(session, revision, ExhibitorInput(
+            name=name, category=category or None, external_code=code or None))
+    except RevisionDataError as error:
+        raise AccessError(422, "invalid_exhibitor", str(error)) from None
+    space = access.create_space(session, edition, exhibitor.name, admin)
+    access.link_exhibitor(session, space, exhibitor, admin)
+    if email.strip():
+        set_contact(session, space, email, admin)
+    return space
+
+
+def deletable(session: Session, space: ExhibitorSpace) -> bool:
+    """Só se exclui um acesso que nunca foi usado: pendente, sem convite,
+    sem ninguém vinculado, sem publicação e sem métrica. Os demais se
+    suspendem (o histórico fica)."""
+    from .models import ExhibitorInvitation, ExhibitorMembership, MetricEvent, Publication
+
+    if space.status != SpaceStatus.PENDENTE:
+        return False
+    for model in (ExhibitorInvitation, ExhibitorMembership, Publication, MetricEvent):
+        if session.scalar(select(model.id).where(model.space_id == space.id).limit(1)):
+            return False
+    return True
+
+
+def delete_space(session: Session, space: ExhibitorSpace, admin: AdminUser) -> str:
+    """Exclui o acesso nunca usado (o cadastro do expositor continua na
+    revisão; "Criar os acessos" o recria). Devolve o nome."""
+    from sqlalchemy import delete
+
+    from .models import ExhibitorSpaceEvent
+
+    space = access._lock_space(session, space.id)
+    access._require_open_edition(session, space)
+    if not deletable(session, space):
+        raise AccessError(
+            409, "space_in_use",
+            "Este acesso já foi usado (convite, equipe, publicação ou métrica): "
+            "suspenda em vez de excluir.",
+        )
+    name = space.display_name
+    session.execute(delete(ExhibitorSpaceEvent).where(ExhibitorSpaceEvent.space_id == space.id))
+    session.execute(delete(ExhibitorSpaceLink).where(ExhibitorSpaceLink.space_id == space.id))
+    session.delete(space)
+    session.flush()
+    return name

@@ -20349,3 +20349,73 @@ referência visual. O relatório completo está em
   depois que a revisão 2 for publicada. Até lá, a publicação aparece no
   feed com o nome do expositor.
 - **Próximo passo:** Atualizar e publicar em etapas.
+
+## [Painéis] — Convites e acessos: tabela com filtros, criar, editar e excluir — 2026-11-16
+
+### O que foi implementado
+- **Tela "Convites e acessos" reorganizada** (`spaces_list.html`):
+  - botões no topo: **Novo expositor** e **Importar e-mails**, cada um
+    numa janela própria;
+  - **filtros rápidos com contagem**: Todos, Sem e-mail, Prontos para
+    convidar, Convite enviado, Convite vencido, Com acesso, Suspensos ou
+    expirados;
+  - busca por nome, código ou e-mail, e filtros por categoria e por
+    situação;
+  - tabela única com:
+    - expositor, com código e categoria;
+    - **e-mail editável na própria linha**;
+    - situação do acesso e do convite;
+    - ações da linha: **Enviar convite** ou **Reenviar**, **Editar** (abre
+      o detalhe) e **Excluir**;
+  - a barra de ações em lote continua.
+- **Criar** (`POST .../acessos/novo`, `access_bulk.create_with_access`):
+  numa transação só, cria o cadastro na revisão em preparação, o acesso
+  pendente associado e o e-mail de contato.
+- **Excluir** (`POST .../acessos/{id}/excluir`, `access_bulk.delete_space`):
+  só vale para acesso nunca usado (pendente, sem convite, sem equipe,
+  sem publicação e sem métrica). O cadastro do expositor continua.
+- **Volta para a lista filtrada:** gravar o e-mail, enviar pela linha e
+  excluir voltam para a lista com os mesmos filtros, com a mensagem do
+  resultado (parâmetro `voltar`).
+- **Categoria:** passou a ser lida do cadastro (`LinkView.exhibitor_category`).
+
+### Decisões técnicas e por quê
+- **Excluir só acesso nunca usado:** um acesso com convite, equipe,
+  publicação ou métrica tem histórico, que precisa ficar para auditoria;
+  para esses a tela orienta a suspender. Excluir o cadastro do expositor
+  continua sendo da aba Cadastro.
+- **Endereço de volta restrito:** só aceita a própria lista; qualquer
+  outro endereço volta para a lista sem filtro. Isso evita redirecionar
+  para outro site.
+- **Filtros rápidos pelo estado de convite e acesso:** cada expositor
+  cai num grupo só, o mais avançado, por isso as contagens somam o
+  total.
+- **Sem paginação:** com cerca de 370 linhas, a lista inteira permite
+  marcar "todos do filtro" de uma vez. O limite de 30 convites por envio
+  continua.
+
+### Como testar
+- `cd backend && .venv/Scripts/python -m pytest tests/test_convites_lote.py tests/test_web_spaces.py -q`
+- No painel: ABCasa 2026 → Convites e acessos.
+
+### Resultados dos testes
+- **Testes novos:** 4:
+  - novo expositor (com código repetido recusado);
+  - exclusão só do acesso nunca usado;
+  - filtros rápidos e categoria;
+  - envio pela linha voltando para a lista filtrada, incluindo o
+    endereço de volta inválido.
+- **Testes antigos:** os que conferiam os cartões de contagem removidos
+  foram ajustados para os filtros novos.
+- **Chrome, com os 372 expositores da demonstração:** sem erros de JS e
+  sem rolagem horizontal, a 1440 px e a 390 px.
+
+### Problemas encontrados e como foram resolvidos
+- **Quebras de linha:** alguns arquivos tinham CRLF e as substituições
+  automáticas não encontravam o texto. O script de alteração passou a
+  normalizar as quebras antes de substituir.
+
+### Pendências / próximos passos
+- Cadastrar as datas da ABCasa 2026, para valer a validade padrão (fim
+  do último dia da feira).
+- Próximo passo: Atualizar e publicar em etapas.

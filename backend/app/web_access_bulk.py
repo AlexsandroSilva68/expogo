@@ -23,6 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from typing import Annotated
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
@@ -40,6 +41,15 @@ from .web_spaces import CONFLICT_MESSAGE, _attempt, _base, _no_store, _space_or_
 router = APIRouter(prefix="/admin/edicoes/{edition_id}/acessos")
 
 ACTION_SEND, ACTION_VALIDITY = "convite", "validade"
+
+
+def _back(edition, voltar: str) -> str:
+    """Para onde voltar depois da ação: a lista com os filtros que estavam
+    abertos. Só endereços da própria lista (nunca outro site)."""
+    base = _base(edition)
+    if voltar and (voltar == base or voltar.startswith(base + "?")):
+        return voltar
+    return base
 
 
 @dataclass(frozen=True)
@@ -170,10 +180,11 @@ def bulk_action(
     validade: Annotated[str, Form()] = "manter",
     ate: Annotated[str, Form(max_length=10)] = "",
     reenviar: Annotated[str, Form()] = "",
+    voltar: Annotated[str, Form(max_length=500)] = "",
 ) -> Response:
     _check_csrf(request, csrf)
     edition = _edition_or_404(db, edition_id)
-    url = _base(edition)
+    url = _back(edition, voltar)
     selected = list(dict.fromkeys(i for i in ids if i))
     if not selected:
         return _redirect(url, "Marque pelo menos um expositor.", request, error=True)
@@ -233,6 +244,11 @@ def bulk_action(
             if not _is_retryable(error):
                 raise
             results.append(BulkResult(name, public_id, "erro", CONFLICT_MESSAGE))
+    if len(results) == 1 and voltar:
+        # Ação de uma linha só: volta para a lista, com o resultado.
+        only = results[0]
+        return _redirect(url, f"{only.name}: {only.message}", request,
+                         error=only.outcome != "ok")
     return _no_store(_render(
         request,
         "spaces_bulk_report.html",
@@ -248,6 +264,60 @@ def bulk_action(
     ))
 
 
+@router.post("/novo", response_class=HTMLResponse)
+def create_exhibitor(
+    request: Request,
+    edition_id: int,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    nome: Annotated[str, Form(max_length=150)] = "",
+    codigo: Annotated[str, Form(max_length=32)] = "",
+    categoria: Annotated[str, Form(max_length=80)] = "",
+    email: Annotated[str, Form(max_length=254)] = "",
+    voltar: Annotated[str, Form(max_length=500)] = "",
+) -> Response:
+    """Cadastra um expositor que não estava na lista: cadastro na revisão
+    em preparação + acesso pendente + contato."""
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    url = _back(edition, voltar)
+
+    def operation() -> tuple[str, str]:
+        space = bulk.create_with_access(db, edition, admin, name=nome, code=codigo,
+                                        category=categoria, email=email)
+        return url, f"Expositor {space.display_name} cadastrado. Agora é só enviar o convite."
+
+    return _attempt(request, db, operation, error_url=url)
+
+
+@router.post("/{public_id}/excluir", response_class=HTMLResponse)
+def delete_access(
+    request: Request,
+    edition_id: int,
+    public_id: str,
+    db: Db,
+    admin: Admin,
+    csrf: CsrfField,
+    confirmar: Annotated[str, Form()] = "",
+    voltar: Annotated[str, Form(max_length=500)] = "",
+) -> Response:
+    """Exclui um acesso nunca usado (com confirmação). O cadastro do
+    expositor continua na revisão."""
+    _check_csrf(request, csrf)
+    edition = _edition_or_404(db, edition_id)
+    space = _space_or_404(db, edition, public_id)
+    url = _back(edition, voltar)
+
+    def operation() -> tuple[str, str]:
+        if confirmar != "sim":
+            raise AccessError(422, "confirmation_required", "Confirme a exclusão.")
+        name = bulk.delete_space(db, space, admin)
+        return url, f"Acesso de {name} excluído. O cadastro do expositor continua."
+
+    return _attempt(request, db, operation, error_url=url)
+
+
 @router.post("/{public_id}/contato", response_class=HTMLResponse)
 def space_contact(
     request: Request,
@@ -257,33 +327,93 @@ def space_contact(
     admin: Admin,
     csrf: CsrfField,
     email: Annotated[str, Form(max_length=254)] = "",
+    voltar: Annotated[str, Form(max_length=500)] = "",
 ) -> Response:
     _check_csrf(request, csrf)
     edition = _edition_or_404(db, edition_id)
     space = _space_or_404(db, edition, public_id)
-    url = f"{_base(edition)}/{space.public_id}"
+    url = _back(edition, voltar) if voltar else f"{_base(edition)}/{space.public_id}"
 
     def operation() -> tuple[str, str]:
         if not bulk.set_contact(db, space, email, admin):
-            return url, "O contato já era esse: nada foi alterado."
-        return url, ("Contato gravado." if email.strip() else "Contato retirado.")
+            return url, f"{space.display_name}: o contato já era esse."
+        return url, (f"{space.display_name}: contato gravado." if email.strip()
+                     else f"{space.display_name}: contato retirado.")
 
     return _attempt(request, db, operation, error_url=url)
 
 
+#: Filtros rápidos da lista (a ordem é a da tela).
+BUCKETS = {
+    "": "Todos",
+    "sem_email": "Sem e-mail",
+    "pronto": "Prontos para convidar",
+    "convidado": "Convite enviado",
+    "convite_vencido": "Convite vencido",
+    "com_acesso": "Com acesso",
+    "bloqueado": "Suspensos ou expirados",
+}
+
+
+def bucket_of(s) -> str:
+    """Em que filtro rápido o expositor está (um só, o mais avançado)."""
+    if s.access_state in ("suspenso", "expirado"):
+        return "bloqueado"
+    if s.owner_email:
+        return "com_acesso"
+    if s.pending_invitation is not None:
+        return "convite_vencido" if s.pending_invitation.expired else "convidado"
+    if s.contact_email:
+        return "pronto"
+    return "sem_email"
+
+
 def list_context(request: Request, edition, data) -> dict:
-    """O que a lista de acessos mostra para os convites em lote: integrações,
-    validade padrão e a prévia do e-mail (com o primeiro expositor)."""
+    """A lista de convites e acessos: filtros rápidos (com contagem),
+    categoria, integrações, validade padrão e a prévia do e-mail."""
     settings = request.app.state.settings
     mailer = request.app.state.mailer
+    params = request.query_params
+    filtro = params.get("filtro", "")
+    filtro = filtro if filtro in BUCKETS else ""
+    categoria = params.get("categoria", "")[:80]
+    by_bucket = {key: 0 for key in BUCKETS}
+    categories: dict[str, int] = {}
+    for s in data.spaces:
+        by_bucket[""] += 1
+        by_bucket[bucket_of(s)] += 1
+        cat = s.current_link.exhibitor_category if s.current_link else None
+        if cat:
+            categories[cat] = categories.get(cat, 0) + 1
+    rows = [
+        s for s in data.spaces
+        if (not filtro or bucket_of(s) == filtro)
+        and (not categoria or (s.current_link and s.current_link.exhibitor_category == categoria))
+    ]
     default_end = validity.default_access_end(edition)
-    sample = next(iter(data.spaces), None)
+    sample = next(iter(rows), None)
     subject, body = bulk.invitation_preview(
         edition, settings.invite_base_url,
         sample.name if sample else "Nome do expositor",
         (sample.contact_email if sample else "") or "",
     )
+    here = str(request.url.path) + (f"?{request.url.query}" if request.url.query else "")
+    query = " ".join(params.get("q", "").split())[:100]
+
+    def filter_url(key: str) -> str:
+        values = {"filtro": key, "q": query, "categoria": categoria}
+        return f"{request.url.path}?{urlencode({k: v for k, v in values.items() if v})}"
+
     return {
+        "filter_url": filter_url,
+        "rows": rows,
+        "buckets": BUCKETS,
+        "bucket_counts": by_bucket,
+        "bucket_of": bucket_of,
+        "filtro": filtro,
+        "categoria": categoria,
+        "categories": sorted(categories.items()),
+        "here": here,
         "mail_ready": bool(getattr(mailer, "available", False)),
         "invite_base": settings.invite_base_url,
         "default_end": validity.format_end(default_end) if default_end else None,
@@ -292,4 +422,3 @@ def list_context(request: Request, edition, data) -> dict:
         "max_send": bulk.MAX_SEND,
         "with_contact": sum(1 for s in data.spaces if s.contact_email),
     }
-

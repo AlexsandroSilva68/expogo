@@ -105,7 +105,8 @@ def test_lista_contadores_e_estados(logged, client, db, mailer):
     assert (dados.counts.total, dados.counts.active, dados.counts.without_owner,
             dados.counts.pending_invitations, dados.counts.unlinked_exhibitors) == (2, 2, 1, 1, 1)
     assert "dono@a.com" in pagina and "b@b.com" in pagina
-    assert "Sem acesso principal" in pagina
+    # A com responsável (convite aceito); B com convite enviado, sem responsável.
+    assert "Aceito" in pagina and "Enviado" in pagina
     assert "EXP001" in pagina and "EXP002" in pagina
     assert pagina.count('class="badge sp-ativo"') == 2
 

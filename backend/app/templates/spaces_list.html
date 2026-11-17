@@ -3,141 +3,137 @@
 {% block title %}Convites e acessos · {{ edition.name }}{% endblock %}
 {% block content %}
 {{ exhibitor_header(edition|default(none), revision|default(none), 'acessos') }}
-<div class="heading">
-  <h1>Convites e acessos <span class="sub">{{ edition.name }}</span></h1>
-</div>
-{% if archived %}<p class="hint">Somente leitura: esta edição está arquivada.</p>{% endif %}
-<p class="hint">Libere o Painel dos Expositores: cada expositor recebe por e-mail um link e um código de ativação e cria a própria senha.</p>
-
 {% set c = data.counts %}
-<section class="integrations" aria-label="Integrações">
-  <div class="integ {{ 'ok' if mail_ready else 'bad' }}">
-    <svg><use href="#i-mail"/></svg>
-    <div><b>E-mail</b><span>{% if mail_ready %}Configurado: os convites saem por e-mail{% else %}Não configurado: convites só com repasse manual, um por vez{% endif %}</span></div>
+{% set base = "/admin/edicoes/" ~ edition.id ~ "/acessos" %}
+<div class="page-head">
+  <div>
+    <div class="crumbs">{{ edition.name }}</div>
+    <h1>Convites e acessos</h1>
+    <p class="hint">Grave o e-mail do expositor e envie o convite. Ele recebe um link com o código, cria a própria senha e já pode publicar.</p>
   </div>
-  <div class="integ {{ 'ok' if invite_base else 'warn' }}">
-    <svg><use href="#i-key"/></svg>
-    <div><b>Link de ativação</b><span>{% if invite_base %}{{ invite_base }}/convite{% else %}Sem endereço do portal: o e-mail leva só o código{% endif %}</span></div>
+  {% if not archived %}
+  <div class="actions head-actions">
+    <button type="button" class="primary" data-open="novo-expositor"><svg><use href="#i-plus"/></svg>Novo expositor</button>
+    <button type="button" data-open="planilha"><svg><use href="#i-upload"/></svg>Importar e-mails</button>
   </div>
-  <div class="integ {{ 'ok' if default_end else 'warn' }}">
-    <svg><use href="#i-history"/></svg>
-    <div><b>Validade padrão</b><span>{% if default_end %}Até {{ default_end }} (último dia da feira){% else %}Datas da feira não cadastradas · <a href="/admin/edicoes/{{ edition.id }}#datas">cadastrar</a>{% endif %}</span></div>
-  </div>
+  {% endif %}
+</div>
+{% if archived %}<p class="flash">Somente leitura: esta edição está arquivada.</p>{% endif %}
+
+<section class="integrations compact" aria-label="Integrações">
+  <div class="integ {{ 'ok' if mail_ready else 'bad' }}"><svg><use href="#i-mail"/></svg>
+    <div><b>E-mail</b><span>{% if mail_ready %}Configurado: os convites saem por e-mail{% else %}Não configurado: convites só com repasse manual, um por vez{% endif %}</span></div></div>
+  <div class="integ {{ 'ok' if invite_base else 'warn' }}"><svg><use href="#i-key"/></svg>
+    <div><b>Link de ativação</b><span>{% if invite_base %}{{ invite_base }}/convite{% else %}Sem endereço do portal: o e-mail leva só o código{% endif %}</span></div></div>
+  <div class="integ {{ 'ok' if default_end else 'warn' }}"><svg><use href="#i-history"/></svg>
+    <div><b>Validade padrão</b><span>{% if default_end %}Até {{ default_end }} (último dia da feira){% else %}Datas da feira não cadastradas · <a href="/admin/edicoes/{{ edition.id }}#datas">cadastrar</a>{% endif %}</span></div></div>
 </section>
 
-<section class="kpis">
-  <div class="card kpi">
-    <div class="label"><svg><use href="#i-key"/></svg>Acessos</div>
-    <div class="num">{{ c.total }}</div>
-    <div class="hint">{{ c.active }} ativo(s) · {{ c.pending }} pendente(s) · {{ c.suspended }} suspenso(s)</div>
-  </div>
-  <div class="card kpi">
-    <div class="label"><svg><use href="#i-alert"/></svg>Sem acesso principal</div>
-    <div class="num">{{ c.without_owner }}</div>
-    <div class="hint">Ainda sem responsável ativo.</div>
-  </div>
-  <div class="card kpi">
-    <div class="label"><svg><use href="#i-mail"/></svg>Convites pendentes</div>
-    <div class="num">{{ c.pending_invitations }}</div>
-    <div class="hint">Enviados e ainda válidos.</div>
-  </div>
-  <div class="card kpi">
-    <div class="label"><svg><use href="#i-store"/></svg>Cadastros sem espaço</div>
-    <div class="num">{{ c.unlinked_exhibitors }}</div>
-    <div class="hint">Na revisão atual, ainda sem acesso.</div>
-  </div>
-</section>
-
-{% if not archived %}
-<section class="steps" aria-label="Como liberar o painel">
-  <div class="card step">
-    <span class="step-n">1</span>
-    <h2>Criar os acessos</h2>
-    <p class="hint">Um acesso para cada expositor cadastrado, já associado ao cadastro dele.</p>
-    {% if editable and c.unlinked_exhibitors %}
-    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/preparar">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit" class="primary">Criar {{ c.unlinked_exhibitors }} acesso(s)</button>
-    </form>
-    {% elif c.unlinked_exhibitors %}
-    <p class="warn">A revisão atual não está em edição.</p>
-    {% else %}
-    <p class="ok-text">Todos os cadastros já têm acesso.</p>
-    {% endif %}
-    <details class="new-space">
-      <summary>Novo espaço avulso</summary>
-      <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label>Nome do expositor
-          <input type="text" name="display_name" maxlength="150" required>
-          <small>O espaço nasce pendente: só opera depois de habilitado.</small>
-        </label>
-        {% if editable %}
-        <label>Cadastro na revisão atual (opcional)
-          <select name="exhibitor_id">
-            <option value="">Sem associação por enquanto</option>
-            {% for e in candidates %}<option value="{{ e.id }}">{{ e.name }}{% if e.external_code %} ({{ e.external_code }}){% endif %}</option>{% endfor %}
-          </select>
-          <small>Só cadastros ainda sem espaço. Se a associação falhar, o espaço também não é criado.</small>
-        </label>
-        {% else %}
-        <p class="hint">A revisão atual não está em edição: o espaço é criado sem associação.</p>
-        {% endif %}
-        <button type="submit">Criar espaço</button>
-      </form>
-    </details>
-  </div>
-  <div class="card step">
-    <span class="step-n">2</span>
-    <h2>Informar os e-mails</h2>
-    <p class="hint">{{ with_contact }} de {{ data.spaces|length }} com e-mail de contato. Preencha o modelo (código, expositor, e-mail) e envie, ou informe um a um no detalhe do expositor.</p>
-    <p><a class="button" href="/admin/edicoes/{{ edition.id }}/acessos/contatos/modelo.csv"><svg><use href="#i-download"/></svg>Baixar modelo</a></p>
-    <form method="post" action="/admin/edicoes/{{ edition.id }}/acessos/contatos" enctype="multipart/form-data" class="upload-inline">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="file" name="arquivo" accept=".csv,.xlsx" required aria-label="Planilha de contatos">
-      <button type="submit">Enviar planilha</button>
-    </form>
-  </div>
-  <div class="card step">
-    <span class="step-n">3</span>
-    <h2>Enviar os convites</h2>
-    <p class="hint">Marque os expositores na lista abaixo (todos ou alguns) e envie. O acesso é liberado com a validade escolhida; no máximo {{ max_send }} por envio.</p>
-    <details class="preview">
-      <summary>Ver o e-mail do convite</summary>
-      <div class="mail-preview">
-        <p><b>Assunto:</b> {{ preview_subject }}</p>
-        <pre>{{ preview_body }}</pre>
-        <p class="hint">O código de verdade só existe no e-mail enviado: não fica gravado nem aparece no painel.</p>
-      </div>
-    </details>
-  </div>
-</section>
+{% if not archived and c.unlinked_exhibitors %}
+<div class="callout">
+  <svg><use href="#i-store"/></svg>
+  <p><b>Cadastros sem espaço: {{ c.unlinked_exhibitors }}.</b> São expositores cadastrados ainda sem acesso. Crie os acessos para eles aparecerem na lista.</p>
+  {% if editable %}
+  <form method="post" action="{{ base }}/preparar"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="primary small">Criar {{ c.unlinked_exhibitors }} acesso(s)</button></form>
+  {% else %}<span class="warn">A revisão atual não está em edição.</span>{% endif %}
+</div>
 {% endif %}
 
-<form method="get" action="/admin/edicoes/{{ edition.id }}/acessos" class="inline search" role="search">
-  <input type="text" name="q" value="{{ query }}" placeholder="Pesquisar por nome, código ou e-mail" aria-label="Pesquisar expositores">
-  <select name="situacao" aria-label="Situação">
-    <option value="">Todas as situações</option>
+{% if not archived %}
+<dialog id="novo-expositor" class="modal" aria-labelledby="novo-titulo">
+  {% if not editable %}
+  <form method="post" action="{{ base }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2 id="novo-titulo">Novo espaço</h2>
+    <p class="hint">A revisão atual não está em edição: o espaço é criado sem associação.</p>
+    <label>Nome do expositor<input type="text" name="display_name" maxlength="150" required></label>
+    <div class="modal-actions">
+      <button type="button" data-close>Cancelar</button>
+      <button type="submit" class="primary">Criar espaço</button>
+    </div>
+  </form>
+  {% else %}
+  <form method="post" action="{{ base }}/novo">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="voltar" value="{{ here }}">
+    <h2 id="novo-titulo">Novo expositor</h2>
+    <p class="hint">Para quem não está na lista. Entra no cadastro da revisão em preparação, com o acesso pendente.</p>
+    <label>Nome do expositor<input type="text" name="nome" maxlength="150" required></label>
+    <div class="form-row">
+      <label>Código oficial<input type="text" name="codigo" maxlength="32" placeholder="EXP373"><small>O mesmo do pacote do app, se houver.</small></label>
+      <label>Categoria<input type="text" name="categoria" maxlength="80" list="lista-categorias"></label>
+    </div>
+    <datalist id="lista-categorias">{% for name, n in categories %}<option value="{{ name }}">{% endfor %}</datalist>
+    <label>E-mail de contato (opcional)<input type="email" name="email" maxlength="254" placeholder="contato@empresa.com.br"></label>
+    <div class="modal-actions">
+      <button type="button" data-close>Cancelar</button>
+      <button type="submit" class="primary">Cadastrar</button>
+    </div>
+  </form>
+  {% endif %}
+</dialog>
+<dialog id="planilha" class="modal" aria-labelledby="planilha-titulo">
+  <form method="post" action="{{ base }}/contatos" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h2 id="planilha-titulo">Importar e-mails por planilha</h2>
+    <ol class="hint steps-list">
+      <li>Baixe o modelo: ele já traz o código e o nome de todos os expositores.</li>
+      <li>Preencha a coluna <b>email</b>; as linhas sem e-mail são ignoradas.</li>
+      <li>Envie o arquivo (CSV ou Excel). Com qualquer erro, nada é gravado e o relatório mostra a linha.</li>
+    </ol>
+    <p><a class="button" href="{{ base }}/contatos/modelo.csv"><svg><use href="#i-download"/></svg>Baixar modelo</a></p>
+    <input type="file" name="arquivo" accept=".csv,.xlsx" required aria-label="Planilha de e-mails">
+    <div class="modal-actions">
+      <button type="button" data-close>Cancelar</button>
+      <button type="submit" class="primary">Enviar planilha</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+<dialog id="previa" class="modal wide" aria-labelledby="previa-titulo">
+  <div>
+    <h2 id="previa-titulo">E-mail do convite</h2>
+    <div class="mail-preview">
+      <p><b>Assunto:</b> {{ preview_subject }}</p>
+      <pre>{{ preview_body }}</pre>
+    </div>
+    <p class="hint">O código de verdade só existe no e-mail enviado: não fica gravado nem aparece no painel.</p>
+    <div class="modal-actions"><button type="button" class="primary" data-close>Fechar</button></div>
+  </div>
+</dialog>
+
+<nav class="quick-filters" aria-label="Filtros rápidos">
+  {% for key, label in buckets.items() %}
+  <a href="{{ filter_url(key) }}" class="qf{% if filtro == key %} on{% endif %}"{% if filtro == key %} aria-current="true"{% endif %}>{{ label }} <span>{{ bucket_counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+<form method="get" action="{{ base }}" class="filter-bar" role="search">
+  <input type="hidden" name="filtro" value="{{ filtro }}">
+  <input type="search" name="q" value="{{ query }}" placeholder="Buscar por nome, código ou e-mail" aria-label="Buscar expositores">
+  <select name="categoria" aria-label="Categoria" data-autosubmit-filter>
+    <option value="">Todas as categorias</option>
+    {% for name, n in categories %}<option value="{{ name }}"{% if categoria == name %} selected{% endif %}>{{ name }} ({{ n }})</option>{% endfor %}
+  </select>
+  <select name="situacao" aria-label="Situação do acesso" data-autosubmit-filter>
+    <option value="">Qualquer situação</option>
     {% for s in statuses %}<option value="{{ s.value }}"{% if situacao == s.value %} selected{% endif %}>{{ space_status_labels[s] }}</option>{% endfor %}
   </select>
-  <button type="submit">Filtrar</button>
-  {% if query or situacao %}<a class="button" href="/admin/edicoes/{{ edition.id }}/acessos">Limpar</a>{% endif %}
+  <button type="submit">Buscar</button>
+  {% if query or filtro or categoria or situacao %}<a class="button" href="{{ base }}">Limpar filtros</a>{% endif %}
+  <button type="button" class="link" data-open="previa">Ver o e-mail do convite</button>
 </form>
 
 {% if c.total == 0 %}
 <div class="card empty-state">
   <svg><use href="#i-key"/></svg>
   <b>Nenhum expositor com espaço de acesso nesta edição</b>
-  <p>{% if archived %}Esta edição está arquivada.{% else %}Use "Criar os acessos", acima.{% endif %}</p>
+  <p>{% if archived %}Esta edição está arquivada.{% else %}Cadastre os expositores em Cadastro ou use "Novo expositor".{% endif %}</p>
 </div>
 {% else %}
-<p class="hint">
-  {% if query or situacao %}{{ data.spaces|length }} de {{ c.total }} espaço(s) para o filtro.
-  {% else %}{{ c.total }} espaço(s) nesta edição.{% endif %}
-</p>
-{% if data.spaces %}
+<p class="hint">{{ rows|length }} de {{ c.total }} espaço(s){% if filtro or query or categoria or situacao %} para o filtro{% endif %}.</p>
+{% if rows %}
 {% if not archived %}
-<form id="lote" method="post" action="/admin/edicoes/{{ edition.id }}/acessos/lote" class="card bulk-bar">
+<form id="lote" method="post" action="{{ base }}/lote" class="card bulk-bar">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <p class="bulk-count"><b data-bulk-count>0</b> selecionado(s)</p>
   <label>Ação
@@ -153,33 +149,66 @@
       <option value="data">Outra data…</option>
     </select>
   </label>
-  <label class="bulk-date">Até
-    <input type="date" name="ate">
-  </label>
-  <label class="check" data-bulk-resend><input type="checkbox" name="reenviar" value="sim"> Reenviar a quem já tem convite pendente</label>
-  <button type="submit" class="primary">Aplicar</button>
+  <label class="bulk-date">Até<input type="date" name="ate"></label>
+  <label class="check" data-bulk-resend><input type="checkbox" name="reenviar" value="sim"> Reenviar a quem já tem convite</label>
+  <button type="submit" class="primary">Aplicar aos marcados</button>
+  <span class="hint">Até {{ max_send }} convites por envio.</span>
 </form>
 {% endif %}
-<div class="table-wrap"><table class="list">
+<div class="table-wrap"><table class="list access-table">
   <thead><tr>
     {% if not archived %}<th class="sel"><input type="checkbox" data-bulk-all aria-label="Marcar todos da lista"></th>{% endif %}
-    <th>Expositor</th><th>Situação</th><th>Cadastro na revisão atual</th><th>E-mail de contato</th><th>Acesso principal</th><th>Convite pendente</th><th>Equipe</th>
+    <th>Expositor</th><th>E-mail de contato</th><th>Acesso</th><th>Convite</th><th>Ações</th>
   </tr></thead>
   <tbody>
-  {% for s in data.spaces %}
+  {% for s in rows %}{% set bk = bucket_of(s) %}
     <tr>
       {% if not archived %}<td class="sel"><input type="checkbox" name="ids" value="{{ s.public_id }}" form="lote" aria-label="Marcar {{ s.name }}"></td>{% endif %}
-      <td><a href="/admin/edicoes/{{ edition.id }}/acessos/{{ s.public_id }}">{{ s.name }}</a></td>
+      <td class="who-cell">
+        <a href="{{ base }}/{{ s.public_id }}">{{ s.name }}</a>
+        <small>{% if s.current_link %}{% if s.current_link.exhibitor_code %}<code>{{ s.current_link.exhibitor_code }}</code>{% endif %}{% if s.current_link.exhibitor_category %} · {{ s.current_link.exhibitor_category }}{% endif %}{% elif s.linked %}Associado em revisão anterior{% else %}<span class="warn">Sem associação</span>{% endif %}</small>
+      </td>
+      <td class="mail-cell">
+        {% if archived %}{{ s.contact_email or '—' }}
+        {% else %}
+        <form method="post" action="{{ base }}/{{ s.public_id }}/contato" class="inline-mail">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ here }}">
+          <input type="email" name="email" value="{{ s.contact_email or '' }}" maxlength="254" placeholder="e-mail do expositor" aria-label="E-mail de contato de {{ s.name }}">
+          <button type="submit" class="small" title="Gravar o e-mail">Salvar</button>
+        </form>
+        {% endif %}
+        {% if s.owner_email %}<small>Responsável: {{ s.owner_email }}</small>{% endif %}
+      </td>
       <td><span class="badge sp-{{ s.access_state }}">{{ access_labels[s.access_state] }}</span>
         {% if s.access_ends_at %}<br><small>até {{ format_end(s.access_ends_at) }}</small>{% elif s.access_state in ("ativo", "suspenso") %}<br><small class="warn">Sem validade</small>{% endif %}</td>
-      <td>{% if s.current_link %}{{ s.current_link.exhibitor_name }}{% if s.current_link.exhibitor_code %} <code>{{ s.current_link.exhibitor_code }}</code>{% endif %}{% elif s.linked %}<span class="hint">Associado em revisão anterior</span>{% else %}<span class="warn">Sem associação</span>{% endif %}</td>
-      <td>{% if s.contact_email %}{{ s.contact_email }}{% else %}<span class="hint">—</span>{% endif %}</td>
-      <td>{% if s.owner_email %}{{ s.owner_email }}{% else %}<span class="warn">Sem acesso principal</span>{% endif %}</td>
-      <td>{% if s.pending_invitation %}{{ s.pending_invitation.email }}
-        {% if s.pending_invitation.expired %}<span class="badge inv-expirado">Expirado</span>
-        {% else %}<span class="hint">até {{ s.pending_invitation.expires_at.strftime('%d/%m/%Y %H:%M') }} (UTC)</span>{% endif %}
-        {% else %}—{% endif %}</td>
-      <td>{{ s.team_size }}</td>
+      <td>
+        {% if bk == "com_acesso" %}<span class="badge inv-aceito">Aceito</span><br><small>{{ s.team_size }} na equipe</small>
+        {% elif s.pending_invitation %}{{ s.pending_invitation.email }}<br>
+          {% if s.pending_invitation.expired %}<span class="badge inv-expirado">Expirado</span>
+          {% else %}<span class="badge inv-pendente">Enviado</span> <small>até {{ s.pending_invitation.expires_at.strftime('%d/%m %H:%M') }} (UTC)</small>{% endif %}
+        {% elif bk == "pronto" %}<span class="badge sem-conv">Não enviado</span>
+        {% elif bk == "sem_email" %}<span class="hint">Falta o e-mail</span>
+        {% else %}—{% endif %}
+      </td>
+      <td class="row-actions">
+        {% if not archived %}
+        {% if s.contact_email and not s.owner_email and s.access_state not in ("suspenso", "expirado") %}
+        <form method="post" action="{{ base }}/lote" data-confirm="{{ 'Reenviar' if s.pending_invitation else 'Enviar' }} o convite para {{ s.contact_email }}?">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ here }}">
+          <input type="hidden" name="ids" value="{{ s.public_id }}"><input type="hidden" name="acao" value="convite">
+          {% if s.pending_invitation %}<input type="hidden" name="reenviar" value="sim">{% endif %}
+          <button type="submit" class="small{{ '' if s.pending_invitation else ' primary' }}">{{ 'Reenviar' if s.pending_invitation else 'Enviar convite' }}</button>
+        </form>
+        {% endif %}
+        <a class="button small" href="{{ base }}/{{ s.public_id }}" title="Validade, convites, equipe e histórico">Editar</a>
+        {% if s.access_state == "pendente" and not s.pending_invitation and not s.owner_email and s.team_size == 0 %}
+        <form method="post" action="{{ base }}/{{ s.public_id }}/excluir" data-confirm="Excluir o acesso de {{ s.name }}? O cadastro do expositor continua e pode ganhar um acesso novo depois.">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="voltar" value="{{ here }}"><input type="hidden" name="confirmar" value="sim">
+          <button type="submit" class="small danger" aria-label="Excluir o acesso de {{ s.name }}">Excluir</button>
+        </form>
+        {% endif %}
+        {% endif %}
+      </td>
     </tr>
   {% endfor %}
   </tbody>
@@ -193,6 +222,23 @@
 {% block scripts %}
 <script>
 (function () {
+  document.querySelectorAll("[data-open]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var d = document.getElementById(b.dataset.open);
+      if (d && d.showModal) d.showModal();
+    });
+  });
+  document.querySelectorAll("dialog.modal").forEach(function (d) {
+    d.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", function () { d.close(); }); });
+    d.addEventListener("click", function (e) { if (e.target === d) d.close(); });
+  });
+  document.querySelectorAll("form[data-confirm]").forEach(function (f) {
+    f.addEventListener("submit", function (e) { if (!window.confirm(f.dataset.confirm)) e.preventDefault(); });
+  });
+  document.querySelectorAll("[data-autosubmit-filter]").forEach(function (s) {
+    s.addEventListener("change", function () { s.form.submit(); });
+  });
+
   var form = document.getElementById("lote");
   if (!form) return;
   var boxes = Array.prototype.slice.call(document.querySelectorAll('input[name="ids"][form="lote"]'));
@@ -205,6 +251,7 @@
   function refresh() {
     var n = boxes.filter(function (b) { return b.checked; }).length;
     count.textContent = n;
+    form.classList.toggle("has-selection", n > 0);
     if (all) { all.checked = n > 0 && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
     date.hidden = validity.value !== "data";
     resend.hidden = action.value !== "convite";
