@@ -21780,3 +21780,32 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - O autor recarrega o painel uma vez.
+
+## [Painéis] — Filtro por dia da feira — 2026-11-18
+
+### O que foi implementado
+- **Atalhos por dia da feira** (`metrics.quick_periods`): "Feira toda"
+  (5 dias) e um atalho para cada dia, com o dia da semana e a data ("Sáb
+  14/11"…"Hoje").
+- **Atalhos removidos:** 7 dias, 30 dias e Tudo.
+- **Seletor de período** dos dois painéis: só "A feira (5 dias)" e
+  "Personalizado (De / Até)".
+
+### Decisões técnicas e por quê
+- **Pedido do autor:** uma feira dura no máximo 5 dias, então o que
+  interessa é a feira toda e cada dia dela. Os períodos longos só
+  mostravam dias vazios.
+- **Personalizado mantido,** para qualquer recorte de datas.
+
+### Como testar
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q tests/test_painel_expositores.py tests/test_interface.py tests/test_painel_navegacao.py`
+
+### Resultados dos testes
+- Ver a saída da rodada acima. Conferência visual no painel da DANI: os
+  6 atalhos aparecem e "Feira toda" fica marcado por padrão.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- Nenhuma.

@@ -315,7 +315,7 @@ def quick_periods(period: "Period") -> list[tuple[str, str, bool]]:
     """Atalhos do filtro dos dashboards: (rótulo, query string, ativo).
     Hoje e Ontem são períodos personalizados de um dia."""
     today = today_brt()
-    yesterday = today - timedelta(days=1)
+    weekdays = ("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 
     def one_day(d):
         return f"?periodo=personalizado&inicio={d.isoformat()}&fim={d.isoformat()}"
@@ -323,13 +323,12 @@ def quick_periods(period: "Period") -> list[tuple[str, str, bool]]:
     def is_day(d):
         return period.key == "personalizado" and period.start == period.end == d
 
-    return [
-        ("Hoje", one_day(today), is_day(today)),
-        ("Ontem", one_day(yesterday), is_day(yesterday)),
-        ("5 dias", "?periodo=5", period.key == "5"),
-        ("7 dias", "?periodo=7", period.key == "7"),
-        ("30 dias", "?periodo=30", period.key == "30"),
-        ("Tudo", "?periodo=tudo", period.key == "tudo"),
+    # A feira dura no máximo 5 dias: a feira toda e cada um dos dias.
+    days = [today - timedelta(days=n) for n in range(4, -1, -1)]
+    return [("Feira toda", "?periodo=5", period.key == "5")] + [
+        (("Hoje" if d == today else f"{weekdays[d.weekday()]} {d.strftime('%d/%m')}"),
+         one_day(d), is_day(d))
+        for d in days
     ]
 
 

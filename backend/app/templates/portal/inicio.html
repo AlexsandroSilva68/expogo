@@ -27,7 +27,7 @@
   <form class="filters dash-filter" method="get" action="/portal/e/{{ ctx.space.public_id }}">
     <label>Período
       <select name="periodo" onchange="document.getElementById('custom').hidden = this.value !== 'personalizado'">
-        {% for key, label in [('5','Últimos 5 dias (a feira)'),('7','Últimos 7 dias'),('30','Últimos 30 dias'),('90','Últimos 90 dias'),('tudo','Desde a habilitação'),('personalizado','Personalizado')] %}
+        {% for key, label in [('5','A feira (5 dias)'),('personalizado','Personalizado (De / Até)')] %}
         <option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </label>
