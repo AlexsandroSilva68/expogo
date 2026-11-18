@@ -21660,3 +21660,38 @@ referência visual. O relatório completo está em
 - Instalar o APK quando o celular reconectar.
 - Depois da apresentação, voltar o servidor para o banco de
   demonstração.
+
+## [Apresentação] — Segundo destaque sem acesso (BONATTO PRESENTES), para o convite ao vivo — 2026-11-18
+
+### O que foi implementado
+- **Movimento fictício da BONATTO PRESENTES** (`tool/apresentacao/semear_bonatto_sem_acesso.py`),
+  no banco `expogo_apresentacao`:
+  - 41 rotas pedidas, 29 navegações, 26 chegadas confirmadas, 19
+    favoritos e 21 visitas marcadas, nos últimos 7 dias;
+  - fica em 2º lugar no ranking, atrás da DANI DECORAÇÕES.
+- **Sem acesso, de propósito:** nenhuma conta, vínculo, convite ou
+  e-mail de contato. O espaço continua pendente.
+
+### Decisões técnicas e por quê
+- **Primeiro acesso ao vivo:** o autor vai simular o primeiro acesso de
+  uma empresa pelo Admin → convite por e-mail → ativação no portal. Com o
+  movimento já gravado, o primeiro acesso já mostra o dashboard
+  preenchido.
+- **Sem publicações:** publicações exigem um vínculo. O autor pode criar
+  a primeira ao vivo, depois do acesso.
+
+### Como testar
+- Admin → Cadastros → Expositores → BONATTO PRESENTES → enviar convite
+  para um e-mail real → abrir o e-mail **no computador** → "Ativar meu
+  acesso" → criar a senha → dashboard da empresa.
+
+### Resultados dos testes
+- **Ranking:** DANI DECORAÇÕES com 48 rotas, BONATTO PRESENTES com 41,
+  ZEIN IMPORTADORA com 28.
+- **Acesso:** o espaço da BONATTO continua pendente, com 0 vínculos.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- Ensaiar o convite ao vivo antes da apresentação.
