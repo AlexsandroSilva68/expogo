@@ -164,6 +164,10 @@ Future<void> rerouteWithFeedback(
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       content: Text(text),
+      // Com "Desfazer", o Flutter manteria o aviso fixo na tela; ele some
+      // sozinho em alguns segundos, como os outros.
+      persist: false,
+      duration: const Duration(seconds: 6),
       action: result is RecommendedRouteFound && onUndo != null
           ? SnackBarAction(label: 'Desfazer', onPressed: onUndo)
           : null,

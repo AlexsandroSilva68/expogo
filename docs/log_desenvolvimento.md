@@ -21028,3 +21028,59 @@ referência visual. O relatório completo está em
 - **Conferir no aparelho** a voz com nomes reais e o novo fluxo de
   bloqueio.
 - **Parte 2:** o detector de possível desvio.
+
+## [M4 — Correções do teste no aparelho] — Fala dos nomes e aviso que não sumia — 2026-11-18
+
+### O que foi implementado
+- **Fala dos nomes:** `speechFriendly` (`lib/features/route/instruction_voice.dart`)
+  é aplicado só ao texto falado, antes do sintetizador. A tela continua
+  mostrando o nome como no cadastro.
+- **Aviso com "Desfazer"** (`rerouteWithFeedback`, `navigation_help.dart`):
+  agora tem `persist: false` e duração de 6 segundos.
+
+### Decisões técnicas e por quê
+- **Por que o sintetizador soletrava:** os nomes de expositor vêm em
+  maiúsculas no cadastro, e o sintetizador lê palavra toda em maiúsculas
+  como sigla ("D-A-Y-H-O-M-E"). Para a fala, a palavra vira "Dayhome".
+  - Fica fora uma lista curta de siglas reais da feira (WC, ABC, VIP,
+    CAEX).
+  - Palavras mistas como "ABCasa" não mudam.
+- **Por que o aviso ficava fixo:** nesta versão do Flutter, um SnackBar
+  com ação fica fixo por padrão (`persist` = ação presente). O pedido do
+  autor foi que ele sumisse sozinho, como os outros.
+- **"O stand fica à sua direita" já na instrução do trecho:** foi mantido.
+  É a última instrução da rota, a chegada repete o lado, e o mapa mostra
+  o destino. Acrescentar outra fala aumentaria o tempo de leitura sem
+  ganho claro. O autor concordou.
+- **Pino um pouco deslocado do estande em algumas rotas:** não foi
+  alterado hoje. É coordenada do ponto de aproximação na base certificada
+  (só se altera por campanha geométrica com validação humana), e a
+  apresentação é hoje.
+
+### Como testar
+- `flutter test test/features/route`
+- No aparelho, ligar o som na navegação até um expositor com nome em
+  maiúsculas (ex.: DAYHOME). Depois, "Preciso de ajuda" → bloqueio → o
+  aviso some em cerca de 6 segundos.
+
+### Resultados dos testes
+- **`test/features/route`:** 56 testes aprovados, incluindo o novo
+  `speech_friendly_test`.
+- **Exemplos da fala:**
+  - "DAYHOME" → "Dayhome";
+  - "LAGUIOLE LA TOUR" → "Laguiole La Tour";
+  - "WC" e "ABC" continuam;
+  - "ABCasa" não muda.
+- **`flutter analyze`:** sem problemas.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Palavras de 2 e 3 letras:** a primeira regra, só para palavras de 4
+  letras ou mais, deixava "DAS" e "LA" em maiúsculas, e o leitor também
+  as soletraria. A regra passou a valer para toda palavra em maiúsculas,
+  com a lista de siglas como exceção.
+
+### Pendências / próximos passos
+- **Pino deslocado:** registrar como achado para uma futura campanha
+  geométrica (conferência na planta, sem alterar a base agora).
+- **Parte 2:** o detector de possível desvio, depois da apresentação.

@@ -73,7 +73,7 @@ class DeviceInstructionVoice implements InstructionVoice {
       if (engine == null || !_isCurrent(ticket)) return;
       await engine.stop();
       if (!_isCurrent(ticket)) return;
-      await engine.speak(text);
+      await engine.speak(speechFriendly(text));
     } catch (_) {}
   }
 
@@ -112,3 +112,20 @@ class _FlutterTtsEngine implements VoiceEngine {
   @override
   Future<void> stop() => _tts.stop();
 }
+
+/// O texto como deve ser **falado**. Nomes de expositor vêm em maiúsculas
+/// no cadastro ("DAYHOME"), e o sintetizador lê palavra toda em maiúsculas
+/// como sigla, letra por letra. Para a fala, toda palavra em maiúsculas
+/// vira "Dayhome", menos as siglas reais da feira ([_spokenAcronyms]). A
+/// tela continua mostrando o nome como no cadastro.
+String speechFriendly(String text) => text.replaceAllMapped(
+  RegExp(r'(?<![A-Za-zÀ-ÿ])[A-ZÀ-Ý]{2,}(?![A-Za-zÀ-ÿ])'),
+  (m) {
+    final w = m.group(0)!;
+    if (_spokenAcronyms.contains(w)) return w;
+    return w[0] + w.substring(1).toLowerCase();
+  },
+);
+
+/// Siglas que devem continuar sendo lidas letra por letra.
+const Set<String> _spokenAcronyms = {'WC', 'ABC', 'VIP', 'CAEX'};
