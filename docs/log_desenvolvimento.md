@@ -21810,3 +21810,58 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Nenhuma.
+
+## [Documentação] — Documentação técnica completa do projeto — 2026-11-18
+
+### O que foi implementado
+- **`docs/ExpoGo_Documentacao_Tecnica.md`,** também em PDF na área de
+  trabalho do autor, com 16 páginas e 7 diagramas desenhados. Seções:
+  1. visão geral e arquitetura;
+  2. linguagens e tecnologias, com o motivo de cada uma;
+  3. organização do código;
+  4. base espacial (como o grafo é feito, regras do modelo, eixo Y);
+  5. cálculo de rota (Dijkstra e multicritério de 2%);
+  6. instruções e checkpoints;
+  7. o app por dentro (boot, telas, mapa, voz, sensores);
+  8. onde os dados ficam (celular e servidor);
+  9. atualização por pacotes;
+  10. servidor e os dois painéis;
+  11. contas e segurança;
+  12. e-mails;
+  13. feed, publicações e métricas;
+  14. assistente Gemini;
+  15. testes;
+  16. ambiente de execução;
+  17. limitações conhecidas.
+- **Diagramas:** arquitetura geral, da planta ao grafo, sequência de uma
+  navegação, caminho de um dado do visitante, publicação e atualização
+  de uma revisão, criar conta e confirmar o e-mail, e uma pergunta ao
+  assistente.
+
+### Decisões técnicas e por quê
+- **Fonte do conteúdo:** tudo foi conferido no código atual (módulos,
+  constantes, tabelas, rotas da API, limites e prazos). Nada foi copiado
+  só de documentos antigos.
+- **Diagramas em Mermaid,** desenhados pelo Chrome na geração do PDF.
+  Cada diagrama é seguido de um "Como ler", para a monografia e a banca.
+- **Sem detalhes que não importam:** nomes de todas as classes, por
+  exemplo, ficaram de fora.
+
+### Como testar
+- Abrir `Desktop/LOGINS_EXPOGO/DOCUMENTACAO_TECNICA_EXPOGO.pdf`.
+
+### Resultados dos testes
+- **Diagramas:** os 7 foram validados um a um pelo Mermaid antes de gerar
+  o PDF.
+- **Conferência visual:** páginas 1, 2 e 10 conferidas.
+
+### Problemas encontrados e como foram resolvidos
+- **Ponto e vírgula:** num diagrama de sequência, o ";" separa comandos
+  e quebrava o diagrama 7. Foi trocado por "e".
+- **Diagrama 1 confuso:** a primeira versão tinha muitas linhas
+  cruzadas e foi redesenhada em quatro camadas.
+- **Subitens na mesma linha:** os subitens de listas numeradas saíam
+  numa linha só. O recuo foi corrigido para 4 espaços.
+
+### Pendências / próximos passos
+- Atualizar o documento quando houver mudanças relevantes.
