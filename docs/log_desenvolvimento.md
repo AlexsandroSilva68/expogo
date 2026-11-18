@@ -21282,3 +21282,101 @@ referência visual. O relatório completo está em
 ### Pendências / próximos passos
 - Testes completos do autor: painel admin, portal do expositor, feed no
   celular e publicações.
+
+## [Contas e privacidade] — Minha feira e Novidades só com login; dados da Minha feira por conta; feed protegido no servidor — 2026-11-18
+
+### O que foi implementado
+- **Contas do banco de demonstração zeradas,** a pedido do autor, para
+  refazer os testes de cadastro e e-mail com a regra nova de senha.
+  - Antes: cópia de segurança (`pg_dump`) no scratchpad.
+  - Apagado, numa única transação: 3 contas do app, sessões, códigos,
+    tentativas de login, 5 convites, 3 vínculos de vendedor e a única
+    publicação de teste (com o comentário, a curtida e o salvamento, que
+    dependiam das contas).
+  - Mantidos: admins, os 373 expositores e espaços, a edição e as
+    métricas anônimas.
+- **App, portão de login** (`lib/features/account/login_required.dart`,
+  usado em `app_shell.dart`): sem login, as abas **Minha feira** e
+  **Novidades** mostram um cartão "Entre para…", com **Entrar** e **Criar
+  conta**. A aba reage à conta: ao entrar, aparece na hora.
+- **App, Minha feira por conta**
+  (`MinhaFeiraV1Activation.createStoreForAccount` e `accountKey`, e
+  `main.dart`):
+  - cada conta tem o **próprio banco** do visitante, em
+    `<bancos>/contas/<sha256 do e-mail>/expogo_usuario.db`, pela mesma
+    preparação v1 (selo, backup e recuperação);
+  - ao entrar, o banco da conta abre; ao sair, ele é fechado e as telas
+    ficam sem dados pessoais;
+  - `ExpoGoAppScope.storeOf` passou a registrar dependência, então as
+    telas se atualizam quando a conta muda.
+- **Servidor, feed protegido** (`backend/app/api_feed.py`): o feed, o
+  detalhe da publicação e as imagens agora exigem a sessão do app (sem
+  ela, 401; com sessão de portal, 403). As imagens deixam de ter cache
+  público.
+- **App, fotos do feed:** o app passou a enviar a sessão ao baixar as
+  imagens (`ApiClient.getBytes(token:)` em `FeedService.image`).
+
+### Decisões técnicas e por quê
+- **Um banco por conta em vez de uma coluna de conta nas tabelas:** o
+  banco do visitante tem um protocolo grande de proteção (selo, backup,
+  recuperação e migração v0→v1) e é protegido pelas regras do projeto.
+  Dar a cada conta o próprio arquivo dá o isolamento pedido sem mudar
+  nenhum esquema e sem migrar nada.
+  - Cada pasta nova nasce vazia pela própria preparação v1.
+  - O arquivo de antes das contas (`expogo_usuario.db`) não é aberto nem
+    alterado.
+  - Uma conta nunca abre o arquivo de outra.
+- **Nome da pasta:** SHA-256 do e-mail normalizado, para o e-mail nunca
+  aparecer no sistema de arquivos.
+- **Preferências também por conta:** orientação por voz, velocidade e
+  vibração ficam no mesmo banco, então passaram a valer por conta. Sem
+  login, valem os padrões.
+- **Lista de comentários continua sem exigir login.** Ela só funciona
+  com o código de uma publicação (`token_urlsafe(12)`, 96 bits
+  aleatórios), que só se obtém pelo feed, agora protegido. Assim o teste
+  congelado `test_portal_fluxo.py` não precisou ser alterado nesse ponto.
+- **Atalho de teste:** `BuyerAccount.debugSignIn`
+  (`@visibleForTesting`), só para testes de tela com conta logada.
+
+### Como testar
+- `flutter test test/data/user/user_database_v1_activation_test.dart test/features/shell`
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q`
+- **No aparelho:**
+  - sem login, Minha feira e Novidades pedem para entrar;
+  - criar duas contas, anotar um gasto numa delas, sair e entrar na
+    outra: o gasto não aparece.
+
+### Resultados dos testes
+- **Teste novo "POR CONTA":** a Maria anota R$ 2.000 e um favorito, e o
+  João entra no mesmo aparelho e vê tudo vazio. A Maria volta (com o
+  e-mail em outra caixa) e encontra os dados dela. As pastas têm só
+  hexadecimal de 64 caracteres, e o arquivo do aparelho continua byte a
+  byte igual.
+- **Teste novo do portão:** sem login, as duas abas pedem para entrar.
+  Os testes de abas passaram a usar uma conta logada.
+- **Servidor:** teste novo `test_feed_e_imagens_so_com_a_conta` (401 sem
+  sessão, 403 com sessão de portal, 200 com conta). Nove testes que liam
+  o feed sem login passaram a usar uma conta de leitor
+  (`identity_support.reader`).
+- **`flutter analyze`:** sem problemas.
+- **`flutter test`:** 1.942 aprovados, nenhuma falha.
+- **Backend:** todos aprovados, exceto 2 do arquivo congelado
+  `test_portal_fluxo.py`, que leem o feed sem login (linhas 277 e 299).
+  Aguardam autorização do autor para o ajuste.
+- **Servidor de demonstração:** `GET /api/v1/feed/abcasa-2026` sem login
+  respondeu 401.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Ajudante de leitor:** o primeiro ajudante criava a conta a cada
+  chamada, e o segundo cadastro do mesmo e-mail não gera código novo. Ele
+  passou a guardar a sessão por cliente de teste.
+- **Imagem no teste de auditoria:** o teste buscava a imagem pela URL do
+  feed sem login. Passou a usar a conta de leitor.
+
+### Pendências / próximos passos
+- **Autorização do autor** para ajustar as 2 linhas do teste congelado
+  `test_portal_fluxo.py` (passar a sessão ao ler o feed e conferir o 401
+  sem ela).
+- **Depois da apresentação:** os dados da Minha feira no servidor
+  (acompanhar a conta em qualquer celular).

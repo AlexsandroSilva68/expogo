@@ -43,6 +43,7 @@ from .identity_support import (
     linked_space,
     login,
     owner_with_portal,
+    reader,
     register,
     staff,
     verified_account,
@@ -398,7 +399,7 @@ def test_expiracao_com_sessao_aberta_no_portal_web(app, client, db, mailer):
     assert r.status_code == 403 and "expirou" in r.text
     # Histórico preservado e funções de comprador intactas.
     assert db.scalar(select(func.count()).select_from(Publication)) == 1
-    feed = client.get(f"{API}/feed/abcasa-2026").json()["items"]
+    feed = client.get(f"{API}/feed/abcasa-2026", headers=reader(client)).json()["items"]
     assert [p["title"] for p in feed] == ["Antes do prazo"]
     assert client.get(f"{API}/me", headers=auth(dono_app)).status_code == 200
     links = client.get(f"{API}/me/exhibitors", headers=auth(dono_app)).json()["exhibitors"]

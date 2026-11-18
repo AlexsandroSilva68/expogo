@@ -97,8 +97,9 @@ class ApiClient {
   }
 
   /// Bytes de um recurso (ex.: imagem do feed), com limite de tamanho.
-  Future<Uint8List> getBytes(List<String> segments, {int maxBytes = 6 * 1024 * 1024}) async {
-    final r = await _send('GET', uri(segments), maxBytes: maxBytes);
+  Future<Uint8List> getBytes(List<String> segments,
+      {String? token, int maxBytes = 6 * 1024 * 1024}) async {
+    final r = await _send('GET', uri(segments), token: token, maxBytes: maxBytes);
     if (r.status != HttpStatus.ok) throw _error(r);
     return r.body;
   }

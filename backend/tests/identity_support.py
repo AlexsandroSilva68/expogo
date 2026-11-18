@@ -55,6 +55,18 @@ def login(client: TestClient, email: str, password: str = PASSWORD) -> str:
     return response.json()["access_token"]
 
 
+def reader(client: TestClient, email: str = "leitor@exemplo.com") -> dict[str, str]:
+    """Cabeçalho de uma conta de comprador verificada, para ler o feed (que
+    exige a sessão do app). Cria a conta na primeira chamada do teste e
+    reaproveita a sessão nas seguintes."""
+    cache = client.__dict__.setdefault("_leitores", {})
+    if email not in cache:
+        assert register(client, email, "Leitor").status_code == 202
+        assert verify(client, client.app.state.mailer, email).status_code == 200
+        cache[email] = auth(login(client, email))
+    return cache[email]
+
+
 def portal_login(client: TestClient, email: str, password: str = PASSWORD):
     return client.post(
         f"{API}/portal/auth/login", json={"email": email, "password": password}

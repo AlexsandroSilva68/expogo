@@ -210,7 +210,8 @@ class FeedService {
   Future<Uint8List> image(int id) async {
     final cached = _images.get(id);
     if (cached != null) return cached;
-    final bytes = await api.getBytes(['feed', 'imagens', '$id']);
+    // As imagens também só saem com a sessão do app.
+    final bytes = await api.getBytes(['feed', 'imagens', '$id'], token: account.token);
     _images.put(id, bytes);
     return bytes;
   }

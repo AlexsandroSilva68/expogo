@@ -41,8 +41,11 @@ void main() {
   test('main.dart usa o fluxo v1 só pelo ponto de entrada preparado', () {
     final main = File('lib/main.dart').readAsStringSync();
     expect(main, contains("import 'data/user/minha_feira_v1_activation.dart';"));
-    // App do comprador: aberto depois do boot, na edição ativa.
-    expect(main, contains('MinhaFeiraV1Activation.createStore(editionId: editionId)..load()'));
+    // App do comprador: aberto depois do boot, na edição ativa e **por
+    // conta** (cada conta num banco só dela, pela mesma preparação v1).
+    expect(main, contains('MinhaFeiraV1Activation.createStoreForAccount('));
+    expect(main, contains('editionId: editionId,'));
+    expect(main.contains('MinhaFeiraV1Activation.createStore('), isFalse);
     // O store legado não é mais criado pelo app.
     expect(main.contains('MinhaFeiraStore()'), isFalse);
     // Nada de montar o fluxo por fora da ativação preparada.
@@ -88,6 +91,56 @@ void main() {
         await d.close();
       }
     }
+
+    MinhaFeiraStore daConta(String email) => MinhaFeiraV1Activation.createStoreForAccount(
+      accountKey: MinhaFeiraV1Activation.accountKey(email),
+      editionId: FairEdition.currentId,
+      databasesDir: () async => dir.path,
+      factory: databaseFactoryFfi,
+    );
+
+    test('POR CONTA: cada conta tem o próprio banco; uma nunca vê os dados da '
+        'outra, e o arquivo do aparelho não é tocado', () async {
+      // Dados de antes das contas, no arquivo do aparelho.
+      final aparelho = legado();
+      await aparelho.load();
+      await aparelho.addExpense(valueCents: 999, description: 'Antigo');
+      await aparelho.close();
+      final antes = await File(db()).readAsBytes();
+
+      final maria = daConta('Maria@Exemplo.com ');
+      await maria.load();
+      expect(maria.isLoaded, isTrue, reason: '${maria.error}');
+      expect(maria.spentCents, 0, reason: 'conta nova começa vazia');
+      await maria.addExpense(valueCents: 200000, description: 'DAYHOME');
+      await maria.toggleFavorite(const SavedPlace(
+          kind: SavedPlaceKind.expositor, id: 'EXP094', name: '5L TREVISAN'));
+      await maria.close();
+
+      final joao = daConta('joao@exemplo.com');
+      await joao.load();
+      expect(joao.isLoaded, isTrue, reason: '${joao.error}');
+      expect(joao.spentCents, 0);
+      expect(joao.favorites, isEmpty);
+      await joao.close();
+
+      // A Maria volta (mesmo e-mail, outra caixa): os dados dela estão lá.
+      final mariaDeNovo = daConta('maria@exemplo.com');
+      await mariaDeNovo.load();
+      expect(mariaDeNovo.spentCents, 200000);
+      expect(mariaDeNovo.favorites.map((f) => f.id), ['EXP094']);
+      await mariaDeNovo.close();
+
+      // O e-mail não aparece no disco; cada conta numa pasta própria.
+      final contas = Directory(p.join(dir.path, MinhaFeiraV1Activation.accountsDirName))
+          .listSync().map((e) => p.basename(e.path)).toList();
+      expect(contas, hasLength(2));
+      for (final nome in contas) {
+        expect(nome, matches(RegExp(r'^[0-9a-f]{64}$')));
+      }
+      // O banco do aparelho continua byte a byte igual.
+      expect(await File(db()).readAsBytes(), antes);
+    });
 
     test('o fluxo legado continua criando o v0 (sem edição, sem marcador)', () async {
       final s = legado();

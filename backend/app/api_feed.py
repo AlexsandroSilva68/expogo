@@ -4,9 +4,11 @@ Contrato para o app Flutter, que ainda **não** consome estas rotas (o app
 será instrumentado numa etapa posterior):
 
 - ``GET  /feed/{edicao}``: publicações publicadas de expositores ativos da
-  edição, da mais recente para a mais antiga (`limit`, `before`).
-- ``GET  /feed/{edicao}/publicacoes/{id}``: detalhe.
-- ``GET  /feed/imagens/{image_id}``: imagem de uma publicação visível.
+  edição, da mais recente para a mais antiga (`limit`, `before`). **Só com
+  a sessão do app** (sem ela, 401): o feed é para quem tem conta.
+- ``GET  /feed/{edicao}/publicacoes/{id}``: detalhe (sessão obrigatória).
+- ``GET  /feed/imagens/{image_id}``: imagem de uma publicação visível
+  (sessão obrigatória; o id é sequencial, então não é público).
 - ``POST/DELETE /feed/publicacoes/{id}/curtida``: curtir e desfazer
   (sessão do app obrigatória).
 - ``GET  /feed/publicacoes/{id}/comentarios``: comentários (públicos, sem
@@ -265,7 +267,7 @@ def _liked_set(db: Session, principal: Principal | None, ids: list[int]) -> set[
 
 @router.get("/feed/{edition_slug}")
 def feed(
-    edition_slug: str, request: Request, db: ApiDb,
+    edition_slug: str, request: Request, principal: MobileSession, db: ApiDb,
     limit: Annotated[int, Query(ge=1, le=FEED_MAX)] = 20,
     before: Annotated[str | None, Query(max_length=32)] = None,
 ):
@@ -291,7 +293,6 @@ def feed(
     revision = reference_revision(db, edition.id)
     ids = [p.id for p in page]
     engagement = pubs.engagement(db, ids)
-    principal = _optional_principal(request, db)
     liked = _liked_set(db, principal, ids)
     reactions, mine = _reaction_counts(db, ids), _my_reactions(db, principal, ids)
     ctx = _feed_context(request, db, edition, principal, ids)
@@ -305,13 +306,13 @@ def feed(
 
 
 @router.get("/feed/{edition_slug}/publicacoes/{publication_id}")
-def feed_detail(edition_slug: str, publication_id: str, request: Request, db: ApiDb):
+def feed_detail(edition_slug: str, publication_id: str, request: Request,
+                principal: MobileSession, db: ApiDb):
     edition = _edition(db, edition_slug)
     publication = _visible_publication(db, publication_id)
     if publication.edition_id != edition.id:
         raise AccessError(404, "not_found", "Publicação não encontrada.")
     engagement = pubs.engagement(db, [publication.id])
-    principal = _optional_principal(request, db)
     liked = _liked_set(db, principal, [publication.id])
     return _item(db, publication, reference_revision(db, edition.id), engagement,
                  None if liked is None else publication.id in liked,
@@ -384,12 +385,13 @@ def image_response(request: Request, image: PublicationImage, *, public: bool) -
 
 
 @router.get("/feed/imagens/{image_id}")
-def feed_image(image_id: int, request: Request, db: ApiDb):
+def feed_image(image_id: int, request: Request, principal: MobileSession, db: ApiDb):
+    # Só com a conta (o id da imagem é sequencial): sem cache público.
     image = db.get(PublicationImage, image_id)
     if image is None:
         raise AccessError(404, "not_found", "Imagem não encontrada.")
     _visible_publication(db, image.publication.public_id)
-    return image_response(request, image, public=True)
+    return image_response(request, image, public=False)
 
 
 class ReactionBody(Body):

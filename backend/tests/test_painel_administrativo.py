@@ -19,6 +19,8 @@ from app import package_export as pkg
 from app import publications as pubs
 from app.editions import create_edition
 from app.exhibitors import ExhibitorInput, add_exhibitor
+
+from .identity_support import reader
 from app.models import (
     AdminAuditEvent,
     Edition,
@@ -278,7 +280,7 @@ def _publicacao(db, mailer, client, app):
 
 def test_moderacao_retira_bloqueia_e_libera(app, client, db, mailer, logged):
     w, portal, pid = _publicacao(db, mailer, client, app)
-    assert [i["id"] for i in client.get("/api/v1/feed/abcasa-2026").json()["items"]] == [pid]
+    assert [i["id"] for i in client.get("/api/v1/feed/abcasa-2026", headers=reader(client)).json()["items"]] == [pid]
     lista = logged.get(f"/admin/moderacao?edicao={w.edition.id}").text
     assert "Oferta polêmica" in lista and "Empresa A" in lista
     sem = _post(logged, f"/admin/moderacao/{pid}/retirar", f"/admin/moderacao/{pid}",
@@ -286,7 +288,7 @@ def test_moderacao_retira_bloqueia_e_libera(app, client, db, mailer, logged):
     assert "justificativa" in _flash(logged, sem.headers["location"]).lower()
     _post(logged, f"/admin/moderacao/{pid}/retirar", f"/admin/moderacao/{pid}",
           justificativa="Conteúdo enganoso sobre preços.")
-    assert client.get("/api/v1/feed/abcasa-2026").json()["items"] == []
+    assert client.get("/api/v1/feed/abcasa-2026", headers=reader(client)).json()["items"] == []
     db.expire_all()
     p = db.scalar(select(Publication).where(Publication.public_id == pid))
     assert p.status == PublicationStatus.RETIRADA and p.moderated_at is not None
@@ -303,9 +305,9 @@ def test_moderacao_retira_bloqueia_e_libera(app, client, db, mailer, logged):
           justificativa="Empresa corrigiu o texto.")
     db.expire_all()
     assert db.get(Publication, p.id).moderated_at is None
-    assert client.get("/api/v1/feed/abcasa-2026").json()["items"] == []
+    assert client.get("/api/v1/feed/abcasa-2026", headers=reader(client)).json()["items"] == []
     ppost(portal, f"{url}/publicar", url)
-    assert [i["id"] for i in client.get("/api/v1/feed/abcasa-2026").json()["items"]] == [pid]
+    assert [i["id"] for i in client.get("/api/v1/feed/abcasa-2026", headers=reader(client)).json()["items"]] == [pid]
     detalhe = logged.get(f"/admin/moderacao/{pid}").text
     assert "Conteúdo enganoso" in detalhe and "Empresa corrigiu" in detalhe
     assert db.scalar(select(func.count()).select_from(AdminAuditEvent).where(

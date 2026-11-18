@@ -41,10 +41,27 @@ void main() {
     );
   }
 
-  testWidgets('quatro abas: Início, Minha feira, Expositores e Novidades — sem '
-      'aba Mapa nem Mais; o Perfil abre pelo ícone do topo', (tester) async {
+  testWidgets('sem login, Minha feira e Novidades pedem para entrar', (tester) async {
     await tester.pumpWidget(
       comApp(AppShell(controller: NavigationSessionController())),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('tab-Minha feira')));
+    await tester.pumpAndSettle();
+    expect(find.text('Entre para usar a Minha feira'), findsOneWidget);
+    expect(find.byType(MinhaFeiraScreen), findsNothing);
+    await tester.tap(find.byKey(const Key('tab-Novidades')));
+    await tester.pumpAndSettle();
+    expect(find.text('Entre para ver as novidades'), findsOneWidget);
+    expect(find.byType(FeedScreen), findsNothing);
+  });
+
+  testWidgets('quatro abas: Início, Minha feira, Expositores e Novidades — sem '
+      'aba Mapa nem Mais; o Perfil abre pelo ícone do topo', (tester) async {
+    final logado = NavigationSessionController();
+    logado.account.debugSignIn(email: 'maria@exemplo.com');
+    await tester.pumpWidget(
+      comApp(AppShell(controller: logado)),
     );
     await tester.pumpAndSettle();
     final shell = tester.state<AppShellState>(find.byType(AppShell));
@@ -76,7 +93,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.byKey(const Key('perfil-conta')), findsOneWidget);
-    expect(find.text('Você está usando sem conta'), findsOneWidget);
+    // Logada: o cartão mostra a conta, não o convite para entrar.
+    expect(find.text('maria@exemplo.com'), findsOneWidget);
   });
 
   testWidgets('a busca da Home abre a escolha do destino dentro da aba '

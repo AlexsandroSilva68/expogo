@@ -40,7 +40,7 @@ from app.models import (
 from app.storage import ImageError
 
 from .conftest import TEST_DATABASE_URL
-from .identity_support import API, PASSWORD, auth, login, register, staff, world
+from .identity_support import API, PASSWORD, auth, login, reader, register, staff, world
 from .test_painel_expositores import (
     DONO_A,
     DONO_B,
@@ -282,11 +282,11 @@ def test_excluir_uma_publicacao_nao_apaga_a_imagem_de_outra(app, client, cenario
                files={"imagem": ("f.png", mesma, "image/png")})
         post(c, f"{url}/publicar", url)
         urls.append(url)
-    feed = client.get(f"{API}/feed/abcasa-2026").json()["items"]
+    feed = client.get(f"{API}/feed/abcasa-2026", headers=reader(client)).json()["items"]
     segunda = next(i for i in feed if i["title"] == "Segunda")
     # Remove a imagem da primeira e exclui a primeira.
     post(c, f"{urls[0]}/excluir", urls[0], confirmar="sim")
-    r = client.get(segunda["images"][0]["url"])
+    r = client.get(segunda["images"][0]["url"], headers=reader(client))
     assert r.status_code == 200 and r.content == mesma
 
 

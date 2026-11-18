@@ -137,6 +137,15 @@ class BuyerAccount extends ChangeNotifier {
 
   bool get available => api != null;
 
+  /// Só para testes de tela: uma conta já logada, sem servidor.
+  @visibleForTesting
+  void debugSignIn({required String email, String name = 'Pessoa'}) {
+    _token = 'token-de-teste';
+    _email = email;
+    _name = name;
+    notifyListeners();
+  }
+
   /// Empresas em que a conta acabou de virar vendedora (pré-cadastro do
   /// responsável, ligado pelo servidor ao confirmar o e-mail ou ao entrar).
   /// O app mostra o aviso uma vez; [dismissJoined] o retira.

@@ -58,8 +58,11 @@ void main() {
 
   testWidgets('duas pilhas não vazias: o Voltar recua só a aba ativa e a '
       'oculta fica intacta', (tester) async {
+    final logado = NavigationSessionController();
+    // Minha feira só abre com a conta.
+    logado.account.debugSignIn(email: 'maria@exemplo.com');
     await tester.pumpWidget(
-      comApp(AppShell(controller: NavigationSessionController())),
+      comApp(AppShell(controller: logado)),
     );
     await tester.pumpAndSettle();
     final shell = tester.state<AppShellState>(find.byType(AppShell));
@@ -98,8 +101,11 @@ void main() {
 
   testWidgets('raiz das abas: com a ativa na raiz, o Voltar não mexe na '
       'pilha da aba oculta', (tester) async {
+    final logado = NavigationSessionController();
+    // Minha feira só abre com a conta.
+    logado.account.debugSignIn(email: 'maria@exemplo.com');
     await tester.pumpWidget(
-      comApp(AppShell(controller: NavigationSessionController())),
+      comApp(AppShell(controller: logado)),
     );
     await tester.pumpAndSettle();
     final shell = tester.state<AppShellState>(find.byType(AppShell));

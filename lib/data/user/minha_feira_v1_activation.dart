@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
@@ -58,6 +62,41 @@ class MinhaFeiraV1Activation {
       editionId: editionId,
       openPrepared: ({bool manualRetry = false}) async =>
           (await coordinatorOnce()).open(manualRetry: manualRetry),
+    );
+  }
+
+  /// Pasta dos bancos **por conta**, dentro da pasta de bancos do app.
+  static const String accountsDirName = 'contas';
+
+  /// Identificador da conta no nome da pasta: SHA-256 do e-mail
+  /// normalizado (minúsculas, sem espaços nas pontas), em hexadecimal. O
+  /// e-mail nunca aparece no sistema de arquivos.
+  static String accountKey(String email) =>
+      sha256.convert(utf8.encode(email.trim().toLowerCase())).toString();
+
+  /// Store v1 **de uma conta**: o mesmo fluxo de [createStore] (preparação,
+  /// selo, backup e recuperação), numa pasta só dela
+  /// (`<bancos>/contas/<accountKey>/expogo_usuario.db`). Uma conta nunca
+  /// lê o banco de outra, e nenhum esquema muda: cada pasta nova nasce
+  /// vazia pela própria preparação. O arquivo do aparelho
+  /// (`<bancos>/expogo_usuario.db`, de antes das contas) não é aberto nem
+  /// alterado.
+  static MinhaFeiraStore createStoreForAccount({
+    required String accountKey,
+    required String editionId,
+    Future<String> Function()? databasesDir,
+    DatabaseFactory? factory,
+  }) {
+    assert(RegExp(r'^[0-9a-f]{64}$').hasMatch(accountKey));
+    return createStore(
+      editionId: editionId,
+      factory: factory,
+      databasesDir: () async {
+        final base = await (databasesDir ?? getDatabasesPath)();
+        final dir = Directory(p.join(base, accountsDirName, accountKey));
+        await dir.create(recursive: true);
+        return dir.path;
+      },
     );
   }
 }

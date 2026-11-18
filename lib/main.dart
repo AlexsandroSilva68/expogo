@@ -35,29 +35,60 @@ class _ExpoGoAppState extends State<ExpoGoApp> {
   /// abertura.
   ///
   /// Aberto **depois** do boot, na edição ativa (app do comprador: a
-  /// edição pode ter sido trocada no boot seguro). Uma vez por execução:
-  /// a troca de edição só acontece no boot. Até lá, as telas omitem os
-  /// recursos do Minha Feira (escopo com `store` nulo).
+  /// edição pode ter sido trocada no boot seguro), e **por conta**: só com
+  /// login, num banco que é só daquela conta. Sem login, o escopo tem
+  /// `store` nulo e as telas omitem os recursos do Minha Feira. Ao sair da
+  /// conta, o banco dela é fechado; ao entrar com outra, abre o dela.
   MinhaFeiraStore? _store;
+  String? _storeAccount;
+  NavigationSessionController? _controller;
 
-  void _openStore(NavigationSessionController controller) {
-    if (_store != null) return;
-    final editionId = controller.activeEditionId!;
+  void _onBooted(NavigationSessionController controller) {
+    if (_controller != null) return;
+    _controller = controller;
+    controller.account.addListener(_syncStore);
+    _syncStore();
+  }
+
+  /// Abre ou fecha o banco conforme a conta em uso. A conta é conhecida
+  /// pelo e-mail, que chega depois de o servidor confirmar a sessão.
+  void _syncStore() {
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    final account = controller.account;
+    final email = account.signedIn ? account.email : null;
+    final key = email == null ? null : MinhaFeiraV1Activation.accountKey(email);
+    if (key == _storeAccount) return;
+    final previous = _store;
+    MinhaFeiraStore? next;
+    if (key != null) {
+      final editionId = controller.activeEditionId!;
+      next = MinhaFeiraV1Activation.createStoreForAccount(
+        accountKey: key,
+        editionId: editionId,
+      )..load();
+      // Favoritos e visitas marcadas viram métricas do expositor (só os
+      // eventos; nunca gastos nem orçamento, e nunca a conta).
+      next.onMetric = (kind, expositorId) {
+        final metric = MetricKind.values.firstWhere((k) => k.wire == kind);
+        controller.recordMetric(metric, Place(
+          id: 'expositor:$expositorId', type: PlaceType.expositor,
+          displayName: expositorId, technicalId: expositorId));
+      };
+    }
     setState(() {
-      _store = MinhaFeiraV1Activation.createStore(editionId: editionId)..load();
+      _store = next;
+      _storeAccount = key;
     });
-    // Favoritos e visitas marcadas viram métricas do expositor (só os
-    // eventos; nunca gastos nem orçamento).
-    _store!.onMetric = (kind, expositorId) {
-      final metric = MetricKind.values.firstWhere((k) => k.wire == kind);
-      controller.recordMetric(metric, Place(
-        id: 'expositor:$expositorId', type: PlaceType.expositor,
-        displayName: expositorId, technicalId: expositorId));
-    };
+    // Fecha o banco da conta anterior depois de as telas trocarem de store.
+    if (previous != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
+    }
   }
 
   @override
   void dispose() {
+    _controller?.account.removeListener(_syncStore);
     _store?.dispose();
     super.dispose();
   }
@@ -71,7 +102,7 @@ class _ExpoGoAppState extends State<ExpoGoApp> {
       // navegação, chegada, detalhes) também enxergam as abas e os dados.
       builder: (context, child) =>
           ExpoGoAppScope(link: _link, store: _store, child: child!),
-      home: AppBootScreen(onReady: _openStore),
+      home: AppBootScreen(onReady: _onBooted),
     );
   }
 }

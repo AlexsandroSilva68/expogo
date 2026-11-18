@@ -39,6 +39,7 @@ from .identity_support import (
     login,
     owner_with_portal,
     portal_login,
+    reader,
     staff,
     verified_account,
     world,
@@ -389,27 +390,44 @@ def test_feed_mostra_so_publicadas_de_empresas_ativas(app, client, cenario, db):
     a = enter(app, DONO_A)
     no_ar = publish(a, w.space_a)
     create_pub(a, w.space_a, title="Ainda rascunho")
-    feed = client.get(f"{API}/feed/abcasa-2026").json()
+    h = reader(client)
+    feed = client.get(f"{API}/feed/abcasa-2026", headers=h).json()
     assert [i["id"] for i in feed["items"]] == [no_ar]
     item = feed["items"][0]
     assert item["exhibitor"]["code"] == "EXP001"
     assert item["exhibitor"]["space_id"] == w.space_a.public_id
     assert "email" not in str(item)
-    assert client.get(f"{API}/feed/abcasa-2026/publicacoes/{no_ar}").status_code == 200
+    assert client.get(f"{API}/feed/abcasa-2026/publicacoes/{no_ar}", headers=h).status_code == 200
     access.suspend_space(db, w.space_a, w.admin)
     db.commit()
-    assert client.get(f"{API}/feed/abcasa-2026").json()["items"] == []
-    assert client.get(f"{API}/feed/abcasa-2026/publicacoes/{no_ar}").status_code == 404
-    assert client.get(f"{API}/feed/edicao-inexistente").status_code == 404
+    assert client.get(f"{API}/feed/abcasa-2026", headers=h).json()["items"] == []
+    assert client.get(f"{API}/feed/abcasa-2026/publicacoes/{no_ar}", headers=h).status_code == 404
+    assert client.get(f"{API}/feed/edicao-inexistente", headers=h).status_code == 404
+
+
+def test_feed_e_imagens_so_com_a_conta(app, client, cenario, db):
+    """Sem a sessão do app, o servidor não entrega o feed, o detalhe nem as
+    imagens (401). Uma sessão de portal também não serve."""
+    w, _ = cenario
+    a = enter(app, DONO_A)
+    no_ar = publish(a, w.space_a)
+    for path in (f"{API}/feed/abcasa-2026", f"{API}/feed/abcasa-2026/publicacoes/{no_ar}"):
+        assert client.get(path).status_code == 401, path
+        assert client.get(path, headers=auth("token-invalido")).status_code == 401, path
+    token_portal = portal_login(client, DONO_A).json()["access_token"]
+    assert client.get(f"{API}/feed/abcasa-2026", headers=auth(token_portal)).status_code == 403
+    assert client.get(f"{API}/feed/abcasa-2026", headers=reader(client)).status_code == 200
 
 
 def test_feed_paginacao(app, client, cenario):
     w, _ = cenario
     a = enter(app, DONO_A)
     ids = [publish(a, w.space_a, title=f"Publicação {n}") for n in range(3)]
-    first = client.get(f"{API}/feed/abcasa-2026?limit=2").json()
+    h = reader(client)
+    first = client.get(f"{API}/feed/abcasa-2026?limit=2", headers=h).json()
     assert len(first["items"]) == 2 and first["next_before"]
-    second = client.get(f"{API}/feed/abcasa-2026?limit=2&before={first['next_before']}").json()
+    second = client.get(f"{API}/feed/abcasa-2026?limit=2&before={first['next_before']}",
+                        headers=h).json()
     vistos = [i["id"] for i in first["items"] + second["items"]]
     assert sorted(vistos) == sorted(ids) and len(set(vistos)) == 3
 
@@ -422,9 +440,12 @@ def test_imagem_do_feed_so_de_publicacao_visivel(app, client, cenario, db):
     a.post(f"{url}/imagens", data={"csrf": csrf(a, url)},
            files={"imagem": ("f.png", png(), "image/png")})
     image_id = db.scalar(select(PublicationImage.id))
-    assert client.get(f"{API}/feed/imagens/{image_id}").status_code == 404  # rascunho
+    h = reader(client)
+    assert client.get(f"{API}/feed/imagens/{image_id}", headers=h).status_code == 404  # rascunho
     post(a, f"{url}/publicar", url)
-    r = client.get(f"{API}/feed/imagens/{image_id}")
+    # Só com a conta: o id da imagem é sequencial.
+    assert client.get(f"{API}/feed/imagens/{image_id}").status_code == 401
+    r = client.get(f"{API}/feed/imagens/{image_id}", headers=h)
     assert r.status_code == 200 and r.headers["content-type"] == "image/png"
     assert "sandbox" in r.headers["content-security-policy"]
 
@@ -447,7 +468,8 @@ def test_curtidas_exigem_conta_e_nao_duplicam(app, client, cenario, mailer):
     item = client.get(f"{API}/feed/abcasa-2026", headers=auth(token)).json()["items"][0]
     assert item["likes"] == 1 and item["liked_by_me"] is True
     assert item["my_reaction"] == "curtir" and item["reactions"] == {"curtir": 1}
-    assert client.get(f"{API}/feed/abcasa-2026").json()["items"][0]["liked_by_me"] is None
+    # Sem a conta, nem o feed: 401.
+    assert client.get(f"{API}/feed/abcasa-2026").status_code == 401
     # Trocar de reação não duplica: continua uma por conta.
     r = client.post(path, json={"reacao": "quero_ver"}, headers=auth(token)).json()
     assert r == {"liked": True, "likes": 1, "reaction": "quero_ver",

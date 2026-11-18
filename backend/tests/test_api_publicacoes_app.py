@@ -16,7 +16,7 @@ from app.config import ConfigError, Settings
 from app.mailer import MailKind, OutgoingEmail, SmtpConfig, SmtpMailer, compose_text
 from app.models import Publication
 
-from .identity_support import API, auth, login, owner_with_portal, staff, world
+from .identity_support import API, auth, login, owner_with_portal, reader, staff, world
 from .test_painel_expositores import png
 
 DONO_A = "dono@empresa-a.com"
@@ -57,7 +57,7 @@ def test_responsavel_publica_com_foto_e_aparece_no_feed(client, db, cenario):
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["status"] == "publicada" and body["images"] == 1 and body["mine"]
-    feed = client.get(f"{API}/feed/abcasa-2026").json()["items"]
+    feed = client.get(f"{API}/feed/abcasa-2026", headers=reader(client)).json()["items"]
     assert [i["id"] for i in feed] == [body["id"]]
     assert feed[0]["images"][0]["width"] == 8
 
@@ -65,12 +65,12 @@ def test_responsavel_publica_com_foto_e_aparece_no_feed(client, db, cenario):
 def test_rascunho_nao_vai_ao_feed_e_depois_publica_e_retira(client, cenario):
     w, _, mobile = cenario
     pid = create(client, w.space_a, mobile).json()["id"]
-    assert client.get(f"{API}/feed/abcasa-2026").json()["items"] == []
+    assert client.get(f"{API}/feed/abcasa-2026", headers=reader(client)).json()["items"] == []
     r = client.post(f"{url(w.space_a)}/{pid}/publicar", headers=auth(mobile))
     assert r.status_code == 200 and r.json()["status"] == "publicada"
     r = client.post(f"{url(w.space_a)}/{pid}/retirar", headers=auth(mobile))
     assert r.json()["status"] == "retirada"
-    assert client.get(f"{API}/feed/abcasa-2026").json()["items"] == []
+    assert client.get(f"{API}/feed/abcasa-2026", headers=reader(client)).json()["items"] == []
     assert client.delete(f"{url(w.space_a)}/{pid}", headers=auth(mobile)).status_code == 204
     assert client.get(url(w.space_a), headers=auth(mobile)).json()["items"] == []
 

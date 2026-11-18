@@ -11,6 +11,7 @@ import '../home/home_screen.dart';
 import '../map/explore_map_screen.dart';
 import '../map/route_planning_map_screen.dart';
 import '../minha_feira/minha_feira_screen.dart';
+import '../account/login_required.dart';
 import '../account/welcome_screen.dart';
 import '../place_selection/destination_selection_screen.dart';
 
@@ -46,8 +47,10 @@ class ExpoGoAppScope extends InheritedWidget {
   static ExpoGoAppScope? maybeOf(BuildContext context) =>
       context.getInheritedWidgetOfExactType<ExpoGoAppScope>();
 
+  /// O store **da conta** em uso (`null` sem login). Registra dependência:
+  /// quem o lê é reconstruído quando a conta (e o store) muda.
   static MinhaFeiraStore? storeOf(BuildContext context) =>
-      maybeOf(context)?.store;
+      context.dependOnInheritedWidgetOfExactType<ExpoGoAppScope>()?.store;
 
   @override
   bool updateShouldNotify(ExpoGoAppScope oldWidget) =>
@@ -282,10 +285,33 @@ class AppShellState extends State<AppShell> {
             _TabNavigator(
               navigatorKey: _feiraNavigator,
               active: _tab == 1,
-              root: MinhaFeiraScreen(controller: controller),
+              // Favoritos, visitas e gastos são pessoais: só com a conta,
+              // e guardados no banco local **da conta**.
+              root: LoginRequired(
+                key: const Key('aba-minha-feira'),
+                account: controller.account,
+                title: 'Minha feira',
+                subtitle: 'Organize sua visita à feira',
+                icon: Icons.event_note_rounded,
+                headline: 'Entre para usar a Minha feira',
+                message: 'Favoritos, visitas planejadas e gastos ficam '
+                    'guardados na sua conta, só para você.',
+                builder: (_) => MinhaFeiraScreen(controller: controller),
+              ),
             ),
             ExpositoresScreen(controller: controller),
-            FeedScreen(controller: controller),
+            // O servidor também só entrega o feed com login.
+            LoginRequired(
+              key: const Key('aba-novidades'),
+              account: controller.account,
+              title: 'Novidades',
+              subtitle: 'Publicações dos expositores',
+              icon: Icons.campaign_rounded,
+              headline: 'Entre para ver as novidades',
+              message: 'Lançamentos e promoções dos expositores da feira, '
+                  'com curtidas e comentários.',
+              builder: (_) => FeedScreen(controller: controller),
+            ),
           ],
         ),
         bottomNavigationBar: ExpoGoBottomBar(
