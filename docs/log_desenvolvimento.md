@@ -21914,3 +21914,42 @@ referência visual. O relatório completo está em
 - **Correções do documento do TCC (não dos slides):** resumo, abstract,
   sumário e padronização ABNT.
 - **Validação com usuários:** ainda a executar.
+
+## [Apresentação] — E-mails reais retirados da base da apresentação — 2026-11-18
+
+### O que foi implementado
+- Banco `expogo_apresentacao`: retirados os e-mails reais do autor, para
+  que ele possa criar as contas ao vivo (visitante, expositor e vendedor).
+  - Apagada a conta de teste "Alexsandro Homologação", com a sessão e o
+    código dela. Ela não tinha publicações, reações nem vínculo com
+    expositor.
+  - Limpo o e-mail de contato de dois expositores (3UD PLASTIC e "teste").
+    Os expositores continuam na base.
+- Servidor ligado na porta 8010, no banco da apresentação. O celular está
+  ligado ao servidor por `adb reverse tcp:8010 tcp:8010`.
+
+### Decisões técnicas e por quê
+- Foi alterado só o banco da apresentação, nunca o principal.
+- Tudo foi feito numa única transação.
+- Antes de apagar, foram contados os registros ligados a cada linha.
+
+### Como testar
+- Exportar o banco com `pg_dump --data-only` e procurar endereços de
+  provedores públicos (Gmail, Hotmail, Outlook etc.).
+
+### Resultados dos testes
+- Nenhum e-mail real restante.
+- A feira simulada continua intacta:
+  - 27 publicações;
+  - 293 reações;
+  - 2.336 eventos de métrica;
+  - DANI com 1 membro;
+  - BONATTO sem acesso.
+- `/admin/login` e `/portal/entrar` respondem 200.
+
+### Problemas encontrados e como foram resolvidos
+- O Docker Desktop estava desligado, e o container do banco, parado.
+  Os dois foram religados.
+
+### Pendências / próximos passos
+- Depois da apresentação, voltar o servidor para o banco demo.
