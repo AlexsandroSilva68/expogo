@@ -21591,3 +21591,72 @@ referência visual. O relatório completo está em
 - **Instalar o APK** quando o celular voltar a ser conectado.
 - **Autorização** para ajustar as 2 linhas do teste congelado
   `test_portal_fluxo.py`.
+
+## [Apresentação] — Feira simulada nos painéis, "Visitar" nos dois sentidos e edição pelo painel — 2026-11-18
+
+### O que foi implementado
+- **"Visitar" no feed nos dois sentidos** (`feed_screen.dart`):
+  - tocar em "Nas visitas" tira o expositor das visitas, com "Desfazer";
+  - os avisos somem sozinhos (`persist: false`);
+  - a dica para o leitor de tela muda para "Tirar das minhas visitas".
+- **Editar pelo painel:** já funcionava. O responsável abre, edita e
+  salva no Painel dos Expositores as publicações feitas pelo celular,
+  dele e dos vendedores. O teste novo
+  `test_publicacao_feita_pelo_app_se_edita_tambem_no_portal` comprova.
+- **Feira simulada** (`tool/apresentacao/semear_feira_simulada.py`):
+  - **Banco e pasta separados:** banco `expogo_apresentacao`, cópia do de
+    demonstração, sem nenhuma conta de teste, para o autor criar a dele ao
+    vivo; pasta de imagens `plantas_apresentacao`.
+  - **Dados reais:** a edição ABCasa 2026, os expositores, os estandes, a
+    planta e as rotas.
+  - **Movimento fictício:** 60 visitantes, 15 expositores ativos com
+    responsável fictício, 27 publicações com fotos geradas, 293
+    curtidas/reações, 51 comentários e 2.199 eventos do app nos últimos 7
+    dias (9h às 19h).
+  - **Ligação com o feed:** 185 rotas ligadas às publicações ("Como
+    chegar").
+  - **DANI DECORAÇÕES como destaque:** 48 rotas, 32 navegações, 30
+    chegadas (94%), 22 favoritos e 26 visitas. Login do portal:
+    `dani@apresentacao.expogo`.
+  - **Edição padrão:** só no banco da apresentação, a ABCasa 2026 virou a
+    edição padrão. Antes, o admin abria o rascunho "abacasa teste".
+
+### Decisões técnicas e por quê
+- **Banco separado em vez do de demonstração:** os testes de e-mail do
+  autor continuam no banco de demonstração, e o e-mail dele fica livre na
+  apresentação para criar e confirmar uma conta ao vivo.
+- **Publicações pelo serviço real** (`publications.create/add_image/publish`):
+  as fotos passam pelas mesmas validações e pelo mesmo armazenamento do
+  portal.
+- **Contas fictícias direto no banco,** com o domínio inexistente
+  `apresentacao.expogo`: nenhum e-mail é enviado.
+- **Reversível:** basta apagar o banco `expogo_apresentacao` e a pasta
+  `plantas_apresentacao`. O manifesto lista cada registro criado.
+
+### Como testar
+- Ligar o servidor no banco da apresentação (script local com
+  `EXPOGO_ADMIN_DATABASE_URL=.../expogo_apresentacao`).
+- Admin → Dashboard (ABCasa 2026); portal com `dani@apresentacao.expogo`.
+- `flutter test test/features/feed`
+- `pytest tests/test_api_publicacoes_app.py`
+
+### Resultados dos testes
+- **Feed:** 4 testes aprovados (inclui o novo do "Visitar").
+- **Backend:** o teste novo de edição pelo painel passou.
+- **Conferência visual com o Chrome:**
+  - **dashboard do admin:** 745 rotas, 505 navegações, 414 chegadas (82%)
+    e a DANI em 1º no ranking;
+  - **painel da DANI:** os números acima, com funil, gráfico por dia e
+    horários de pico.
+
+### Problemas encontrados e como foram resolvidos
+- **Edição aberta por padrão:** o admin abria a edição de rascunho
+  "abacasa teste", porque nenhuma edição estava marcada como padrão. No
+  banco da apresentação, a ABCasa 2026 foi marcada como padrão.
+- **"Publicações que trouxeram visitantes" zerado:** os eventos não
+  tinham publicação de origem. Parte das rotas foi ligada às publicações.
+
+### Pendências / próximos passos
+- Instalar o APK quando o celular reconectar.
+- Depois da apresentação, voltar o servidor para o banco de
+  demonstração.

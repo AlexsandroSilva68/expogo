@@ -215,3 +215,29 @@ def test_smtp_envia_e_falha_vira_503_sem_detalhes(monkeypatch):
     with pytest.raises(AccessError) as error:
         mailer.send(OutgoingEmail(MailKind.VERIFY_EMAIL, "comprador@x.com", "COD"))
     assert error.value.status == 503 and "senha-app" not in error.value.message
+
+
+def test_publicacao_feita_pelo_app_se_edita_tambem_no_portal(app, client, db, mailer, cenario):
+    """A publicação criada pelo celular (pelo responsável ou por um vendedor)
+    aparece no Painel dos Expositores e o responsável a edita por lá."""
+    from .test_painel_expositores import base, enter, post
+
+    w, portal_a, mobile = cenario
+    vendedor, _ = staff(client, mailer, portal_a, w.space_a, "vendedor@empresa-a.com",
+                        ["publicacoes.publicar"])
+    do_dono = create(client, w.space_a, mobile, title="Do app pelo dono", publicar=True).json()
+    do_vendedor = create(client, w.space_a, vendedor, title="Do app pelo vendedor",
+                         publicar=True).json()
+    web = enter(app, DONO_A)
+    lista = web.get(f"{base(w.space_a)}/publicacoes").text
+    assert "Do app pelo dono" in lista and "Do app pelo vendedor" in lista
+    for pub in (do_dono, do_vendedor):
+        pagina = f"{base(w.space_a)}/publicacoes/{pub['id']}"
+        html = web.get(pagina).text
+        assert 'name="body"' in html and " disabled" not in html.split('name="body"')[1][:200]
+        r = post(web, f"{pagina}/salvar", pagina, title="Editado no painel",
+                 body="Legenda nova pelo painel.")
+        assert r.status_code == 303, r.text
+    db.expire_all()
+    titulos = set(db.scalars(select(Publication.title)))
+    assert titulos == {"Editado no painel"}

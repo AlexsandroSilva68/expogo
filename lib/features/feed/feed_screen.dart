@@ -503,20 +503,41 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
           'colocá-lo nas visitas.')));
       return;
     }
-    if (store.isInVisits(code)) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('${post.exhibitorName} já está nas suas visitas.')));
-      return;
-    }
     final saved = SavedPlace(kind: SavedPlaceKind.expositor, id: code,
         name: place.displayName, category: post.exhibitorCategory);
+    // Nos dois sentidos: tocar em "Nas visitas" tira das visitas (um toque
+    // sem querer se desfaz ali mesmo, sem ir à Minha feira).
+    if (store.isInVisits(code)) {
+      final removed = await saveWithFeedback(context, () => store.removeVisit(code));
+      if (!removed || !mounted) return;
+      setState(() {});
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          persist: false,
+          duration: const Duration(seconds: 4),
+          content: Text('${post.exhibitorName} saiu das suas visitas.'),
+          action: SnackBarAction(
+            label: 'Desfazer',
+            onPressed: () async {
+              try {
+                await store.addVisit(saved);
+              } on MinhaFeiraStoreException {
+                // não voltou; o botão mostra o estado real
+              }
+              if (mounted) setState(() {});
+            },
+          ),
+        ));
+      return;
+    }
     final ok = await saveWithFeedback(context, () => store.addVisit(saved));
     if (!ok || !mounted) return;
     setState(() {});
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
+        persist: false,
         duration: const Duration(seconds: 4),
         content: Text('${post.exhibitorName} adicionado às suas visitas.'),
         action: SnackBarAction(
@@ -527,6 +548,7 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
             } on MinhaFeiraStoreException {
               // a visita fica; nada a desfazer
             }
+            if (mounted) setState(() {});
           },
         ),
       ));
@@ -990,7 +1012,7 @@ class FeedActionBar extends StatelessWidget {
             icon: Icon(inVisits ? Icons.playlist_add_check_rounded : Icons.playlist_add_rounded,
                 size: 22),
             label: inVisits ? 'Nas visitas' : 'Visitar',
-            tooltip: 'Adicionar às minhas visitas',
+            tooltip: inVisits ? 'Tirar das minhas visitas' : 'Adicionar às minhas visitas',
           ),
         ),
       ]),

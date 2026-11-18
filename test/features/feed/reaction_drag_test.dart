@@ -75,4 +75,25 @@ void main() {
       expect(find.text(r.emoji), findsNothing, reason: 'a barra fecha ao soltar');
     }
   });
+
+  testWidgets('Visitar nos dois sentidos: "Nas visitas" continua tocável e '
+      'avisa que tira das visitas', (tester) async {
+    var toques = 0;
+    Future<void> barra(bool nas) => tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: FeedActionBar(
+              post: post, busy: false, inVisits: nas,
+              onReact: () {}, onDragStart: (_) {}, onDragMove: (_) {}, onDragEnd: (_) {},
+              onComment: () {}, onVisit: () => toques++,
+            ),
+          ),
+        ));
+    await barra(false);
+    expect(find.text('Visitar'), findsOneWidget);
+    await barra(true);
+    expect(find.text('Nas visitas'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.hint == 'Tirar das minhas visitas'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('visitar-p1')));
+    expect(toques, 1, reason: 'o segundo toque também chama a ação (que tira)');
+  });
 }
