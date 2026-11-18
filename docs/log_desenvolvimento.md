@@ -21084,3 +21084,30 @@ referência visual. O relatório completo está em
 - **Pino deslocado:** registrar como achado para uma futura campanha
   geométrica (conferência na planta, sem alterar a base agora).
 - **Parte 2:** o detector de possível desvio, depois da apresentação.
+
+## [M4 — Ajuste visual] — Ícone do "Preciso de ajuda" — 2026-11-18
+
+### O que foi implementado
+- No painel da navegação (`checkpoint_navigation_screen.dart`), o ícone
+  do botão "Preciso de ajuda" passou da boia salva-vidas
+  (`Icons.support_rounded`) para o ponto de interrogação num círculo
+  (`Icons.help_outline_rounded`).
+
+### Decisões técnicas e por quê
+- No teste no aparelho, o autor achou a boia pouco intuitiva. O "?" num
+  círculo é o símbolo de ajuda mais reconhecido.
+
+### Como testar
+- `flutter test test/features/route/navigation_help_test.dart test/features/route/checkpoint_navigation_screen_test.dart`
+
+### Resultados dos testes
+- **Testes:** 37 aprovados.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- **Texto quebrando em duas linhas:** com "Voltar uma etapa" ao lado, o
+  texto "Preciso de ajuda" quebra em duas linhas. Ficou à escolha do
+  autor: botões em linhas separadas, ou o texto "Ajuda".

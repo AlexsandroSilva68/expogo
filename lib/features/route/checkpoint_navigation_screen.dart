@@ -651,7 +651,7 @@ class _ProgressCard extends StatelessWidget {
                           child: OutlinedButton.icon(
                             key: const Key('navigation-help'),
                             onPressed: onHelp,
-                            icon: const Icon(Icons.support_rounded, size: 20),
+                            icon: const Icon(Icons.help_outline_rounded, size: 20),
                             label: const Text('Preciso de ajuda'),
                           ),
                         ),
