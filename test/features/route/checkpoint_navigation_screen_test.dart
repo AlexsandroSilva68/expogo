@@ -635,6 +635,28 @@ void main() {
   });
 
   group('Voz e chegada (referência visual)', () {
+    testWidgets('tocar no texto da instrução lê de novo, mesmo com a voz '
+        'automática desligada', (tester) async {
+      final controller = _RouteReadyController(rotaDeDuasEtapas());
+      controller.startNavigation();
+      final voz = _FakeVoice();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CheckpointNavigationScreen(controller: controller, voice: voz),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(voz.falas, isEmpty);
+      await tester.tap(find.byKey(const Key('navigation-repeat')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('navigation-repeat')));
+      await tester.pump();
+      expect(voz.falas, [
+        'Siga pela Avenida K até o próximo cruzamento.',
+        'Siga pela Avenida K até o próximo cruzamento.',
+      ]);
+    });
+
     testWidgets('o ícone de som lê em voz alta exatamente a instrução da '
         'tela — e a próxima depois de confirmar', (tester) async {
       final controller = _RouteReadyController(rotaDeDuasEtapas());

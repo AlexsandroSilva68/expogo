@@ -80,7 +80,13 @@ class CheckpointNavigationScreen extends StatefulWidget {
 
 class _CheckpointNavigationScreenState
     extends State<CheckpointNavigationScreen> {
-  late final InstructionVoice _voice = widget.voice ?? DeviceInstructionVoice();
+  late final InstructionVoice _voice =
+      widget.voice ??
+      DeviceInstructionVoice(
+        // "Velocidade da voz" do Perfil, lida a cada fala.
+        speechRate: () => _store?.voiceSpeed.rate,
+      );
+  MinhaFeiraStore? _store;
   bool _voiceOn = false;
   bool _voicePreferenceRead = false;
 
@@ -89,6 +95,7 @@ class _CheckpointNavigationScreenState
     super.didChangeDependencies();
     // A voz começa ligada se o visitante ativou "Orientação por voz" em
     // Mais; o botão de som continua alternando durante a navegação.
+    _store = ExpoGoAppScope.storeOf(context);
     if (!_voicePreferenceRead) {
       _voicePreferenceRead = true;
       _voiceOn = ExpoGoAppScope.storeOf(context)?.voiceGuidance ?? false;
@@ -131,6 +138,14 @@ class _CheckpointNavigationScreenState
     if (!_voiceOn) return;
     final text = _speechOf(session);
     if (text == _lastSpoken) return;
+    _lastSpoken = text;
+    _voice.speak(text);
+  }
+
+  /// Toque no texto da instrução: lê de novo em voz alta, mesmo com a voz
+  /// automática desligada.
+  void _repeat(CheckpointSession session) {
+    final text = _speechOf(session);
     _lastSpoken = text;
     _voice.speak(text);
   }
@@ -180,6 +195,7 @@ class _CheckpointNavigationScreenState
           mapPlan: resolveMapPlan(widget.mapPlan, widget.controller),
           voiceOn: _voiceOn,
           onToggleVoice: () => _toggleVoice(session),
+          onRepeat: () => _repeat(session),
           onConfirm: widget.controller.confirmCheckpoint,
           onBack: widget.controller.goBackOneCheckpoint,
           onFinish: _finish,
@@ -211,6 +227,7 @@ class _NavigationView extends StatefulWidget {
   final ImageProvider? mapPlan;
   final bool voiceOn;
   final VoidCallback onToggleVoice;
+  final VoidCallback onRepeat;
 
   /// Recebe o checkpoint sendo confirmado, não um "avançar": é o que faz um
   /// segundo toque repetido ser inofensivo.
@@ -224,6 +241,7 @@ class _NavigationView extends StatefulWidget {
     required this.mapPlan,
     required this.voiceOn,
     required this.onToggleVoice,
+    required this.onRepeat,
     required this.onConfirm,
     required this.onBack,
     required this.onFinish,
@@ -322,6 +340,7 @@ class _NavigationViewState extends State<_NavigationView> {
             nextCheckpoint: checkpointLabel(pendente, destino),
             voiceOn: widget.voiceOn,
             onToggleVoice: widget.onToggleVoice,
+            onRepeat: widget.onRepeat,
           ),
           Expanded(
             child: frame != null && geometry != null
@@ -375,7 +394,10 @@ class _NavigationViewState extends State<_NavigationView> {
             onConfirm: () {
               // Retorno tátil da confirmação (acessibilidade); a sessão só
               // avança pelo checkpoint pendente, como sempre.
-              HapticFeedback.mediumImpact();
+              // Desligável no Perfil ("Vibrar ao confirmar").
+              if (ExpoGoAppScope.storeOf(context)?.vibrateOnConfirm ?? true) {
+                HapticFeedback.mediumImpact();
+              }
               widget.onConfirm(pendente);
             },
             onBack: widget.onBack,
@@ -394,6 +416,7 @@ class _InstructionHeader extends StatelessWidget {
   final String nextCheckpoint;
   final bool voiceOn;
   final VoidCallback onToggleVoice;
+  final VoidCallback onRepeat;
 
   const _InstructionHeader({
     required this.instruction,
@@ -401,6 +424,7 @@ class _InstructionHeader extends StatelessWidget {
     required this.nextCheckpoint,
     required this.voiceOn,
     required this.onToggleVoice,
+    required this.onRepeat,
   });
 
   @override
@@ -462,12 +486,22 @@ class _InstructionHeader extends StatelessWidget {
                     ManeuverIcon(instruction: instruction, onDark: true),
                     const SizedBox(width: ExpoGoSpacing.lg),
                     Expanded(
-                      child: Text(
-                        text,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          height: 1.3,
+                      // Tocar na instrução repete a leitura em voz alta.
+                      child: Semantics(
+                        button: true,
+                        hint: 'Toque para ouvir de novo',
+                        child: InkWell(
+                          key: const Key('navigation-repeat'),
+                          borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+                          onTap: onRepeat,
+                          child: Text(
+                            text,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                            ),
+                          ),
                         ),
                       ),
                     ),

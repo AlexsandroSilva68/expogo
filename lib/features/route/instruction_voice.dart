@@ -39,7 +39,11 @@ typedef VoiceEngineFactory = Future<VoiceEngine> Function();
 class DeviceInstructionVoice implements InstructionVoice {
   final VoiceEngineFactory _createEngine;
 
-  DeviceInstructionVoice({VoiceEngineFactory? createEngine})
+  /// Taxa de fala lida a cada fala (a preferência "Velocidade da voz" do
+  /// Perfil). `null` mantém a taxa padrão do motor.
+  final double? Function()? speechRate;
+
+  DeviceInstructionVoice({VoiceEngineFactory? createEngine, this.speechRate})
     : _createEngine = createEngine ?? _flutterTtsEngine;
 
   /// Inicialização em andamento ou concluída (compartilhada).
@@ -73,6 +77,10 @@ class DeviceInstructionVoice implements InstructionVoice {
       if (engine == null || !_isCurrent(ticket)) return;
       await engine.stop();
       if (!_isCurrent(ticket)) return;
+      final rate = speechRate?.call();
+      if (rate != null && engine is SpeechRateEngine) {
+        await (engine as SpeechRateEngine).setRate(rate);
+      }
       await engine.speak(speechFriendly(text));
     } catch (_) {}
   }
@@ -101,13 +109,21 @@ class DeviceInstructionVoice implements InstructionVoice {
   }
 }
 
-class _FlutterTtsEngine implements VoiceEngine {
+/// Motor que aceita mudar a velocidade da fala.
+abstract class SpeechRateEngine {
+  Future<void> setRate(double rate);
+}
+
+class _FlutterTtsEngine implements VoiceEngine, SpeechRateEngine {
   final FlutterTts _tts;
 
   _FlutterTtsEngine(this._tts);
 
   @override
   Future<void> speak(String text) => _tts.speak(text);
+
+  @override
+  Future<void> setRate(double rate) => _tts.setSpeechRate(rate);
 
   @override
   Future<void> stop() => _tts.stop();

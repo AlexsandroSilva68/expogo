@@ -137,6 +137,20 @@ void main() {
     expect(b.voiceGuidance, isTrue);
   });
 
+  test('velocidade da voz e vibração: padrão normal e ligada; persistem', () async {
+    final a = await abrir();
+    expect(a.voiceSpeed, VoiceSpeed.normal);
+    expect(a.vibrateOnConfirm, isTrue);
+    await a.setVoiceSpeed(VoiceSpeed.lenta);
+    await a.setVibrateOnConfirm(false);
+    expect(a.voiceSpeed, VoiceSpeed.lenta);
+    await a.close();
+
+    final b = await abrir();
+    expect(b.voiceSpeed, VoiceSpeed.lenta);
+    expect(b.vibrateOnConfirm, isFalse);
+  });
+
   // ---------------------------------------------------------------------
   // F02 — gravações concorrentes: decisão, banco e estado coerentes.
   // ---------------------------------------------------------------------

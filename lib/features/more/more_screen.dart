@@ -9,6 +9,7 @@ import '../../core/design/expogo_wordmark.dart';
 import '../../data/account/buyer_account.dart';
 import '../../data/api/api_client.dart';
 import '../../data/sync/package_updater.dart';
+import '../../data/user/minha_feira_store.dart';
 import '../account/account_screen.dart';
 import '../common/expogo_messages.dart';
 import '../common/store_feedback.dart';
@@ -43,6 +44,47 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  /// Lenta, Normal ou Rápida, numa folha com as três opções.
+  Future<void> _pickVoiceSpeed(BuildContext context, MinhaFeiraStore store) async {
+    final chosen = await showModalBottomSheet<VoiceSpeed>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: RadioGroup<VoiceSpeed>(
+          groupValue: store.voiceSpeed,
+          onChanged: (v) => Navigator.pop(sheet, v),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  ExpoGoSpacing.screen,
+                  0,
+                  ExpoGoSpacing.screen,
+                  ExpoGoSpacing.sm,
+                ),
+                child: Text(
+                  'Velocidade da voz',
+                  style: Theme.of(sheet).textTheme.titleLarge,
+                ),
+              ),
+              for (final v in VoiceSpeed.values)
+                RadioListTile<VoiceSpeed>(
+                  key: Key('velocidade-${v.name}'),
+                  value: v,
+                  title: Text(v.label),
+                ),
+              const SizedBox(height: ExpoGoSpacing.sm),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen == null || !context.mounted) return;
+    await saveWithFeedback(context, () => store.setVoiceSpeed(chosen));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -55,40 +97,49 @@ class ProfileScreen extends StatelessWidget {
           padding: const EdgeInsets.all(ExpoGoSpacing.screen),
           children: [
             if (controller != null) _AccountCard(controller: controller!),
-            if (store != null || controller?.activeRevision != null) ...[
-              const ExpoGoSectionTitle('Aplicativo'),
-              _Group(
-                children: [
-                  if (store != null)
-                    ListenableBuilder(
-                      listenable: store,
-                      builder: (context, _) => SwitchListTile(
-                        key: const Key('mais-orientacao-voz'),
-                        secondary: const _ItemIcon(Icons.volume_up_rounded),
-                        title: const Text('Orientação por voz'),
-                        subtitle: const Text(
-                          'Ler as instruções em voz alta ao navegar',
-                        ),
-                        value: store.voiceGuidance,
-                        onChanged: store.isLoaded
-                            ? (on) => saveWithFeedback(
-                                context,
-                                () => store.setVoiceGuidance(on),
-                              )
-                            : null,
+            if (store != null) ...[
+              const ExpoGoSectionTitle('Preferências'),
+              ListenableBuilder(
+                listenable: store,
+                builder: (context, _) => _Group(
+                  children: [
+                    SwitchListTile(
+                      key: const Key('mais-orientacao-voz'),
+                      secondary: const _ItemIcon(Icons.volume_up_rounded),
+                      title: const Text('Orientação por voz'),
+                      subtitle: const Text(
+                        'Ler as instruções em voz alta ao navegar',
                       ),
+                      value: store.voiceGuidance,
+                      onChanged: store.isLoaded
+                          ? (on) => saveWithFeedback(
+                              context,
+                              () => store.setVoiceGuidance(on),
+                            )
+                          : null,
                     ),
-                  if (controller?.activeRevision != null) ...[
                     _Item(
-                      icon: Icons.event_rounded,
-                      title: 'Edição da feira',
-                      subtitle: controller!.activeEditionName,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => EditionScreen(controller: controller!))),
+                      key: const Key('mais-velocidade-voz'),
+                      icon: Icons.speed_rounded,
+                      title: 'Velocidade da voz',
+                      subtitle: store.voiceSpeed.label,
+                      onTap: () => _pickVoiceSpeed(context, store),
                     ),
-                    _FairData(controller: controller!),
+                    SwitchListTile(
+                      key: const Key('mais-vibrar'),
+                      secondary: const _ItemIcon(Icons.vibration_rounded),
+                      title: const Text('Vibrar ao confirmar'),
+                      subtitle: const Text('Ao tocar em "Cheguei aqui"'),
+                      value: store.vibrateOnConfirm,
+                      onChanged: store.isLoaded
+                          ? (on) => saveWithFeedback(
+                              context,
+                              () => store.setVibrateOnConfirm(on),
+                            )
+                          : null,
+                    ),
                   ],
-                ],
+                ),
               ),
             ],
             const ExpoGoSectionTitle('Ajuda e informações'),
@@ -127,6 +178,8 @@ class ProfileScreen extends StatelessWidget {
                     'Navegação indoor para feiras e eventos.',
                     style: theme.textTheme.bodySmall,
                   ),
+                  if (controller?.activeRevision != null)
+                    _FairFooter(controller: controller!),
                 ],
               ),
             ),
@@ -366,48 +419,71 @@ class _NewSellerNotice extends StatelessWidget {
   }
 }
 
-/// Dados da feira: a revisão em uso e, discretamente, o estado da
-/// atualização (Fase 8). Nunca abre diálogo: a navegação segue normalmente
-/// em qualquer estado.
-class _FairData extends StatelessWidget {
+/// Rodapé discreto com a feira e os dados em uso ("ABCasa 2026 · dados
+/// da revisão 1"). O visitante não escolhe a edição (é automática), então
+/// isto não é um item de configuração: tocar abre o detalhe. Um estado da
+/// atualização só aparece quando importa (atualização a caminho ou
+/// pronta); sem servidor, nada de aviso, porque o app segue normal.
+class _FairFooter extends StatelessWidget {
   final NavigationSessionController controller;
 
-  const _FairData({required this.controller});
+  const _FairFooter({required this.controller});
 
   static String? _status(PackageUpdateState? state) => switch (state) {
-        PackageUpdateState.checking => 'Verificando atualização…',
-        PackageUpdateState.preparing => 'Atualização disponível: preparando…',
+        PackageUpdateState.checking ||
+        PackageUpdateState.preparing => 'Verificando atualização…',
         PackageUpdateState.prepared =>
           'Atualização pronta: será aplicada na próxima abertura',
-        PackageUpdateState.applied => 'Atualização aplicada',
-        PackageUpdateState.upToDate => 'Dados atualizados',
-        PackageUpdateState.unavailable =>
-          'Sem conexão com o servidor: usando os dados atuais',
-        PackageUpdateState.failed =>
-          'Não foi possível atualizar: usando os dados atuais',
-        PackageUpdateState.idle || null => null,
+        PackageUpdateState.applied => 'Dados atualizados',
+        _ => null,
       };
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final updater = controller.packageUpdater;
-    Widget tile() {
+    Widget footer() {
       final revision = controller.activeRevision!;
       final status = _status(updater?.state);
-      return ListTile(
+      final edition = controller.activeEditionName ?? 'Feira';
+      return InkWell(
         key: const Key('mais-dados-da-feira'),
-        leading: const _ItemIcon(Icons.sync_rounded),
-        title: const Text('Dados da feira'),
-        subtitle: Text([
-          'Revisão ${revision.packageVersion}',
-          ?status,
-        ].join(' · ')),
+        borderRadius: BorderRadius.circular(ExpoGoRadius.sm),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => EditionScreen(controller: controller))),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: ExpoGoSpacing.md,
+            vertical: ExpoGoSpacing.sm,
+          ),
+          child: Column(
+            children: [
+              Text(
+                '$edition · dados da revisão ${revision.packageVersion}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: ExpoGoColors.textSecondary,
+                ),
+              ),
+              if (status != null)
+                Text(
+                  status,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: ExpoGoColors.primaryDark,
+                  ),
+                ),
+            ],
+          ),
+        ),
       );
     }
 
-    return updater == null
-        ? tile()
-        : ListenableBuilder(listenable: updater, builder: (context, _) => tile());
+    return Padding(
+      padding: const EdgeInsets.only(top: ExpoGoSpacing.sm),
+      child: updater == null
+          ? footer()
+          : ListenableBuilder(listenable: updater, builder: (context, _) => footer()),
+    );
   }
 }
 
@@ -418,6 +494,7 @@ class _Item extends StatelessWidget {
   final VoidCallback onTap;
 
   const _Item({
+    super.key,
     required this.icon,
     required this.title,
     required this.onTap,
@@ -559,10 +636,13 @@ class _Accessibility extends StatelessWidget {
         Text('O que o ExpoGo oferece hoje', style: theme.textTheme.titleMedium),
         const SizedBox(height: ExpoGoSpacing.sm),
         Text(
-          '• Leitura em voz alta das instruções durante a navegação.\n'
+          '• Leitura em voz alta das instruções durante a navegação, com '
+          'velocidade ajustável (Perfil → Velocidade da voz).\n'
+          '• Tocar no texto da instrução lê de novo em voz alta.\n'
+          '• Busca por voz: fale o nome do estande, da rua ou do ponto.\n'
           '• Botões e listas com descrição para leitores de tela (TalkBack).\n'
           '• Textos que acompanham o tamanho de fonte do aparelho.\n'
-          '• Vibração ao confirmar um ponto do caminho.',
+          '• Vibração ao confirmar um ponto do caminho (pode ser desligada).',
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: ExpoGoSpacing.lg),

@@ -238,6 +238,38 @@ void main() {
     expect(chave.value, isTrue);
   });
 
+  testWidgets('Perfil: preferências (voz, velocidade, vibração); a feira vira '
+      'rodapé discreto, sem item de configuração', (tester) async {
+    final store = await storeEmMemoria(tester);
+    await tester.pumpWidget(comApp(const ProfileScreen(), store: store));
+    await tester.pumpAndSettle();
+    expect(find.text('PREFERÊNCIAS'), findsOneWidget);
+    expect(find.text('Edição da feira'), findsNothing);
+    expect(find.text('Dados da feira'), findsNothing);
+    expect(find.text('Velocidade da voz'), findsOneWidget);
+    expect(find.text('Normal'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('mais-velocidade-voz')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('velocidade-rapida')));
+    await tester.pumpAndSettle();
+    // A gravação no banco do visitante é IO real (sqflite ffi).
+    for (var i = 0; i < 5 && store.voiceSpeed != VoiceSpeed.rapida; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pumpAndSettle();
+    }
+    expect(store.voiceSpeed, VoiceSpeed.rapida);
+    expect(find.text('Rápida'), findsOneWidget);
+
+    await tester.runAsync(() => store.setVibrateOnConfirm(false));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SwitchListTile>(find.byKey(const Key('mais-vibrar'))).value,
+      isFalse,
+    );
+  });
+
   testWidgets('Acessibilidade não promete navegação autônoma completa', (
     tester,
   ) async {

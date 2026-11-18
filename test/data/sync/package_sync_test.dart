@@ -252,8 +252,10 @@ void main() {
     server.publish(pacote(2, renomear: true));
     final c = (await tester.runAsync(() => boot()))!;
     await tester.pumpWidget(MaterialApp(home: ProfileScreen(controller: c)));
-    expect(find.text('Dados da feira'), findsOneWidget);
-    expect(find.text('Revisão 1 · Atualização pronta: será aplicada na próxima abertura'),
+    // Rodapé discreto: a feira e a revisão, e o aviso só porque importa.
+    expect(find.byKey(const Key('mais-dados-da-feira')), findsOneWidget);
+    expect(find.textContaining('dados da revisão 1'), findsOneWidget);
+    expect(find.text('Atualização pronta: será aplicada na próxima abertura'),
         findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
   }, skip: semPlanta != null);

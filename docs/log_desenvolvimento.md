@@ -21157,3 +21157,79 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - **Conferência no aparelho** pelo autor.
+
+## [Perfil — Reorganização] — Preferências, acessibilidade e a feira como rodapé discreto — 2026-11-18
+
+### O que foi implementado
+- **Perfil reorganizado** (`lib/features/more/more_screen.dart`):
+  - Cartão da conta, como estava.
+  - Seção **Preferências**:
+    - **Orientação por voz** (já existia);
+    - **Velocidade da voz**, Lenta / Normal / Rápida, numa folha com três
+      opções;
+    - **Vibrar ao confirmar**, ligado por padrão.
+  - **Ajuda e informações** (Como funciona, Acessibilidade, Sobre).
+  - **Rodapé:** a marca e uma linha discreta, por exemplo "ABCasa 2026 ·
+    dados da revisão 1". Tocar nela abre o detalhe da edição.
+- **Removidos da lista:** os itens "Edição da feira" e "Dados da feira".
+  Um aviso de atualização aparece no rodapé só quando importa (verificando,
+  ou atualização pronta).
+- **Preferências guardadas** (`MinhaFeiraStore`):
+  - novos `voiceSpeed`, `setVoiceSpeed`, `vibrateOnConfirm` e
+    `setVibrateOnConfirm`, e o enum `VoiceSpeed` com as taxas 0,38 / 0,5
+    / 0,62;
+  - são só duas chaves novas na tabela `preferencias`
+    (`velocidade_voz`, `vibrar_ao_confirmar`), sem mudar o esquema do
+    banco do visitante.
+- **Navegação** (`checkpoint_navigation_screen.dart`,
+  `instruction_voice.dart`):
+  - **tocar no texto da instrução** lê de novo em voz alta, mesmo com a
+    voz automática desligada;
+  - a fala usa a velocidade escolhida (`DeviceInstructionVoice.speechRate`,
+    interface opcional `SpeechRateEngine`);
+  - a vibração do "Cheguei aqui" respeita a preferência.
+- **Página Acessibilidade:** passou a listar velocidade da voz, repetir
+  instrução, busca por voz e vibração desligável.
+
+### Decisões técnicas e por quê
+- **Edição e revisão fora da lista:** o visitante não escolhe a edição
+  (é automática), então não é configuração. O detalhe continua a um
+  toque, para banca e suporte.
+- **"Sem conexão com o servidor" não aparece mais:** soava como erro,
+  mas o app segue normal com os dados do aparelho.
+- **Interface opcional para a velocidade:** `SpeechRateEngine` evita
+  mudar a interface `VoiceEngine`, já implementada pelos testes.
+- **Ficaram para depois da apresentação** (combinado com o autor): texto
+  maior só no app e alto contraste.
+
+### Como testar
+- `flutter test test/features/shell/app_shell_test.dart test/data/user/minha_feira_store_test.dart test/features/route test/data/sync/package_sync_test.dart`
+- `flutter analyze` e `flutter test`
+- **No aparelho:**
+  - Perfil → Velocidade da voz → Lenta, e ver na navegação;
+  - tocar no texto da instrução para repetir;
+  - desligar "Vibrar ao confirmar".
+
+### Resultados dos testes
+- **Testes novos:**
+  - as preferências têm padrão Normal e vibração ligada, e persistem ao
+    reabrir;
+  - o Perfil mostra Preferências e não mostra "Edição da feira" nem
+    "Dados da feira";
+  - a escolha "Rápida" é salva;
+  - tocar duas vezes na instrução fala duas vezes com a voz desligada.
+- **Teste ajustado:** o rodapé do `package_sync_test` mostra "dados da
+  revisão 1" e o aviso "Atualização pronta…".
+- **`flutter analyze`:** sem problemas.
+- **`flutter test`:** 1.940 aprovados, nenhuma falha.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Título da seção:** o teste procurava "Preferências", mas o título
+  aparece em maiúsculas (`ExpoGoSectionTitle`).
+- **Gravação no teste:** a gravação da velocidade é IO real no teste
+  (sqflite ffi). O teste passou a esperar com `runAsync` até o valor
+  gravado aparecer.
+
+### Pendências / próximos passos
+- **Depois da apresentação:** texto maior no app e alto contraste.

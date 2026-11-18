@@ -276,6 +276,8 @@ class MinhaFeiraStore extends ChangeNotifier {
   List<ExpenseItem> _expenses = const [];
   int? _budgetCents;
   bool _voiceGuidance = false;
+  VoiceSpeed _voiceSpeed = VoiceSpeed.normal;
+  bool _vibrateOnConfirm = true;
 
   bool get isLoaded => _loaded;
 
@@ -298,6 +300,12 @@ class MinhaFeiraStore extends ChangeNotifier {
 
   /// Orientação por voz ligada por padrão na navegação.
   bool get voiceGuidance => _voiceGuidance;
+
+  /// Velocidade da voz das instruções (preferência global, como a voz).
+  VoiceSpeed get voiceSpeed => _voiceSpeed;
+
+  /// Vibrar ao tocar em "Cheguei aqui". Ligado por padrão.
+  bool get vibrateOnConfirm => _vibrateOnConfirm;
 
   bool isFavorite(SavedPlaceKind kind, String id) =>
       _favorites.any((f) => f.kind == kind && f.id == id);
@@ -495,6 +503,11 @@ class MinhaFeiraStore extends ChangeNotifier {
     _expenses = expenses;
     _budgetCents = budget;
     _voiceGuidance = prefs['orientacao_por_voz'] == '1';
+    _voiceSpeed = VoiceSpeed.values.firstWhere(
+      (v) => v.name == prefs['velocidade_voz'],
+      orElse: () => VoiceSpeed.normal,
+    );
+    _vibrateOnConfirm = prefs['vibrar_ao_confirmar'] != '0';
   }
 
   /// Fecha o arquivo (fim do app / testes). Idempotente. Gravações pedidas
@@ -787,6 +800,33 @@ class MinhaFeiraStore extends ChangeNotifier {
       'valor': on ? '1' : '0',
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   });
+
+  /// Só mais uma chave em `preferencias` (sem mudar o esquema do banco).
+  Future<void> setVoiceSpeed(VoiceSpeed speed) => _write((db) async {
+    await db.insert('preferencias', {
+      'chave': 'velocidade_voz',
+      'valor': speed.name,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  });
+
+  Future<void> setVibrateOnConfirm(bool on) => _write((db) async {
+    await db.insert('preferencias', {
+      'chave': 'vibrar_ao_confirmar',
+      'valor': on ? '1' : '0',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  });
+}
+
+/// Velocidade da fala das instruções, com a taxa do sintetizador
+/// (`flutter_tts`: 0.5 é a fala normal no Android).
+enum VoiceSpeed {
+  lenta('Lenta', 0.38),
+  normal('Normal', 0.5),
+  rapida('Rápida', 0.62);
+
+  final String label;
+  final double rate;
+  const VoiceSpeed(this.label, this.rate);
 }
 
 /// "R$ 1.234,50" — formato brasileiro, sem depender de pacote de i18n.
