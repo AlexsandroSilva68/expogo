@@ -122,6 +122,11 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   Future<void> _compose() async {
+    await openSellerPublications(context, c, compose: true);
+    if (mounted) await _refresh();
+  }
+
+  Future<void> _myPosts() async {
     await openSellerPublications(context, c);
     if (mounted) await _refresh();
   }
@@ -169,7 +174,8 @@ class _FeedScreenState extends State<FeedScreen> {
                 ? const SizedBox.shrink()
                 : _ComposerPrompt(
                     company: c.account.sellerLinks(c.activeEditionId).first.exhibitorName,
-                    onTap: _compose),
+                    onTap: _compose,
+                    onMine: _myPosts),
           ),
           _FeedTabs(saved: _savedView, onChanged: _showSaved),
           if (_error != null)
@@ -292,16 +298,20 @@ class _Avatar extends StatelessWidget {
 
 /// Faixa "O que há de novo no seu estande?" para o vendedor.
 class _ComposerPrompt extends StatelessWidget {
-  const _ComposerPrompt({required this.company, required this.onTap});
+  const _ComposerPrompt({required this.company, required this.onTap, required this.onMine});
 
   final String company;
   final VoidCallback onTap;
+
+  /// "Minhas publicações": a lista para editar, publicar ou excluir.
+  final VoidCallback onMine;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: ExpoGoColors.surface,
-      child: InkWell(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+      InkWell(
         key: const Key('feed-publicar'),
         onTap: onTap,
         child: Padding(
@@ -326,6 +336,29 @@ class _ComposerPrompt extends StatelessWidget {
           ]),
         ),
       ),
+      const Divider(height: 1, indent: ExpoGoSpacing.md, endIndent: ExpoGoSpacing.md),
+      InkWell(
+        key: const Key('feed-minhas-publicacoes'),
+        onTap: onMine,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: ExpoGoSpacing.lg, vertical: ExpoGoSpacing.sm + 2),
+          child: Row(children: [
+            const Icon(Icons.edit_note_rounded, color: ExpoGoColors.primary, size: 22),
+            const SizedBox(width: ExpoGoSpacing.sm),
+            Expanded(
+              child: Text('Minhas publicações',
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(color: ExpoGoColors.primaryDark)),
+            ),
+            Text('Editar, publicar ou excluir',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: ExpoGoColors.textSecondary)),
+            const Icon(Icons.chevron_right_rounded, color: ExpoGoColors.textSecondary),
+          ]),
+        ),
+      ),
+      ]),
     );
   }
 }
@@ -406,7 +439,7 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
   }
 
   // Segurar "Reagir" e arrastar o dedo pelos emojis, como no Facebook.
-  _ReactionDrag? _drag;
+  ReactionDrag? _drag;
 
   void _dragStart(BuildContext anchor) {
     if (!widget.controller.account.signedIn) {
@@ -415,7 +448,7 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
     }
     if (_busy) return;
     HapticFeedback.mediumImpact();
-    _drag = _ReactionDrag.show(anchor, selected: post.myReaction);
+    _drag = ReactionDrag.show(anchor, selected: post.myReaction);
   }
 
   void _dragMove(Offset global) => _drag?.update(global);
@@ -646,7 +679,7 @@ class _PostCardState extends State<PostCard> with SingleTickerProviderStateMixin
               onRoute: () => goToExhibitor(context, widget.controller, post)),
           _Summary(post: post, onComments: _comments),
           const Divider(height: 1, indent: ExpoGoSpacing.lg, endIndent: ExpoGoSpacing.lg),
-          _ActionBar(
+          FeedActionBar(
             post: post,
             busy: _busy,
             inVisits: post.exhibitorCode != null &&
@@ -899,8 +932,10 @@ class _RouteStrip extends StatelessWidget {
   }
 }
 
-class _ActionBar extends StatelessWidget {
-  const _ActionBar({required this.post, required this.busy, required this.inVisits,
+/// Barra de ações da publicação: Reagir (toque curte; segurar e arrastar
+/// escolhe a reação), Comentar e Visitar.
+class FeedActionBar extends StatelessWidget {
+  const FeedActionBar({super.key, required this.post, required this.busy, required this.inVisits,
       required this.onReact, required this.onDragStart, required this.onDragMove,
       required this.onDragEnd, required this.onComment, required this.onVisit});
 
@@ -965,8 +1000,8 @@ class _ActionBar extends StatelessWidget {
 
 /// A barra de reações enquanto o dedo está pressionado: o emoji sob o dedo
 /// cresce e mostra o nome; soltar escolhe.
-class _ReactionDrag {
-  _ReactionDrag._(this._entry, this._hover, this._left, this._top);
+class ReactionDrag {
+  ReactionDrag._(this._entry, this._hover, this._left, this._top);
 
   static const _cell = 52.0, _pad = 8.0, _height = 60.0;
 
@@ -975,7 +1010,7 @@ class _ReactionDrag {
   final double _left, _top;
   bool moved = false;
 
-  static _ReactionDrag show(BuildContext anchor, {String? selected}) {
+  static ReactionDrag show(BuildContext anchor, {String? selected}) {
     final overlay = Overlay.of(anchor, rootOverlay: true);
     final box = anchor.findRenderObject() as RenderBox?;
     final origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
@@ -1036,7 +1071,7 @@ class _ReactionDrag {
       ),
     ));
     overlay.insert(entry);
-    return _ReactionDrag._(entry, hover, left, top);
+    return ReactionDrag._(entry, hover, left, top);
   }
 
   void update(Offset global) {
@@ -1124,7 +1159,10 @@ class _BarButton extends StatelessWidget {
         ),
       ),
     );
-    return tooltip == null ? child : Tooltip(message: tooltip!, child: child);
+    // Sem `Tooltip`: no Android ele também reage ao "segurar" e roubava o
+    // gesto de segurar e arrastar das reações (achado no aparelho). A dica
+    // vai só para o leitor de tela.
+    return tooltip == null ? child : Semantics(hint: tooltip, child: child);
   }
 }
 

@@ -25,8 +25,11 @@ void main() {
   /// Aciona o botão diretamente, como um toque que chega antes de qualquer
   /// quadro: o Navigator ainda não teve chance de bloquear a rota que sai,
   /// então só a trava da tela impede a repetição.
-  void press(WidgetTester tester, Finder button) =>
-      tester.widget<ButtonStyleButton>(button).onPressed!();
+  void press(WidgetTester tester, Finder button) {
+    final w = tester.widget(button);
+    // Galeria e câmera viraram botões de ícone (a barra de baixo da tela).
+    (w is IconButton ? w.onPressed : (w as ButtonStyleButton).onPressed)!();
+  }
 
   late _FakeSeller service;
   setUp(() => service = _FakeSeller());
@@ -152,13 +155,13 @@ void main() {
       // O estado visual reflete a seleção: envio e fotos desabilitados.
       await tester.pump();
       expect(tester.widget<ButtonStyleButton>(enviar).onPressed, isNull);
-      expect(tester.widget<ButtonStyleButton>(galeria).onPressed, isNull);
+      expect(tester.widget<IconButton>(galeria).onPressed, isNull);
       submitAntigo();
       expect(service.calls, isEmpty);
 
       picked.complete(jpeg);
       await tester.pump();
-      expect(find.text('Fotos (1/6)'), findsOneWidget);
+      expect(find.text('Fotos · 1 de 6'), findsOneWidget);
       expect(tester.widget<ButtonStyleButton>(enviar).onPressed, isNotNull);
       press(tester, enviar);
       expect(service.calls, ['create']);
@@ -172,7 +175,7 @@ void main() {
       expect(tester.widget<ButtonStyleButton>(enviar).onPressed, isNull);
       picked.complete(null);
       await tester.pump();
-      expect(find.text('Fotos (0/6)'), findsOneWidget);
+      expect(find.byKey(const Key('nova-area-fotos')), findsOneWidget); // sem foto
       press(tester, enviar);
       expect(service.calls, ['create']);
       expect(service.sentImages, [0]);
@@ -185,7 +188,7 @@ void main() {
       picked.completeError(PlatformException(code: 'photo_access_denied'));
       await tester.pump();
       expect(find.text('Não foi possível abrir a galeria.'), findsOneWidget);
-      expect(find.text('Fotos (0/6)'), findsOneWidget);
+      expect(find.byKey(const Key('nova-area-fotos')), findsOneWidget); // sem foto
       press(tester, enviar);
       expect(service.calls, ['create']);
       expect(service.sentImages, [0]);
@@ -199,7 +202,7 @@ void main() {
       expect(pickerCalls, 1);
       picked.complete(jpeg);
       await tester.pump();
-      expect(find.text('Fotos (1/6)'), findsOneWidget);
+      expect(find.text('Fotos · 1 de 6'), findsOneWidget);
     });
   });
 

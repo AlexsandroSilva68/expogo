@@ -80,11 +80,11 @@ class FeedPost {
 
   /// A legenda, como nas redes: o texto completo. Publicações feitas no
   /// painel têm título e texto separados; aí o título vem na frente.
+  /// A legenda, como nas redes: só o texto da publicação. O título é o
+  /// nome interno (painel); só aparece quando não há texto.
   String get caption {
-    final t = title.trim(), b = body.trim();
-    if (b.isEmpty) return t;
-    if (b.startsWith(t)) return b;
-    return '$t\n$b';
+    final b = body.trim();
+    return b.isEmpty ? title.trim() : b;
   }
 
   FeedPost copyWith({int? likes, bool? likedByMe, int? comments,

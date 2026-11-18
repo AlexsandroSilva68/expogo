@@ -21497,3 +21497,97 @@ referência visual. O relatório completo está em
 ### Pendências / próximos passos
 - **Teste do autor no portal,** com fotos reais do celular ou do
   computador.
+
+## [Feed e publicações] — Reações por arrastar, legenda no feed, criar publicação no celular e tela do painel — 2026-11-18
+
+### O que foi implementado
+- **Conta do autor no banco de demonstração:** a conta existia, estava
+  confirmada e ativa. O login falhava por senha diferente da gravada (o
+  servidor respondia 401, não bloqueio).
+  - A senha foi trocada, a pedido do autor, e as sessões antigas foram
+    encerradas.
+  - As tentativas de login registradas foram limpas, porque o freio de
+    segurança já respondia 429.
+- **Reações, ao segurar e arrastar** (`feed_screen.dart`): o botão
+  "Reagir" estava dentro de um `Tooltip`, que no Android também reage ao
+  "segurar". Ele roubava o gesto, e a barra de emojis nunca abria. O
+  `Tooltip` virou `Semantics(hint)`.
+  - A barra (`FeedActionBar`) e o arraste (`ReactionDrag`) ficaram
+    públicos para teste.
+- **Legenda no feed, sem título:** `caption` (em `FeedPost` e
+  `SellerPost`) passou a ser só o texto da publicação, ou o título
+  quando não há texto. Antes juntava "TESTE" + texto.
+- **Criar publicação pelo celular** (`NewPublicationScreen`):
+  - **Causa da tela quebrada:** o tema dá aos botões de texto largura
+    infinita (`minimumSize: Size.fromHeight(48)`), e numa linha com dois
+    deles "Fotos (0/6)" virava uma letra por linha.
+  - A barra de baixo virou "Adicionar à publicação", com botões de ícone
+    (galeria e câmera).
+  - Sem foto, uma área grande "Adicionar fotos" (Galeria/Câmera), como no
+    Facebook. Com foto, aparece "Fotos · N de 6".
+  - Saiu a dica "a primeira linha aparece como título".
+  - O seletor "Feed da feira" passou a encurtar o texto em tela estreita.
+- **Atalho do feed para o vendedor:** "O que há de novo no seu
+  estande?" agora abre direto a tela de criar. Abaixo dele, a linha
+  **Minhas publicações** ("Editar, publicar ou excluir") abre a lista.
+  Na lista, cada cartão mostra a legenda.
+- **Tela de publicação do painel** (`portal/publicacao.html`,
+  `portal.css`):
+  - rótulos claros: "Título (só no painel…)" e "Legenda (é o texto que
+    aparece no feed)";
+  - a prévia do celular mostra só a legenda, como o feed;
+  - "Adicionar foto" na edição, no mesmo estilo da criação, enviando ao
+    escolher;
+  - corrigida a rolagem lateral causada pelo campo de arquivo
+    escondido;
+  - corrigido o histórico, que se sobrepunha no celular porque a regra
+    da linha do tempo do admin valia no portal.
+
+### Decisões técnicas e por quê
+- **Título continua existindo no servidor:** é o nome interno usado no
+  painel e no histórico. O feed e as listas do app mostram só a legenda,
+  sem mudar o banco nem a API.
+- **Botões de ícone na barra de baixo:** evitam a largura infinita do
+  tema sem mudar o tema do app inteiro, que é usado por outras telas.
+- **Conferência visual do painel:** a página foi renderizada numa base
+  temporária em memória (a mesma dos testes), sem criar contas no banco
+  de demonstração. Foram capturadas imagens em 1366, 900 e 390 px, e o
+  script confere se há rolagem lateral.
+
+### Como testar
+- `flutter test test/features/feed test/features/seller test/app/seller_profile_test.dart`
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q`
+- **No aparelho:**
+  - Novidades → segurar "Curtir" e arrastar até um emoji;
+  - como vendedor, "O que há de novo…" → escrever, adicionar fotos →
+    Publicar; depois "Minhas publicações".
+
+### Resultados dos testes
+- **Reações:** 3 testes novos (o botão não tem Tooltip; o toque curto
+  curte; segurar mostra os 5 emojis, e arrastar até o 3º e soltar
+  escolhe ele).
+- **Criar publicação:** teste novo em tela de 320 px com fonte a 130%
+  (nada transborda; a área "Adicionar fotos" aparece; a barra de baixo
+  fica em uma linha).
+  - Esse teste achou mais um transbordo, de 36 px, no seletor "Feed da
+    feira", também corrigido.
+- **Testes de vendedor:** 4 ajustados para os botões de ícone e o novo
+  contador.
+- **App:** `flutter analyze` sem problemas e `flutter test` com 1.946
+  aprovados.
+- **Backend:** 727 aprovados. Só falham os 2 do arquivo congelado
+  `test_portal_fluxo.py`, que leem o feed sem login (aguardam
+  autorização).
+- **Painel:** sem rolagem lateral nas três larguras.
+
+### Problemas encontrados e como foram resolvidos
+- **Filtro de privacidade:** um comando que tinha o e-mail do autor foi
+  bloqueado. A conferência foi refeita pelo número da conta, sem o
+  e-mail.
+- **Celular desconectado do adb:** o APK foi gerado, mas a instalação
+  ficou pendente.
+
+### Pendências / próximos passos
+- **Instalar o APK** quando o celular voltar a ser conectado.
+- **Autorização** para ajustar as 2 linhas do teste congelado
+  `test_portal_fluxo.py`.

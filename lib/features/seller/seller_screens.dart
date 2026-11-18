@@ -21,8 +21,11 @@ String _apiMessage(ApiException e) {
 
 /// Abre as publicações do vendedor. Com mais de uma empresa na edição,
 /// pergunta qual.
+/// [compose]: abre direto a tela de criar (o atalho do feed, como no
+/// Facebook); senão, a lista "Minhas publicações".
 Future<void> openSellerPublications(
-    BuildContext context, NavigationSessionController controller) async {
+    BuildContext context, NavigationSessionController controller,
+    {bool compose = false}) async {
   final links = controller.account.sellerLinks(controller.activeEditionId);
   if (links.isEmpty || controller.apiClient == null) return;
   var link = links.first;
@@ -46,6 +49,15 @@ Future<void> openSellerPublications(
     link = chosen;
   }
   if (!context.mounted) return;
+  if (compose) {
+    await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+      builder: (_) => NewPublicationScreen(
+        service: SellerService(controller.apiClient!, controller.account),
+        link: link,
+      ),
+    ));
+    return;
+  }
   await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
     builder: (_) => SellerPublicationsScreen(
       service: SellerService(controller.apiClient!, controller.account),
@@ -278,9 +290,11 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                       children: [
                         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Expanded(
-                            child: Text(post.title,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700)),
+                            // A legenda, como aparece no feed.
+                            child: Text(post.caption, maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(height: 1.35)),
                           ),
                           const SizedBox(width: ExpoGoSpacing.sm),
                           Padding(
@@ -288,10 +302,6 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                             child: _StatusChip(post: post),
                           ),
                         ]),
-                        if (post.body.isNotEmpty) ...[
-                          const SizedBox(height: ExpoGoSpacing.xs),
-                          Text(post.body, maxLines: 3, overflow: TextOverflow.ellipsis),
-                        ],
                         const SizedBox(height: ExpoGoSpacing.sm),
                         Semantics(
                           label: '${post.images} foto(s), ${post.likes} curtida(s), '
@@ -314,6 +324,7 @@ class _SellerPublicationsScreenState extends State<SellerPublicationsScreen> {
                         if (post.canManage) ...[
                           const SizedBox(height: ExpoGoSpacing.xs),
                           const Divider(height: 1),
+                          // Botões no tamanho do texto (o tema dá largura total).
                           Wrap(spacing: ExpoGoSpacing.xs, children: [
                             if (!post.published && !post.moderated)
                               TextButton.icon(
@@ -750,8 +761,11 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                           Icon(_publish ? Icons.public_rounded : Icons.edit_note_rounded,
                               size: 15, color: ExpoGoColors.textSecondary),
                           const SizedBox(width: 4),
-                          Text(_publish ? 'Feed da feira' : 'Rascunho',
-                              style: theme.textTheme.labelMedium),
+                          Flexible(
+                            child: Text(_publish ? 'Feed da feira' : 'Rascunho',
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium),
+                          ),
                           const Icon(Icons.arrow_drop_down_rounded, size: 18,
                               color: ExpoGoColors.textSecondary),
                         ]),
@@ -777,11 +791,23 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   filled: false,
-                  helperText: 'A primeira linha aparece como título no painel.',
+                  counterText: '',
                 ),
               ),
+              // Sem foto: uma área grande para escolher, como no Facebook.
+              if (_total == 0)
+                _PhotoPrompt(
+                  enabled: !(_busy || _picking),
+                  onGallery: () => _add(ImageSource.gallery),
+                  onCamera: () => _add(ImageSource.camera),
+                ),
               if (_total > 0) ...[
                 const SizedBox(height: ExpoGoSpacing.sm),
+                Text('Fotos · $_total de ${widget.maxImages}',
+                    key: const Key('nova-contagem'),
+                    style: theme.textTheme.labelMedium
+                        ?.copyWith(color: ExpoGoColors.textSecondary)),
+                const SizedBox(height: ExpoGoSpacing.xs),
                 GridView.count(
                   crossAxisCount: _total == 1 ? 1 : (_total == 2 || _total == 4 ? 2 : 3),
                   shrinkWrap: true,
@@ -852,25 +878,89 @@ class _NewPublicationScreenState extends State<NewPublicationScreen> {
                 ExpoGoSpacing.sm, ExpoGoSpacing.sm),
             child: Row(children: [
               Expanded(
-                child: Text('Fotos ($_total/${widget.maxImages})',
-                    style: theme.textTheme.labelLarge),
+                child: Text(
+                  full ? 'Limite de ${widget.maxImages} fotos' : 'Adicionar à publicação',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelLarge,
+                ),
               ),
-              TextButton.icon(
+              IconButton(
                 key: const Key('nova-galeria'),
+                tooltip: 'Fotos da galeria',
                 onPressed: _busy || _picking || full ? null : () => _add(ImageSource.gallery),
                 icon: const Icon(Icons.photo_library_rounded, color: ExpoGoColors.success),
-                label: const Text('Galeria'),
               ),
-              TextButton.icon(
+              IconButton(
                 key: const Key('nova-camera'),
+                tooltip: 'Tirar foto',
                 onPressed: _busy || _picking || full ? null : () => _add(ImageSource.camera),
                 icon: const Icon(Icons.photo_camera_rounded, color: ExpoGoColors.primary),
-                label: const Text('Câmera'),
               ),
             ]),
           ),
         ),
       ]),
+      ),
+    );
+  }
+}
+
+/// Área grande "Adicionar fotos" da publicação sem foto: galeria ou
+/// câmera, como no Facebook.
+class _PhotoPrompt extends StatelessWidget {
+  const _PhotoPrompt({required this.enabled, required this.onGallery, required this.onCamera});
+
+  final bool enabled;
+  final VoidCallback onGallery;
+  final VoidCallback onCamera;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      key: const Key('nova-area-fotos'),
+      color: ExpoGoColors.primarySoft.withValues(alpha: 0.5),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        side: const BorderSide(color: ExpoGoColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: enabled ? onGallery : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: ExpoGoSpacing.xl, horizontal: ExpoGoSpacing.lg),
+          child: Column(children: [
+            const CircleAvatar(
+              radius: 26,
+              backgroundColor: ExpoGoColors.surface,
+              child: Icon(Icons.add_photo_alternate_rounded, color: ExpoGoColors.success, size: 28),
+            ),
+            const SizedBox(height: ExpoGoSpacing.sm),
+            Text('Adicionar fotos', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text('Publicações com foto chamam mais atenção no feed.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(color: ExpoGoColors.textSecondary)),
+            const SizedBox(height: ExpoGoSpacing.md),
+            Wrap(spacing: ExpoGoSpacing.sm, runSpacing: ExpoGoSpacing.xs, alignment: WrapAlignment.center, children: [
+              OutlinedButton.icon(
+                key: const Key('nova-area-galeria'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: enabled ? onGallery : null,
+                icon: const Icon(Icons.photo_library_rounded, color: ExpoGoColors.success),
+                label: const Text('Galeria'),
+              ),
+              OutlinedButton.icon(
+                key: const Key('nova-area-camera'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: enabled ? onCamera : null,
+                icon: const Icon(Icons.photo_camera_rounded, color: ExpoGoColors.primary),
+                label: const Text('Câmera'),
+              ),
+            ]),
+          ]),
+        ),
       ),
     );
   }

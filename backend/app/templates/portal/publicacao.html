@@ -19,9 +19,9 @@
       <h2>Conteúdo</h2>
       <form method="post" action="{{ base ~ '/' ~ pub.public_id ~ '/salvar' if pub else base }}" id="pub-form"{% if not pub %} enctype="multipart/form-data"{% endif %}>
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label>Título <span class="counter" data-count="title">0/{{ limits.title_max }}</span>
+        <label>Título <small class="hint">(só no painel, para você achar a publicação)</small> <span class="counter" data-count="title">0/{{ limits.title_max }}</span>
           <input type="text" name="title" id="title" value="{{ title }}" required minlength="3" maxlength="{{ limits.title_max }}"{% if not editable %} disabled{% endif %}></label>
-        <label>Descrição <span class="counter" data-count="body">0/{{ limits.body_max }}</span>
+        <label>Legenda <small class="hint">(é o texto que aparece no feed)</small> <span class="counter" data-count="body">0/{{ limits.body_max }}</span>
           <textarea name="body" id="body" maxlength="{{ limits.body_max }}"{% if not editable %} disabled{% endif %}>{{ body }}</textarea>
           <small>Texto simples. Quebras de linha são mantidas.</small></label>
         {% if not pub %}
@@ -77,11 +77,14 @@
       <p class="hint">Nenhuma imagem. Publicações com imagem chamam mais atenção no feed.</p>
       {% endif %}
       {% if can_manage and pub.images | length < limits.images %}
-      <form method="post" action="{{ base }}/{{ pub.public_id }}/imagens" enctype="multipart/form-data">
+      <form method="post" action="{{ base }}/{{ pub.public_id }}/imagens" enctype="multipart/form-data" class="photo-pick" id="add-photo">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label>Adicionar imagem<input type="file" name="imagem" accept="image/png,image/jpeg" required>
-          <small>PNG ou JPEG, até {{ limits.mb }} MB e 6000 px por lado.</small></label>
-        <button type="submit"><svg><use href="#i-upload"/></svg>Enviar imagem</button>
+        <label class="photo-drop" for="add-photo-input">
+          <svg><use href="#i-upload"/></svg>
+          <span><b>Adicionar foto</b><small>PNG ou JPEG, até {{ limits.mb }} MB. A foto é enviada assim que você escolhe.</small></span>
+        </label>
+        <input type="file" id="add-photo-input" name="imagem" accept="image/png,image/jpeg" required class="visually-hidden">
+        <button type="submit" id="add-photo-btn"><svg><use href="#i-upload"/></svg>Enviar imagem</button>
       </form>
       {% endif %}
     </section>
@@ -136,8 +139,7 @@
         <div class="media" id="pv-media" hidden></div>
         {% endif %}
         <div class="text">
-          <h4 id="pv-title">{{ title or 'Título da publicação' }}</h4>
-          <p id="pv-body">{{ body or 'A descrição aparece aqui.' }}</p>
+          <p id="pv-caption">{{ body or title or 'A legenda aparece aqui.' }}</p>
         </div>
         <div class="acts">
           <span>♡ {{ engagement.likes if engagement else 0 }}</span>
@@ -164,8 +166,31 @@
       input.addEventListener("input", sync);
       sync();
     }
-    bind("title", "pv-title", "Título da publicação");
-    bind("body", "pv-body", "A descrição aparece aqui.");
+    // A prévia mostra o que o feed mostra: a legenda (ou, sem ela, o título).
+    var tIn = document.getElementById("title"), bIn = document.getElementById("body");
+    var cap = document.getElementById("pv-caption");
+    function counter(input) {
+      var c = document.querySelector('[data-count="' + input.id + '"]');
+      if (c) c.textContent = input.value.length + "/" + input.maxLength;
+    }
+    function syncCaption() {
+      if (tIn) counter(tIn);
+      if (bIn) counter(bIn);
+      if (cap) cap.textContent = (bIn && bIn.value.trim()) || (tIn && tIn.value.trim()) ||
+        "A legenda aparece aqui.";
+    }
+    [tIn, bIn].forEach(function (i) { if (i) i.addEventListener("input", syncCaption); });
+    syncCaption();
+
+    // Edição: a foto escolhida já é enviada (sem o botão do navegador).
+    var addInput = document.getElementById("add-photo-input");
+    if (addInput) {
+      var addBtn = document.getElementById("add-photo-btn");
+      if (addBtn) addBtn.hidden = true;
+      addInput.addEventListener("change", function () {
+        if (addInput.files && addInput.files.length) document.getElementById("add-photo").submit();
+      });
+    }
 
     // Fotos da nova publicação: miniaturas no formulário e na prévia do
     // celular, conferindo quantidade, tipo e tamanho antes de enviar.

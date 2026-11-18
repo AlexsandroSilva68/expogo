@@ -269,7 +269,7 @@ void main() {
       ));
       await tester.tap(find.byKey(const Key('nova-galeria')));
       await tester.pump();
-      expect(find.text('Fotos (1/6)'), findsOneWidget);
+      expect(find.text('Fotos · 1 de 6'), findsOneWidget);
       await tester.enterText(find.byKey(const Key('nova-titulo')), 'ab');
       await tester.ensureVisible(find.byKey(const Key('nova-enviar')));
       await tester.pumpAndSettle();
@@ -277,6 +277,35 @@ void main() {
       await tester.pump();
       expect(find.text('Escreva pelo menos 3 caracteres.'), findsOneWidget);
       expect(api.calls, isEmpty);
+    });
+
+    testWidgets('criar publicação em tela estreita e fonte grande: nada quebra; sem foto, '
+        'a área "Adicionar fotos"; a barra de baixo cabe', (tester) async {
+      // Achado no aparelho: o tema dá largura total aos botões de texto, e
+      // "Fotos (0/6)" virava uma letra por linha na barra de baixo.
+      tester.view.physicalSize = const Size(320 * 3, 640 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final a = BuyerAccount(client, store: MemoryTokenStore());
+      await tester.pumpWidget(MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+        child: MaterialApp(
+          home: NewPublicationScreen(
+            service: SellerService(client, a),
+            link: const ExhibitorLink(spaceId: 'A', exhibitorName: 'Empresa A',
+                edition: 'abcasa-2026', role: 'funcionario', active: true,
+                permissions: {'publicacoes.publicar'}),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('nova-area-fotos')), findsOneWidget);
+      expect(find.text('Adicionar à publicação'), findsOneWidget);
+      // A dica do título no painel não aparece mais: é só a legenda.
+      expect(find.textContaining('título no painel'), findsNothing);
+      final bar = tester.getRect(find.text('Adicionar à publicação'));
+      expect(bar.height, lessThan(40), reason: 'uma linha só, não uma letra por linha');
     });
   });
 }

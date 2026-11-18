@@ -105,4 +105,18 @@ details.dash-card[open] > summary { margin-bottom: 12px; }
 .photo-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
 .photo-thumbs:empty { display: none; }
 .photo-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid #e1e6ef; }
-.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.visually-hidden { position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important; border: 0 !important; min-width: 0 !important;
+  overflow: hidden !important; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Histórico: o evento à esquerda e a data à direita; quebra sem sobrepor. */
+.portal .timeline li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.portal .timeline li > span { color: var(--text); min-width: 0; }
+.portal .timeline li > span small { display: inline; }
+/* Rótulos com dica: a dica quebra linha sem empurrar o contador. */
+.editor label .hint { font-weight: 400; color: var(--text-secondary); font-size: 12.5px; }
+/* Prévia do feed: só a legenda, como no aplicativo. */
+.feed-item .text #pv-caption { font-size: 14.5px; color: #1c2433; }
+@media (max-width: 560px) {
+  .photo-drop { padding: 14px 12px; }
+  .editor .actions button { flex: 1 1 auto; }
+}

@@ -39,11 +39,11 @@ class SellerPost {
   bool get published => status == 'publicada';
 
   /// A legenda (título na frente, se o texto não começar por ele).
+  /// A legenda, como nas redes: só o texto da publicação. O título é o
+  /// nome interno (painel); só aparece quando não há texto.
   String get caption {
-    final t = title.trim(), b = body.trim();
-    if (b.isEmpty) return t;
-    if (b.startsWith(t)) return b;
-    return '$t\n$b';
+    final b = body.trim();
+    return b.isEmpty ? title.trim() : b;
   }
 
   static SellerPost? parse(Object? raw) {
