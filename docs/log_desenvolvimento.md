@@ -20771,3 +20771,124 @@ referência visual. O relatório completo está em
 ### Pendências / próximos passos
 - Conferir no aparelho o arrastar das reações e o "Como chegar" com uma
   publicação real.
+
+## [M3/M4 — Ajuda na navegação] — "Preciso de ajuda": errei o caminho e caminho bloqueado — 2026-11-17
+
+### O que foi implementado
+- **Botão "Preciso de ajuda" à vista** no painel da navegação
+  (`checkpoint_navigation_screen.dart`), ao lado de "Voltar uma etapa".
+  Antes, corrigir a localização e informar bloqueio ficavam escondidos
+  nos "⋯", que agora têm só "Alterar destino" e "Encerrar navegação"
+  (`navigation_options.dart`).
+- **Folha de ajuda** (`lib/features/route/navigation_help.dart`), com
+  "Como podemos ajudar?" e duas situações:
+  - **Errei o caminho:** a tela "O que você vê à sua frente?" mostra
+    primeiro os estandes perto da rota (vizinhança no grafo do último
+    ponto confirmado, do próximo checkpoint e do trecho atual), depois
+    "Rua e avenida" e a busca por estande ou ponto de interesse. Estande
+    com vários lados pergunta "Por qual lado você está?" (§9). A rota até
+    o mesmo destino é refeita a partir do ponto escolhido.
+  - **O caminho está bloqueado:** o visitante diz onde está (mesma tela),
+    qual via está fechada (primeiro as vias que ainda estão na rota, depois
+    a lista completa de ruas e avenidas) e, se quiser, o motivo (obra,
+    aglomeração, montagem, evento, outro). Na confirmação, a via aparece
+    em vermelho no mapa. O padrão é **a via inteira**; a opção **"Só um
+    trecho"** bloqueia apenas entre dois cruzamentos escolhidos.
+  - **Voltar a usar as vias evitadas** aparece quando há bloqueio em vigor.
+- **Domínio puro** (`lib/domain/routing/blocked_passage.dart`):
+  - `BlockedPassage` e `BlockReason`;
+  - `edgesOfVia`, que dá todas as arestas da via, corredores e acessos
+    ao longo dela;
+  - `edgesOfViaStretch`, que dá o caminho entre dois cruzamentos só pelos
+    corredores da via, mais os pontos ao longo dela cujas ligações caem
+    todas dentro do trecho;
+  - `withoutEdges` e `nearbyNodeIds`.
+- **Controller:** `reroute` ganhou `passage:`, e `blockedPassages`
+  guarda os bloqueios para a apresentação. A API anterior (`block` e
+  `unblock`) continua igual.
+- **Mapa:** o `ExpoMapView` ganhou a camada `blockedSegments`. Na
+  navegação, as vias evitadas ficam em vermelho, e o painel mostra
+  "Evitando: Rua 5 (obra ou manutenção)".
+
+### Decisões técnicas e por quê
+- **Bloqueio informado como via, não como "etapa da rota":** o autor
+  apontou que o bloqueio pode estar muito antes ou depois do checkpoint,
+  e bloquear a etapa inteira podia errar o lugar. Informar a posição atual
+  e a via fechada é menos arriscado.
+- **Via inteira como padrão:**
+  - o app nunca manda o visitante para dentro do bloqueio;
+  - atravessar a via num cruzamento continua possível, porque a travessia
+    usa arestas da outra via.
+  - Se o visitante está no meio da própria via bloqueada, pode não haver
+    saída; a mensagem sugere então bloquear só o trecho.
+- **Trecho conservador:** não se sabe em que altura do trecho está o
+  bloqueio, então nenhum pedaço dele é oferecido.
+- **Sem GPS e sem sensores (§17):** a nova origem é sempre escolha do
+  visitante.
+- **Proximidade só para ordenar:** a proximidade das sugestões é custo
+  relativo da planta, usado só para ordenar e nunca exibido. A busca não
+  atravessa estandes nem banheiros (§7.3).
+- **Bloqueio só desta rota:** vale para a rota do visitante (§7.3) e
+  nunca altera o grafo certificado. Sem rota nova, a anterior continua
+  valendo e o bloqueio pedido não fica guardado.
+- **Identidade visual:** só componentes e cores já existentes (folha com
+  puxador, `SearchablePicker`, `CrossingViaList`, `SegmentedButton`,
+  chips, cor de erro do tema).
+
+### Como testar
+- `flutter test test/domain/routing/blocked_passage_test.dart`
+- `flutter test test/features/route/navigation_help_test.dart test/features/route/checkpoint_navigation_screen_test.dart`
+- `flutter test test/app/buyer_app_test.dart --plain-name "recálculo durante a navegação"`
+- `flutter analyze` e `flutter test`
+- **No aparelho**, numa navegação, tocar em "Preciso de ajuda" e:
+  - **Errei o caminho:** escolher um estande sugerido;
+  - **O caminho está bloqueado:** escolher onde está → uma via da rota →
+    "Via inteira" ou "Só um trecho" → "Evitar e refazer a rota".
+
+### Resultados dos testes
+- **`blocked_passage_test`:** 13 testes aprovados.
+  - **Sintéticos:** via inteira, trecho, estande com um lado fora do
+    trecho, ordem dos cruzamentos e vizinhança que não atravessa estande.
+  - **Base real:** com a Rua 7 bloqueada, a rota de Rua 7 × Avenida H
+    até Rua 7 × Avenida L desvia por Avenida H → Rua 8 → Avenida L, sem
+    nenhuma aresta da Rua 7. Com só o trecho I–J bloqueado, a rota de J
+    até L continua só pela Rua 7.
+- **`navigation_help_test`:** 8 testes aprovados.
+  - o botão aparece e abre as duas situações;
+  - os "⋯" ficam reduzidos;
+  - o bloqueio em vigor aparece no painel e pode ser desfeito;
+  - cada situação abre a pergunta certa;
+  - as vias da rota aparecem como sugestão;
+  - a confirmação com via inteira guarda o motivo;
+  - "Só um trecho" sem cruzamentos não confirma.
+- **`buyer_app_test`:** 2 testes novos com a base real.
+  - O bloqueio pela ajuda parte do local informado, não usa nada da via,
+    e desfazer limpa.
+  - Um bloqueio sem caminho não fica guardado.
+- **`flutter analyze`:** sem problemas.
+- **`flutter test`:** 1.926 aprovados. Uma falha em
+  `visitas_swipe_test` ("menu de três pontos"), na Minha feira, área não
+  tocada. Rodando sozinho, o arquivo passa 8/8, então é instabilidade de
+  tempo sob a carga da suíte completa.
+
+### Problemas encontrados e como foram resolvidos
+- **O relatório PEDIDOS_ALVARO dizia que "Atualizar minha posição" não
+  existia.** Existia desde o commit `f6e86db`, mas escondido nos "⋯", com
+  textos pouco claros e um bloqueio por "etapa". A correção foi de
+  interface e de modelo do bloqueio, não de criar do zero.
+- **Primeiro teste do trecho na base real:** esperava que a rota usasse
+  a Rua 7 fora do trecho bloqueado. O roteador preferiu Avenida H → Rua 8
+  → Avenida L, com menos mudanças de via, o que está correto pelo critério
+  oficial. O teste passou a conferir diretamente uma rota de J até L.
+
+### Pendências / próximos passos
+- Conferir no aparelho os dois fluxos e o vermelho da via no mapa.
+- **Parte 2:** o detector de possível desvio.
+  - O aviso discreto exige as três condições juntas: direção errada
+    persistente, muitos passos e muito tempo sem confirmar.
+  - É só visual e nunca recalcula sozinho (§15, §17). É módulo novo, e o
+    Módulo 5 antigo segue fora.
+- **Bloqueio pelo organizador (painel):** continua sendo o item 1 do
+  relatório.
+- **Corrigir o PEDIDOS_ALVARO:** os itens 1 e 2 já tinham uma base no
+  app.

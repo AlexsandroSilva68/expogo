@@ -27,6 +27,7 @@ import '../domain/graph/graph_node.dart';
 import '../domain/graph/navigable_graph.dart';
 import '../domain/instructions/route_checkpoint.dart';
 import '../domain/map/map_frame.dart';
+import '../domain/routing/blocked_passage.dart';
 import '../domain/spatial/spatial_coordinate_transform.dart';
 import 'checkpoint_session.dart';
 import 'navigation_session_status.dart';
@@ -904,6 +905,7 @@ class NavigationSessionController extends ChangeNotifier {
 
     _checkpointSession = CheckpointSession.start(current);
     _blockedEdges.clear();
+    _blockedPassages.clear();
     _journeyId = newUuid();
     recordMetric(MetricKind.navegacaoIniciada, current.destination, journeyId: _journeyId);
     notifyListeners();
@@ -912,12 +914,17 @@ class NavigationSessionController extends ChangeNotifier {
   // ------------------------------------------- recálculo durante a viagem
 
   final Set<String> _blockedEdges = {};
+  final List<BlockedPassage> _blockedPassages = [];
   String? _journeyId;
   bool _rerouting = false;
 
   /// Trechos que o comprador informou como bloqueados **nesta jornada**:
   /// só afetam o cálculo dele, nunca o grafo certificado.
   Set<String> get blockedEdges => Set.unmodifiable(_blockedEdges);
+
+  /// Os bloqueios informados pela ajuda (via ou trecho, com o motivo),
+  /// para a apresentação. As arestas deles estão em [blockedEdges].
+  List<BlockedPassage> get blockedPassages => List.unmodifiable(_blockedPassages);
 
   /// Identificador da jornada de navegação em curso (métricas).
   String? get journeyId => _journeyId;
@@ -942,7 +949,10 @@ class NavigationSessionController extends ChangeNotifier {
   /// - [newOrigin]: "Corrigir minha localização" (um ponto navegável que o
   ///   comprador escolheu); sem ele, parte do último checkpoint confirmado;
   /// - [block]/[unblock]: trechos (ids de aresta) a excluir ou devolver ao
-  ///   cálculo desta jornada.
+  ///   cálculo desta jornada;
+  /// - [passage]: um bloqueio informado pela ajuda (via ou trecho). As
+  ///   arestas dele entram em [block], e ele fica guardado para a
+  ///   apresentação só se a nova rota for encontrada.
   ///
   /// A rota e o progresso atuais só são trocados se a nova rota for
   /// encontrada; sem rota, erro ou outro recálculo em andamento, **nada**
@@ -953,6 +963,7 @@ class NavigationSessionController extends ChangeNotifier {
     Place? newOrigin,
     Set<String> block = const {},
     Set<String> unblock = const {},
+    BlockedPassage? passage,
   }) async {
     final current = _route;
     final session = _checkpointSession;
@@ -963,17 +974,13 @@ class NavigationSessionController extends ChangeNotifier {
     }
     final origin = newOrigin ?? logicalPositionPlace;
     if (origin == null) return null;
-    final blocked = {..._blockedEdges, ...block}..removeAll(unblock);
+    final blocked = {..._blockedEdges, ...block, ...?passage?.edgeIds}
+      ..removeAll(unblock);
     _rerouting = true;
     notifyListeners();
     RecommendedRouteResult result;
     try {
-      final filtered = blocked.isEmpty
-          ? graph
-          : NavigableGraph(
-              nodes: graph.nodes,
-              edges: [for (final e in graph.edges) if (e.id == null || !blocked.contains(e.id)) e],
-            );
+      final filtered = withoutEdges(graph, blocked);
       result = await routeService.plan(
         graph: filtered,
         catalog: catalog,
@@ -996,6 +1003,8 @@ class NavigationSessionController extends ChangeNotifier {
       _blockedEdges
         ..clear()
         ..addAll(blocked);
+      if (passage != null) _blockedPassages.add(passage);
+      _blockedPassages.removeWhere((p) => !p.edgeIds.every(blocked.contains));
       _origin = origin;
       _route = result;
       _routeStatus = RouteRequestStatus.ready;
@@ -1078,6 +1087,7 @@ class NavigationSessionController extends ChangeNotifier {
     _origin = null;
     _destination = null;
     _blockedEdges.clear();
+    _blockedPassages.clear();
     _journeyId = null;
     // Incrementa a geração de rota junto: um cálculo em voo da viagem
     // encerrada não pode aterrissar depois e deixar uma rota "pronta" sem

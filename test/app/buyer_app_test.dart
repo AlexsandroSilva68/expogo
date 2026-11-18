@@ -11,6 +11,7 @@ import 'package:expogo/data/feed/feed_service.dart';
 import 'package:expogo/data/metrics/metrics_queue.dart';
 import 'package:expogo/data/sync/package_server_client.dart';
 import 'package:expogo/domain/catalog/place.dart';
+import 'package:expogo/domain/routing/blocked_passage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -108,6 +109,52 @@ void main() {
       expect(c.route!.destination, destino);
       expect(c.checkpointSession!.confirmedSteps, 0);
       expect(c.route!.plan.path.first.id, 'X|Rua 11|Avenida Q');
+    });
+
+    test('via bloqueada pela ajuda: parte de onde o visitante está e '
+        'não usa nada da via; desfazer limpa o bloqueio', () async {
+      final c = await navegando();
+      final destino = c.route!.destination;
+      final aqui = (await c.placeCatalog!
+          .crossingOf(rua: 'Rua 11', avenida: 'Avenida Q'))!.asOriginPlace;
+      // A via da primeira etapa da rota atual.
+      final via = c.checkpointSession!.instructions
+          .firstWhere((i) => i.via != null && i.via != 'Rua 11' && i.via != 'Avenida Q')
+          .via!;
+      final passage = BlockedPassage(
+        via: via,
+        edgeIds: edgesOfVia(c.graph!, via),
+        reason: BlockReason.obra,
+      );
+      final r = await c.reroute(newOrigin: aqui, passage: passage);
+      expect(r, isA<RecommendedRouteFound>());
+      expect(c.route!.plan.path.first.id, 'X|Rua 11|Avenida Q');
+      expect(c.route!.destination, destino);
+      expect(c.route!.plan.edges.where((e) => e.via == via), isEmpty);
+      expect(c.blockedPassages, [passage]);
+      expect(c.blockedEdges, passage.edgeIds);
+
+      final r2 = await c.reroute(unblock: c.blockedEdges);
+      expect(r2, isA<RecommendedRouteFound>());
+      expect(c.blockedPassages, isEmpty);
+      expect(c.blockedEdges, isEmpty);
+    });
+
+    test('bloqueio sem caminho possível não fica guardado', () async {
+      final c = await navegando();
+      final rota = c.route;
+      final destinos = await c.placeCatalog!.approachNodeIdsOfExpositor('EXP201');
+      final passage = BlockedPassage(via: 'tudo', edgeIds: {
+        for (final e in c.graph!.edges)
+          if (e.id != null &&
+              (destinos.contains(e.nodeAId) || destinos.contains(e.nodeBId)))
+            e.id!,
+      });
+      final r = await c.reroute(passage: passage);
+      expect(r, isA<RecommendedRouteUnavailable>());
+      expect(c.route, same(rota));
+      expect(c.blockedPassages, isEmpty);
+      expect(c.blockedEdges, isEmpty);
     });
 
     test('ponto fora do mapa não substitui a rota', () async {

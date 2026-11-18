@@ -180,6 +180,10 @@ class ExpoMapView extends StatefulWidget {
   final List<MapSegment> fallbackCorridors;
   final List<MapPointLayer> layers;
 
+  /// Trechos destacados como **evitados** (bloqueio informado pelo
+  /// visitante), desenhados em cor de erro por cima da planta e da rota.
+  final List<MapSegment> blockedSegments;
+
   /// Rota a desenhar por cima da planta, já projetada (M3.2). O mapa não
   /// conhece o plano de rota — só a geometria pronta.
   final RouteMapGeometry? route;
@@ -220,6 +224,7 @@ class ExpoMapView extends StatefulWidget {
     this.plan,
     this.fallbackCorridors = const [],
     this.layers = const [],
+    this.blockedSegments = const [],
     this.route,
     this.focus,
     this.focusPadding = 0,
@@ -432,6 +437,15 @@ class _ExpoMapViewState extends State<ExpoMapView> {
                                 route: widget.route!,
                                 transformation: _transformation,
                                 markers: widget.routeMarkers,
+                              ),
+                            ),
+                          ),
+                        if (widget.blockedSegments.isNotEmpty)
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: BlockedSegmentsPainter(
+                                segments: widget.blockedSegments,
+                                transformation: _transformation,
                               ),
                             ),
                           ),
@@ -724,6 +738,39 @@ class RouteOverlayPainter extends CustomPainter {
   bool shouldRepaint(RouteOverlayPainter oldDelegate) =>
       oldDelegate.route != route ||
       oldDelegate.markers != markers ||
+      oldDelegate.transformation != transformation;
+}
+
+/// Trechos evitados (bloqueio informado pelo visitante): linha grossa na
+/// cor de erro do tema, com espessura constante na tela.
+class BlockedSegmentsPainter extends CustomPainter {
+  final List<MapSegment> segments;
+  final TransformationController transformation;
+
+  BlockedSegmentsPainter({required this.segments, required this.transformation})
+    : super(repaint: transformation);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = transformation.value.entry(0, 0);
+    final halo = Paint()
+      ..color = ExpoGoColors.surface
+      ..strokeWidth = 9 / scale
+      ..strokeCap = StrokeCap.round;
+    final line = Paint()
+      ..color = ExpoGoColors.error
+      ..strokeWidth = 5 / scale
+      ..strokeCap = StrokeCap.round;
+    for (final paint in [halo, line]) {
+      for (final s in segments) {
+        canvas.drawLine(Offset(s.a.x, s.a.y), Offset(s.b.x, s.b.y), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(BlockedSegmentsPainter oldDelegate) =>
+      oldDelegate.segments != segments ||
       oldDelegate.transformation != transformation;
 }
 

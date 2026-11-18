@@ -20,6 +20,7 @@ import '../map/expo_map_view.dart';
 import '../map/map_assets.dart';
 import '../shell/app_shell.dart';
 import 'instruction_voice.dart';
+import 'navigation_help.dart';
 import 'navigation_options.dart';
 import 'recommended_route_screen.dart' show routeCheckpointPoints;
 import 'trip_exit.dart';
@@ -335,6 +336,12 @@ class _NavigationViewState extends State<_NavigationView> {
                     focusPadding: 32,
                     controller: _map,
                     showCorridorsOverPlan: _showCorridors,
+                    // Vias que o visitante pediu para evitar, em vermelho.
+                    blockedSegments: edgeSegmentsOf(
+                      widget.controller.graph!,
+                      frame,
+                      widget.controller.blockedEdges,
+                    ),
                     roundActions: [
                       MapRoundAction(
                         key: const Key('navigation-map-layers'),
@@ -361,6 +368,10 @@ class _NavigationViewState extends State<_NavigationView> {
             onClose: _confirmExit,
             onMore: () => showNavigationOptions(context, widget.controller,
                 onFinish: widget.onFinish),
+            onHelp: () => showNavigationHelp(context, widget.controller),
+            avoiding: [
+              for (final p in widget.controller.blockedPassages) p.labelWithReason,
+            ],
             onConfirm: () {
               // Retorno tátil da confirmação (acessibilidade); a sessão só
               // avança pelo checkpoint pendente, como sempre.
@@ -515,15 +526,21 @@ class _ProgressCard extends StatelessWidget {
   final CheckpointSession session;
   final VoidCallback onClose;
   final VoidCallback onMore;
+  final VoidCallback onHelp;
   final VoidCallback onConfirm;
   final VoidCallback onBack;
+
+  /// Bloqueios em vigor nesta rota, já legíveis ("Rua 5 (obra…)").
+  final List<String> avoiding;
 
   const _ProgressCard({
     required this.session,
     required this.onClose,
     required this.onMore,
+    required this.onHelp,
     required this.onConfirm,
     required this.onBack,
+    this.avoiding = const [],
   });
 
   @override
@@ -561,7 +578,7 @@ class _ProgressCard extends StatelessWidget {
                   ),
                   IconButton(
                     key: const Key('navigation-more'),
-                    tooltip: 'Opções: corrigir localização, corredor bloqueado, destino',
+                    tooltip: 'Mais opções: alterar destino ou encerrar',
                     icon: const Icon(Icons.more_horiz_rounded,
                         color: ExpoGoColors.textSecondary),
                     onPressed: onMore,
@@ -615,12 +632,49 @@ class _ProgressCard extends StatelessWidget {
                       icon: const Icon(Icons.check_circle_rounded, size: 22),
                       label: const Text('Cheguei aqui'),
                     ),
-                    // Corrige uma confirmação acidental.
-                    if (session.confirmedSteps > 0)
-                      TextButton(
-                        onPressed: onBack,
-                        child: const Text('Voltar uma etapa'),
+                    const SizedBox(height: ExpoGoSpacing.sm),
+                    Row(
+                      children: [
+                        // Corrige uma confirmação acidental.
+                        if (session.confirmedSteps > 0) ...[
+                          Expanded(
+                            child: TextButton(
+                              onPressed: onBack,
+                              child: const Text('Voltar uma etapa'),
+                            ),
+                          ),
+                          const SizedBox(width: ExpoGoSpacing.sm),
+                        ],
+                        // Ajuda à vista, não escondida nos "⋯": é o momento
+                        // em que o visitante precisa dela.
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const Key('navigation-help'),
+                            onPressed: onHelp,
+                            icon: const Icon(Icons.support_rounded, size: 20),
+                            label: const Text('Preciso de ajuda'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (avoiding.isNotEmpty) ...[
+                      const SizedBox(height: ExpoGoSpacing.sm),
+                      Row(
+                        children: [
+                          const Icon(Icons.block_rounded,
+                              size: 16, color: ExpoGoColors.error),
+                          const SizedBox(width: ExpoGoSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              'Evitando: ${avoiding.join('; ')}',
+                              style: theme.textTheme.bodySmall,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
+                    ],
                   ],
                 ),
               ),
