@@ -991,3 +991,38 @@ dialog.modal label { display: block; margin-top: 10px; }
   .table-head h1 { width: 100%; }
   .filter-row { flex-direction: column; align-items: stretch; }
 }
+
+/* Gráfico por dia dos dashboards: uma coluna por dia, número em cima,
+   data embaixo; tocar filtra o dia. */
+.day-chart { display: flex; align-items: stretch; gap: 6px; height: 210px; padding-top: 4px; }
+.day-chart .day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
+  text-decoration: none; color: var(--text-secondary); border-radius: 8px; padding: 2px 0; }
+.day-chart .day:hover, .day-chart .day:focus-visible { background: #f1f5fb; }
+.day-chart .v { font-size: 12px; font-weight: 700; color: var(--text); height: 16px; line-height: 16px; }
+.day-chart .col { flex: 1; width: 70%; max-width: 44px; display: flex; align-items: flex-end; }
+.day-chart .fill { width: 100%; background: var(--primary); border-radius: 6px 6px 2px 2px; }
+.day-chart .day:hover .fill { background: var(--cyan); }
+.day-chart .d { font-size: 11.5px; margin-top: 6px; white-space: nowrap; }
+.day-chart.dense { gap: 3px; }
+.day-chart.dense .v { visibility: hidden; }
+.day-chart.dense .day:hover .v { visibility: visible; }
+.day-chart.dense .d { visibility: hidden; font-size: 10.5px; }
+.day-chart.dense .day:nth-child(5n+1) .d, .day-chart.dense .day:last-child .d { visibility: visible; }
+.day-chart.xdense { gap: 1px; }
+.day-chart.xdense .day:nth-child(5n+1) .d { visibility: hidden; }
+.day-chart.xdense .day:nth-child(15n+1) .d, .day-chart.xdense .day:last-child .d { visibility: visible; }
+.axis-note { margin: 8px 0 0; font-size: 12px; color: var(--text-secondary); }
+.dash-card .axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+/* Atalhos de período acima do filtro. */
+.dash-period { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.quick-periods { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.quick-periods a { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border);
+  background: #fff; color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; }
+.quick-periods a:hover { border-color: var(--primary); color: var(--primary); }
+.quick-periods a.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+@media (max-width: 860px) {
+  .dash-period { align-items: stretch; }
+  .quick-periods { justify-content: flex-start; }
+  .day-chart { height: 170px; }
+  .day-chart .d { font-size: 10px; }
+}

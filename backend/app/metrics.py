@@ -265,7 +265,8 @@ def ingest(session: Session, edition_slug: str, events: list, ip: str,
 # ------------------------------------------------------------ agregação
 
 
-PERIODS = {"7": 7, "30": 30, "90": 90}
+#: "5": a duração típica de uma feira (o padrão dos dashboards).
+PERIODS = {"5": 5, "7": 7, "30": 30, "90": 90}
 
 
 @dataclass(frozen=True)
@@ -303,11 +304,33 @@ def period_from(key: str | None, start: str | None, end: str | None,
                 return Period(a, b, key)
         except ValueError:
             pass
-        key = "30"
+        key = "5"
     if key == "tudo":
         return Period(min(first_day, today), today, key)
-    days = PERIODS.get(key or "30", 30)
-    return Period(today - timedelta(days=days - 1), today, key if key in PERIODS else "30")
+    days = PERIODS.get(key or "5", 5)
+    return Period(today - timedelta(days=days - 1), today, key if key in PERIODS else "5")
+
+
+def quick_periods(period: "Period") -> list[tuple[str, str, bool]]:
+    """Atalhos do filtro dos dashboards: (rótulo, query string, ativo).
+    Hoje e Ontem são períodos personalizados de um dia."""
+    today = today_brt()
+    yesterday = today - timedelta(days=1)
+
+    def one_day(d):
+        return f"?periodo=personalizado&inicio={d.isoformat()}&fim={d.isoformat()}"
+
+    def is_day(d):
+        return period.key == "personalizado" and period.start == period.end == d
+
+    return [
+        ("Hoje", one_day(today), is_day(today)),
+        ("Ontem", one_day(yesterday), is_day(yesterday)),
+        ("5 dias", "?periodo=5", period.key == "5"),
+        ("7 dias", "?periodo=7", period.key == "7"),
+        ("30 dias", "?periodo=30", period.key == "30"),
+        ("Tudo", "?periodo=tudo", period.key == "tudo"),
+    ]
 
 
 def _local_day(value: datetime) -> date:

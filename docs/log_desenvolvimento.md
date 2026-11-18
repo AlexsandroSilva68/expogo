@@ -21695,3 +21695,53 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Ensaiar o convite ao vivo antes da apresentação.
+
+## [Painéis] — Gráfico por dia legível, atalhos de período e feira de 5 dias — 2026-11-18
+
+### O que foi implementado
+- **Gráfico "Rotas por dia" refeito** nos dois painéis (Admin e
+  Expositores), no novo arquivo `app/templates/_day_chart.html`:
+  - uma coluna por dia, com o número em cima e a data embaixo;
+  - tocar numa coluna filtra só aquele dia (período personalizado de um
+    dia);
+  - com muitos dias, só algumas datas aparecem.
+- **Atalhos de período** acima do filtro: Hoje · Ontem · 5 dias · 7 dias
+  · 30 dias · Tudo (`metrics.quick_periods`). O "De / Até" personalizado
+  continua.
+- **Período padrão de 5 dias,** "Últimos 5 dias (a feira)", a duração
+  típica de uma feira (`metrics.PERIODS`, `period_from`). Antes eram 30
+  dias, e a feira aparecia espremida no canto direito do gráfico.
+- **Feira simulada redistribuída** (banco `expogo_apresentacao`) em 5
+  dias, com pico no meio (rotas por dia: 74 · 173 · 276 · 173 · 90).
+  Publicações, curtidas e comentários ficaram dentro desses dias, e nada
+  ficou no futuro.
+
+### Decisões técnicas e por quê
+- **Gráfico em HTML em vez de SVG esticado:** o SVG com
+  `preserveAspectRatio="none"` deformava as barras e não tinha datas. A
+  legenda "20/10 · máx. 11/dia · 18/11" saía colada, porque o estilo
+  `.axis` só existia dentro de `.chart`.
+- **Filtrar pelo dia tocado:** reaproveita o período personalizado que
+  já existia, sem rota nova.
+- **Navegação e chegada no mesmo dia:** na redistribuição, cada jornada
+  manteve as duas no mesmo dia, para a taxa de conclusão continuar
+  coerente.
+
+### Como testar
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q tests/test_painel_expositores.py tests/test_painel_administrativo.py tests/test_auditoria_painel.py tests/test_painel_navegacao.py tests/test_interface.py`
+- Nos dashboards, tocar nos atalhos e numa barra do gráfico.
+
+### Resultados dos testes
+- **Testes dos painéis:** 90 aprovados (30 + 60), 3 pulados.
+- **Conferência visual:** Admin com 786 rotas em 5 colunas datadas de
+  14/11 a 18/11; DANI DECORAÇÕES em 1º lugar.
+
+### Problemas encontrados e como foram resolvidos
+- **Primeira compressão desequilibrada:** a primeira tentativa (somar 2
+  dias aos dias 6 e 7) dobrou os dois primeiros dias. Os dados foram
+  redistribuídos com pesos 1-2-3-2-1.
+- **Suíte completa do backend:** foi interrompida pelo autor por tempo.
+  Foram rodados só os arquivos dos painéis.
+
+### Pendências / próximos passos
+- Rodar a suíte completa do backend depois da apresentação.

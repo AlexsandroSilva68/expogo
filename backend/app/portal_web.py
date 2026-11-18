@@ -543,7 +543,9 @@ def _chart(values: list[int], days: list[date], width: int = 640, height: int = 
     for i, (v, d) in enumerate(zip(values, days)):
         h = 0 if top == 0 else round((height - 4) * v / top, 1)
         bars.append({"x": round(i * (bar_w + gap), 1), "y": round(height - h, 1),
-                     "w": round(bar_w, 1), "h": h, "v": v, "d": d.strftime("%d/%m")})
+                     "w": round(bar_w, 1), "h": h, "v": v, "d": d.strftime("%d/%m"),
+                     "iso": d.isoformat(),
+                     "pct": 0 if top == 0 else max(round(100 * v / top), 2 if v else 0)})
     return {"bars": bars, "top": top, "width": width, "height": height,
             "first": days[0].strftime("%d/%m") if days else "",
             "last": days[-1].strftime("%d/%m") if days else ""}
@@ -567,6 +569,7 @@ def dashboard(
         data.update(
             board=board, period=period, min_journeys=metrics.MIN_JOURNEYS,
             charts={key: _chart(values, board.days) for key, values in board.series.items()},
+            quick=metrics.quick_periods(period),
             previous=_previous_totals(db, ctx.space, period),
             funnel=funnel, funnel_top=max(n for _, n in funnel),
             weekdays=WEEKDAYS, **_peak_hours(db, ctx.space, period),

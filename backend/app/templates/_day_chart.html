@@ -1,0 +1,28 @@
+{#- Gráfico por dia e atalhos de período, comuns ao Painel Administrativo
+    e ao Painel dos Expositores. -#}
+
+{#- Uma coluna por dia: o número em cima, a data embaixo. Tocar numa coluna
+    filtra só aquele dia (período personalizado de um dia). -#}
+{% macro day_chart(d, unit, label) %}
+<div class="day-chart{% if d.bars | length > 16 %} dense{% endif %}{% if d.bars | length > 45 %} xdense{% endif %}"
+     role="img" aria-label="{{ label }}: máximo de {{ d.top }} por dia">
+  {% for bar in d.bars %}
+  <a class="day" href="?periodo=personalizado&amp;inicio={{ bar.iso }}&amp;fim={{ bar.iso }}"
+     title="{{ bar.d }}: {{ bar.v }} {{ unit }} · ver só este dia">
+    <span class="v">{{ bar.v if bar.v else '' }}</span>
+    <span class="col"><span class="fill" style="height: {{ bar.pct }}%"></span></span>
+    <span class="d">{{ bar.d }}</span>
+  </a>
+  {% endfor %}
+</div>
+<p class="axis-note">Máximo de {{ d.top }} por dia · toque numa barra para ver só aquele dia.</p>
+{% endmacro %}
+
+{#- Atalhos de período (Hoje, Ontem, 7 dias...), acima do filtro. -#}
+{% macro quick_periods(items, base='') %}
+<nav class="quick-periods" aria-label="Atalhos de período">
+  {% for label, query, on in items %}
+  <a href="{{ base }}{{ query }}"{% if on %} class="on" aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endmacro %}

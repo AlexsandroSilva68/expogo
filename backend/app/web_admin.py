@@ -134,7 +134,9 @@ def _chart(values, days, width=640, height=150):
     for i, (v, d) in enumerate(zip(values, days)):
         h = 0 if top == 0 else round((height - 4) * v / top, 1)
         bars.append({"x": round(i * (bar_w + gap), 1), "y": round(height - h, 1),
-                     "w": round(bar_w, 1), "h": h, "v": v, "d": d.strftime("%d/%m")})
+                     "w": round(bar_w, 1), "h": h, "v": v, "d": d.strftime("%d/%m"),
+                     "iso": d.isoformat(),
+                     "pct": 0 if top == 0 else max(round(100 * v / top), 2 if v else 0)})
     return {"bars": bars, "top": top, "width": width, "height": height,
             "first": days[0].strftime("%d/%m") if days else "",
             "last": days[-1].strftime("%d/%m") if days else ""}
@@ -168,6 +170,7 @@ def dashboard(request: Request, edition_id: int, db: Db, admin: Admin,
         "edition": edition, "board": board, "period": period, "editions": editions,
         "min_journeys": metrics.MIN_JOURNEYS,
         "charts": {k: _chart(v, board.days) for k, v in board.series.items()},
+        "quick": metrics.quick_periods(period),
         "roadmap": steps, "roadmap_done": done, "issues": ov.issues if ov else [],
         "access": access, "expired": expired,
         "funnel": funnel, "funnel_top": max((n for _, n in funnel), default=0),

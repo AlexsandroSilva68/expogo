@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_day_chart.html" as dc %}
 {% block title %}Dashboard · {{ edition.name }}{% endblock %}
 {# Dashboard no formato da referência do autor (2026-11-16): faixa de
    números com variação, gráfico grande com ranking ao lado e cartões em
@@ -19,10 +20,12 @@
     <h1>Dashboard</h1>
     <p class="hint">{{ period.start.strftime('%d/%m/%Y') }} a {{ period.end.strftime('%d/%m/%Y') }} · horário de Brasília</p>
   </div>
+  <div class="dash-period">
+  {{ dc.quick_periods(quick) }}
   <form class="filters dash-filter" method="get">
     <label>Período
       <select name="periodo" onchange="document.getElementById('custom').hidden = this.value !== 'personalizado'">
-        {% for key, label in [('7','Últimos 7 dias'),('30','Últimos 30 dias'),('90','Últimos 90 dias'),('tudo','Desde a criação'),('personalizado','Personalizado')] %}
+        {% for key, label in [('5','Últimos 5 dias (a feira)'),('7','Últimos 7 dias'),('30','Últimos 30 dias'),('90','Últimos 90 dias'),('tudo','Desde a criação'),('personalizado','Personalizado')] %}
         <option value="{{ key }}"{% if period.key == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </label>
@@ -32,6 +35,7 @@
     </span>
     <button type="submit" class="small">Aplicar</button>
   </form>
+  </div>
 </div>
 
 {# 1. Faixa de números #}
@@ -55,10 +59,7 @@
     {% set d = charts.rota_solicitada %}
     {% if d.top == 0 %}<div class="nodata tall">Sem registros no período</div>
     {% else %}
-    <svg class="big-chart" viewBox="0 0 {{ d.width }} {{ d.height }}" preserveAspectRatio="none" role="img" aria-label="Rotas solicitadas por dia: {{ t.rota_solicitada }} no período, máximo de {{ d.top }} por dia">
-      {% for bar in d.bars %}<rect x="{{ bar.x }}" y="{{ bar.y }}" width="{{ bar.w }}" height="{{ bar.h }}" rx="2"><title>{{ bar.d }}: {{ bar.v }}</title></rect>{% endfor %}
-    </svg>
-    <div class="axis"><span>{{ d.first }}</span><span>máx. {{ d.top }}/dia</span><span>{{ d.last }}</span></div>
+    {{ dc.day_chart(d, 'rota(s)', 'Rotas solicitadas por dia') }}
     {% endif %}
   </div>
   <div class="card dash-card">
