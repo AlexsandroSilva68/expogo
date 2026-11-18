@@ -21101,7 +21101,7 @@ referência visual. O relatório completo está em
 - `flutter test test/features/route/navigation_help_test.dart test/features/route/checkpoint_navigation_screen_test.dart`
 
 ### Resultados dos testes
-- **Testes:** 37 aprovados.
+- **Testes:** 29 aprovados.
 - **Aparelho:** APK de perfil instalado.
 
 ### Problemas encontrados e como foram resolvidos
