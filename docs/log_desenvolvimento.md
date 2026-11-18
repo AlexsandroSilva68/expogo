@@ -21865,3 +21865,52 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Atualizar o documento quando houver mudanças relevantes.
+
+## [Apresentação] — Slides da banca e medição de cobertura — 2026-11-18
+
+### O que foi implementado
+- Apresentação `ExpoGo_Apresentacao_TCC.pptx`, com 22 slides, gerada por
+  script (pptxgenjs). Fica na pasta `apresentacao_tcc` da área de trabalho,
+  fora do repositório.
+- Estrutura conforme o pedido do orientador:
+  1. Problema;
+  2. Solução (inclui o diagrama de casos de uso e as tabelas de RF/RNF,
+     com prioridade e critério de aceite);
+  3. Desenvolvimento e testes (inclui a arquitetura, o diagrama de classes
+     do núcleo da navegação e o quadro quantitativo dos testes);
+  4. Validação e conclusão.
+- Depois, o roteiro da demonstração (15 min) e o encerramento.
+- Notas do apresentador em cada slide, com a divisão entre Oséias e Alex.
+
+### Decisões técnicas e por quê
+- **Diagramas:** só os de casos de uso e de classes, como pedido. O de
+  classes mostra apenas o núcleo da navegação (controlador, roteador,
+  plano de rota, sessão de checkpoints, grafo), para ser explicável em
+  um minuto.
+- **Validação com usuários:** aparece como protocolo **pendente**, sem
+  números inventados.
+
+### Como testar
+- Abrir o arquivo no PowerPoint.
+- Cobertura: `flutter test --coverage`.
+
+### Resultados dos testes
+- **Validador do pacote .pptx:** aprovado.
+- **Conferência visual:** todos os slides foram exportados como imagem e
+  conferidos.
+- **Cobertura de linhas do app:** 85,3% no total; 93,6% em `lib/domain`;
+  94,8% no roteamento.
+- **Testes do app:** 1.946, todos aprovados.
+
+### Problemas encontrados e como foram resolvidos
+- Títulos centralizados, ícone invisível (azul-escuro sobre azul-escuro) e
+  diagrama de classes confuso na primeira versão. Corrigidos com títulos
+  à esquerda, ícone branco e diagrama em árvore com legenda.
+
+### Pendências / próximos passos
+- **Documento do TCC desatualizado:**
+  - cita 1.350 testes;
+  - lista RF-07, RF-08 e RF-19 como planejados.
+- **Correções do documento do TCC (não dos slides):** resumo, abstract,
+  sumário e padronização ABNT.
+- **Validação com usuários:** ainda a executar.
