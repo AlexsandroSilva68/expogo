@@ -21801,7 +21801,8 @@ referência visual. O relatório completo está em
 - `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q tests/test_painel_expositores.py tests/test_interface.py tests/test_painel_navegacao.py`
 
 ### Resultados dos testes
-- Ver a saída da rodada acima. Conferência visual no painel da DANI: os
+- **Testes:** 48 aprovados (portal, interface e navegação dos painéis).
+- **Conferência visual** no painel da DANI: os
   6 atalhos aparecem e "Feira toda" fica marcado por padrão.
 
 ### Problemas encontrados e como foram resolvidos
