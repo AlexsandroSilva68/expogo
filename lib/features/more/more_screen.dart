@@ -31,6 +31,8 @@ class ProfileScreen extends StatelessWidget {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => Scaffold(
+          // Mesmo fundo do Perfil: os cartões das páginas se destacam.
+          backgroundColor: ExpoGoColors.background,
           appBar: AppBar(title: Text(title)),
           body: ListView(
             padding: const EdgeInsets.all(ExpoGoSpacing.screen),
@@ -578,29 +580,127 @@ class _Accessibility extends StatelessWidget {
   }
 }
 
+/// "Sobre o ExpoGo": cartão de destaque com a marca, os três diferenciais
+/// do projeto, o estudo de caso e a origem acadêmica. Só afirmações
+/// verdadeiras sobre o app (sem números do evento, `CLAUDE.md` §1).
 class _About extends StatelessWidget {
   const _About();
+
+  static const List<(IconData, String, String)> _pillars = [
+    (
+      Icons.gps_off_rounded,
+      'Sem GPS, QR Code ou beacon',
+      'Você confirma cada ponto do caminho com "Cheguei aqui". O app nunca '
+          'finge saber a sua posição exata.',
+    ),
+    (
+      Icons.phone_android_rounded,
+      'A rota é calculada no celular',
+      'Com os dados da feira no aparelho, a navegação continua mesmo sem '
+          'internet.',
+    ),
+    (
+      Icons.map_outlined,
+      'Sobre a planta real da feira',
+      'Ruas, avenidas e estandes da planta oficial, com rotas que preferem '
+          'menos curvas e instruções por etapa.',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const ExpoGoWordmark(fontSize: 28),
-        const SizedBox(height: ExpoGoSpacing.xs),
-        Text(AppConstants.tagline, style: theme.textTheme.bodySmall),
-        const SizedBox(height: ExpoGoSpacing.lg),
-        Text(
-          'Navegação indoor por etapas para feiras de grande porte, com estudo '
-          'de caso na ABCasa Fair. A rota é calculada no próprio aparelho, '
-          'sobre a planta da feira, sem GPS, QR Codes ou beacons.',
-          style: theme.textTheme.bodyMedium,
+        ExpoGoCard(
+          color: ExpoGoColors.navy,
+          showBorder: false,
+          padding: const EdgeInsets.all(ExpoGoSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const ExpoGoWordmark(fontSize: 30, onDark: true),
+              const SizedBox(height: ExpoGoSpacing.xs),
+              Text(
+                AppConstants.tagline,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: ExpoGoColors.primarySoft,
+                ),
+              ),
+              const SizedBox(height: ExpoGoSpacing.lg),
+              Text(
+                'Navegação por etapas para feiras de grande porte: do ponto '
+                'onde você está até o expositor que você procura.',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: Colors.white,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: ExpoGoSpacing.md),
+        const ExpoGoSectionTitle('Como o ExpoGo funciona'),
+        ExpoGoCard(
+          child: Column(
+            children: [
+              for (final (i, (icon, title, text)) in _pillars.indexed) ...[
+                if (i > 0) const Divider(height: ExpoGoSpacing.xl),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _ItemIcon(icon),
+                    const SizedBox(width: ExpoGoSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: theme.textTheme.titleSmall),
+                          const SizedBox(height: 2),
+                          Text(text, style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const ExpoGoSectionTitle('Estudo de caso'),
+        ExpoGoCard(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _ItemIcon(Icons.storefront_outlined),
+              const SizedBox(width: ExpoGoSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('ABCasa Fair', style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Feira de negócios com centenas de expositores em '
+                      'pavilhões extensos, onde achar um estande pelo mapa '
+                      'impresso toma tempo da visita.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: ExpoGoSpacing.xl),
+        const Center(child: ExpoGoWordmark(fontSize: 18, showSymbol: false)),
+        const SizedBox(height: ExpoGoSpacing.xs),
         Text(
-          'Trabalho de Conclusão de Curso — Sistemas de Informação (UNIP).',
-          style: theme.textTheme.bodySmall,
+          'Trabalho de Conclusão de Curso\nSistemas de Informação · UNIP',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: ExpoGoColors.textSecondary,
+          ),
         ),
       ],
     );

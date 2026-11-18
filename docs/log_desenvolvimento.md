@@ -21111,3 +21111,49 @@ referência visual. O relatório completo está em
 - **Texto quebrando em duas linhas:** com "Voltar uma etapa" ao lado, o
   texto "Preciso de ajuda" quebra em duas linhas. Ficou à escolha do
   autor: botões em linhas separadas, ou o texto "Ajuda".
+
+## [Perfil — Ajuste visual] — Nova tela "Sobre o ExpoGo" — 2026-11-18
+
+### O que foi implementado
+- **Nova tela "Sobre o ExpoGo"** (`_About`, `lib/features/more/more_screen.dart`),
+  antes só texto corrido:
+  - cartão de destaque azul-marinho com a marca, a assinatura e uma frase
+    do que o app faz;
+  - "Como o ExpoGo funciona", com três diferenciais e ícones:
+    - sem GPS, QR Code ou beacon, porque o visitante confirma cada ponto;
+    - a rota é calculada no celular e funciona sem internet depois que os
+      dados da feira estão no aparelho;
+    - a rota é traçada sobre a planta real da feira;
+  - "Estudo de caso" (ABCasa Fair);
+  - rodapé "Trabalho de Conclusão de Curso · Sistemas de Informação ·
+    UNIP".
+- **Fundo das páginas do Perfil:** as páginas abertas pelo Perfil (Como
+  funciona, Acessibilidade, Sobre) passaram a usar o mesmo fundo
+  cinza-claro do Perfil, para os cartões se destacarem.
+
+### Decisões técnicas e por quê
+- **Componentes do próprio app:** só `ExpoGoCard`, `ExpoGoSectionTitle`,
+  `ExpoGoWordmark` e os ícones em quadrado azul-claro das outras páginas.
+- **Só afirmações verdadeiras:**
+  - nenhum número do evento (§1);
+  - nenhuma posição contínua (§11.1);
+  - "sem internet" vale só para a navegação. A busca por voz e o
+    assistente precisam de conexão, e o texto não os inclui.
+
+### Como testar
+- `flutter test test/features/shell/app_shell_test.dart`
+- No aparelho, abrir Perfil → Sobre o ExpoGo.
+
+### Resultados dos testes
+- **`app_shell_test`:** 8 testes aprovados, incluindo a abertura de "Como
+  funciona", "Acessibilidade" e "Sobre o ExpoGo".
+- **`flutter analyze lib/features/more`:** sem problemas.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Instalação interrompida:** a primeira geração do APK foi parada quando
+  as autorizações voltaram a ser pedidas (o modo automático tinha sido
+  desligado). Foi refeita depois.
+
+### Pendências / próximos passos
+- **Conferência no aparelho** pelo autor.
