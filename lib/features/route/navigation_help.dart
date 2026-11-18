@@ -4,9 +4,9 @@ import '../../app/navigation_session_controller.dart';
 import '../../app/recommended_route.dart';
 import '../../core/design/expogo_colors.dart';
 import '../../core/design/expogo_dimensions.dart';
+import '../../core/search/search_text.dart';
 import '../../domain/catalog/crossing.dart';
 import '../../domain/catalog/place.dart';
-import '../../domain/graph/graph_node.dart';
 import '../../domain/graph/navigable_graph.dart';
 import '../../domain/map/map_frame.dart';
 import '../../domain/map/route_map_geometry.dart';
@@ -57,7 +57,7 @@ Future<void> showNavigationHelp(
               key: const Key('ajuda-errei'),
               icon: Icons.alt_route_rounded,
               title: 'Errei o caminho',
-              subtitle: 'Diga o que você vê à sua frente e a rota é refeita.',
+              subtitle: 'Diga onde você está agora e a rota é refeita.',
               onTap: () => Navigator.pop(context, 'errei'),
             ),
             _HelpOption(
@@ -85,10 +85,7 @@ Future<void> showNavigationHelp(
   switch (choice) {
     case 'errei':
       final place = await Navigator.of(context).push<Place>(MaterialPageRoute(
-        builder: (_) => WhereAmIScreen(
-          controller: controller,
-          title: 'O que você vê à sua frente?',
-        ),
+        builder: (_) => WhereAmIScreen(controller: controller),
       ));
       if (place != null && context.mounted) {
         await rerouteWithFeedback(
@@ -116,7 +113,6 @@ Future<void> _reportBlocked(
   final here = await Navigator.of(context).push<Place>(MaterialPageRoute(
     builder: (_) => WhereAmIScreen(
       controller: controller,
-      title: 'Onde você está agora?',
       intro: 'Primeiro, diga onde você está. Depois, qual via está fechada.',
     ),
   ));
@@ -217,13 +213,16 @@ class _HelpOption extends StatelessWidget {
   }
 }
 
-/// "O que você vê à sua frente?" — o visitante diz onde está por algo que
-/// enxerga rápido: um estande, a rua e a avenida, ou um ponto de interesse.
+/// "Onde você está agora?" — usada nas duas ajudas (errei o caminho e
+/// caminho bloqueado).
 ///
-/// No topo vêm os lados de estande **perto do último ponto confirmado** e
-/// do próximo checkpoint, quem errou uma curva costuma estar a um ou dois
-/// cruzamentos dali. A proximidade é só do grafo (nunca GPS) e serve só
-/// para ordenar sugestões.
+/// A busca vem primeiro e aceita **qualquer ponto**: estande, rua e
+/// avenida (cruzamento) ou ponto de interesse. Uma dica lembra o que é
+/// rápido de enxergar (o estande à frente, a placa da rua). Sem texto
+/// digitado, aparecem dois atalhos: **Ruas e avenidas** e **Expositores**.
+///
+/// Nada de sugestões "perto do checkpoint": o visitante que errou pode
+/// estar longe dele, e a sugestão induziria a resposta errada.
 ///
 /// Devolve o [Place] escolhido (um ponto navegável) por `Navigator.pop`.
 class WhereAmIScreen extends StatefulWidget {
@@ -234,7 +233,7 @@ class WhereAmIScreen extends StatefulWidget {
   const WhereAmIScreen({
     super.key,
     required this.controller,
-    required this.title,
+    this.title = 'Onde você está agora?',
     this.intro,
   });
 
@@ -243,51 +242,22 @@ class WhereAmIScreen extends StatefulWidget {
 }
 
 class _WhereAmIScreenState extends State<WhereAmIScreen> {
-  late final Future<List<Place>> _nearby = _loadNearby();
+  late final Future<List<Place>> _all = _loadAll();
+  String _query = '';
+  bool _busy = false;
 
   NavigationSessionController get _c => widget.controller;
 
-  Future<List<Place>> _loadNearby() async {
-    final session = _c.checkpointSession;
-    final graph = _c.graph;
-    final catalog = _c.placeCatalog;
-    if (session == null || graph == null || catalog == null) return const [];
-    final seeds = <String>{
-      session.logicalPosition.node.id,
-      if (session.pendingCheckpoint != null) session.pendingCheckpoint!.node.id,
-      for (final e in session.currentInstruction?.segmentEdges ?? const [])
-        ...[e.nodeAId, e.nodeBId],
-    };
-    final ids = nearbyNodeIds(
-      graph,
-      seeds,
-      accept: (n) => n.type == GraphNodeType.exhibitorAccess,
-      limit: 12,
-    );
-    final byNode = {
-      for (final o in await catalog.listOrigins()) o.technicalId: o,
-    };
-    final result = <Place>[];
-    for (final id in ids) {
-      final o = byNode[id];
-      if (o == null || o.subtitle == null) continue;
-      result.add(Place(
-        id: o.id,
-        type: PlaceType.referencePoint,
-        displayName: o.subtitle!,
-        subtitle: o.displayName,
-        technicalId: o.technicalId,
-      ));
-      if (result.length == 6) break;
-    }
-    return result;
-  }
-
+  /// Tudo o que pode ser "onde estou": estandes, cruzamentos e pontos de
+  /// interesse com ponto navegável.
   Future<List<Place>> _loadAll() async {
     final catalog = _c.placeCatalog;
     if (catalog == null) return const [];
+    final byRua = await catalog.crossingsByRua();
     return [
       ...await catalog.listExpositores(),
+      for (final list in byRua.values)
+        for (final c in list) c.asOriginPlace,
       ...await catalog.listRoutableOriginPois(),
     ];
   }
@@ -305,25 +275,49 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
     }
   }
 
-  /// Um estande tem até 7 lados: com um só, ele já é a resposta; com
-  /// vários, o visitante diz em qual via está (§9).
-  Future<void> _pickExpositor(Place expositor) async {
+  Future<void> _byExpositor() async {
     final catalog = _c.placeCatalog;
     if (catalog == null) return;
+    final place = await Navigator.of(context).push<Place>(MaterialPageRoute(
+      builder: (pickerContext) => Scaffold(
+        appBar: AppBar(title: const Text('Qual estande você vê?')),
+        body: SafeArea(
+          child: SearchablePicker<Place>(
+            load: catalog.listExpositores,
+            searchHint: 'Nome do estande',
+            emptyText: 'Nenhum estande encontrado.',
+            titleOf: (p) => p.displayName,
+            subtitleOf: (p) => p.subtitle,
+            iconOf: (_) => Icons.storefront_outlined,
+            onSelect: (p) async {
+              final chosen = await _sideOf(pickerContext, p);
+              if (chosen != null && pickerContext.mounted) {
+                Navigator.pop(pickerContext, chosen);
+              }
+            },
+          ),
+        ),
+      ),
+    ));
+    if (place != null && mounted) Navigator.pop(context, place);
+  }
+
+  /// Um estande tem até 7 lados: com um só, ele já é a resposta; com
+  /// vários, o visitante diz em qual via está (§9).
+  Future<Place?> _sideOf(BuildContext from, Place expositor) async {
+    final catalog = _c.placeCatalog;
+    if (catalog == null) return null;
     final points = await catalog.approachPointsOfExpositor(expositor.technicalId);
-    if (!mounted) return;
+    if (!from.mounted) return null;
     if (points.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(from).showSnackBar(const SnackBar(
         content: Text('Este estande não tem pontos de referência cadastrados.'),
       ));
-      return;
+      return null;
     }
-    if (points.length == 1) {
-      Navigator.pop(context, points.first.asOriginPlace(expositor.displayName));
-      return;
-    }
-    final place = await Navigator.of(context).push<Place>(MaterialPageRoute(
-      builder: (_) => Scaffold(
+    if (points.length == 1) return points.first.asOriginPlace(expositor.displayName);
+    return Navigator.of(from).push<Place>(MaterialPageRoute(
+      builder: (sideContext) => Scaffold(
         appBar: AppBar(title: const Text('Por qual lado você está?')),
         body: SafeArea(
           child: SearchablePicker(
@@ -331,17 +325,105 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
             emptyText: 'Nenhum lado cadastrado.',
             header: Text(
               '${expositor.displayName}: escolha a via em que você está.',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(sideContext).textTheme.bodySmall,
             ),
             titleOf: (p) => p.label,
             iconOf: (_) => Icons.place_outlined,
-            onSelect: (p) async => Navigator.of(context)
+            onSelect: (p) async => Navigator.of(sideContext)
                 .pop(p.asOriginPlace(expositor.displayName)),
           ),
         ),
       ),
     ));
-    if (place != null && mounted) Navigator.pop(context, place);
+  }
+
+  Future<void> _select(Place p) async {
+    if (_busy) return;
+    if (p.type != PlaceType.expositor) {
+      Navigator.pop(context, p);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final chosen = await _sideOf(context, p);
+      if (chosen != null && mounted) Navigator.pop(context, chosen);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  static IconData _iconOf(Place p) => switch (p.type) {
+    PlaceType.expositor => Icons.storefront_outlined,
+    PlaceType.crossing => Icons.signpost_outlined,
+    PlaceType.wc => Icons.wc_rounded,
+    _ => Icons.place_outlined,
+  };
+
+  Widget _shortcut({
+    required Key key,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      key: key,
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        backgroundColor: ExpoGoColors.primarySoft,
+        foregroundColor: ExpoGoColors.primary,
+        child: Icon(icon),
+      ),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    );
+  }
+
+  Widget _results(ThemeData theme) {
+    return FutureBuilder<List<Place>>(
+      future: _all,
+      builder: (context, snap) {
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final found = [
+          for (final p in snap.data!)
+            if (matchesAnySearch([p.displayName, p.subtitle, p.locationLabel], _query))
+              p,
+        ];
+        if (found.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.all(ExpoGoSpacing.xl),
+            child: Text(
+              'Nada encontrado. Tente o nome do estande ou da rua.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.only(
+            top: ExpoGoSpacing.sm,
+            bottom: ExpoGoSpacing.xl,
+          ),
+          itemCount: found.length,
+          separatorBuilder: (_, _) => const Divider(height: 1),
+          itemBuilder: (context, i) {
+            final p = found[i];
+            final sub = p.subtitle ?? p.locationLabel;
+            return ListTile(
+              leading: Icon(_iconOf(p)),
+              title: Text(p.displayName),
+              subtitle: sub == null ? null : Text(sub),
+              trailing: const Icon(Icons.chevron_right, size: 20),
+              onTap: _busy ? null : () => _select(p),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -350,66 +432,88 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: SafeArea(
-        child: SearchablePicker<Place>(
-          load: _loadAll,
-          searchHint: 'Nome do estande ou ponto de interesse',
-          emptyText: 'Nenhum lugar encontrado.',
-          header: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.intro != null) ...[
-                Text(widget.intro!, style: theme.textTheme.bodyMedium),
-                const SizedBox(height: ExpoGoSpacing.sm),
-              ],
-              FutureBuilder<List<Place>>(
-                future: _nearby,
-                builder: (context, snap) {
-                  final nearby = snap.data ?? const <Place>[];
-                  if (nearby.isEmpty) return const SizedBox.shrink();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_busy) const LinearProgressIndicator(minHeight: 2),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ExpoGoSpacing.screen,
+                ExpoGoSpacing.lg,
+                ExpoGoSpacing.screen,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.intro != null) ...[
+                    Text(widget.intro!, style: theme.textTheme.bodyMedium),
+                    const SizedBox(height: ExpoGoSpacing.md),
+                  ],
+                  TextField(
+                    key: const Key('onde-estou-busca'),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Estande, rua, avenida ou ponto de interesse',
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                  const SizedBox(height: ExpoGoSpacing.sm),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Estandes perto da sua rota',
-                          style: theme.textTheme.labelMedium
-                              ?.copyWith(color: ExpoGoColors.primaryDark)),
-                      for (final p in nearby)
-                        ListTile(
-                          key: Key('perto-${p.technicalId}'),
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.storefront_outlined),
-                          title: Text(p.displayName),
-                          subtitle: Text(p.subtitle ?? '',
-                              maxLines: 2, overflow: TextOverflow.ellipsis),
-                          onTap: () => Navigator.pop(context, p),
+                      const Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 18,
+                        color: ExpoGoColors.primary,
+                      ),
+                      const SizedBox(width: ExpoGoSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          'Dica: procure o nome do estande que está à sua '
+                          'frente ou a placa da rua ou avenida mais próxima.',
+                          style: theme.textTheme.bodySmall,
                         ),
-                      const Divider(),
+                      ),
                     ],
-                  );
-                },
+                  ),
+                ],
               ),
-              ListTile(
-                key: const Key('onde-estou-rua-avenida'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.signpost_outlined),
-                title: const Text('Rua e avenida'),
-                subtitle: const Text('Escolha a rua ou a avenida e depois o cruzamento'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: _byStreet,
-              ),
-            ],
-          ),
-          titleOf: (p) => p.displayName,
-          subtitleOf: (p) => p.subtitle ?? p.locationLabel,
-          iconOf: (p) => p.type == PlaceType.expositor
-              ? Icons.storefront_outlined
-              : Icons.place_outlined,
-          onSelect: (p) async {
-            if (p.type == PlaceType.expositor) {
-              await _pickExpositor(p);
-            } else {
-              Navigator.pop(context, p);
-            }
-          },
+            ),
+            Expanded(
+              child: _query.trim().isNotEmpty
+                  ? _results(theme)
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        ExpoGoSpacing.screen,
+                        ExpoGoSpacing.lg,
+                        ExpoGoSpacing.screen,
+                        ExpoGoSpacing.lg,
+                      ),
+                      children: [
+                        Text(
+                          'Ou escolha por',
+                          style: theme.textTheme.labelMedium
+                              ?.copyWith(color: ExpoGoColors.primaryDark),
+                        ),
+                        _shortcut(
+                          key: const Key('onde-estou-rua-avenida'),
+                          icon: Icons.signpost_outlined,
+                          title: 'Ruas e avenidas',
+                          subtitle: 'A rua ou avenida e depois o cruzamento',
+                          onTap: _byStreet,
+                        ),
+                        _shortcut(
+                          key: const Key('onde-estou-expositores'),
+                          icon: Icons.storefront_outlined,
+                          title: 'Expositores',
+                          subtitle: 'O estande que você vê e o lado em que está',
+                          onTap: _byExpositor,
+                        ),
+                      ],
+                    ),
+            ),
+          ],
         ),
       ),
     );

@@ -2,7 +2,6 @@ import 'dart:collection';
 
 import '../graph/graph_edge.dart';
 import '../graph/graph_edge_type.dart';
-import '../graph/graph_node.dart';
 import '../graph/navigable_graph.dart';
 
 /// Motivo informado pelo visitante para um bloqueio. É só apresentação:
@@ -166,46 +165,3 @@ NavigableGraph withoutEdges(NavigableGraph graph, Set<String> blockedEdgeIds) =>
             if (e.id == null || !blockedEdgeIds.contains(e.id)) e,
         ],
       );
-
-/// Nós aceitos por [accept], do mais perto ao mais longe de [seeds] (em
-/// custo relativo da planta, só para **ordenar** sugestões — nunca exibido).
-///
-/// A busca só se expande por cruzamentos e pelas próprias sementes: um
-/// estande ou banheiro não é passagem (§7.3), então a vizinhança não
-/// "atravessa" um deles.
-List<String> nearbyNodeIds(
-  NavigableGraph graph,
-  Iterable<String> seeds, {
-  required bool Function(GraphNode node) accept,
-  int limit = 8,
-}) {
-  final seedSet = {
-    for (final s in seeds)
-      if (graph.nodeById(s) != null) s,
-  };
-  final dist = <String, double>{for (final s in seedSet) s: 0};
-  final queue = SplayTreeSet<(double, String)>(
-    (a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2),
-  )..addAll([for (final s in seedSet) (0.0, s)]);
-  final result = <String>[];
-  final done = <String>{};
-  while (queue.isNotEmpty && result.length < limit) {
-    final (d, node) = queue.first;
-    queue.remove(queue.first);
-    if (!done.add(node)) continue;
-    final n = graph.nodeById(node)!;
-    if (accept(n)) result.add(node);
-    if (n.type != GraphNodeType.crossing && !seedSet.contains(node)) continue;
-    for (final e in graph.edgesFrom(node)) {
-      final other = e.nodeAId == node ? e.nodeBId : e.nodeAId;
-      final nd = d + e.weight;
-      if (nd < (dist[other] ?? double.infinity)) {
-        final old = dist[other];
-        if (old != null) queue.remove((old, other));
-        dist[other] = nd;
-        queue.add((nd, other));
-      }
-    }
-  }
-  return result;
-}

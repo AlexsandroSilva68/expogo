@@ -185,17 +185,28 @@ void main() {
     await tester.tap(find.text('O caminho está bloqueado'));
     await tester.pumpAndSettle();
     expect(find.text('Onde você está agora?'), findsOneWidget);
-    expect(find.text('Rua e avenida'), findsOneWidget);
+    expect(find.textContaining('Primeiro, diga onde você está'), findsOneWidget);
   });
 
-  testWidgets('"Errei o caminho" pergunta o que a pessoa vê à frente',
-      (tester) async {
+  testWidgets('"Errei o caminho": busca primeiro, dica e os dois atalhos; '
+      'sem sugestões "perto do checkpoint"', (tester) async {
     await navegando(tester);
     await tester.tap(find.byKey(const Key('navigation-help')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Errei o caminho'));
     await tester.pumpAndSettle();
-    expect(find.text('O que você vê à sua frente?'), findsOneWidget);
+    expect(find.text('Onde você está agora?'), findsOneWidget);
+    expect(find.byKey(const Key('onde-estou-busca')), findsOneWidget);
+    expect(find.textContaining('Dica: procure o nome do estande'), findsOneWidget);
+    expect(find.text('Ruas e avenidas'), findsOneWidget);
+    expect(find.text('Expositores'), findsOneWidget);
+    expect(find.text('Estandes perto da sua rota'), findsNothing);
+
+    // Ao digitar, os atalhos dão lugar aos resultados.
+    await tester.enterText(find.byKey(const Key('onde-estou-busca')), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Ruas e avenidas'), findsNothing);
+    expect(find.textContaining('Nada encontrado'), findsOneWidget);
   });
 
   testWidgets('a escolha da via sugere as vias que ainda estão na rota',

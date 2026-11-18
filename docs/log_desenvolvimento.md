@@ -20892,3 +20892,51 @@ referência visual. O relatório completo está em
   relatório.
 - **Corrigir o PEDIDOS_ALVARO:** os itens 1 e 2 já tinham uma base no
   app.
+
+## [M3/M4 — Ajuda na navegação] — "Onde você está agora?" com busca e dois atalhos — 2026-11-17
+
+### O que foi implementado
+- A tela de posição das duas ajudas (errei o caminho e caminho
+  bloqueado) passou a ser uma só, **"Onde você está agora?"**
+  (`WhereAmIScreen`, em `navigation_help.dart`).
+- **No topo, a busca** aceita qualquer ponto: estande, cruzamento (rua e
+  avenida) ou ponto de interesse.
+- **Dica:** "procure o nome do estande que está à sua frente ou a placa
+  da rua ou avenida mais próxima".
+- **Sem texto digitado**, aparecem dois atalhos:
+  - **Ruas e avenidas:** escolha em duas etapas, a via e depois o
+    cruzamento.
+  - **Expositores:** lista de estandes, e depois o lado, quando houver
+    mais de um.
+- **Removidas** as sugestões "Estandes perto da sua rota" e a função
+  `nearbyNodeIds`.
+
+### Decisões técnicas e por quê
+- **Sugestões "perto do checkpoint" removidas a pedido do autor, no teste
+  no aparelho:** quem errou o caminho pode estar longe do último ponto
+  confirmado, e a lista induziria uma resposta errada. É melhor o
+  visitante dizer o que vê.
+- **Cruzamentos entram na busca** (por exemplo, "Rua 5 × Avenida L"):
+  a placa da rua é uma das referências mais rápidas de enxergar.
+
+### Como testar
+- `flutter test test/features/route/navigation_help_test.dart test/domain/routing/blocked_passage_test.dart test/features/route/checkpoint_navigation_screen_test.dart`
+- No aparelho, abrir "Preciso de ajuda" → "Errei o caminho" ou "O caminho
+  está bloqueado" → buscar um estande ou usar os atalhos.
+
+### Resultados dos testes
+- **Arquivos rodados:** 37 testes aprovados nos três arquivos.
+- **Teste novo:**
+  - a busca, a dica e os dois atalhos aparecem;
+  - a lista "perto da rota" não aparece;
+  - ao digitar, os atalhos dão lugar aos resultados.
+- **`flutter analyze`:** sem problemas.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Heredoc quebrado:** o heredoc do bash falhou com o conteúdo Dart. O
+  trecho novo foi gravado em arquivo e aplicado por script Python.
+
+### Pendências / próximos passos
+- **Conferir no aparelho** os dois fluxos com a busca nova.
+- **Parte 2:** o detector de possível desvio.

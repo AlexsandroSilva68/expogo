@@ -97,30 +97,6 @@ void main() {
     });
   });
 
-  group('nearbyNodeIds', () {
-    test('ordena pelos mais próximos das sementes', () {
-      final ids = nearbyNodeIds(graph, {'B'},
-          accept: (n) => n.type == GraphNodeType.exhibitorAccess);
-      expect(ids, ['S', 'T']);
-    });
-
-    test('não atravessa um estande (destino, não passagem)', () {
-      // Só com S1 e S2 ligando B a C pelo estande e sem corredor R2, T não
-      // pode ser alcançado passando por S.
-      final g = withoutEdges(graph, {'R2', 'R1', 'R3', 'K1', 'K2'});
-      final ids = nearbyNodeIds(g, {'B'},
-          accept: (n) => n.type == GraphNodeType.exhibitorAccess);
-      expect(ids, ['S']);
-    });
-
-    test('respeita o limite e ignora sementes inexistentes', () {
-      final ids = nearbyNodeIds(graph, {'B', 'ZZZ'},
-          accept: (n) => true, limit: 3);
-      expect(ids, hasLength(3));
-      expect(ids.first, 'B');
-    });
-  });
-
   test('BlockedPassage: rótulos legíveis', () {
     const whole = BlockedPassage(via: 'Rua 5', edgeIds: {'R1'});
     expect(whole.wholeVia, isTrue);
