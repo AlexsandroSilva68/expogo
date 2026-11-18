@@ -21445,3 +21445,55 @@ referência visual. O relatório completo está em
 ### Pendências / próximos passos
 - **Teste real** do autor com o envio de verdade (SMTP configurado no
   `.env`, fora do git).
+
+## [Portal dos Expositores] — Nova publicação numa tela só, com fotos e "Publicar agora" — 2026-11-18
+
+### O que foi implementado
+- **Antes,** a nova publicação era em duas etapas: salvar um rascunho só
+  com texto, e só depois adicionar fotos e publicar. No teste, o autor
+  não encontrou como criar uma publicação de verdade.
+- **Agora tudo fica numa tela só** (`portal/publicacao.html`):
+  - título, descrição e **Fotos**: até 6, PNG ou JPEG, até 5 MB cada,
+    com miniaturas;
+  - as fotos escolhidas aparecem também na **prévia do celular**;
+  - botões **Publicar agora** e **Salvar rascunho**.
+- **Rota de criação** (`publication_create` em `backend/app/portal_web.py`):
+  - passou a receber `imagens` (vários arquivos) e `publicar`;
+  - cria a publicação, grava as fotos na ordem e, se pedido, publica,
+    tudo num único ponto de salvamento (`_attempt`);
+  - "Publicar agora" volta para a lista com "Publicação no ar".
+- **Estilos novos** em `portal.css`: área de escolha das fotos e grade de
+  miniaturas.
+
+### Decisões técnicas e por quê
+- **Atomicidade:** uma foto inválida (tipo, tamanho, dimensões ou mais
+  de 6 fotos) desfaz a publicação inteira. A tela volta com o erro e o
+  texto digitado, e nunca fica um rascunho "pela metade".
+- **Mesmas regras da edição:** as fotos passam por `pubs.add_image`, com
+  as mesmas validações, o mesmo armazenamento e o mesmo histórico.
+- **Validação no navegador:** quantidade, tipo e tamanho são conferidos
+  antes do envio, só para avisar mais cedo. O servidor continua sendo
+  quem decide.
+- **Edição sem mudança:** a tela de uma publicação existente continua
+  como antes (imagens com subir, descer e remover).
+
+### Como testar
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q tests/test_painel_expositores.py`
+- No portal (`http://127.0.0.1:8010/portal`): Publicações → Nova →
+  título, fotos → Publicar agora → conferir no feed do app.
+
+### Resultados dos testes
+- **`test_painel_expositores`:** 30 aprovados, 3 novos:
+  - a página tem o envio de arquivos, "Publicar agora" e "Salvar
+    rascunho", e criar com 2 fotos e "publicar" deixa a publicação no ar
+    com 2 imagens, já visível no feed;
+  - uma foto inválida no meio não salva nada, e o título volta na tela;
+  - sem foto e sem publicar, vira rascunho.
+
+### Problemas encontrados e como foram resolvidos
+- **Script de alteração:** o primeiro script falhou no formato antes de
+  gravar qualquer coisa, e foi refeito em arquivo.
+
+### Pendências / próximos passos
+- **Teste do autor no portal,** com fotos reais do celular ou do
+  computador.

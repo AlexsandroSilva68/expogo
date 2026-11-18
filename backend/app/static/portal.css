@@ -92,3 +92,17 @@ details.dash-card[open] > summary { margin-bottom: 12px; }
 /* A coluna principal não pode crescer além da tela (tabelas rolam dentro). */
 .portal .main { min-width: 0; }
 .portal .heading h1 { min-width: 0; overflow-wrap: anywhere; }
+
+/* Nova publicação: fotos junto com o texto. */
+.photo-pick { margin: 6px 0 14px; }
+.photo-pick-head { display: block; font-weight: 600; margin-bottom: 8px; }
+.photo-drop { display: flex; align-items: center; gap: 12px; padding: 16px; border: 1.5px dashed #b9c8e6;
+  border-radius: 14px; background: #f6f9ff; cursor: pointer; color: #1a66f0; }
+.photo-drop:hover { background: #eef4ff; border-color: #1a66f0; }
+.photo-drop svg { width: 26px; height: 26px; flex: none; }
+.photo-drop span { display: flex; flex-direction: column; gap: 2px; color: #0e1726; }
+.photo-drop small { color: #5a6478; font-weight: 400; }
+.photo-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 10px; }
+.photo-thumbs:empty { display: none; }
+.photo-thumbs img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; border: 1px solid #e1e6ef; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

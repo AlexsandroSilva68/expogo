@@ -646,20 +646,50 @@ def _limits() -> dict[str, int]:
 
 
 @router.post("/e/{space_id}/publicacoes", response_class=HTMLResponse)
-def publication_create(
+async def publication_create(
     request: Request, db: Db, me: Me, space_id: str, csrf: CsrfField,
     title: Annotated[str, Form(max_length=500)] = "",
     body: Annotated[str, Form(max_length=8000)] = "",
+    publicar: Annotated[str, Form(max_length=3)] = "",
+    imagens: Annotated[list[UploadFile] | None, File()] = None,
 ) -> Response:
+    """Nova publicação numa tela só: título, descrição, fotos e, se pedido,
+    já publicada. Tudo num ponto de salvamento: uma foto inválida desfaz a
+    publicação inteira, e a página volta com o erro e o texto digitado."""
     _check_csrf(request, csrf)
     ctx = context(db, me, space_id, writable=True, request=request)
-    pub, error = _attempt(db, lambda: pubs.create(db, ctx, title, body))
+    files = [f for f in (imagens or []) if f.filename]
+    if len(files) > pubs.MAX_IMAGES:
+        files_error = AccessError(
+            422, "too_many_images", f"Escolha no máximo {pubs.MAX_IMAGES} fotos.")
+    else:
+        files_error = None
+    datas = []
+    for f in files[: pubs.MAX_IMAGES]:
+        datas.append(await f.read(pubs.MAX_IMAGE_BYTES + 1))
+        await f.close()
+    storage = pubs.image_storage(request.app.state.settings.storage_dir)
+
+    def create():
+        if files_error is not None:
+            raise files_error
+        pub = pubs.create(db, ctx, title, body)
+        for data in datas:
+            pubs.add_image(db, ctx, pub.public_id, data, storage)
+        if publicar == "sim":
+            pubs.publish(db, ctx, pub.public_id)
+        return pub
+
+    pub, error = _attempt(db, create)
     if error is not None:
         return _render(request, "portal/publicacao.html", {
             "pub": None, "title": title, "body": body, "error": error.message,
             "limits": _limits()}, ctx=ctx, db=db, status_code=error.status)
+    if publicar == "sim":
+        return _go(request, f"/portal/e/{space_id}/publicacoes",
+                   "Publicação no ar: ela já aparece no feed do aplicativo.")
     return _go(request, f"/portal/e/{space_id}/publicacoes/{pub.public_id}",
-               "Rascunho salvo. Agora você pode adicionar imagens e publicar.")
+               "Rascunho salvo. Quando quiser, toque em Publicar no feed.")
 
 
 @router.get("/e/{space_id}/publicacoes/{pub_id}", response_class=HTMLResponse)

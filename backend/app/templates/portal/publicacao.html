@@ -17,16 +17,34 @@
   <div>
     <section class="card pad">
       <h2>Conteúdo</h2>
-      <form method="post" action="{{ base ~ '/' ~ pub.public_id ~ '/salvar' if pub else base }}" id="pub-form">
+      <form method="post" action="{{ base ~ '/' ~ pub.public_id ~ '/salvar' if pub else base }}" id="pub-form"{% if not pub %} enctype="multipart/form-data"{% endif %}>
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <label>Título <span class="counter" data-count="title">0/{{ limits.title_max }}</span>
           <input type="text" name="title" id="title" value="{{ title }}" required minlength="3" maxlength="{{ limits.title_max }}"{% if not editable %} disabled{% endif %}></label>
         <label>Descrição <span class="counter" data-count="body">0/{{ limits.body_max }}</span>
           <textarea name="body" id="body" maxlength="{{ limits.body_max }}"{% if not editable %} disabled{% endif %}>{{ body }}</textarea>
           <small>Texto simples. Quebras de linha são mantidas.</small></label>
+        {% if not pub %}
+        {# Nova publicação numa tela só: as fotos vão junto com o texto. #}
+        <div class="photo-pick">
+          <span class="photo-pick-head">Fotos <small class="hint">(até {{ limits.images }}, PNG ou JPEG, até {{ limits.mb }} MB cada)</small></span>
+          <label class="photo-drop" for="fotos">
+            <svg><use href="#i-upload"/></svg>
+            <span><b>Escolher fotos</b><small>Publicações com foto chamam mais atenção no feed.</small></span>
+          </label>
+          <input type="file" id="fotos" name="imagens" accept="image/png,image/jpeg" multiple class="visually-hidden">
+          <div class="photo-thumbs" id="fotos-prev" aria-live="polite"></div>
+          <p class="error" id="fotos-erro" role="alert" hidden></p>
+        </div>
+        {% endif %}
         {% if editable %}
         <div class="actions">
-          <button type="submit" class="{{ '' if pub and pub.status.value != 'rascunho' else 'primary' }}">{{ 'Salvar alterações' if pub else 'Salvar rascunho' }}</button>
+          {% if not pub %}
+          <button type="submit" name="publicar" value="sim" class="primary">Publicar agora</button>
+          <button type="submit">Salvar rascunho</button>
+          {% else %}
+          <button type="submit" class="{{ '' if pub.status.value != 'rascunho' else 'primary' }}">Salvar alterações</button>
+          {% endif %}
           {% if pub and pub.status.value != 'publicada' %}
           <button type="submit" name="publicar" value="sim" class="primary">Salvar e publicar</button>
           {% endif %}
@@ -114,6 +132,8 @@
         </div>
         {% if pub and pub.images %}
         <div class="media">{% for img in pub.images %}<img src="/portal/e/{{ ctx.space.public_id }}/imagens/{{ img.id }}" alt="">{% endfor %}</div>
+        {% elif not pub %}
+        <div class="media" id="pv-media" hidden></div>
         {% endif %}
         <div class="text">
           <h4 id="pv-title">{{ title or 'Título da publicação' }}</h4>
@@ -146,6 +166,34 @@
     }
     bind("title", "pv-title", "Título da publicação");
     bind("body", "pv-body", "A descrição aparece aqui.");
+
+    // Fotos da nova publicação: miniaturas no formulário e na prévia do
+    // celular, conferindo quantidade, tipo e tamanho antes de enviar.
+    var fotos = document.getElementById("fotos");
+    if (fotos) {
+      var max = {{ limits.images }}, maxBytes = {{ limits.mb }} * 1024 * 1024;
+      var thumbs = document.getElementById("fotos-prev");
+      var media = document.getElementById("pv-media");
+      var erro = document.getElementById("fotos-erro");
+      fotos.addEventListener("change", function () {
+        var files = Array.prototype.slice.call(fotos.files || []);
+        var problema = "";
+        if (files.length > max) problema = "Escolha no máximo " + max + " fotos.";
+        files.forEach(function (f) {
+          if (!/^image\/(png|jpeg)$/.test(f.type)) problema = "Use fotos PNG ou JPEG.";
+          else if (f.size > maxBytes) problema = "Cada foto pode ter até {{ limits.mb }} MB.";
+        });
+        erro.hidden = !problema; erro.textContent = problema;
+        thumbs.innerHTML = "";
+        if (media) { media.innerHTML = ""; media.hidden = !files.length; }
+        files.slice(0, max).forEach(function (f) {
+          var url = URL.createObjectURL(f);
+          var img = document.createElement("img"); img.src = url; img.alt = f.name;
+          thumbs.appendChild(img);
+          if (media) { var p = document.createElement("img"); p.src = url; p.alt = ""; media.appendChild(p); }
+        });
+      });
+    }
   })();
 </script>
 {% endblock %}

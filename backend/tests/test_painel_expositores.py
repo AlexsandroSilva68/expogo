@@ -597,3 +597,47 @@ def test_todas_as_paginas_abrem(app, cenario, client, mailer):
         assert r.status_code == 200 and texto in r.text, path
     for path in ("/portal/entrar", "/portal/convite"):
         assert browser(app).get(path).status_code == 200
+
+
+def test_nova_publicacao_numa_tela_so_com_fotos_e_publicar_agora(app, client, cenario, db):
+    """Título, descrição e fotos no mesmo envio; "Publicar agora" já põe no
+    feed, com as fotos na ordem escolhida."""
+    w, _ = cenario
+    a = enter(app, DONO_A)
+    nova = f"{base(w.space_a)}/publicacoes/nova"
+    pagina = a.get(nova).text
+    assert 'enctype="multipart/form-data"' in pagina and 'name="imagens"' in pagina
+    assert "Publicar agora" in pagina and "Salvar rascunho" in pagina
+    r = a.post(f"{base(w.space_a)}/publicacoes",
+               data={"csrf": csrf(a, nova), "title": "Coleção de verão",
+                     "body": "Novidades no estande.", "publicar": "sim"},
+               files=[("imagens", ("a.png", png(8, 6), "image/png")),
+                      ("imagens", ("b.png", png(6, 8), "image/png"))],
+               follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("/publicacoes")
+    pub = db.scalar(select(Publication).where(Publication.title == "Coleção de verão"))
+    assert pub.status.value == "publicada" and len(pub.images) == 2
+    item = client.get(f"{API}/feed/abcasa-2026", headers=reader(client)).json()["items"][0]
+    assert item["title"] == "Coleção de verão" and len(item["images"]) == 2
+
+
+def test_nova_publicacao_com_foto_invalida_nao_salva_nada(app, cenario, db):
+    w, _ = cenario
+    a = enter(app, DONO_A)
+    nova = f"{base(w.space_a)}/publicacoes/nova"
+    r = a.post(f"{base(w.space_a)}/publicacoes",
+               data={"csrf": csrf(a, nova), "title": "Com foto ruim", "body": "x"},
+               files=[("imagens", ("ok.png", png(), "image/png")),
+                      ("imagens", ("ruim.png", b"nao e imagem", "image/png"))],
+               follow_redirects=False)
+    assert r.status_code >= 400
+    assert "Com foto ruim" in r.text  # o texto digitado volta na tela
+    assert db.scalar(select(func.count()).select_from(Publication)) == 0
+
+
+def test_nova_publicacao_sem_foto_vira_rascunho(app, cenario, db):
+    w, _ = cenario
+    a = enter(app, DONO_A)
+    pid = create_pub(a, w.space_a)
+    pub = db.scalar(select(Publication).where(Publication.public_id == pid))
+    assert pub.status.value == "rascunho" and pub.images == []
