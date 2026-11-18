@@ -24,9 +24,9 @@
     <input type="email" value="{{ invite_email }}" autocomplete="username" hidden readonly>
     {% if mode == 'criar' %}
     <label>Seu nome<input type="text" name="name" value="{{ name or '' }}" maxlength="120" autocomplete="name" required></label>
-    <label>Senha<input type="password" name="password" required minlength="12" maxlength="256" autocomplete="new-password">
-      <small>Mínimo de 12 caracteres.</small></label>
-    <label>Repita a senha<input type="password" name="password2" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+    <label>Senha<input type="password" name="password" required minlength="8" maxlength="256" autocomplete="new-password">
+      <small>Mínimo de 8 caracteres.</small></label>
+    <label>Repita a senha<input type="password" name="password2" required minlength="8" maxlength="256" autocomplete="new-password"></label>
     <button type="submit" class="primary block">Criar senha e entrar</button>
     {% else %}
     <p class="hint">Este e-mail já tem conta no ExpoGo. Entre com a senha dela para aceitar o convite.</p>

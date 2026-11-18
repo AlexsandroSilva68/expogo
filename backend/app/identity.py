@@ -4,7 +4,7 @@ e recuperação de senha.
 Regras:
 
 - **Senhas:** Argon2id e as mesmas primitivas do painel (`app/security.py`),
-  mínimo de 12 caracteres.
+  mínimo de 8 caracteres.
 - **Tokens** (sessão, verificação, recuperação): `secrets.token_urlsafe(32)`,
   opacos. O banco guarda só o SHA-256; o valor em texto só existe na
   resposta do login ou na mensagem enviada.

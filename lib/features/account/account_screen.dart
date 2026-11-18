@@ -13,7 +13,7 @@ import '../common/expogo_messages.dart';
 /// servidor responde 503 e a tela diz isso — o app nunca dá um e-mail como
 /// verificado por conta própria.
 ///
-/// As validações locais (e-mail com "@", senha preenchida, mínimo de 12
+/// As validações locais (e-mail com "@", senha preenchida, mínimo de 8
 /// caracteres no cadastro, código preenchido) só evitam viagens inúteis ao
 /// servidor: as regras continuam sendo as dele.
 class AccountScreen extends StatefulWidget {
@@ -40,7 +40,7 @@ enum AccountMode { signIn, register, verify }
 typedef _Mode = AccountMode;
 
 /// Tamanho mínimo da senha no cadastro (o mesmo exigido pelo servidor).
-const int _minPassword = 12;
+const int _minPassword = 8;
 
 class _AccountScreenState extends State<AccountScreen> {
   late _Mode _mode = widget.initialMode;

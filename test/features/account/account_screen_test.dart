@@ -33,17 +33,17 @@ void main() {
     expect(find.text('Confira o e-mail: ele precisa ter "@".'), findsOneWidget);
   });
 
-  testWidgets('Criar conta exige nome e senha de 12 caracteres', (tester) async {
+  testWidgets('Criar conta exige nome e senha de 8 caracteres', (tester) async {
     await tester.pumpWidget(
         _app(AccountScreen(account: _conta(), initialMode: AccountMode.register)));
-    expect(find.text('Mínimo de 12 caracteres.'), findsOneWidget);
+    expect(find.text('Mínimo de 8 caracteres.'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'E-mail'), 'vera@exemplo.com');
     await tester.enterText(find.widgetWithText(TextFormField, 'Senha'), 'curta');
     await tester.tap(find.byKey(const Key('conta-enviar')));
     await tester.pump();
     expect(find.text('Informe o seu nome.'), findsOneWidget);
-    expect(find.text('A senha precisa ter pelo menos 12 caracteres.'), findsOneWidget);
+    expect(find.text('A senha precisa ter pelo menos 8 caracteres.'), findsOneWidget);
   });
 
   testWidgets('a senha começa oculta e o olho a mostra', (tester) async {

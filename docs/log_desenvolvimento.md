@@ -21233,3 +21233,52 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - **Depois da apresentação:** texto maior no app e alto contraste.
+
+## [Backend/App — Senhas] — Mínimo de 8 caracteres e admin de demonstração — 2026-11-18
+
+### O que foi implementado
+- **Senha mínima de 8 caracteres**, antes 12, a pedido do autor, em todos
+  os lugares que usam a regra:
+  - `backend/app/security.py` (`MIN_PASSWORD_LENGTH`, usado pelos
+    administradores e pelas contas do app em `identity.py`);
+  - a página de convite do portal (`portal/convite.html`, `minlength` e
+    texto);
+  - a tela de conta do app (`account_screen.dart`).
+- **Admin de demonstração** criado só no banco `expogo_admin_demo`, com o
+  e-mail `admin@expogo.com`, por script que confere o nome do banco antes
+  de gravar. A senha foi combinada com o autor e fica fora do log.
+- **Ambiente de testes:** Docker Desktop e PostgreSQL de demonstração
+  ligados; servidor reiniciado na porta 8010 com a regra nova;
+  `adb reverse` para o celular.
+
+### Decisões técnicas e por quê
+- **8 caracteres** é o mínimo aceito pelas recomendações usuais de senha.
+  Senhas mais curtas continuam recusadas, por exemplo "curta", com 5. O
+  máximo continua 256.
+- **O e-mail pedido** ("admin.@expogo") não é válido. Foi usado
+  `admin@expogo.com`.
+- **Nenhuma migração:** a regra é só de validação, e as senhas antigas
+  continuam valendo.
+
+### Como testar
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q tests/test_auth.py tests/test_identity.py`
+- `flutter test test/features/account/account_screen_test.dart`
+- Abrir `http://127.0.0.1:8010/admin/login` e entrar com o admin de
+  demonstração.
+
+### Resultados dos testes
+- **Backend:** 40 aprovados (senha curta recusada e cadastro ou
+  recuperação de senha).
+- **App:** 8 aprovados (a mensagem passou a ser "Mínimo de 8
+  caracteres.").
+- **Login real:** o POST de login no servidor de demonstração respondeu
+  303 para `/admin/edicoes`.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Docker Desktop desligado:** o PostgreSQL de demonstração não
+  respondia. O Docker foi aberto e o contêiner `db` iniciado.
+
+### Pendências / próximos passos
+- Testes completos do autor: painel admin, portal do expositor, feed no
+  celular e publicações.
