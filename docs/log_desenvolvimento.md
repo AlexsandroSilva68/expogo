@@ -20940,3 +20940,91 @@ referência visual. O relatório completo está em
 ### Pendências / próximos passos
 - **Conferir no aparelho** os dois fluxos com a busca nova.
 - **Parte 2:** o detector de possível desvio.
+
+## [M3/M4 — Busca e ajuda] — Microfone com associação à base, atalhos com dica e tela de bloqueio simplificada — 2026-11-18
+
+### O que foi implementado
+- **Busca falada associada à base**
+  (`lib/domain/catalog/spoken_place_query.dart`):
+  - `spokenToQuery` converte números por extenso depois de "rua" ("rua
+    cinco" → "rua 5") e nomes de letra depois de "avenida" ("avenida éle"
+    → "avenida l"), e tira expressões de abertura ("estou perto do", "em
+    frente ao", "quero ir para").
+  - `matchSpokenPlaces` põe primeiro o cruzamento dito ("rua N … avenida
+    X"), depois usa a busca normal e, sem resultado, uma busca aproximada
+    por palavras (distância de edição, limite alto de semelhança).
+- **Microfone reutilizável** (`lib/features/common/voice_search_button.dart`,
+  azul parado e vermelho ouvindo, como no Início), colocado:
+  - nos campos de origem e destino do planejamento da rota;
+  - no "Onde você está agora?" da ajuda durante a navegação.
+- **A busca por voz do Início** passou a usar a mesma associação
+  (`GlobalSearchPanel.spoken`).
+- **Atalhos com dica** (`lib/features/common/search_shortcuts.dart`): com
+  o campo aberto e vazio aparecem a dica "Digite ou fale…", o título "Ou
+  escolha por" e os atalhos **Ruas e avenidas** e **Expositores**, no
+  planejamento e na ajuda. Antes havia só um cartão solto "Rua e
+  avenida".
+- **Tela "Qual via está fechada?"**: as vias da rota viram cartões
+  grandes ("Sua rota ainda passa por aqui"), e a lista completa fica em
+  "Outra rua ou avenida".
+- **Tela do bloqueio:**
+  - mapa maior, com a via em azul e o que será evitado em vermelho;
+  - dois cartões, "A via toda" (mais seguro) e "Só um pedaço";
+  - no pedaço, os cruzamentos viram botões: o primeiro toque marca o
+    início e o segundo o fim;
+  - o botão diz o que falta;
+  - o motivo fica em "Adicionar motivo (opcional)";
+  - a mensagem final tem **Desfazer**.
+- **Mapa:** nova camada `highlightedSegments` no `ExpoMapView`.
+
+### Decisões técnicas e por quê
+- **A associação nunca escolhe sozinha:** só ordena e sugere, e o
+  visitante sempre toca no lugar.
+- **Busca aproximada só como último recurso,** com limite alto: média de
+  semelhança ≥ 0,75 e ao menos uma palavra ≥ 0,8. Evita sugerir lugares
+  que não têm nada a ver.
+- **Conversões só no contexto certo:** número por extenso só depois de
+  "rua" e letra só depois de "avenida". Assim nomes como "cinco estrelas"
+  não são alterados.
+- **Associação só quando o texto veio do microfone:** a busca digitada
+  continua igual. Ao digitar, a associação da fala é desligada.
+- **Atalhos sempre com título:** o pedido do autor foi que os atalhos não
+  parecessem resultado de busca. O exemplo visual aprovado foi
+  `EXEMPLO_BUSCA_ONDE_ESTOU.png`.
+
+### Como testar
+- `flutter test test/domain/catalog/spoken_place_query_test.dart`
+- `flutter test test/features/map/route_planning_map_screen_test.dart test/features/route/navigation_help_test.dart`
+- `flutter analyze` e `flutter test`
+- **No aparelho:**
+  - Rotas → tocar em "Seu local": aparecem a dica e os dois atalhos;
+  - tocar no microfone e falar "rua cinco com avenida éle" ou o nome de
+    um estande;
+  - na navegação, "Preciso de ajuda" → "O caminho está bloqueado".
+
+### Resultados dos testes
+- **`spoken_place_query_test`:** 8 testes aprovados (conversões,
+  aberturas, cruzamento primeiro, singular e letra trocada, nada inventado
+  para frase sem relação).
+- **Planejamento, com a base real:** 2 testes novos.
+  - Os atalhos aparecem com o campo vazio e dão lugar aos resultados ao
+    digitar.
+  - A fala "estou na rua cinco com avenida éle" sugere "Rua 5 × Avenida
+    L" e, ao tocar, a origem vira `X|Rua 5|Avenida L`. A fala "bonato
+    presente" encontra "BONATTO PRESENTES".
+- **Ajuda:** 10 testes aprovados (o microfone e o trecho marcado por dois
+  toques, entre outros).
+- **`flutter analyze`:** sem problemas.
+- **`flutter test`:** 1.936 aprovados, nenhuma falha.
+- **Aparelho:** APK de perfil instalado.
+
+### Problemas encontrados e como foram resolvidos
+- **Atualização depois do descarte:** ao fechar a busca com o microfone
+  ainda ouvindo, o reconhecedor avisava o fim da escuta **dentro** do
+  `stop()` do `dispose`, e o botão tentava se redesenhar já descartado.
+  Uma marca `_disposed` ignora esses avisos.
+
+### Pendências / próximos passos
+- **Conferir no aparelho** a voz com nomes reais e o novo fluxo de
+  bloqueio.
+- **Parte 2:** o detector de possível desvio.

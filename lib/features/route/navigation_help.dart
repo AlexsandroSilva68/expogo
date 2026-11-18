@@ -15,6 +15,10 @@ import '../map/expo_map_view.dart';
 import '../map/map_assets.dart';
 import '../place_selection/crossing_picker.dart';
 import '../place_selection/searchable_picker.dart';
+import '../common/search_shortcuts.dart';
+import '../common/voice_search_button.dart';
+import '../../data/voice/voice_input.dart';
+import '../../domain/catalog/spoken_place_query.dart';
 
 /// "Preciso de ajuda" durante a navegação: o momento em que o visitante
 /// percebe que algo saiu do previsto.
@@ -126,8 +130,9 @@ Future<void> _reportBlocked(
     controller.reroute(newOrigin: here, passage: passage),
     'Evitando ${passage.label}. Rota refeita a partir de ${here.displayName}.',
     noRouteHint: passage.wholeVia
-        ? ' Se você está nessa via, tente bloquear só o trecho fechado.'
+        ? ' Se você está nessa via, tente bloquear só um pedaço dela.'
         : null,
+    onUndo: () => controller.reroute(unblock: passage.edgeIds),
   );
 }
 
@@ -138,6 +143,7 @@ Future<void> rerouteWithFeedback(
   Future<RecommendedRouteResult?> pending,
   String success, {
   String? noRouteHint,
+  VoidCallback? onUndo,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final result = await pending;
@@ -154,7 +160,14 @@ Future<void> rerouteWithFeedback(
     },
     null => 'Não foi possível recalcular agora. A rota anterior continua valendo.',
   };
-  messenger.showSnackBar(SnackBar(content: Text(text)));
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(text),
+      action: result is RecommendedRouteFound && onUndo != null
+          ? SnackBarAction(label: 'Desfazer', onPressed: onUndo)
+          : null,
+    ));
 }
 
 /// Segmentos de mapa das arestas [edgeIds], com o traçado físico de cada
@@ -230,11 +243,16 @@ class WhereAmIScreen extends StatefulWidget {
   final String title;
   final String? intro;
 
+  /// Microfone. Por padrão o reconhecimento do aparelho; testes injetam
+  /// outro.
+  final VoiceInput? voiceInput;
+
   const WhereAmIScreen({
     super.key,
     required this.controller,
     this.title = 'Onde você está agora?',
     this.intro,
+    this.voiceInput,
   });
 
   @override
@@ -243,8 +261,30 @@ class WhereAmIScreen extends StatefulWidget {
 
 class _WhereAmIScreenState extends State<WhereAmIScreen> {
   late final Future<List<Place>> _all = _loadAll();
-  String _query = '';
+  final TextEditingController _text = TextEditingController();
+  final FocusNode _focus = FocusNode();
   bool _busy = false;
+
+  /// O texto veio do microfone: a busca associa a fala à base
+  /// (`matchSpokenPlaces`). Volta a `false` quando o visitante digita.
+  bool _spoken = false;
+
+  String get _query => _text.text;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onSpoken(String text, bool isFinal) {
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() => _spoken = true);
+  }
 
   NavigationSessionController get _c => widget.controller;
 
@@ -359,28 +399,6 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
     _ => Icons.place_outlined,
   };
 
-  Widget _shortcut({
-    required Key key,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      key: key,
-      contentPadding: EdgeInsets.zero,
-      leading: CircleAvatar(
-        backgroundColor: ExpoGoColors.primarySoft,
-        foregroundColor: ExpoGoColors.primary,
-        child: Icon(icon),
-      ),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
-    );
-  }
-
   Widget _results(ThemeData theme) {
     return FutureBuilder<List<Place>>(
       future: _all,
@@ -388,16 +406,22 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final found = [
-          for (final p in snap.data!)
-            if (matchesAnySearch([p.displayName, p.subtitle, p.locationLabel], _query))
-              p,
-        ];
+        final found = _spoken
+            ? matchSpokenPlaces(snap.data!, _query, limit: 40)
+            : [
+                for (final p in snap.data!)
+                  if (matchesAnySearch(
+                      [p.displayName, p.subtitle, p.locationLabel], _query))
+                    p,
+              ];
         if (found.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(ExpoGoSpacing.xl),
             child: Text(
-              'Nada encontrado. Tente o nome do estande ou da rua.',
+              _spoken
+                  ? 'Não encontramos "$_query". Fale de novo ou digite o '
+                        'nome do estande ou da rua.'
+                  : 'Nada encontrado. Tente o nome do estande ou da rua.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium,
             ),
@@ -452,30 +476,19 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
                   ],
                   TextField(
                     key: const Key('onde-estou-busca'),
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Estande, rua, avenida ou ponto de interesse',
+                    controller: _text,
+                    focusNode: _focus,
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: 'Estande, rua, avenida ou ponto',
+                      suffixIcon: VoiceSearchButton(
+                        key: const Key('onde-estou-voz'),
+                        voiceInput: widget.voiceInput,
+                        onStart: _focus.unfocus,
+                        onText: _onSpoken,
+                      ),
                     ),
-                    onChanged: (v) => setState(() => _query = v),
-                  ),
-                  const SizedBox(height: ExpoGoSpacing.sm),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.lightbulb_outline_rounded,
-                        size: 18,
-                        color: ExpoGoColors.primary,
-                      ),
-                      const SizedBox(width: ExpoGoSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          'Dica: procure o nome do estande que está à sua '
-                          'frente ou a placa da rua ou avenida mais próxima.',
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                    ],
+                    onChanged: (_) => setState(() => _spoken = false),
                   ),
                 ],
               ),
@@ -484,31 +497,14 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
               child: _query.trim().isNotEmpty
                   ? _results(theme)
                   : ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        ExpoGoSpacing.screen,
-                        ExpoGoSpacing.lg,
-                        ExpoGoSpacing.screen,
-                        ExpoGoSpacing.lg,
-                      ),
                       children: [
-                        Text(
-                          'Ou escolha por',
-                          style: theme.textTheme.labelMedium
-                              ?.copyWith(color: ExpoGoColors.primaryDark),
-                        ),
-                        _shortcut(
-                          key: const Key('onde-estou-rua-avenida'),
-                          icon: Icons.signpost_outlined,
-                          title: 'Ruas e avenidas',
-                          subtitle: 'A rua ou avenida e depois o cruzamento',
-                          onTap: _byStreet,
-                        ),
-                        _shortcut(
-                          key: const Key('onde-estou-expositores'),
-                          icon: Icons.storefront_outlined,
-                          title: 'Expositores',
-                          subtitle: 'O estande que você vê e o lado em que está',
-                          onTap: _byExpositor,
+                        SearchShortcuts(
+                          horizontalPadding: ExpoGoSpacing.screen,
+                          hint: 'Digite ou fale o nome do estande que está à '
+                              'sua frente, ou a placa da rua ou avenida mais '
+                              'próxima.',
+                          onStreets: _byStreet,
+                          onExpositores: _byExpositor,
                         ),
                       ],
                     ),
@@ -520,9 +516,10 @@ class _WhereAmIScreenState extends State<WhereAmIScreen> {
   }
 }
 
-/// "Qual rua ou avenida está bloqueada?" — primeiro as vias que ainda
-/// estão na rota, depois a lista completa (rua ou avenida). Devolve o
-/// [BlockedPassage] confirmado em [BlockedPassageScreen].
+/// "Qual via está fechada?" — primeiro, em cartões, as vias que ainda
+/// estão na rota (o caso mais comum); embaixo, "Outra rua ou avenida" com a
+/// lista completa. Devolve o [BlockedPassage] confirmado em
+/// [BlockedPassageScreen].
 class BlockedViaScreen extends StatefulWidget {
   final NavigationSessionController controller;
 
@@ -572,44 +569,52 @@ class _BlockedViaScreenState extends State<BlockedViaScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final routeVias = _routeVias;
+    final label = theme.textTheme.labelMedium?.copyWith(
+      color: ExpoGoColors.primaryDark,
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Qual via está bloqueada?')),
+      appBar: AppBar(title: const Text('Qual via está fechada?')),
       body: SafeArea(
         top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (routeVias.isNotEmpty)
+            if (routeVias.isNotEmpty) ...[
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   ExpoGoSpacing.screen,
-                  ExpoGoSpacing.md,
+                  ExpoGoSpacing.lg,
                   ExpoGoSpacing.screen,
-                  0,
+                  ExpoGoSpacing.sm,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Na sua rota',
-                        style: theme.textTheme.labelMedium
-                            ?.copyWith(color: ExpoGoColors.primaryDark)),
-                    const SizedBox(height: ExpoGoSpacing.xs),
-                    Wrap(
-                      spacing: ExpoGoSpacing.sm,
-                      runSpacing: ExpoGoSpacing.xs,
-                      children: [
-                        for (final v in routeVias)
-                          ActionChip(
-                            key: Key('via-rota-$v'),
-                            avatar: const Icon(Icons.route_rounded, size: 18),
-                            label: Text(v),
-                            onPressed: () => _openRouteVia(v),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
+                child: Text('Na sua rota', style: label),
               ),
+              for (final v in routeVias)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    ExpoGoSpacing.screen,
+                    0,
+                    ExpoGoSpacing.screen,
+                    ExpoGoSpacing.sm,
+                  ),
+                  child: _ChoiceCard(
+                    key: Key('via-rota-$v'),
+                    icon: Icons.route_rounded,
+                    title: v,
+                    subtitle: 'Sua rota ainda passa por aqui',
+                    onTap: () => _openRouteVia(v),
+                  ),
+                ),
+            ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ExpoGoSpacing.screen,
+                ExpoGoSpacing.md,
+                ExpoGoSpacing.screen,
+                0,
+              ),
+              child: Text('Outra rua ou avenida', style: label),
+            ),
             Expanded(
               child: CrossingViaList(
                 load: () => _byRua,
@@ -623,9 +628,91 @@ class _BlockedViaScreenState extends State<BlockedViaScreen> {
   }
 }
 
-/// Confirmação do bloqueio: a via aparece em vermelho no mapa; o visitante
-/// escolhe entre **a via inteira** (padrão, o mais seguro) e **só um
-/// trecho** (entre dois cruzamentos), e pode dizer o motivo.
+/// Cartão de escolha grande, tocável, no visual do app: ícone num círculo
+/// azul-claro, título, subtítulo e, quando [selected], contorno azul.
+class _ChoiceCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool selected;
+  final bool compact;
+
+  const _ChoiceCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.selected = false,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: selected ? ExpoGoColors.primarySoft : ExpoGoColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(ExpoGoRadius.md),
+        side: BorderSide(
+          color: selected ? ExpoGoColors.primary : ExpoGoColors.border,
+          width: selected ? 2 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(ExpoGoSpacing.md),
+          child: compact
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(icon, color: ExpoGoColors.primary),
+                    const SizedBox(height: ExpoGoSpacing.sm),
+                    Text(title, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: theme.textTheme.bodySmall),
+                  ],
+                )
+              : Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: ExpoGoColors.primarySoft,
+                      foregroundColor: ExpoGoColors.primary,
+                      child: Icon(icon),
+                    ),
+                    const SizedBox(width: ExpoGoSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: theme.textTheme.titleSmall),
+                          Text(subtitle, style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right_rounded,
+                        color: ExpoGoColors.textSecondary),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Confirmação do bloqueio, no padrão das telas simplificadas:
+///
+/// - **mapa grande**, com a via em azul e o que será evitado em vermelho;
+/// - dois cartões: **"A via toda"** (padrão, mais seguro) e **"Só um
+///   pedaço"**;
+/// - em "Só um pedaço", os cruzamentos da via viram botões: o primeiro
+///   toque marca onde o trecho começa e o segundo onde termina — o
+///   vermelho aparece no mapa na hora;
+/// - o motivo fica recolhido em "Adicionar motivo (opcional)";
+/// - o botão diz o que falta enquanto não dá para confirmar.
 class BlockedPassageScreen extends StatefulWidget {
   final NavigationSessionController controller;
   final String via;
@@ -653,6 +740,7 @@ class _BlockedPassageScreenState extends State<BlockedPassageScreen> {
   Crossing? _from;
   Crossing? _to;
   BlockReason? _reason;
+  bool _showReasons = false;
 
   String _otherVia(Crossing c) => c.rua == widget.via ? c.avenida : c.rua;
 
@@ -663,6 +751,20 @@ class _BlockedPassageScreenState extends State<BlockedPassageScreen> {
     final from = _from, to = _to;
     if (from == null || to == null) return const {};
     return edgesOfViaStretch(graph, widget.via, from.nodeId, to.nodeId);
+  }
+
+  /// Primeiro toque: início; segundo: fim; tocar de novo recomeça.
+  void _tapCrossing(Crossing c) {
+    setState(() {
+      if (_from == null || (_from != null && _to != null)) {
+        _from = c;
+        _to = null;
+      } else if (c == _from) {
+        _from = null;
+      } else {
+        _to = c;
+      }
+    });
   }
 
   void _confirm(Set<String> edges) {
@@ -680,18 +782,11 @@ class _BlockedPassageScreenState extends State<BlockedPassageScreen> {
     );
   }
 
-  Widget _crossingField(String label, Crossing? value, ValueChanged<Crossing?> onChanged) {
-    return DropdownButtonFormField<Crossing>(
-      key: Key('trecho-$label'),
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: [
-        for (final c in widget.crossings)
-          DropdownMenuItem(value: c, child: Text(_otherVia(c))),
-      ],
-      onChanged: onChanged,
-    );
+  String _buttonLabel(Set<String> edges) {
+    if (!_stretch || edges.isNotEmpty) return 'Evitar e refazer a rota';
+    if (_from == null) return 'Toque onde o trecho fechado começa';
+    if (_to == null) return 'Agora toque onde ele termina';
+    return 'Escolha outro cruzamento';
   }
 
   @override
@@ -700,117 +795,177 @@ class _BlockedPassageScreenState extends State<BlockedPassageScreen> {
     final graph = widget.controller.graph;
     final frame = widget.controller.mapFrame;
     final edges = _edges;
-    final segments = graph == null || frame == null
+    final wholeVia = graph == null ? const <String>{} : edgesOfVia(graph, widget.via);
+    final red = graph == null || frame == null
         ? const <MapSegment>[]
         : edgeSegmentsOf(graph, frame, edges);
+    final blue = graph == null || frame == null
+        ? const <MapSegment>[]
+        : edgeSegmentsOf(graph, frame, wholeVia);
     final canStretch = widget.crossings.length >= 2;
-    final stretchInvalid = _stretch && _from != null && _to != null && edges.isEmpty;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.via)),
+      appBar: AppBar(title: Text('${widget.via} fechada')),
       body: SafeArea(
         top: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (frame != null)
-              SizedBox(
-                height: 220,
-                child: ExpoMapView(
-                  key: const Key('bloqueio-mapa'),
-                  frame: frame,
-                  plan: resolveMapPlan(widget.mapPlan, widget.controller),
-                  blockedSegments: segments,
-                  focus: segments.isEmpty
-                      ? null
-                      : MapBounds.around([for (final s in segments) ...[s.a, s.b]]),
-                  focusPadding: 32,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (frame != null)
+                SizedBox(
+                  height: constraints.maxHeight * 0.38,
+                  child: ExpoMapView(
+                    key: const Key('bloqueio-mapa'),
+                    frame: frame,
+                    plan: resolveMapPlan(widget.mapPlan, widget.controller),
+                    highlightedSegments: blue,
+                    blockedSegments: red,
+                    focus: blue.isEmpty
+                        ? null
+                        : MapBounds.around([for (final s in blue) ...[s.a, s.b]]),
+                    focusPadding: 24,
+                  ),
+                ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    ExpoGoSpacing.screen,
+                    ExpoGoSpacing.lg,
+                    ExpoGoSpacing.screen,
+                    ExpoGoSpacing.md,
+                  ),
+                  children: [
+                    Text(
+                      'O que está fechado na ${widget.via}?',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: ExpoGoSpacing.md),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _ChoiceCard(
+                            key: const Key('bloqueio-inteira'),
+                            compact: true,
+                            selected: !_stretch,
+                            icon: Icons.block_rounded,
+                            title: 'A via toda',
+                            subtitle: 'Mais seguro',
+                            onTap: () => setState(() => _stretch = false),
+                          ),
+                        ),
+                        const SizedBox(width: ExpoGoSpacing.md),
+                        Expanded(
+                          child: Opacity(
+                            opacity: canStretch ? 1 : 0.5,
+                            child: _ChoiceCard(
+                              key: const Key('bloqueio-trecho'),
+                              compact: true,
+                              selected: _stretch,
+                              icon: Icons.linear_scale_rounded,
+                              title: 'Só um pedaço',
+                              subtitle: 'Entre dois cruzamentos',
+                              onTap: canStretch
+                                  ? () => setState(() => _stretch = true)
+                                  : () {},
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: ExpoGoSpacing.md),
+                    if (!_stretch)
+                      Text(
+                        'A rota não vai usar nenhuma parte da ${widget.via}. '
+                        'Atravessá-la num cruzamento continua possível.',
+                        style: theme.textTheme.bodySmall,
+                      )
+                    else ...[
+                      Text(
+                        'Toque no cruzamento onde o trecho fechado começa e '
+                        'depois onde ele termina.',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: ExpoGoSpacing.sm),
+                      Wrap(
+                        spacing: ExpoGoSpacing.sm,
+                        runSpacing: ExpoGoSpacing.xs,
+                        children: [
+                          for (final c in widget.crossings)
+                            ChoiceChip(
+                              key: Key('trecho-${c.nodeId}'),
+                              label: Text(_otherVia(c)),
+                              avatar: c == _from
+                                  ? const Text('1')
+                                  : c == _to
+                                  ? const Text('2')
+                                  : null,
+                              selected: c == _from || c == _to,
+                              showCheckmark: false,
+                              onSelected: (_) => _tapCrossing(c),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: ExpoGoSpacing.md),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const Key('bloqueio-motivo'),
+                        onPressed: () =>
+                            setState(() => _showReasons = !_showReasons),
+                        icon: Icon(_showReasons
+                            ? Icons.expand_less_rounded
+                            : Icons.add_rounded),
+                        label: Text(_reason == null
+                            ? 'Adicionar motivo (opcional)'
+                            : 'Motivo: ${_reason!.label}'),
+                      ),
+                    ),
+                    if (_showReasons)
+                      Wrap(
+                        spacing: ExpoGoSpacing.sm,
+                        runSpacing: ExpoGoSpacing.xs,
+                        children: [
+                          for (final r in BlockReason.values)
+                            ChoiceChip(
+                              label: Text(r.label),
+                              selected: _reason == r,
+                              onSelected: (on) =>
+                                  setState(() => _reason = on ? r : null),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: ExpoGoSpacing.sm),
+                    Text(
+                      'Vale só para a sua rota. O mapa da feira não muda.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: ExpoGoColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(ExpoGoSpacing.screen),
-                children: [
-                  Text('O que está fechado?', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: ExpoGoSpacing.sm),
-                  SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      const ButtonSegment(
-                        value: false,
-                        label: Text('Via inteira', key: Key('bloqueio-inteira')),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        enabled: canStretch,
-                        label: const Text('Só um trecho', key: Key('bloqueio-trecho')),
-                      ),
-                    ],
-                    selected: {_stretch},
-                    onSelectionChanged: (s) => setState(() => _stretch = s.first),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  ExpoGoSpacing.screen,
+                  0,
+                  ExpoGoSpacing.screen,
+                  ExpoGoSpacing.md,
+                ),
+                child: ElevatedButton.icon(
+                  key: const Key('bloqueio-confirmar'),
+                  onPressed: edges.isEmpty ? null : () => _confirm(edges),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
                   ),
-                  const SizedBox(height: ExpoGoSpacing.sm),
-                  Text(
-                    _stretch
-                        ? 'Escolha os dois cruzamentos entre os quais a via está fechada.'
-                        : 'A rota não usa nenhuma parte da ${widget.via}; atravessá-la '
-                              'num cruzamento continua possível.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  if (_stretch) ...[
-                    const SizedBox(height: ExpoGoSpacing.md),
-                    _crossingField('Entre', _from, (c) => setState(() => _from = c)),
-                    const SizedBox(height: ExpoGoSpacing.sm),
-                    _crossingField('e', _to, (c) => setState(() => _to = c)),
-                    if (stretchInvalid)
-                      Padding(
-                        padding: const EdgeInsets.only(top: ExpoGoSpacing.sm),
-                        child: Text(
-                          'Escolha dois cruzamentos diferentes desta via.',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: ExpoGoColors.error),
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: ExpoGoSpacing.lg),
-                  Text('Motivo (opcional)', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: ExpoGoSpacing.sm),
-                  Wrap(
-                    spacing: ExpoGoSpacing.sm,
-                    runSpacing: ExpoGoSpacing.xs,
-                    children: [
-                      for (final r in BlockReason.values)
-                        ChoiceChip(
-                          label: Text(r.label),
-                          selected: _reason == r,
-                          onSelected: (on) => setState(() => _reason = on ? r : null),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: ExpoGoSpacing.sm),
-                  Text(
-                    'Vale só para a sua rota. O mapa da feira não muda.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
+                  icon: const Icon(Icons.alt_route_rounded),
+                  label: Text(_buttonLabel(edges)),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                ExpoGoSpacing.screen,
-                0,
-                ExpoGoSpacing.screen,
-                ExpoGoSpacing.md,
-              ),
-              child: ElevatedButton.icon(
-                key: const Key('bloqueio-confirmar'),
-                onPressed: edges.isEmpty ? null : () => _confirm(edges),
-                style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                icon: const Icon(Icons.alt_route_rounded),
-                label: const Text('Evitar e refazer a rota'),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

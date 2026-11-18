@@ -1,6 +1,7 @@
 import 'package:expogo/app/navigation_session_controller.dart';
 import 'package:expogo/app/recommended_route.dart';
 import 'package:expogo/app/route_request_status.dart';
+import 'package:expogo/data/voice/voice_input.dart';
 import 'package:expogo/domain/catalog/crossing.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/domain/graph/graph_edge.dart';
@@ -197,7 +198,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Onde você está agora?'), findsOneWidget);
     expect(find.byKey(const Key('onde-estou-busca')), findsOneWidget);
-    expect(find.textContaining('Dica: procure o nome do estande'), findsOneWidget);
+    expect(find.textContaining('Digite ou fale o nome do estande'), findsOneWidget);
+    expect(find.text('Ou escolha por'), findsOneWidget);
+    expect(find.byKey(const Key('onde-estou-voz')), findsOneWidget);
     expect(find.text('Ruas e avenidas'), findsOneWidget);
     expect(find.text('Expositores'), findsOneWidget);
     expect(find.text('Estandes perto da sua rota'), findsNothing);
@@ -209,13 +212,32 @@ void main() {
     expect(find.textContaining('Nada encontrado'), findsOneWidget);
   });
 
+  testWidgets('microfone: a fala entra na busca e é associada à base',
+      (tester) async {
+    final voice = _FakeVoice();
+    final c = _Controller(rota(), graph, const []);
+    await tester.pumpWidget(MaterialApp(
+      home: WhereAmIScreen(controller: c, voiceInput: voice),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('onde-estou-voz')));
+    await tester.pump();
+    voice.say('estou na rua cinco com avenida éle', isFinal: true);
+    await tester.pumpAndSettle();
+    expect(find.text('estou na rua cinco com avenida éle'), findsOneWidget);
+    // Sem catálogo neste teste: nada a associar, e a mensagem fala da voz.
+    expect(find.textContaining('Fale de novo'), findsOneWidget);
+    voice.finish();
+    await tester.pump();
+  });
+
   testWidgets('a escolha da via sugere as vias que ainda estão na rota',
       (tester) async {
     final c = _Controller(rota(), graph, const []);
     c.startNavigation();
     await tester.pumpWidget(MaterialApp(home: BlockedViaScreen(controller: c)));
     await tester.pumpAndSettle();
-    expect(find.text('Qual via está bloqueada?'), findsOneWidget);
+    expect(find.text('Qual via está fechada?'), findsOneWidget);
     expect(find.byKey(const Key('via-rota-Avenida K')), findsOneWidget);
     expect(find.byKey(const Key('via-rota-Rua 9')), findsOneWidget);
   });
@@ -260,7 +282,11 @@ void main() {
 
     testWidgets('padrão: a via inteira, com o motivo escolhido', (tester) async {
       final p = await abrir(tester, () async {
-        expect(find.text('Via inteira'), findsOneWidget);
+        expect(find.text('A via toda'), findsOneWidget);
+        // O motivo fica recolhido até o visitante pedir.
+        expect(find.text('Aglomeração ou fila'), findsNothing);
+        await tester.tap(find.byKey(const Key('bloqueio-motivo')));
+        await tester.pump();
         await tester.tap(find.text('Aglomeração ou fila'));
         await tester.pump();
         await tester.tap(find.byKey(const Key('bloqueio-confirmar')));
@@ -275,13 +301,34 @@ void main() {
     testWidgets('só um trecho: sem os dois cruzamentos, não confirma',
         (tester) async {
       final p = await abrir(tester, () async {
-        await tester.tap(find.text('Só um trecho'));
+        await tester.tap(find.text('Só um pedaço'));
         await tester.pump();
         final button = tester.widget<ButtonStyleButton>(
             find.byKey(const Key('bloqueio-confirmar')));
         expect(button.onPressed, isNull);
+        expect(find.text('Toque onde o trecho fechado começa'), findsOneWidget);
       });
       expect(p, isNull);
+    });
+
+    testWidgets('só um pedaço: dois toques nos cruzamentos marcam o trecho',
+        (tester) async {
+      final p = await abrir(tester, () async {
+        await tester.tap(find.text('Só um pedaço'));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('trecho-N2')));
+        await tester.pump();
+        expect(find.text('Agora toque onde ele termina'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('trecho-N3')));
+        await tester.pump();
+        expect(find.text('Evitar e refazer a rota'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('bloqueio-confirmar')));
+        await tester.pumpAndSettle();
+      });
+      expect(p, isNotNull);
+      expect(p!.wholeVia, isFalse);
+      expect(p.edgeIds, {'E3'});
+      expect(p.label, 'Rua 9, entre a Avenida L e a Avenida M');
     });
   });
 }
@@ -307,4 +354,32 @@ class _Controller extends NavigationSessionController {
 
   @override
   Set<String> get blockedEdges => {for (final p in _passages) ...p.edgeIds};
+}
+
+/// Reconhecedor de voz falso: o teste "fala" com [say].
+class _FakeVoice implements VoiceInput {
+  void Function(String, bool)? _onText;
+  void Function()? _onDone;
+
+  void say(String text, {required bool isFinal}) => _onText?.call(text, isFinal);
+
+  void finish() {
+    final done = _onDone;
+    _onDone = null;
+    done?.call();
+  }
+
+  @override
+  Future<bool> start({
+    required void Function(String text, bool isFinal) onText,
+    required void Function() onDone,
+    required void Function(String message) onError,
+  }) async {
+    _onText = onText;
+    _onDone = onDone;
+    return true;
+  }
+
+  @override
+  Future<void> stop() async => finish();
 }

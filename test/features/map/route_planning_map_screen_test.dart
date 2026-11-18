@@ -9,6 +9,7 @@ import 'package:expogo/core/design/expogo_theme.dart';
 import 'package:expogo/data/base_espacial/base_espacial_loader.dart';
 import 'package:expogo/data/db/app_database.dart';
 import 'package:expogo/data/user/minha_feira_store.dart';
+import 'package:expogo/data/voice/voice_input.dart';
 import 'package:expogo/domain/catalog/place.dart';
 import 'package:expogo/features/map/expo_map_view.dart';
 import 'package:expogo/features/map/route_planning_map_screen.dart';
@@ -83,6 +84,7 @@ void main() {
   Future<NavigationSessionController> planeja(
     WidgetTester tester, {
     String destino = 'EXP292',
+    VoiceInput? voice,
   }) async {
     final controller = await boot(tester);
     final place = await expositor(tester, controller, destino);
@@ -90,7 +92,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: ExpoGoTheme.light(),
-        home: RoutePlanningMapScreen(controller: controller, mapPlan: null),
+        home: RoutePlanningMapScreen(
+          controller: controller,
+          mapPlan: null,
+          voiceInput: voice,
+        ),
       ),
     );
     await settle(tester);
@@ -131,6 +137,62 @@ void main() {
     );
     expect(controller.routeStatus, RouteRequestStatus.idle);
     expect(find.byKey(const Key('planejar-mapa')), findsOneWidget);
+    await desmonta(tester);
+  });
+
+  testWidgets('campo aberto e vazio: dica e os dois atalhos, com título; ao '
+      'digitar, viram resultados', (tester) async {
+    await planeja(tester);
+    await tester.tap(find.byKey(const Key('planejar-origem')));
+    await settle(tester);
+    expect(find.byKey(const Key('planejar-atalhos')), findsOneWidget);
+    expect(find.textContaining('Digite ou fale o nome do estande à sua frente'),
+        findsOneWidget);
+    expect(find.text('Ou escolha por'), findsOneWidget);
+    expect(find.text('Ruas e avenidas'), findsOneWidget);
+    expect(find.text('Expositores'), findsOneWidget);
+    expect(find.byKey(const Key('planejar-origem-voz')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('planejar-origem-campo')), 'zeek');
+    await settle(tester);
+    expect(find.byKey(const Key('planejar-atalhos')), findsNothing);
+    expect(find.byKey(const Key('planejar-resultados')), findsOneWidget);
+    await desmonta(tester);
+  });
+
+  testWidgets('microfone: "estou na rua cinco com avenida éle" sugere o '
+      'cruzamento da base, e escolhê-lo vira a origem', (tester) async {
+    final voice = _PlanVoice();
+    final controller = await planeja(tester, voice: voice);
+    await tester.tap(find.byKey(const Key('planejar-origem')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('planejar-origem-voz')));
+    await settle(tester);
+    voice.say('estou na rua cinco com avenida éle');
+    await settle(tester);
+    final resultados = find.byKey(const Key('planejar-resultados'));
+    expect(resultados, findsOneWidget);
+    final primeiro = find.descendant(
+      of: resultados,
+      matching: find.text('Rua 5 × Avenida L'),
+    );
+    expect(primeiro, findsOneWidget);
+    await tester.tap(primeiro);
+    await settle(tester);
+    expect(controller.origin?.technicalId, 'X|Rua 5|Avenida L');
+
+    // Nome dito com pequena diferença (singular, letra a menos).
+    await tester.tap(find.byKey(const Key('planejar-destino')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('planejar-destino-voz')));
+    await settle(tester);
+    voice.say('bonato presente');
+    await settle(tester);
+    expect(
+      find.descendant(of: resultados, matching: find.text('BONATTO PRESENTES')),
+      findsOneWidget,
+    );
+    voice.done();
     await desmonta(tester);
   });
 
@@ -498,4 +560,32 @@ class _PrebuiltLoader extends BaseEspacialLoader {
 
   @override
   Future<String> computeAssetsFingerprint() async => 'fp-planejar';
+}
+
+/// Reconhecedor de voz falso do planejamento.
+class _PlanVoice implements VoiceInput {
+  void Function(String, bool)? _onText;
+  void Function()? _onDone;
+
+  void say(String text) => _onText?.call(text, true);
+
+  void done() {
+    final d = _onDone;
+    _onDone = null;
+    d?.call();
+  }
+
+  @override
+  Future<bool> start({
+    required void Function(String text, bool isFinal) onText,
+    required void Function() onDone,
+    required void Function(String message) onError,
+  }) async {
+    _onText = onText;
+    _onDone = onDone;
+    return true;
+  }
+
+  @override
+  Future<void> stop() async => done();
 }

@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../place_selection/crossing_picker.dart';
+import '../place_selection/searchable_picker.dart';
+import '../common/search_shortcuts.dart';
+import '../common/voice_search_button.dart';
+import '../../data/voice/voice_input.dart';
+import '../../domain/catalog/spoken_place_query.dart';
 import '../../app/navigation_session_controller.dart';
 import '../../app/recommended_route.dart';
 import '../../app/route_request_status.dart';
@@ -71,12 +76,17 @@ class RoutePlanningMapScreen extends StatefulWidget {
   final Future<List<ExpositorApproachPoint>> Function(Place expositor)?
   loadSides;
 
+  /// Microfone da busca. Por padrão o reconhecimento do aparelho; testes
+  /// injetam outro.
+  final VoiceInput? voiceInput;
+
   const RoutePlanningMapScreen({
     super.key,
     required this.controller,
     this.mapPlan = kPackagePlan,
     this.loadPlaces,
     this.loadSides,
+    this.voiceInput,
   });
 
   @override
@@ -94,6 +104,10 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
   /// `false` depois de "Cancelar": a caixa sai e o mapa volta ao normal.
   bool _planning = true;
   _Field? _editing;
+
+  /// O texto do campo veio do microfone: a busca usa a associação da fala
+  /// (`matchSpokenPlaces`). Volta a `false` quando o visitante digita.
+  bool _spoken = false;
 
   Future<List<Place>>? _places;
 
@@ -155,6 +169,7 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
       _editing = field;
       _places ??= (widget.loadPlaces ?? _loadPlaces)();
       _query.clear();
+      _spoken = false;
     });
     _queryFocus.requestFocus();
   }
@@ -164,6 +179,7 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
     setState(() {
       _editing = null;
       _query.clear();
+      _spoken = false;
     });
   }
 
@@ -194,6 +210,48 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
     _queryFocus.unfocus();
     final crossing = await pickCrossing(context, load: catalog.crossingsByRua);
     if (crossing != null && mounted) await _pick(crossing.asOriginPlace);
+  }
+
+  /// "Expositores": a lista dos estandes; como origem, o lado é perguntado
+  /// em seguida (em [_pick]).
+  Future<void> _byExpositor() async {
+    final catalog = _controller.placeCatalog;
+    if (catalog == null || _editing == null) return;
+    _queryFocus.unfocus();
+    final place = await Navigator.of(context).push<Place>(
+      MaterialPageRoute(
+        builder: (pickerContext) => Scaffold(
+          appBar: AppBar(
+            title: Text(_editing == _Field.origin
+                ? 'Qual estande você vê?'
+                : 'Para qual estande você vai?'),
+          ),
+          body: SafeArea(
+            child: SearchablePicker<Place>(
+              load: catalog.listExpositores,
+              searchHint: 'Nome do estande',
+              emptyText: 'Nenhum estande encontrado.',
+              titleOf: (p) => p.displayName,
+              subtitleOf: (p) => p.subtitle,
+              iconOf: (_) => Icons.storefront_outlined,
+              onSelect: (p) async => Navigator.of(pickerContext).pop(p),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (place != null && mounted) await _pick(place);
+  }
+
+  /// Texto vindo do microfone: entra no campo e a busca passa a associar a
+  /// fala à base.
+  void _onSpoken(String text, bool isFinal) {
+    if (_editing == null) return;
+    _query.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() => _spoken = true);
   }
 
   /// Um expositor não é um ponto: como origem, pede o lado (CLAUDE.md §9).
@@ -539,7 +597,9 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
           decoration: decoration,
           padding: padding,
           alignment: Alignment.centerLeft,
-          child: TextField(
+          child: Row(
+            children: [
+              Expanded(child: TextField(
             key: Key('${(key as ValueKey<String>).value}-campo'),
             controller: _query,
             focusNode: _queryFocus,
@@ -568,7 +628,15 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
               errorBorder: InputBorder.none,
               focusedErrorBorder: InputBorder.none,
             ),
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() => _spoken = false),
+          )),
+              VoiceSearchButton(
+                key: Key('${key.value}-voz'),
+                voiceInput: widget.voiceInput,
+                onStart: _queryFocus.unfocus,
+                onText: _onSpoken,
+              ),
+            ],
           ),
         ),
       );
@@ -624,20 +692,26 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
   /// teclado — o mapa continua visível no resto.
   Widget _results(BuildContext context, double areaHeight) {
     if (_query.text.trim().isEmpty) {
-      // Campo aberto e vazio: atalho para a escolha em duas etapas.
+      // Campo aberto e vazio: a dica do que digitar e os dois atalhos, com
+      // título para não parecerem resultado de busca.
       if (_editing == null) return const SizedBox.shrink();
       return Material(
-        key: const Key('planejar-rua-avenida'),
+        key: const Key('planejar-atalhos'),
         color: ExpoGoColors.surface,
         elevation: 6,
         borderRadius: BorderRadius.circular(ExpoGoRadius.md),
         clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: const Icon(Icons.signpost_outlined),
-          title: const Text('Rua e avenida'),
-          subtitle: const Text('Escolha a rua ou a avenida e depois o cruzamento'),
-          trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: _byStreet,
+        child: SearchShortcuts(
+          hint: _editing == _Field.origin
+              ? 'Digite ou fale o nome do estande à sua frente, uma rua ou um '
+                    'ponto de interesse.'
+              : 'Digite ou fale o nome do estande, da rua ou do ponto de '
+                    'interesse para onde você vai.',
+          onStreets: _byStreet,
+          onExpositores: _byExpositor,
+          expositorSubtitle: _editing == _Field.origin
+              ? 'O estande que você vê e o lado em que está'
+              : 'A lista de estandes da feira',
         ),
       );
     }
@@ -667,11 +741,9 @@ class _RoutePlanningMapScreenState extends State<RoutePlanningMapScreen> {
                 'Não foi possível carregar os locais da feira.',
               );
             }
-            final results = searchPlaces(
-              snapshot.data!,
-              _query.text,
-              limit: 60,
-            );
+            final results = _spoken
+                ? matchSpokenPlaces(snapshot.data!, _query.text, limit: 60)
+                : searchPlaces(snapshot.data!, _query.text, limit: 60);
             if (results.isEmpty) {
               return const _CardText('Nenhum local encontrado.');
             }

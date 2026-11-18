@@ -184,6 +184,10 @@ class ExpoMapView extends StatefulWidget {
   /// visitante), desenhados em cor de erro por cima da planta e da rota.
   final List<MapSegment> blockedSegments;
 
+  /// Trechos só **destacados** (ex.: a via que o visitante está
+  /// escolhendo), em azul, por baixo de [blockedSegments].
+  final List<MapSegment> highlightedSegments;
+
   /// Rota a desenhar por cima da planta, já projetada (M3.2). O mapa não
   /// conhece o plano de rota — só a geometria pronta.
   final RouteMapGeometry? route;
@@ -225,6 +229,7 @@ class ExpoMapView extends StatefulWidget {
     this.fallbackCorridors = const [],
     this.layers = const [],
     this.blockedSegments = const [],
+    this.highlightedSegments = const [],
     this.route,
     this.focus,
     this.focusPadding = 0,
@@ -437,6 +442,16 @@ class _ExpoMapViewState extends State<ExpoMapView> {
                                 route: widget.route!,
                                 transformation: _transformation,
                                 markers: widget.routeMarkers,
+                              ),
+                            ),
+                          ),
+                        if (widget.highlightedSegments.isNotEmpty)
+                          Positioned.fill(
+                            child: CustomPaint(
+                              painter: BlockedSegmentsPainter(
+                                segments: widget.highlightedSegments,
+                                transformation: _transformation,
+                                color: ExpoGoColors.primary,
                               ),
                             ),
                           ),
@@ -746,9 +761,13 @@ class RouteOverlayPainter extends CustomPainter {
 class BlockedSegmentsPainter extends CustomPainter {
   final List<MapSegment> segments;
   final TransformationController transformation;
+  final Color color;
 
-  BlockedSegmentsPainter({required this.segments, required this.transformation})
-    : super(repaint: transformation);
+  BlockedSegmentsPainter({
+    required this.segments,
+    required this.transformation,
+    this.color = ExpoGoColors.error,
+  }) : super(repaint: transformation);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -758,7 +777,7 @@ class BlockedSegmentsPainter extends CustomPainter {
       ..strokeWidth = 9 / scale
       ..strokeCap = StrokeCap.round;
     final line = Paint()
-      ..color = ExpoGoColors.error
+      ..color = color
       ..strokeWidth = 5 / scale
       ..strokeCap = StrokeCap.round;
     for (final paint in [halo, line]) {
@@ -771,6 +790,7 @@ class BlockedSegmentsPainter extends CustomPainter {
   @override
   bool shouldRepaint(BlockedSegmentsPainter oldDelegate) =>
       oldDelegate.segments != segments ||
+      oldDelegate.color != color ||
       oldDelegate.transformation != transformation;
 }
 

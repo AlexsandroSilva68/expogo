@@ -6,6 +6,7 @@ import '../../core/design/expogo_dimensions.dart';
 import '../../data/user/minha_feira_store.dart';
 import '../../domain/catalog/place.dart';
 import '../../domain/catalog/place_search.dart';
+import '../../domain/catalog/spoken_place_query.dart';
 import '../common/store_feedback.dart';
 import '../expositores/expositor_details_screen.dart';
 import '../map/route_planning_map_screen.dart';
@@ -49,6 +50,10 @@ class GlobalSearchPanel extends StatefulWidget {
   /// Termo digitado na barra da Home.
   final String query;
 
+  /// [query] veio do microfone: os resultados associam a fala à base
+  /// (`matchSpokenPlaces`) em vez da busca digitada.
+  final bool spoken;
+
   /// Chamado quando um pedido de rota segue para a escolha da origem — a
   /// Home avisa o app em abas, para "Trocar o destino" voltar à busca, e
   /// fecha o teclado.
@@ -83,6 +88,7 @@ class GlobalSearchPanel extends StatefulWidget {
     super.key,
     required this.controller,
     required this.query,
+    this.spoken = false,
     this.onRouteRequested,
     this.loadPlaces,
     this.onSelectDestination,
@@ -317,7 +323,9 @@ class _GlobalSearchPanelState extends State<GlobalSearchPanel> {
 
   Widget _results(BuildContext context) {
     final theme = Theme.of(context);
-    final results = searchPlaces(_places, widget.query);
+    final results = widget.spoken
+        ? matchSpokenPlaces(_places, widget.query)
+        : searchPlaces(_places, widget.query);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -82,6 +82,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// A busca foi aberta pelo microfone: o campo não pede o teclado.
   bool _openedByVoice = false;
 
+  /// O texto da busca veio do microfone (ver `GlobalSearchPanel.spoken`).
+  bool _spoken = false;
+
   VoiceInput get _voice => widget.voiceInput ?? DeviceVoiceInput.instance;
 
   /// Altura disponível para as sugestões, da barra até o fim da área
@@ -124,6 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _voice.start(
       onText: (text, _) {
         if (!mounted || !_searching) return;
+        _spoken = true;
         _searchText.value = TextEditingValue(
           text: text,
           selection: TextSelection.collapsed(offset: text.length),
@@ -228,6 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _listening = false;
     }
     _openedByVoice = false;
+    _spoken = false;
     _searchText.clear();
     _searchFocus.unfocus();
     _suggestions.hide();
@@ -289,6 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: GlobalSearchPanel(
                         controller: widget.controller,
                         query: _searchText.text,
+                        spoken: _spoken,
                         loadPlaces: widget.searchPlaces,
                         onRouteRequested: _onRouteRequested,
                       ),
@@ -366,7 +372,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               searchFocus: _searchFocus,
                               onSearch: _openSearch,
                               onMic: _startVoice,
-                              onQueryChanged: (_) => setState(() {}),
+                              onQueryChanged: (_) =>
+                                  setState(() => _spoken = false),
                               onClose: _closeSearch,
                             ),
                           ),
