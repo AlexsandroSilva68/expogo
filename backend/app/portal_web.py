@@ -70,6 +70,8 @@ from .security import csrf_token, csrf_valid, hash_password
 
 router = APIRouter(prefix="/portal")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+from .web import templates as _admin_templates  # noqa: E402
+templates.env.globals["asset_v"] = _admin_templates.env.globals["asset_v"]
 
 TOKEN_KEY = "portal_token"
 FLASH_KEY = "portal_flash"

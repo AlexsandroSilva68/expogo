@@ -24,6 +24,21 @@ from .overview import edition_overview
 router = APIRouter(prefix="/admin")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
+def _asset_version() -> str:
+    """Versão dos estilos (CSS) para o endereço do arquivo: muda quando o
+    arquivo muda, e o navegador não fica com uma cópia antiga em cache."""
+    import hashlib
+    static = Path(__file__).parent / "static"
+    h = hashlib.sha256()
+    for name in ("admin.css", "portal.css"):
+        f = static / name
+        if f.is_file():
+            h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+
+templates.env.globals["asset_v"] = _asset_version()
+
 
 SESSION_ADMIN_KEY = "admin_id"
 #: Edição em trabalho do administrador (só contexto de navegação: as rotas

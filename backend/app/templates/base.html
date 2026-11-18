@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Painel{% endblock %} · ExpoGo</title>
   <script>document.documentElement.classList.replace("no-js", "js");</script>
-  <link rel="stylesheet" href="/admin/static/admin.css">
+  <link rel="stylesheet" href="/admin/static/admin.css?v={{ asset_v }}">
 </head>
 <body class="{{ 'with-side admin' if sidebar else 'plain' }}">
 {% include "_icons.html" %}

@@ -6,8 +6,8 @@
   <meta name="referrer" content="same-origin">
   <title>{% block title %}Painel{% endblock %} · ExpoGo para Expositores</title>
   <script>document.documentElement.classList.replace("no-js", "js");</script>
-  <link rel="stylesheet" href="/admin/static/admin.css">
-  <link rel="stylesheet" href="/admin/static/portal.css">
+  <link rel="stylesheet" href="/admin/static/admin.css?v={{ asset_v }}">
+  <link rel="stylesheet" href="/admin/static/portal.css?v={{ asset_v }}">
 </head>
 {# Mesmo layout do painel administrativo (menu em grupos, barra do topo),
    para os dois painéis terem a mesma cara. #}

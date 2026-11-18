@@ -21745,3 +21745,38 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Rodar a suíte completa do backend depois da apresentação.
+
+## [Painéis] — Estilos sem cache antigo (versão no endereço do CSS) — 2026-11-18
+
+### O que foi implementado
+- **Versão no endereço dos estilos:** `admin.css` e `portal.css` passaram
+  a ser pedidos com `?v=<versão>` (`app/web.py`, `_asset_version`).
+  - A versão são os 10 primeiros caracteres do SHA-256 do conteúdo dos
+    dois arquivos.
+  - O valor é a variável global `asset_v` do Jinja, nos dois painéis.
+  - Os links estão nos arquivos `templates/base.html` e
+    `templates/portal/base.html`.
+
+### Decisões técnicas e por quê
+- **Problema visto pelo autor:** no navegador dele, o gráfico novo
+  aparecia como texto solto ("7 14/11 15 15/11…"), porque o navegador
+  usava o `admin.css` antigo em cache, sem as regras do `.day-chart`.
+- **Correção definitiva:** com a versão calculada do conteúdo, qualquer
+  mudança no CSS muda o endereço, e o navegador baixa o arquivo novo sem
+  precisar limpar o cache.
+
+### Como testar
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q tests/test_interface.py tests/test_painel_navegacao.py`
+- Ver o código-fonte de uma página do painel: os links do CSS terminam
+  em `?v=…`.
+
+### Resultados dos testes
+- **Testes de interface e navegação:** 18 aprovados.
+- **Servidor:** o portal serve `admin.css?v=220925b5e3` e
+  `portal.css?v=220925b5e3`, e o CSS responde 200.
+
+### Problemas encontrados e como foram resolvidos
+- Descritos acima: o cache do navegador.
+
+### Pendências / próximos passos
+- O autor recarrega o painel uma vez.
