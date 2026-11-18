@@ -25,6 +25,8 @@ histórico administrativo.
 from __future__ import annotations
 
 import enum
+import html
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -225,8 +227,8 @@ def compose_text(message: OutgoingEmail, invite_base_url: str = "") -> str:
             f"{exhibitor} cadastrou você como vendedor(a){onde} no ExpoGo.\n\n"
             "Como começar:\n"
             "1. Baixe o aplicativo ExpoGo.\n"
-            "2. Em Mais → Entrar, crie a sua conta com ESTE e-mail (ou entre, se já "
-            "tiver conta).\n"
+            "2. Em Perfil → Entrar ou criar conta, crie a sua conta com ESTE e-mail "
+            "(ou entre, se já tiver conta).\n"
             "3. Confirme o e-mail com o código que o aplicativo enviar.\n"
             "Pronto: com o e-mail confirmado, você já aparece como vendedor(a) e "
             "pode publicar no feed da feira.\n\n"
@@ -268,6 +270,179 @@ def compose_text(message: OutgoingEmail, invite_base_url: str = "") -> str:
     )
 
 
+#: Logo do cabeçalho dos e-mails (fundo azul-marinho), embutida na própria
+#: mensagem (`cid:`), sem depender de imagem externa.
+EMAIL_LOGO = Path(__file__).parent / "static" / "email" / "expogo_logo.png"
+_LOGO_CID = "expogo-logo"
+
+
+@dataclass(frozen=True)
+class _EmailView:
+    """O conteúdo de um e-mail, para a versão em HTML."""
+
+    title: str
+    paragraphs: list[str]
+    code: str | None = None
+    code_label: str = "Seu código"
+    button: tuple[str, str] | None = None
+    steps: list[str] = field(default_factory=list)
+    note: str = ""
+
+
+def _view(message: OutgoingEmail, invite_base_url: str) -> _EmailView:
+    data = message.data
+    if message.kind == MailKind.VERIFY_EMAIL:
+        return _EmailView(
+            title="Confirme o seu e-mail",
+            paragraphs=["Falta pouco para usar a sua conta no ExpoGo."],
+            code=message.token,
+            steps=[
+                "Abra o aplicativo ExpoGo.",
+                "Vá em Perfil → Minha conta → Confirmar.",
+                "Cole o código acima.",
+            ],
+            note="O código vale por 24 horas e só pode ser usado uma vez. "
+                 "Se você não pediu isso, ignore esta mensagem.",
+        )
+    if message.kind == MailKind.ACCOUNT_EXISTS:
+        return _EmailView(
+            title="Você já tem conta no ExpoGo",
+            paragraphs=[
+                "Alguém tentou criar uma conta com este e-mail, mas ele já está "
+                "cadastrado. Se foi você, é só tocar em Entrar no aplicativo.",
+            ],
+            note="Se não foi você, ignore esta mensagem: nada foi alterado.",
+        )
+    if message.kind == MailKind.RESET_PASSWORD:
+        return _EmailView(
+            title="Redefinição de senha",
+            paragraphs=["Use o código abaixo para criar uma nova senha no ExpoGo."],
+            code=message.token,
+            note="O código vale por 1 hora e só pode ser usado uma vez. "
+                 "Se você não pediu isso, ignore esta mensagem: a sua senha continua a mesma.",
+        )
+    if message.kind == MailKind.SELLER_NOTICE:
+        exhibitor = data.get("exhibitor", "uma empresa")
+        edition = data.get("edition")
+        onde = f" na {edition}" if edition else ""
+        return _EmailView(
+            title="Você agora faz parte da equipe",
+            paragraphs=[f"{exhibitor} cadastrou você como vendedor(a){onde} no ExpoGo."],
+            steps=[
+                "Baixe o aplicativo ExpoGo.",
+                "Em Perfil → Entrar ou criar conta, use ESTE e-mail.",
+                "Confirme o e-mail com o código que o aplicativo enviar.",
+                "Pronto: você já aparece como vendedor(a) e pode publicar no feed da feira.",
+            ],
+            note="Esta mensagem não tem código nem link de acesso. Se você não "
+                 "esperava este cadastro, ignore: nada acontece sem a confirmação do seu e-mail.",
+        )
+    exhibitor = data.get("exhibitor", "um expositor")
+    papel = "responsável" if data.get("role", "") == "responsavel" else "vendedor(a)"
+    edition = data.get("edition")
+    onde = f" na edição {edition}" if edition else ""
+    link = manual_invitation_link(invite_base_url, message.token or "")
+    portal = invite_base_url.rstrip("/")
+    return _EmailView(
+        title="Convite para o Painel dos Expositores",
+        paragraphs=[f"Você foi convidado(a) como {papel} de {exhibitor}{onde}."],
+        button=("Ativar meu acesso", link) if link else None,
+        code=message.token,
+        code_label="Se o botão não abrir, use este código na página de ativação",
+        steps=[
+            "Confira a empresa e o seu e-mail.",
+            "Informe o seu nome e crie a sua senha (se já usa o ExpoGo com este "
+            "e-mail, entre com a senha atual).",
+            f"Depois, entre sempre por {portal}/entrar." if portal else
+            "Depois, entre sempre pelo Painel dos Expositores.",
+        ],
+        note="O convite vale por 7 dias, só para este e-mail, e pode ser usado uma "
+             "única vez. Se você não esperava este convite, ignore esta mensagem.",
+    )
+
+
+def compose_html(message: OutgoingEmail, invite_base_url: str = "",
+                 with_logo: bool = True) -> str:
+    """O mesmo e-mail em HTML, na identidade do ExpoGo: cabeçalho azul-
+    marinho com a logo, título, o código em destaque, botão (convite),
+    passos numerados e rodapé. Só tabelas e estilos embutidos, o que os
+    programas de e-mail aceitam. Todo dado variável é escapado."""
+    v = _view(message, invite_base_url)
+    e = html.escape
+    font = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+    logo = (
+        f'<img src="cid:{_LOGO_CID}" width="213" height="71" alt="ExpoGo" '
+        'style="display:block;border:0;outline:none;">'
+        if with_logo else
+        f'<span style="{font}font-size:30px;font-weight:600;color:#ffffff;">Expo</span>'
+        f'<span style="{font}font-size:30px;font-weight:800;color:#9CC0FF;">Go</span>'
+    )
+    parts = [
+        f'<p style="margin:0 0 14px;{font}font-size:16px;line-height:24px;color:#0E1726;">'
+        f"{e(p)}</p>" for p in v.paragraphs
+    ]
+    if v.button:
+        label, url = v.button
+        parts.append(
+            '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0;">'
+            f'<tr><td style="border-radius:12px;background:#1A66F0;">'
+            f'<a href="{e(url)}" style="display:inline-block;padding:14px 26px;{font}'
+            f'font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;">'
+            f"{e(label)}</a></td></tr></table>"
+        )
+    if v.code:
+        parts.append(
+            f'<p style="margin:18px 0 6px;{font}font-size:13px;color:#5A6478;">'
+            f"{e(v.code_label)}</p>"
+            '<div style="padding:16px;border-radius:12px;background:#E8EFFE;'
+            'border:1px dashed #1A66F0;text-align:center;font-family:Consolas,'
+            "'Courier New',monospace;font-size:20px;font-weight:700;letter-spacing:1px;"
+            f'color:#0B2545;word-break:break-all;">{e(v.code)}</div>'
+        )
+    if v.steps:
+        rows = "".join(
+            '<tr><td valign="top" style="padding:6px 12px 6px 0;">'
+            '<div style="width:26px;height:26px;border-radius:13px;background:#E8EFFE;'
+            f'color:#1A66F0;{font}font-size:13px;font-weight:700;line-height:26px;'
+            f'text-align:center;">{i}</div></td>'
+            f'<td style="padding:8px 0;{font}font-size:15px;line-height:22px;color:#0E1726;">'
+            f"{e(s)}</td></tr>"
+            for i, s in enumerate(v.steps, 1)
+        )
+        parts.append(
+            f'<p style="margin:24px 0 6px;{font}font-size:14px;font-weight:700;color:#0B2545;">'
+            "Como fazer</p>"
+            f'<table role="presentation" cellpadding="0" cellspacing="0">{rows}</table>'
+        )
+    if v.note:
+        parts.append(
+            '<div style="margin-top:24px;padding:12px 14px;border-radius:10px;'
+            f'background:#F4F6FA;{font}font-size:13px;line-height:20px;color:#5A6478;">'
+            f"{e(v.note)}</div>"
+        )
+    body = "".join(parts)
+    return (
+        '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>{e(v.title)}</title></head>"
+        '<body style="margin:0;padding:0;background:#F4F6FA;">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="background:#F4F6FA;"><tr><td align="center" style="padding:24px 12px;">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+        'style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;'
+        'border:1px solid #E1E6EF;">'
+        f'<tr><td style="background:#0B2545;padding:18px 24px;">{logo}</td></tr>'
+        f'<tr><td style="padding:28px 28px 8px;">'
+        f'<h1 style="margin:0 0 16px;{font}font-size:22px;line-height:28px;color:#0B2545;">'
+        f"{e(v.title)}</h1>{body}</td></tr>"
+        f'<tr><td style="padding:20px 28px 26px;border-top:1px solid #E1E6EF;{font}'
+        'font-size:12px;line-height:18px;color:#5A6478;">'
+        "<strong style=\"color:#0B2545;\">ExpoGo</strong> · Navegação indoor para feiras<br>"
+        f"Mensagem automática enviada para {e(message.to)}. Não responda este e-mail."
+        "</td></tr></table></td></tr></table></body></html>"
+    )
+
+
 class SmtpMailer:
     """Envia de verdade, por SMTP. Uma falha de envio responde 503 e
     desfaz a operação (nada fica gravado como enviado)."""
@@ -286,7 +461,18 @@ class SmtpMailer:
         mail["Subject"] = _SUBJECTS[message.kind]
         mail["From"] = self._config.sender or self._config.user
         mail["To"] = message.to
+        # Texto puro (para quem não abre HTML) + a versão bonita, com a
+        # logo embutida na própria mensagem.
         mail.set_content(compose_text(message, self._invite_base_url))
+        logo = EMAIL_LOGO.read_bytes() if EMAIL_LOGO.is_file() else None
+        mail.add_alternative(
+            compose_html(message, self._invite_base_url, with_logo=logo is not None),
+            subtype="html",
+        )
+        if logo is not None:
+            mail.get_payload()[1].add_related(
+                logo, "image", "png", cid=f"<{_LOGO_CID}>", filename="expogo.png"
+            )
         return mail
 
     def send(self, message: OutgoingEmail) -> None:

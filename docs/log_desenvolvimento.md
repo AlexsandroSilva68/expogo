@@ -21380,3 +21380,68 @@ referência visual. O relatório completo está em
   sem ela).
 - **Depois da apresentação:** os dados da Minha feira no servidor
   (acompanhar a conta em qualquer celular).
+
+## [Backend — E-mails] — E-mails na identidade do ExpoGo, com logo, código em destaque e botão — 2026-11-18
+
+### O que foi implementado
+- **E-mails em HTML na identidade do ExpoGo**
+  (`compose_html` e `_EmailView` em `backend/app/mailer.py`), para os
+  cinco tipos: confirmação de e-mail, conta existente, redefinição de
+  senha, convite do Painel dos Expositores e aviso de vendedor.
+  - cabeçalho azul-marinho com a **logo**;
+  - título;
+  - **código em destaque** (caixa azul-clara, fonte monoespaçada);
+  - **botão "Ativar meu acesso"** no convite;
+  - passos numerados ("Como fazer");
+  - observação em caixa cinza;
+  - rodapé "ExpoGo · Navegação indoor para feiras", com o destinatário.
+- **Logo** (`backend/app/static/email/expogo_logo.png`, 11 KB): a mesma
+  marca do painel (pino no quadrado em degradê e a palavra "ExpoGo"),
+  gerada pelo Chrome.
+- **Envio** (`SmtpMailer.build`): a mensagem leva o texto puro (como
+  antes) e a versão HTML como alternativa, com a logo **embutida**
+  (`cid:expogo-logo`).
+- **Instrução corrigida** no aviso de vendedor: "Mais → Entrar" passou a
+  "Perfil → Entrar ou criar conta".
+
+### Decisões técnicas e por quê
+- **Logo embutida (cid), não link externo:** muitos programas de e-mail
+  bloqueiam imagens externas. Sem o arquivo da logo, o HTML usa a marca
+  em texto.
+- **Formato do HTML:** só tabelas e estilos embutidos, o que Gmail e
+  Outlook mostram de forma consistente.
+- **Texto puro mantido:** os testes que conferem códigos e frases
+  continuam valendo, e programas que não abrem HTML mostram o texto.
+- **Dados variáveis escapados** (nome do expositor, edição, e-mail): um
+  nome com `<` ou `&` não quebra nem injeta HTML.
+
+### Como testar
+- `cd backend && EXPOGO_TEST_ENV=1 .venv/Scripts/python.exe -m pytest -q tests/test_api_publicacoes_app.py`
+- Prévia em imagem: `Desktop/EXEMPLO_EMAILS_EXPOGO.png` (confirmação de
+  e-mail e convite).
+- No servidor de demonstração, criar conta no app e conferir o e-mail
+  recebido.
+
+### Resultados dos testes
+- **Testes novos:**
+  - a mensagem enviada tem as versões texto e HTML, o HTML aponta para
+    `cid:expogo-logo`, e há exatamente uma imagem PNG com esse
+    Content-ID;
+  - o HTML escapa `<b>Empresa</b> & Cia` e tem o botão com o link do
+    convite;
+  - sem a logo, não há `cid:`.
+- **Backend:** 724 aprovados. Só falham os 2 do arquivo congelado
+  `test_portal_fluxo.py` (leitura do feed sem login, pendente de
+  autorização, ver a entrada anterior).
+
+### Problemas encontrados e como foram resolvidos
+- **Teste de envio:** `get_content()` não funciona numa mensagem com
+  várias partes. O teste do SMTP passou a ler a parte de texto com
+  `get_body(("plain",))`.
+- **Prévia em branco:** a primeira prévia saiu vazia, porque o Chrome
+  bloqueia arquivos locais dentro de molduras. Cada e-mail foi
+  capturado separado e as imagens foram juntadas.
+
+### Pendências / próximos passos
+- **Teste real** do autor com o envio de verdade (SMTP configurado no
+  `.env`, fora do git).

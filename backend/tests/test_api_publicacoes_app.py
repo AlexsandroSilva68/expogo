@@ -156,6 +156,20 @@ def test_texto_dos_emails_leva_o_codigo_e_o_link():
     assert "Empresa A" in invite and "https://painel.exemplo/portal/convite#t=CONV" in invite
 
 
+def test_html_dos_emails_escapa_dados_e_leva_o_botao_do_convite():
+    from app.mailer import compose_html
+    invite = compose_html(
+        OutgoingEmail(MailKind.INVITATION, "a@b.com", "CONV",
+                      {"exhibitor": "<b>Empresa</b> & Cia", "role": "responsavel"}),
+        "https://painel.exemplo/portal")
+    assert "&lt;b&gt;Empresa&lt;/b&gt; &amp; Cia" in invite and "<b>Empresa" not in invite
+    assert 'href="https://painel.exemplo/portal/convite#t=CONV"' in invite
+    assert "Ativar meu acesso" in invite
+    sem_logo = compose_html(OutgoingEmail(MailKind.RESET_PASSWORD, "a@b.com", "R1"),
+                            with_logo=False)
+    assert "cid:" not in sem_logo and "R1" in sem_logo
+
+
 class _FakeSmtp:
     sent: list = []
     fail = False
@@ -191,7 +205,12 @@ def test_smtp_envia_e_falha_vira_503_sem_detalhes(monkeypatch):
     mailer.send(OutgoingEmail(MailKind.VERIFY_EMAIL, "comprador@x.com", "COD"))
     mail = _FakeSmtp.sent[0]
     assert mail["To"] == "comprador@x.com" and mail["From"] == "conta@gmail.com"
-    assert "COD" in mail.get_content()
+    assert "COD" in mail.get_body(("plain",)).get_content()
+    # A versão em HTML, com a logo embutida (cid) e o código em destaque.
+    html_part = mail.get_body(("html",)).get_content()
+    assert "COD" in html_part and "cid:expogo-logo" in html_part
+    imagens = [p for p in mail.walk() if p.get_content_type() == "image/png"]
+    assert len(imagens) == 1 and imagens[0]["Content-ID"] == "<expogo-logo>"
     _FakeSmtp.fail = True
     with pytest.raises(AccessError) as error:
         mailer.send(OutgoingEmail(MailKind.VERIFY_EMAIL, "comprador@x.com", "COD"))
