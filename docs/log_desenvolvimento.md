@@ -22072,3 +22072,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Autor decide o status final; sessões de usabilidade; preenchimento de [DATA].
+
+## [Avaliação TCC] — Quadro 5 só com o que está implementado — 2026-12-07
+
+### O que foi implementado
+- Subseção 5.1 do documento de atualização do TCC: textos prontos para o Quadro 5, o parágrafo que o antecede, o parágrafo da especificação de mitigação e a linha de rastreabilidade, sem RF-09 e RF-11 (não implementados como especificados), e com RF-07, RF-08 e RF-10 reescritos conforme o comportamento real.
+
+### Decisões técnicas e por quê
+- Atendeu à orientação do professor de listar só o implementado. Nenhum código do aplicativo foi alterado.
+
+### Como testar
+- Comparar os critérios da subseção 5.1 com `CONFERENCIA_RF07_RF11.md`.
+
+### Resultados dos testes
+- Sem teste novo; o status vem da leitura do código e dos testes existentes.
+
+### Problemas encontrados e como foram resolvidos
+- Retirar RF-09 e RF-11 deixa lacuna na numeração; deixado como [DECIDIR] (manter com nota ou renumerar).
+
+### Pendências / próximos passos
+- Autor decide a numeração e aplica os textos no TCC principal; conferir RF-07, RF-08 e RF-10 no celular.

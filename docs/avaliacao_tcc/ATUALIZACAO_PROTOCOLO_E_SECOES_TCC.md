@@ -85,7 +85,7 @@ O texto acima já usa a Opção 1.
 |---|---|
 | **Quadro 3 (M3.4)** | Conforme a decisão da seção 3 deste documento (Opção 1 ou 2). |
 | **Quadro 4** | Sem alteração. As métricas M3.1 a M3.6 continuam ligadas ao objetivo (c). |
-| **4.2 e Quadro 5 (RF-07, RF-08, RF-10)** | Hoje constam como "Planejado" e "Parcial", e o parágrafo diz que "não estão implementados". O "Preciso de ajuda" (commits de 14 a 17/11/2026) implementa a correção de origem, o bloqueio de via ou trecho e o recálculo. **Conferência feita em 2026-12-07** (ver `docs/avaliacao_tcc/CONFERENCIA_RF07_RF11.md`; por leitura do código e dos testes, sem ensaio no aparelho): RF-08 e RF-10 atendem ao critério; RF-07 é parcial (escolha por busca, não pelo mapa, e sem tolerância de proximidade); RF-09 existe como "encerrar e recomeçar", não como recálculo a partir da origem confirmada; RF-11 não está no fluxo. **[DECIDIR]** o status final de cada um. |
+| **4.2 e Quadro 5 (RF-07 a RF-11)** | Por orientação do professor, o Quadro 5 passa a listar só o que está implementado. Conferência em `docs/avaliacao_tcc/CONFERENCIA_RF07_RF11.md`. **Ver a subseção 5.1 abaixo** com os textos prontos. |
 | **Apêndice A (Quadro 17)** | Atualizar RF-07 a RF-11 conforme o item anterior. |
 | **7.1, último parágrafo** | A frase "a correção manual de origem, planejada" deve acompanhar o novo status. |
 | **8.4, item (iv)** | Remover "correção manual da origem" e "bloqueio local de trechos" dos trabalhos futuros, se confirmados como implementados. Os sensores como sinal auxiliar continuam. |
@@ -99,6 +99,35 @@ O texto acima já usa a Opção 1.
 | **Apêndice B** | Trocar "no corredor da UNIP" por "em bancada" e substituir as tarefas pelas da seção 3. Acrescentar o cartão de cenário. |
 | **Apêndice E** | Trocar "tarefas de navegação em um corredor da universidade" por "tarefas de navegação em um aparelho celular, sobre a planta de uma feira". |
 | **Quadro 8 e 5.1 (M1: corredor de teste)** | **Não alterar.** Refere-se a um protótipo inicial, sem relação com a avaliação. |
+
+
+### 5.1 Textos para o Quadro 5 e parágrafos relacionados (só o implementado)
+
+Retirados: **RF-09** (alterar destino como recálculo a partir da origem confirmada: hoje a ação encerra a rota e recomeça) e **RF-11** (sugestão por sensores: não está no fluxo). Mantidos e reescritos conforme o comportamento real: RF-07, RF-08 e RF-10. **[DECIDIR]** se os identificadores ficam como estão (com RF-09 e RF-11 ausentes, o que exige uma nota) ou são renumerados (RF-10 passaria a RF-09, e as demais referências precisam acompanhar).
+
+**Quadro 5, linhas a substituir (RF-07 a RF-11):**
+
+| ID | Requisito | Prior. | Critério de aceite | Situação |
+|---|---|---|---|---|
+| RF-07 | Corrigir a origem durante a navegação | Média | O visitante informa onde está por busca (estande, rua e avenida ou ponto de interesse); a rota é refeita até o mesmo destino | Implementado |
+| RF-08 | Bloquear uma via ou um trecho da rota localmente e recalcular | Média | Exclui a via ou o trecho apenas naquela navegação, sem alterar a revisão certificada; permite desfazer | Implementado |
+| RF-10 | Informar a ausência de rota | Média | Informa de forma explícita; mantém a rota anterior; não cria passagem nem registra chegada | Implementado |
+
+**Parágrafo que antecede o Quadro 5 (substituir a frase sobre prioridades e a frase "Os requisitos RF-07 a RF-11 ..."):**
+
+> A prioridade foi atribuída segundo a contribuição de cada requisito ao núcleo da navegação: alta para o roteamento, a orientação e a atualização dos dados; e média para o apoio à seleção de destinos e para os mecanismos de mitigação. Os requisitos RF-07, RF-08 e RF-10 derivam da especificação de mitigação de riscos da navegação, aprovada conceitualmente em 5 de novembro de 2026, e foram implementados no recurso "Preciso de ajuda" da navegação. O requisito RF-15 está fora do escopo avaliado.
+
+**Parágrafo da especificação de mitigação (o que cita sensores e "toca no mapa"; substituir as duas últimas frases):**
+
+> A especificação de mitigação preserva o mapa 2D e os checkpoints. Dela foram implementadas a correção da origem, na qual o comprador informa onde está por busca e a rota é refeita até o mesmo destino, e o bloqueio local de uma via ou de um trecho, válido apenas para a navegação em curso e sem alteração da revisão certificada.
+
+**Linha de rastreabilidade (a que traz "RF-07 a RF-11 ... Planejados; RF-10 parcial"):**
+
+| RF-07, RF-08 e RF-10 | Correção de origem, bloqueio local e ausência de rota | Cenários de aceitação da especificação de mitigação | Implementados |
+
+**Onde ficam os itens retirados:** a sugestão por sensores e o recálculo do destino a partir da origem confirmada podem entrar em trabalhos futuros (seção 8.4), se o professor concordar. A ação "Alterar destino" existe no aplicativo como "encerrar a rota e escolher outro destino"; se for mencionada, deve ser descrita assim, sem chamá-la de requisito atendido.
+
+**Ressalva:** o status "Implementado" de RF-07, RF-08 e RF-10 vem da leitura do código e dos testes automatizados, sem ensaio no aparelho. Se possível, conferir os três uma vez no celular antes de entregar.
 
 ---
 
