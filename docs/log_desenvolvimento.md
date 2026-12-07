@@ -22092,3 +22092,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Autor decide a numeração e aplica os textos no TCC principal; conferir RF-07, RF-08 e RF-10 no celular.
+
+## [Avaliação TCC] — Numeração dos RF e trabalhos futuros decididos — 2026-12-07
+
+### O que foi implementado
+- No documento de atualização do TCC: nota do Quadro 5 explicando a lacuna de RF-09 e RF-11 e texto de trabalhos futuros (8.4) para os dois itens retirados.
+
+### Decisões técnicas e por quê
+- Numeração mantida, sem renumerar, para preservar a correspondência com a especificação e o histórico (decisão do autor, 2026-12-07). Itens retirados vão para trabalhos futuros.
+
+### Como testar
+- Ler a subseção 5.1 do documento.
+
+### Resultados dos testes
+- Não se aplica (texto).
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- Autor aplica os textos no TCC principal e escolhe a letra do item em 8.4.

@@ -103,7 +103,7 @@ O texto acima já usa a Opção 1.
 
 ### 5.1 Textos para o Quadro 5 e parágrafos relacionados (só o implementado)
 
-Retirados: **RF-09** (alterar destino como recálculo a partir da origem confirmada: hoje a ação encerra a rota e recomeça) e **RF-11** (sugestão por sensores: não está no fluxo). Mantidos e reescritos conforme o comportamento real: RF-07, RF-08 e RF-10. **[DECIDIR]** se os identificadores ficam como estão (com RF-09 e RF-11 ausentes, o que exige uma nota) ou são renumerados (RF-10 passaria a RF-09, e as demais referências precisam acompanhar).
+Retirados: **RF-09** (alterar destino como recálculo a partir da origem confirmada: hoje a ação encerra a rota e recomeça) e **RF-11** (sugestão por sensores: não está no fluxo). Mantidos e reescritos conforme o comportamento real: RF-07, RF-08 e RF-10. **[DECIDIDO em 2026-12-07]** Os identificadores são mantidos, sem renumerar; a lacuna é explicada por uma nota (texto abaixo).
 
 **Quadro 5, linhas a substituir (RF-07 a RF-11):**
 
@@ -125,7 +125,15 @@ Retirados: **RF-09** (alterar destino como recálculo a partir da origem confirm
 
 | RF-07, RF-08 e RF-10 | Correção de origem, bloqueio local e ausência de rota | Cenários de aceitação da especificação de mitigação | Implementados |
 
-**Onde ficam os itens retirados:** a sugestão por sensores e o recálculo do destino a partir da origem confirmada podem entrar em trabalhos futuros (seção 8.4), se o professor concordar. A ação "Alterar destino" existe no aplicativo como "encerrar a rota e escolher outro destino"; se for mencionada, deve ser descrita assim, sem chamá-la de requisito atendido.
+**Nota para o Quadro 5 (logo abaixo dele):**
+
+> Nota: os identificadores RF-09 (alterar o destino com recálculo a partir da origem confirmada) e RF-11 (sugestão de correção a partir de indícios de desvio por sensores auxiliares) foram mantidos fora do quadro por não estarem implementados na versão avaliada; a numeração dos demais requisitos foi preservada para manter a correspondência com a especificação de mitigação e com o histórico do projeto.
+
+**[DECIDIDO em 2026-12-07] Trabalhos futuros (seção 8.4, acrescentar como item próprio):**
+
+> (x) implementar os requisitos de mitigação não contemplados na versão avaliada: a alteração do destino durante a navegação com recálculo a partir da origem confirmada (RF-09) e a sugestão discreta de correção a partir de indícios persistentes de desvio, obtidos de sensores auxiliares (RF-11), sem deslocar o marcador e sem tratar a rotação isolada do aparelho como alerta. Na versão atual, a ação "Alterar destino" encerra a rota em curso e inicia a escolha de um novo destino.
+
+(Trocar "(x)" pela letra seguinte da lista de 8.4.)
 
 **Ressalva:** o status "Implementado" de RF-07, RF-08 e RF-10 vem da leitura do código e dos testes automatizados, sem ensaio no aparelho. Se possível, conferir os três uma vez no celular antes de entregar.
 
