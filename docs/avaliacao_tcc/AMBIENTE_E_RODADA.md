@@ -67,3 +67,11 @@ Duas rodadas no mesmo commit, no mesmo computador:
 - **Análise estática (M5.2, critério 0 ocorrências):** `flutter analyze` sem ocorrências ("No issues found"). **Atendido.**
 - **M5.1 (100% aprovados):** não atendido em rodada única (ver acima).
 - O relatório bruto de cobertura (`lcov.info`) não está no repositório.
+
+## Modo avião e ensaio de cenário (informado pelo autor em 2026-12-07)
+
+Dispositivo: Xiaomi 2303ERA42L, Android 15, aplicativo release compilado do commit 7169463.
+
+- **M2.1 (funcionamento sem rede):** o autor executou o fluxo em modo avião e informou que funcionou. Não foram registrados passo a passo nem horário; o roteiro preenchido não foi devolvido. Para o TCC, descrever como "verificação manual, informada pelos autores, sem registro por passo".
+- **Ensaio de cenário:** o autor informou que o ensaio funcionou. Não foi registrado qual cenário nem se a rota coincidiu com o gabarito em cada instrução.
+- Se o roteiro (`usabilidade/ROTEIRO_ENSAIO_MODO_AVIAO_E_REFERENCIA.md`) for preenchido depois, ele substitui estas linhas.

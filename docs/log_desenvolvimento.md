@@ -22153,3 +22153,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Ícone do iOS, se necessário.
+
+## [Avaliação TCC] — Modo avião e ensaio de cenário informados pelo autor — 2026-12-07
+
+### O que foi implementado
+- Registro, em `AMBIENTE_E_RODADA.md`, de que o autor testou o modo avião (M2.1) e o ensaio de cenário no aparelho, com os dois funcionando.
+
+### Decisões técnicas e por quê
+- Registrado como informado, sem detalhar passos que não foram anotados, para não inventar evidência.
+
+### Como testar
+- Seguir `ROTEIRO_ENSAIO_MODO_AVIAO_E_REFERENCIA.md`.
+
+### Resultados dos testes
+- M2.1: funcionou, segundo o autor; sem registro por passo. Ensaio: funcionou, segundo o autor.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum informado.
+
+### Pendências / próximos passos
+- Tempo de referência (M3.2); sessões com P01–P04.
