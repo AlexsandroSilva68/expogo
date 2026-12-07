@@ -22235,3 +22235,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Autor confirma o termo, imprime e coleta as assinaturas antes das sessões.
+
+## [Avaliação TCC] — Plano B se as sessões com usuários não ocorrerem — 2026-12-07
+
+### O que foi implementado
+- Seção 12 do documento de atualização do TCC: o que muda em cada parte do TCC se não houver sessões, e texto de trabalhos futuros em dois itens distintos (validação controlada em bancada e validação na ABCasa 2027).
+
+### Decisões técnicas e por quê
+- A banca pede distinguir os testes controlados da validação de 2027; por isso o que não for feito hoje não vai todo para a projeção de 2027. O G17 exige resultados, então o plano B atende ao item 7, não ao G17, e isso fica declarado.
+
+### Como testar
+- Comparar com o item 7 do documento de correções e com o G17.
+
+### Resultados dos testes
+- Não se aplica (texto).
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- Autor decide se realiza as sessões ou usa o plano B.

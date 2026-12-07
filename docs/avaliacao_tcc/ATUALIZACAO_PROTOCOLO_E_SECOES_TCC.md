@@ -274,3 +274,31 @@ O V2 fala em "corredor da universidade" e em "riscos da caminhada comum em um co
 ### 11.3 Regra operacional das sessões (vem do V2)
 
 O V2 afirma que as tarefas são executadas **com o dispositivo em modo avião**, e que a sessão também verifica a operação offline (M2.1). Portanto, **em todas as sessões o celular precisa estar em modo avião**. Anotar qualquer falha atribuível à falta de rede.
+
+## 12. Plano B: o que fazer se as sessões com usuários não ocorrerem antes da entrega
+
+**Use esta seção só se as sessões de bancada (P01–P04) não forem realizadas.** Se forem, ela não entra no TCC.
+
+Ponto de atenção: o item 7 da banca aceita declarar a limitação, "indicando as condições necessárias para sua realização futura, distinguindo os testes controlados de uma eventual validação na ABCasa Fair em 2027". Por isso, o que não for feito hoje **não vai todo para a projeção de 2027**: ele se divide em dois itens separados. O G17, por outro lado, exige resultados; sem as sessões, o TCC atende ao item 7, mas não ao G17 nesse ponto. Declare isso, sem chamar de atendido.
+
+### 12.1 O que muda no TCC se não houver sessões
+
+| Onde | O que fazer |
+|---|---|
+| Tabelas 1 e 2, Quadro 12 | Não preencher. Trocar por uma frase: "não foram coletados dados de usuários nesta versão". Não deixar campos vazios nem inventar valores |
+| Quadro 14 (M3.1 a M3.6) | Registrar "não avaliada" nas seis métricas. M2.1 continua com a verificação manual em modo avião informada pelos autores |
+| Seção 6 (resultados do teste com usuários) | Descrever o protocolo e os materiais prontos (cenários, gabarito, planilha, termo), e declarar que a coleta não foi realizada |
+| 7.1 (Discussão) | Q2 e Q3: dizer que a eficácia, a eficiência e a satisfação com usuários não puderam ser avaliadas, e que a verificação de roteamento e de tempo (M1, M4, M5, M6) não substitui essa avaliação |
+| 8.1 (Quadro 16), objetivos b e c | Marcar como "parcialmente atendidos" ou "não verificados com usuários", conforme o critério de cada objetivo |
+| Resumo e Abstract | Retirar qualquer afirmação de validação com usuários. Manter só o que foi medido (sensibilidade, tempo no aparelho, cobertura) |
+| Apêndices B e E | Mantidos como protocolo e termo previstos, sem a frase "foi apresentado a cada participante" |
+
+### 12.2 Texto para a seção 8.4: dois itens distintos
+
+> (i) executar a validação controlada em bancada, conforme o protocolo do Apêndice B, com quatro a dez participantes, termo de consentimento (Apêndice E), tarefas T1 a T4, SUS e questionário específico, usando os cenários, o gabarito e a planilha de tabulação já preparados. O protocolo está pronto e não foi executado nesta versão. Os resultados dessa etapa, quando existirem, valem como avaliação preliminar e não substituem a validação com deslocamento físico.
+>
+> (ii) realizar a validação no pavilhão durante a edição de 2027 da ABCasa Fair, com compradores presentes ao evento, conforme o texto da seção 8 deste documento (cenário completo e cenário mínimo), com a ressalva de que, até a data desta redação, não há autorização da organização nem expositor escolhido.
+
+### 12.3 Recomendação
+
+Cada sessão leva cerca de 5 minutos por cenário. Com 4 participantes, o conjunto cabe em uma ou duas horas, então vale tentar realizá-las antes de recorrer a este plano. O plano B existe para não deixar o TCC com campos vazios caso isso não seja possível.
