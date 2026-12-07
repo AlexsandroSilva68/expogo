@@ -22276,3 +22276,26 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Sessões formais com os participantes (item 1 do G17).
+
+## [Avaliação TCC] — Cópia V3 do TCC com os textos e os dados medidos — 2026-12-07
+
+### O que foi implementado
+- Criada, fora do repositório (pasta TCC-CORRECAO-EM-ANDAMENTO), a cópia `TCC_ExpoGo_Completo_V3_atualizado.docx`, a partir do V2, sem alterar o V2: seções 3.2, 3.6.2 a 3.6.5, 4.2 e Quadro 5 (RF-09 e RF-11 retirados, nota de numeração), 5.7 (lista de ajustes), 7.2, 8.4, Apêndices B e E, Quadro 3 (M3.2 e M3.4).
+- Preenchidos com dados medidos: Tabela 3, Quadro 10, Quadro 11, Quadro 14 (M1.3, M2.1, M4.1, M5.1, M5.3, M6.1), seções 6.2 e 6.4, Resumo, Abstract e Conclusão (parte da sensibilidade e do desempenho).
+
+### Decisões técnicas e por quê
+- Os dados vêm de `docs/avaliacao_tcc/sensibilidade/` e de `AMBIENTE_E_RODADA.md`. O M5.1 foi registrado como "Não, em rodada única", porque nenhuma das duas rodadas passou 100%. O M2.1 foi registrado como verificação manual informada pelos autores, sem registro por tarefa.
+- Os campos que dependem das sessões com usuários (Tabelas 1 e 2, Quadro 12, M3.1 a M3.6, parte do Resumo, Abstract e Conclusão, seções 6.3 e 7.1) permanecem com marcadores, sem valores inventados.
+- A lista de ajustes de interface da 5.7 foi escrita em texto, não em quadro novo, para não renumerar os Quadros 6 a 17.
+
+### Como testar
+- Abrir o V3 e conferir cada valor contra `computador_tabela3.csv`, `dispositivo_tabela3.csv` e `AMBIENTE_E_RODADA.md`.
+
+### Resultados dos testes
+- Verificação por leitura do documento gerado; sem teste automatizado.
+
+### Problemas encontrados e como foram resolvidos
+- Duas substituições automáticas saíram erradas (frase inicial do 4.2 e parágrafo da especificação de mitigação) e foram corrigidas antes de fechar.
+
+### Pendências / próximos passos
+- Sessões com os participantes e preenchimento dos campos restantes.
