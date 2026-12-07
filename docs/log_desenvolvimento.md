@@ -21988,3 +21988,24 @@ referência visual. O relatório completo está em
 - Medição de tempo no aparelho Android (M4.1): conectar o celular com depuração USB.
 - Sessões reais com P01–P04, conduzidas pela equipe; depois, tabulação e preenchimento das tabelas do TCC.
 - Corrigir slide 14 e a documentação técnica.
+
+## [Avaliação TCC] — Tempo de cálculo no aparelho Android (M4.1) — 2026-12-07
+
+### O que foi implementado
+- Execução de `integration_test/benchmark_dispositivo_test.dart` no Xiaomi 2303ERA42L (Android 15, 7,9 GB de memória); saída separada por `capturar_saida_dispositivo.py` em `docs/avaliacao_tcc/sensibilidade/*_dispositivo.*`; análise por `analise_resultados.py`.
+
+### Decisões técnicas e por quê
+- Mesmos parâmetros do computador (semente 2026, 100 pares, 5 repetições), para comparar rotas e custos par a par.
+
+### Como testar
+- `flutter test integration_test/benchmark_dispositivo_test.dart -d <id> --dart-define=BENCH_SEMENTE=2026 --dart-define=BENCH_PARES=100 --dart-define=BENCH_REPETICOES=5`
+
+### Resultados dos testes
+- 3.000 medições. Tolerância de 2%: média 4,494 ms, mediana 4,004 ms, p95 7,904 ms. Maior p95 entre as configurações do roteador: 8,135 ms. M4.1 (média ≤ 1 s, p95 ≤ 2 s) atendido.
+- Rotas e custos idênticos aos do computador.
+
+### Problemas encontrados e como foram resolvidos
+- O aparelho aparecia como não autorizado; reiniciar o servidor do adb resolveu.
+
+### Pendências / próximos passos
+- Sessões de usabilidade com P01–P04.

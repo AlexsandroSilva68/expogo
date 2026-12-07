@@ -1,0 +1,5 @@
+semente=2026
+pares=100
+repeticoes=5
+nos=1100
+arestas=2112

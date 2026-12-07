@@ -1,0 +1,7 @@
+configuracao,acrescimo_medio_custo_pct,acrescimo_max_custo_pct,mudancas_via_media,reducao_media_vs_dijkstra,pares_rota_distinta_pct,pares_mudancas_menor_ou_igual_pct,tempo_medio_ms,tempo_mediana_ms,tempo_p95_ms,n_medicoes_tempo
+Dijkstra,0.0,0.0,2.71,0,0.0,100.0,0.935,0.896,2.143,500
+Tolerancia_0,0.0,0.0,1.82,0.89,42.0,100.0,4.624,4.235,8.131,500
+Tolerancia_1,0.029,0.771,1.76,0.95,47.0,100.0,4.553,3.973,8.135,500
+Tolerancia_2,0.138,1.923,1.69,1.02,52.0,100.0,4.494,4.004,7.904,500
+Tolerancia_5,0.552,4.709,1.54,1.17,60.0,100.0,4.433,4.025,7.653,500
+Tolerancia_10,1.648,9.924,1.39,1.32,65.0,100.0,4.264,3.972,7.491,500

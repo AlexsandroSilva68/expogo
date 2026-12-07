@@ -12,7 +12,7 @@ Dados efetivamente medidos em 2026-12-07. Itens "pendente" ainda não foram cole
 | Pares origem–destino | 100 |
 | Repetições por par e configuração | 5 (mais 1 execução de aquecimento descartada) |
 | Tolerâncias | 0, 1, 2, 5 e 10% (mais Dijkstra de referência) |
-| Dispositivo Android (M4.1) | pendente (nenhum aparelho conectado por USB até o momento) |
+| Dispositivo Android (M4.1) | Xiaomi 2303ERA42L, Android 15, MemTotal 7.892.276 kB (medido em 2026-12-07, modo de teste de integração, 100 pares × 6 configurações × 5 repetições = 3.000 medições) |
 
 ## Hashes SHA-256 da base espacial (16 primeiros caracteres)
 
@@ -32,7 +32,23 @@ Dados efetivamente medidos em 2026-12-07. Itens "pendente" ainda não foram cole
 - Wilcoxon 0% × 2%: W = 0,0; p = 0,000311; 13 pares com diferença (aproximação normal).
 - Acréscimo médio de custo a 2%: 0,138% (máximo 1,923%).
 - M6.1: atendido. M1.3: atendido.
-- Os tempos deste computador não substituem a medição no aparelho (M4.1).
+
+## Tempo de cálculo no aparelho (M4.1)
+
+Cada linha: 500 medições individuais (100 pares × 5 repetições); média, mediana e p95 em ms.
+
+| Configuração | Média | Mediana | p95 |
+|---|---|---|---|
+| Dijkstra | 0,935 | 0,896 | 2,143 |
+| Tolerância 0% | 4,624 | 4,235 | 8,131 |
+| Tolerância 1% | 4,553 | 3,973 | 8,135 |
+| Tolerância 2% (valor do aplicativo) | 4,494 | 4,004 | 7,904 |
+| Tolerância 5% | 4,433 | 4,025 | 7,653 |
+| Tolerância 10% | 4,264 | 3,972 | 7,491 |
+
+- Critério M4.1 (média ≤ 1 s e p95 ≤ 2 s): **atendido** em todas as configurações do roteador (maior p95: 8,135 ms). O tempo do Dijkstra de referência é do benchmark, não do aplicativo.
+- As rotas e custos calculados no aparelho são idênticos aos do computador; o resumo estatístico no aparelho repete a conferência independente (500 rotas, 0 divergência).
+- Medição com o aparelho em teste de integração, não em uso real com a interface ativa.
 
 ## Suíte completa de testes (flutter test --coverage)
 
