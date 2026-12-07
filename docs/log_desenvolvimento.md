@@ -22132,3 +22132,24 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Verificar o aplicativo em modo avião no aparelho (M2.1).
+
+## [App] — Ícone do aplicativo e nome exibido — 2026-12-07
+
+### O que foi implementado
+- Ícone do Android (adaptativo e legado, todas as densidades) gerado por `tool/identidade/gerar_icone.py`: marcador branco sobre degradê azul, no estilo da logo dos e-mails.
+- Nome exibido no celular alterado de "expogo" para "ExpoGo" em `AndroidManifest.xml`.
+
+### Decisões técnicas e por quê
+- Ícone refeito em alta resolução, porque a logo dos e-mails tem só 88 px de ícone e ficaria borrada. Nenhuma lógica de navegação foi alterada. iOS fora desta entrega.
+
+### Como testar
+- `python tool/identidade/gerar_icone.py`; `flutter build apk --release`; instalar e conferir o ícone e o nome.
+
+### Resultados dos testes
+- APK release compilado (65,1 MB) e instalado no Xiaomi 2303ERA42L; sem teste automatizado novo para o ícone.
+
+### Problemas encontrados e como foram resolvidos
+- A primeira compilação release falhou com `--no-pub`: o registrador de plugins gerado ainda citava `integration_test` (dependência só de desenvolvimento). Resolvido regenerando com `flutter pub get`.
+
+### Pendências / próximos passos
+- Ícone do iOS, se necessário.

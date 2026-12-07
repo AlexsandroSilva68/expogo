@@ -12,7 +12,7 @@
          visitante toca no ícone de microfone da busca. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <application
-        android:label="expogo"
+        android:label="ExpoGo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
