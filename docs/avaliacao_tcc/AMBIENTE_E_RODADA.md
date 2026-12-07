@@ -75,3 +75,19 @@ Dispositivo: Xiaomi 2303ERA42L, Android 15, aplicativo release compilado do comm
 - **M2.1 (funcionamento sem rede):** o autor executou o fluxo em modo avião e informou que funcionou. Não foram registrados passo a passo nem horário; o roteiro preenchido não foi devolvido. Para o TCC, descrever como "verificação manual, informada pelos autores, sem registro por passo".
 - **Ensaio de cenário:** o autor informou que o ensaio funcionou. Não foi registrado qual cenário nem se a rota coincidiu com o gabarito em cada instrução.
 - Se o roteiro (`usabilidade/ROTEIRO_ENSAIO_MODO_AVIAO_E_REFERENCIA.md`) for preenchido depois, ele substitui estas linhas.
+
+## Tempo de referência do usuário experiente (M3.2), informado pelo autor em 2026-12-07
+
+Executado no Xiaomi 2303ERA42L, aplicativo release do commit 7169463, em bancada, com T1 e T2 cronometrados **juntos**, uma execução por cenário:
+
+| Cenário | T1+T2 (s) |
+|---|---|
+| C1 | 30 |
+| C2 | 31 |
+| C3 | 32 |
+| C4 | 32 |
+
+- Como há uma execução por cenário, não há regra de "melhor" ou "média" a aplicar.
+- Os participantes devem ser cronometrados nos mesmos T1 e T2 juntos. A razão tempo/referência de cada participante é o T1+T2 dele dividido pela referência do cenário dele; critério M3.2: ≤ 2.
+- Limites: valor informado pelo autor, não cronometrado por este registro; o cronômetro e o responsável pela medição não foram anotados; a referência vem de uma única pessoa e uma única execução por cenário (ameaça à validade já descrita na seção 7.2).
+- A planilha `usabilidade/TABULACAO_USABILIDADE.xlsx` tem a aba "Referencia" e as colunas Q a S na aba "Sessoes" para a razão. Fórmulas conferidas com dados de teste em cópia descartada.

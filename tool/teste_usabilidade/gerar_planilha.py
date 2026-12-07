@@ -44,6 +44,25 @@ ws.cell(13, 14, '=IF(SUM(M2:M5)=0,"",MIN(1,((SUM(N2:N5)+1.92)/(SUM(M2:M5)+3.84))
 for r in (12, 13): ws.cell(r, 14).number_format = "0.0%"
 ws.cell(14, 1, "z = 1,96; z²/2 = 1,92; z² = 3,84 (Agresti-Coull, 95%).")
 
+# --- Referência (M3.2) e razão tempo/referência -------------------------
+ref = wb.create_sheet("Referencia")
+ref.append(["Cenário", "T1+T2 do usuário experiente (s)", "Observação"])
+for c in ref[1]: c.font = negrito
+medidos = {"C1": 30, "C2": 31, "C3": 32, "C4": 32}
+for i, (c, v) in enumerate(medidos.items(), 2):
+    ref.cell(i, 1, c); ref.cell(i, 2, v)
+    ref.cell(i, 3, "1 execução, T1 e T2 cronometrados juntos (informado pelo autor, 2026-12-07)")
+ref.column_dimensions["A"].width = 12; ref.column_dimensions["B"].width = 34
+for r in range(2, 6):
+    ws.cell(r, 17, f'=IF(AND(COUNT(F{r})=1,COUNT(H{r})=1),F{r}+H{r},"")')
+    ws.cell(r, 18, f'=IFERROR(INDEX(Referencia!$B$2:$B$5,MATCH(B{r},Referencia!$A$2:$A$5,0)),"")')
+    ws.cell(r, 19, f'=IF(AND(COUNT(Q{r})=1,COUNT(R{r})=1),Q{r}/R{r},"")')
+ws.cell(1, 17, "T1+T2 (s)"); ws.cell(1, 18, "Referência do cenário (s)"); ws.cell(1, 19, "Razão tempo/referência")
+for c in (17, 18, 19): ws.cell(1, c).font = negrito
+ws.cell(8, 19, '=IF(COUNT(S2:S5)=0,"",AVERAGE(S2:S5))')
+ws.cell(9, 19, '=IF(COUNT(S2:S5)=0,"",IF(MAX(S2:S5)<=2,"todas ≤ 2","há razão > 2"))')
+ws.cell(10, 1, "M3.2: média da razão na coluna S (linha 8); critério ≤ 2 (cada participante).")
+
 # --- SUS -----------------------------------------------------------------
 sus = wb.create_sheet("SUS")
 sus.append(["Participante"] + [f"Q{i}" for i in range(1, 11)] + ["Pontuação SUS (0-100)"])

@@ -233,3 +233,11 @@ Duas rodadas completas, cada uma com 1 falha em teste diferente (`visitas_swipe_
 - Planilha de tabulação: `usabilidade/TABULACAO_USABILIDADE.xlsx`. Fórmulas conferidas com dados de teste em cópia descartada (tempo médio 13,5 e desvio 1,29 sobre 12–15 s; 36/40 checkpoints = 90,0%, Agresti–Coull 76,4%–96,6%; SUS 75,0), o que bate com o cálculo manual.
 - O que a conferência por código **não** substitui: um ensaio de uma pessoa usando a interface do aplicativo.
 - Nenhum dado de participante existe ainda. As Tabelas 1 e 2 e os Quadros 12, 14 e 16 só podem ser preenchidos depois das sessões.
+
+### 10.5 Tempo de referência (M3.2)
+
+Referência do usuário experiente, T1 e T2 juntos, uma execução por cenário: C1 30 s, C2 31 s, C3 32 s, C4 32 s (informado pelo autor em 2026-12-07; ver `AMBIENTE_E_RODADA.md`).
+
+- **Atenção na Tabela 1:** o modelo tem "Tempo de referência (s)" por tarefa (T1 e T2 em linhas separadas). Como a referência foi medida com T1 e T2 juntos, a razão é calculada sobre T1+T2. Na Tabela 1, usar uma linha "T1+T2" para tempo e razão, ou declarar na legenda que o tempo de referência cobre as duas tarefas somadas.
+- **Redação sugerida para o texto:** "O tempo de referência foi obtido por um dos autores, usuário experiente do aplicativo, no mesmo dispositivo, executando T1 e T2 em sequência, com uma execução por cenário (30 a 32 s). A razão tempo/referência é calculada sobre o tempo somado de T1 e T2 de cada participante. Por provir de uma única pessoa, a referência é limitada e deve ser lida como ponto de comparação, não como padrão."
+- **[CONFIRMAR]** que o cronômetro foi o do celular ou outro, e quem mediu, se quiser citar.

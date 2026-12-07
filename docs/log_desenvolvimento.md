@@ -22173,3 +22173,25 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Tempo de referência (M3.2); sessões com P01–P04.
+
+## [Avaliação TCC] — Tempo de referência do usuário experiente (M3.2) — 2026-12-07
+
+### O que foi implementado
+- Registro do tempo de referência informado pelo autor (T1+T2 juntos: C1 30 s, C2 31 s, C3 32 s, C4 32 s) em `AMBIENTE_E_RODADA.md` e no documento de atualização do TCC (seção 10.5).
+- Planilha de tabulação: aba "Referencia" e colunas T1+T2, referência e razão por participante, com média e verificação do critério ≤ 2.
+
+### Decisões técnicas e por quê
+- A razão é calculada sobre T1+T2 somados, porque a referência foi medida assim; os tempos de T1 e T2 dos participantes continuam registrados separadamente e somados pela fórmula.
+- Cópias da planilha estavam idênticas e vazias antes de serem regeneradas.
+
+### Como testar
+- Em cópia descartada, digitar T1 e T2 de teste; conferido: 50/30 = 1,667; 80/31 = 2,581; 90/32 = 2,8125; 55/32 = 1,719; média 2,195.
+
+### Resultados dos testes
+- Fórmulas corretas; nenhum dado de participante existe ainda.
+
+### Problemas encontrados e como foram resolvidos
+- O modelo da Tabela 1 prevê referência por tarefa; resolvido declarando a referência combinada.
+
+### Pendências / próximos passos
+- Sessões com P01–P04, cronometrando T1 e T2 como nos tempos de referência.
