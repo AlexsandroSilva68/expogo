@@ -58,3 +58,12 @@ Duas rodadas no mesmo commit, no mesmo computador:
 - Rodada 2 (14:19–14:26): 1 falha, `edition_switch_test` (estouro de 30 s e arquivo temporário em uso no Windows durante a limpeza); passou 2 vezes quando executado isoladamente.
 - Em nenhuma das duas rodadas todos os testes passaram. As falhas foram em testes diferentes, que passam isolados, o que aponta para instabilidade sob carga (tempo limite e bloqueio de arquivo no Windows) e não para defeito de função. Isso é uma inferência: a causa não foi investigada a fundo.
 - Portanto, M5.1 (100% da suíte) **não foi atendido em rodada única**; o texto do TCC deve dizer isso.
+
+## Números da suíte, cobertura e análise estática (2026-12-07, commit 234338f)
+
+- Rodada 1: 1.946 aprovados, 1 ignorado, 1 falha (`visitas_swipe_test`). Rodada 2: 1.946 aprovados, 1 ignorado, 1 falha (`edition_switch_test`). A soma por rodada é de 1.948 testes; o último registro anterior (1º/11/2026) era de 1.350 aprovados e 1 ignorado.
+- **Cobertura de linhas dos módulos de grafo e roteamento (M5.3, critério ≥ 80%):** 92,91% (367 de 395 linhas, 14 arquivos de `lib/domain/graph/` e `lib/domain/routing/`); igual nas duas rodadas. **Atendido.** Menor cobertura por arquivo: `via_progress.dart`, 55,6% (10 de 18 linhas).
+- Cobertura de linhas do aplicativo inteiro, como informação adicional: 85,28% (12.852 de 15.071) na rodada 1 e 85,26% na rodada 2.
+- **Análise estática (M5.2, critério 0 ocorrências):** `flutter analyze` sem ocorrências ("No issues found"). **Atendido.**
+- **M5.1 (100% aprovados):** não atendido em rodada única (ver acima).
+- O relatório bruto de cobertura (`lcov.info`) não está no repositório.

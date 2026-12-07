@@ -22112,3 +22112,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Autor aplica os textos no TCC principal e escolhe a letra do item em 8.4.
+
+## [Avaliação TCC] — Registro dos números de cobertura e análise estática — 2026-12-07
+
+### O que foi implementado
+- Acrescentados a `AMBIENTE_E_RODADA.md` os números de testes, cobertura dos módulos de grafo e roteamento (92,91%) e análise estática (0 ocorrências), que faltavam no registro.
+
+### Decisões técnicas e por quê
+- A lacuna foi percebida ao conferir o checklist das instruções; os valores vêm dos relatórios da rodada e de nova execução do `flutter analyze`.
+
+### Como testar
+- `flutter test --no-pub --coverage` e filtrar `lcov.info` por `lib/domain/graph/` e `lib/domain/routing/`; `flutter analyze --no-pub`.
+
+### Resultados dos testes
+- Cobertura 92,91% (367/395); análise estática sem ocorrências; 1.946 aprovados e 1 falha instável por rodada.
+
+### Problemas encontrados e como foram resolvidos
+- A seção 10.3 do documento de atualização dizia que a cobertura constava no registro, mas o registro não a trazia. Corrigido por este acréscimo.
+
+### Pendências / próximos passos
+- Verificar o aplicativo em modo avião no aparelho (M2.1).
