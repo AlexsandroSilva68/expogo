@@ -155,19 +155,38 @@ Retirados: **RF-09** (alterar destino como recálculo a partir da origem confirm
 
 > Durante o desenvolvimento, versões do protótipo foram apresentadas de modo informal a quatro profissionais de outros setores da empresa em que um dos autores atua, que frequentam eventos como feiras e bienais. Os comentários não foram registrados com data nem de forma sistemática; por esse motivo, não constituem evidência de validação e não são utilizados na avaliação dos capítulos 6 e 7. As sugestões motivaram os ajustes de interface de navegação resumidos no Quadro [N], cujas datas correspondem à implementação registrada no histórico de versões, e não às conversas.
 
-**Quadro [N] – Ajustes de interface de navegação (datas de implementação, segundo o histórico de versões)**
+**Quadro [N] – Marcos e ajustes da interface de navegação (datas de implementação, segundo o histórico de versões)**
+
+Primeira parte: marcos de implementação do fluxo de navegação (anteriores aos ajustes motivados pelo uso cotidiano).
+
+| Data | Marco | Registro |
+|---|---|---|
+| 15/09/2026 | Instruções de rota | `69e3999` |
+| 17/09/2026 | Seleção de origem e destino; rota recomendada integrada às instruções | `ebb3db3`, `b7d70a1` |
+| 18/09/2026 | Navegação por checkpoints | `efc75b3` |
+| 29/09/2026 | Design system e Início; instruções por referências estruturadas; novo fluxo de origem, destino e encerramento | `79e57f7`, `409dc2e`, `16cae71` |
+| 30/09/2026 | Base visual da planta da feira | `ee8819e` |
+| 19/10/2026 | Busca global no Início | `3185289` |
+| 27/10/2026 | Planejamento de rotas no mapa | `195be3a` |
+
+Segunda parte: ajustes de interface de novembro de 2026.
 
 | Data | Ajuste | Registro |
 |---|---|---|
 | 14/11/2026 | Correção da localização e sinalização de corredor bloqueado durante a rota | `f6e86db` |
 | 15/11/2026 | Etapa explícita na navegação e leitura mais clara das instruções | `7d65493` |
 | 15/11/2026 | Origem e destino reunidos em um único cartão | `6e7d4d5` |
+| 15/11/2026 | Início no formato de aplicativo de mapa; marca no mapa, botão de começar rota e busca por voz | `da5efbc`, `e923a31` |
 | 15/11/2026 | Seleção de ruas e avenidas em duas etapas | `51f9d23` |
 | 15/11/2026 | Instruções de chegada a banheiros e acessos mais claras | `9deb124` |
 | 17/11/2026 | Recurso "Preciso de ajuda": "Errei o caminho" e via bloqueada | `35aea98` |
 | 17/11/2026 | "Onde você está agora?", com busca, dica e atalhos | `2169b2d` |
 | 18/11/2026 | Busca por voz associada à base e bloqueio simplificado | `41215f8` |
 | 18/11/2026 | Leitura por voz de nomes em maiúsculas como palavra | `1f8d2ce` |
+| 18/11/2026 | Ícone de ajuda com ponto de interrogação | `633de1d` |
+| 18/11/2026 | Preferências de voz e vibração e repetição da instrução | `9390262` |
+
+As datas são as da implementação, e não as das conversas com os participantes. As conversas ocorreram no cotidiano de trabalho e não foram registradas. O quadro não atribui nenhum ajuste a uma pessoa específica.
 
 **[DECIDIDO em 2026-12-07]** A frase sobre a atribuição das sugestões ("dois dos quatro") foi removida, por vir de memória, sem registro. A frase "não conheciam o projeto" também saiu: os quatro tiveram contato informal prévio com versões anteriores, em grau igual, e isso consta no texto do 3.6.4 e nas ameaças à validade (7.2).
 

@@ -22255,3 +22255,24 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Autor decide se realiza as sessões ou usa o plano B.
+
+## [Avaliação TCC] — Quadro de marcos e ajustes de interface ampliado — 2026-12-07
+
+### O que foi implementado
+- Quadro da seção 5.7 do documento de atualização do TCC ampliado: marcos de implementação de setembro e outubro (instruções, seleção de origem e destino, checkpoints, Início, planta, busca e planejamento no mapa) e ajustes de novembro, todos com data e commit do histórico.
+
+### Decisões técnicas e por quê
+- Datas são as da implementação, não as das conversas. Nenhum ajuste foi atribuído a pessoa, porque a presença por dia da semana não prova quem deu cada sugestão e as mudanças de 14 e 15/11 caíram em fim de semana.
+- Itens comerciais (feed, relatórios e gastos, painéis) ficaram de fora, conforme a correção de escopo da banca.
+
+### Como testar
+- `git log --format='%ad|%h|%s' --date=format:%d/%m/%Y <hash>` para cada registro.
+
+### Resultados dos testes
+- Não se aplica (texto).
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- Sessões formais com os participantes (item 1 do G17).
