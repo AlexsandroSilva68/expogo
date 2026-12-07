@@ -241,3 +241,36 @@ Referência do usuário experiente, T1 e T2 juntos, uma execução por cenário:
 - **Atenção na Tabela 1:** o modelo tem "Tempo de referência (s)" por tarefa (T1 e T2 em linhas separadas). Como a referência foi medida com T1 e T2 juntos, a razão é calculada sobre T1+T2. Na Tabela 1, usar uma linha "T1+T2" para tempo e razão, ou declarar na legenda que o tempo de referência cobre as duas tarefas somadas.
 - **Redação sugerida para o texto:** "O tempo de referência foi obtido por um dos autores, usuário experiente do aplicativo, no mesmo dispositivo, executando T1 e T2 em sequência, com um único cronômetro contínuo do início de T1 até a conclusão de T2, e uma execução por cenário (30 a 32 s). A razão tempo/referência é calculada sobre o tempo somado de T1 e T2 de cada participante. Por provir de uma única pessoa, a referência é limitada e deve ser lida como ponto de comparação, não como padrão."
 - **Cronômetro:** contínuo de T1 a T2, confirmado pelo autor. Os participantes devem ser medidos do mesmo modo (um cronômetro, do comando de T1 até a conclusão de T2).
+
+## 11. Apêndices B e E — o que precisa mudar para a bancada
+
+Conferido no TCC V2 em 2026-12-07 (por leitura do texto exportado; o .docx não foi alterado).
+
+### 11.1 Apêndice E (termo de consentimento) — substituir o texto
+
+O V2 fala em "corredor da universidade" e em "riscos da caminhada comum em um corredor". O teste agora é de bancada e os participantes são profissionais da empresa de um dos autores, então o termo precisa dizer isso e deixar clara a voluntariedade.
+
+> **Termo de consentimento livre e esclarecido**
+>
+> Você está sendo convidado(a) a participar de um teste de usabilidade do aplicativo ExpoGo, desenvolvido como Trabalho de Conclusão de Curso na Universidade Paulista – UNIP. O objetivo do teste é avaliar se o aplicativo é compreensível e prático para orientar compradores em ambientes internos. Você realizará algumas tarefas em um celular, sem se deslocar: escolherá uma origem e um destino, lerá as instruções da rota e indicará, em uma planta, onde fica cada ponto de confirmação. Em seguida, responderá a um breve questionário. A duração será informada pelo avaliador.
+>
+> A participação é voluntária. Você pode recusar ou desistir a qualquer momento, sem prejuízo de qualquer natureza, inclusive em sua relação profissional com a empresa de um dos autores. Não há riscos além dos do uso comum de um celular. Seu nome não será registrado nos resultados: você será identificado(a) apenas por um código. Os dados serão usados somente para fins acadêmicos e armazenados com os autores do trabalho.
+>
+> Declaro que li e compreendi as informações acima e concordo em participar.
+>
+> Participante: ______________________________   Data: ___ /___ /______
+> Avaliador: ________________________________
+
+**[CONFIRMAR]** A frase sobre a relação profissional foi acrescentada por mim, por causa do vínculo dos participantes com a empresa de um dos autores. Mantenha se concordar. Se o curso exigir aprovação de comitê de ética ou modelo próprio de termo, use o modelo da instituição.
+
+### 11.2 Apêndice B (roteiro) — ajustes
+
+- **Frase de abertura:** trocar "realizado no corredor da UNIP, com o dispositivo em modo avião" por "realizado em bancada, com o dispositivo em modo avião".
+- **Tarefas:** manter T1 a T4 e acrescentar a indicação na planta, conforme a seção 3.6.4: em T2, o participante indica na planta onde termina a primeira etapa antes de confirmar; em T3, indica a localização de cada checkpoint antes de confirmar; em T4, informa a posição dada pelo avaliador pelo "Preciso de ajuda" e a rota é refeita.
+- **Tempo:** registrar T1 e T2 com um cronômetro contínuo do comando de T1 até a conclusão de T2, como na referência (seção 10.5).
+- **Questionários SUS e E1–E6:** nenhuma mudança. O E6 pergunta se usaria o aplicativo em uma feira; permanece válido, mas é opinião em bancada.
+- **Registros:** código do participante, data, dispositivo, cenário, tempo, conclusão, erros e checkpoints com localização correta, como na planilha.
+
+### 11.3 Regra operacional das sessões (vem do V2)
+
+O V2 afirma que as tarefas são executadas **com o dispositivo em modo avião**, e que a sessão também verifica a operação offline (M2.1). Portanto, **em todas as sessões o celular precisa estar em modo avião**. Anotar qualquer falha atribuível à falta de rede.

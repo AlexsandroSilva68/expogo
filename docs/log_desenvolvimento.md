@@ -22215,3 +22215,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Sessões com P01–P04.
+
+## [Avaliação TCC] — Conferência dos Apêndices B e E para a bancada — 2026-12-07
+
+### O que foi implementado
+- Seção 11 do documento de atualização do TCC: novo texto do termo de consentimento (Apêndice E), ajustes do roteiro (Apêndice B) e a regra de modo avião nas sessões.
+
+### Decisões técnicas e por quê
+- O termo do V2 citava corredor e caminhada; foi reescrito para bancada, com frase sobre voluntariedade por causa do vínculo dos participantes com a empresa de um dos autores (a confirmar pelo autor).
+
+### Como testar
+- Comparar com os Apêndices B e E do TCC V2.
+
+### Resultados dos testes
+- Não se aplica (texto).
+
+### Problemas encontrados e como foram resolvidos
+- O V2 exige modo avião nas sessões; registrado como regra operacional.
+
+### Pendências / próximos passos
+- Autor confirma o termo, imprime e coleta as assinaturas antes das sessões.
