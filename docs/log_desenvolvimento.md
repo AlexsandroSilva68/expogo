@@ -22195,3 +22195,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Sessões com P01–P04, cronometrando T1 e T2 como nos tempos de referência.
+
+## [Avaliação TCC] — Esclarecimento do cronômetro da referência (M3.2) — 2026-12-07
+
+### O que foi implementado
+- Registrado que o cronômetro da referência correu contínuo de T1 a T2, e que os participantes devem ser medidos do mesmo modo.
+
+### Decisões técnicas e por quê
+- Mantém a mesma definição de tempo entre referência e participantes, para a razão ser comparável.
+
+### Como testar
+- Ler `AMBIENTE_E_RODADA.md` e a seção 10.5 do documento de atualização.
+
+### Resultados dos testes
+- Não se aplica (registro).
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum.
+
+### Pendências / próximos passos
+- Sessões com P01–P04.

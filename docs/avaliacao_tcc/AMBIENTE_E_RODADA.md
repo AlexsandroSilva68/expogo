@@ -87,6 +87,7 @@ Executado no Xiaomi 2303ERA42L, aplicativo release do commit 7169463, em bancada
 | C3 | 32 |
 | C4 | 32 |
 
+- O cronômetro correu de forma contínua, do início de T1 até a conclusão de T2 (sem reinício entre as duas tarefas), conforme informado pelo autor.
 - Como há uma execução por cenário, não há regra de "melhor" ou "média" a aplicar.
 - Os participantes devem ser cronometrados nos mesmos T1 e T2 juntos. A razão tempo/referência de cada participante é o T1+T2 dele dividido pela referência do cenário dele; critério M3.2: ≤ 2.
 - Limites: valor informado pelo autor, não cronometrado por este registro; o cronômetro e o responsável pela medição não foram anotados; a referência vem de uma única pessoa e uma única execução por cenário (ameaça à validade já descrita na seção 7.2).
