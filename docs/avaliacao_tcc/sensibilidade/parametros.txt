@@ -1,0 +1,7 @@
+semente=2026
+pares=100
+repeticoes=5
+aquecimento=1 execucao descartada por par e configuracao
+nos=1100
+arestas=2112
+tolerancias_percentuais=[0, 1, 2, 5, 10]

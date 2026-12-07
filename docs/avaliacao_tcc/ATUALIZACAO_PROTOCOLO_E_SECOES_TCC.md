@@ -1,0 +1,156 @@
+# Atualização do protocolo de avaliação e das seções relacionadas do TCC
+
+Documento de apoio para atualizar o TCC (`TCC_ExpoGo_Completo_V2_corrigido.docx`). Não altera o TCC: reúne os textos propostos, as alterações decorrentes em outras seções e as observações para o autor.
+
+**Escrito para:** os autores, que aplicarão os textos ao documento principal.
+
+## Observações para o autor (ler antes de aplicar)
+
+1. **Esta atualização precisa entrar no .docx antes das sessões de teste.** Os critérios de aceite só valem se estiverem fixados por escrito antes da coleta (regra 4 das instruções). Depois da coleta, não podem ser alterados.
+2. **O que mudou em relação ao plano anterior:**
+   - o ambiente passa a ser **de bancada**, sem deslocamento físico e sem a base reduzida do corredor da UNIP;
+   - os participantes passam a ser **4 profissionais de outros setores da empresa de um dos autores**, que frequentam eventos como feiras e bienais;
+   - a base usada é a **base completa da ABCasa**, a mesma da análise de sensibilidade.
+3. **Esse desvio em relação ao plano original deve ficar declarado no texto.** Os textos abaixo já fazem isso, com a justificativa de acesso e disponibilidade. A banca cobrou a validação controlada, não o local.
+4. **Pontos que dependem de decisão ou confirmação sua** estão marcados com **[DECIDIR]** ou **[CONFIRMAR]**. Nada foi preenchido com dados que não existem.
+5. **Os nomes dos participantes não aparecem.** Eles são identificados como P01 a P04.
+6. **Não invente datas.** Onde o texto pede data, use a data real da sessão, anotada no dia. Os campos estão como `[DATA]`.
+7. **A planilha de registro e a tabulação** serão entregues à parte, por arquivo próprio.
+
+---
+
+## 1. Seção 3.2 — substituir o segundo parágrafo
+
+**Substituir o parágrafo que começa em "A verificação computacional e a análise de sensibilidade utilizam a base espacial completa da feira..." por:**
+
+> A verificação computacional, a análise de sensibilidade e o teste de usabilidade utilizam a base espacial completa da feira. A avaliação com usuários foi conduzida em ambiente controlado de bancada: o aplicativo, instalado em um dispositivo físico com a rede desativada, é operado sobre a planta e a base da ABCasa Fair, sem deslocamento físico dos participantes. O plano inicial previa um percurso real em um corredor da UNIP, representado por uma base espacial reduzida; a alteração decorreu da indisponibilidade de um espaço físico adequado e de participantes em número suficiente no período da avaliação. O ambiente de bancada permite verificar se o usuário seleciona origem e destino, interpreta as instruções, identifica na planta o local de cada ponto de referência, percebe um desvio e recalcula a rota. Não permite verificar o reconhecimento dos pontos de referência no espaço físico, o deslocamento, a escala, a densidade de público nem a semelhança visual dos corredores do pavilhão. A validação no ambiente-alvo, durante a edição de 2027 da feira, é estabelecida como etapa futura (seção 8.4).
+
+**[CONFIRMAR]** A frase sobre o motivo da alteração (espaço físico e participantes) reflete o que você me informou. Reescreva com as suas palavras se o motivo for outro.
+
+---
+
+## 2. Seção 3.6.2 e 3.6.3 — acréscimos para reprodutibilidade
+
+Estes acréscimos fixam, antes da coleta, as definições que afetam os números da Tabela 3. Estão na Metodologia, e não em Resultados.
+
+**Acrescentar ao final da seção 3.6.2:**
+
+> As estatísticas de tempo (média, mediana e percentil 95) são calculadas sobre todas as medições individuais de cada configuração, isto é, 100 pares com cinco repetições, o que totaliza 500 medições por configuração. O percentil 95 é obtido pelo método do posto mais próximo: o elemento de posição ceil(0,95 × n) da lista ordenada. O cronômetro envolve apenas o cálculo da rota, e não a carga dos dados nem o desenho do resultado.
+
+**Acrescentar ao final da seção 3.6.3:**
+
+> Os pares são sorteados com um gerador pseudoaleatório de 32 bits (mulberry32), de resultado idêntico em qualquer plataforma, a partir da semente 2026. A origem é um ponto de aproximação (lado de estande) ou um cruzamento (rua e avenida), e o destino é um expositor, com todos os seus pontos de aproximação, como no aplicativo. Descartam-se pares em que a origem pertence ao próprio destino e pares sem rota. O algoritmo de Dijkstra de referência é executado com a mesma regra de passagem do aplicativo e desempata caminhos de mesmo custo pelo primeiro encontrado, na ordem de adjacência do grafo; como o número de mudanças de via do Dijkstra depende desse desempate, ele é registrado. O acréscimo de custo é calculado como (custo ÷ Dmin − 1) × 100, em que Dmin é o custo do Dijkstra. Considera-se que a rota recomendada é distinta da rota do Dijkstra quando seu custo é maior que Dmin ou quando possui menos mudanças de via. Os resultados do aplicativo são conferidos por uma reimplementação independente do critério em Python, que não utiliza o código do aplicativo.
+
+**Observação:** essas definições estão fixadas no código em `tool/benchmark_roteamento/`. A reimplementação em Python serve de conferência cruzada. Os tempos de Python não entram no TCC.
+
+---
+
+## 3. Seção 3.6.4 — substituir integralmente
+
+**Sugestão de título:** "3.6.4 Teste de usabilidade em ambiente controlado de bancada".
+
+> O teste é conduzido em bancada, conforme a seção 3.2, com quatro participantes voluntários, identificados por P01 a P04. Os participantes são profissionais de outros setores da empresa em que um dos autores atua, que frequentam eventos como feiras e bienais e não integram a equipe do projeto. Os participantes tiveram contato informal prévio com versões anteriores do protótipo, durante o desenvolvimento, sem treinamento formal; por esse motivo, não podem ser considerados usuários sem experiência prévia, e o grau de contato de cada um é registrado e tratado como ameaça à validade (seção 7.2). A amostra de quatro participantes dá ao teste caráter exploratório e formativo, apropriado à descoberta de problemas de usabilidade (Nielsen; Landauer, 1993), e não permite inferência estatística para a população de compradores.
+>
+> Cada sessão é individual e segue o roteiro do Apêndice B: apresentação e assinatura do termo de consentimento (Apêndice E), explicação do objetivo do teste sem treinamento na interface, execução de quatro tarefas (T1 a T4) e aplicação do SUS e do questionário específico. O dispositivo opera com a rede desativada (modo avião), de modo que a sessão também verifica a operação offline em dispositivo físico (métrica M2.1). Como não há deslocamento, o avaliador apresenta ao participante um cartão de cenário com a origem e o destino, e o participante executa as tarefas sobre a planta exibida pelo aplicativo:
+>
+> - **T1:** escolher a origem e o destino do cartão de cenário e iniciar a rota;
+> - **T2:** ler a primeira instrução, indicar na planta o ponto em que a etapa termina e confirmar o primeiro checkpoint;
+> - **T3:** confirmar, em sequência, os checkpoints seguintes até o destino, indicando na planta o local de cada um antes de confirmá-lo;
+> - **T4:** diante de uma posição diferente da prevista, informada pelo avaliador no cartão de cenário (equivalente a um desvio), usar os recursos de ajuda do aplicativo para informar a posição e recalcular a rota.
+>
+> As origens e os destinos variam entre os participantes. O avaliador não presta auxílio, salvo em caso de bloqueio, situação em que a tarefa é registrada como concluída com ajuda. Para cada tarefa, registram-se a conclusão (sem ajuda, com ajuda ou não concluída), o tempo, os erros de interpretação de instruções, o número de checkpoints confirmados, o número de checkpoints cuja localização na planta foi indicada corretamente e as observações. O valor de referência de tempo corresponde ao desempenho de um membro da equipe que conhece o aplicativo, executando as mesmas tarefas no mesmo dispositivo e cenário, procedimento adotado na ausência de histórico de uso (Nielsen, 1993). Os resultados são reportados por tarefa, com média e desvio-padrão e, para as taxas de conclusão, com intervalo de confiança de 95% calculado pelo método de Wald ajustado, recomendado para amostras pequenas (Sauro; Lewis, 2016). A pontuação do SUS é calculada conforme Brooke (1996) e interpretada com base na média de referência de 68 pontos (Lewis, 2018) e na escala adjetiva de Bangor, Kortum e Miller (2009). Os problemas observados são classificados quanto à frequência e à gravidade.
+
+**[DECIDIR] Métrica M3.4.** O Quadro 3 define M3.4 como "proporção de checkpoints confirmados no local correspondente", o que exige deslocamento físico. Em bancada ela não pode ser medida como está. Há duas opções:
+
+- **Opção 1 (recomendada):** adaptar a métrica para "proporção de checkpoints cuja localização na planta foi indicada corretamente pelo participante antes da confirmação", mantendo o critério de ≥ 90%. A adaptação é declarada no Quadro 3 e no texto, **antes da coleta**.
+- **Opção 2:** manter a redação original e registrar M3.4 como **não avaliada nesta rodada**, com justificativa. É mais conservadora, mas deixa a eficácia do reconhecimento de checkpoints sem evidência.
+
+O texto acima já usa a Opção 1.
+
+---
+
+## 4. Seção 3.6.5 — acrescentar parágrafo
+
+**Acrescentar após o primeiro parágrafo:**
+
+> Em razão do tamanho da amostra (n = 4), os critérios de aceite do teste de usabilidade são lidos como indicativos. A taxa de conclusão de 90% por tarefa exige, com quatro participantes, a conclusão sem ajuda por todos, pois a falha de um participante reduz a taxa a 75%; o intervalo de confiança de 95% é, por consequência, amplo, e é reportado ao lado da taxa. Os resultados descrevem o desempenho dos participantes observados e não se generalizam para a população de compradores. Os critérios do Quadro 3 foram fixados em [DATA], antes da primeira sessão.
+
+**[DATA]:** use a data real em que este texto for incluído no documento, antes da primeira sessão.
+
+---
+
+## 5. Alterações decorrentes em outras seções
+
+| Seção | O que alterar |
+|---|---|
+| **Quadro 3 (M3.4)** | Conforme a decisão da seção 3 deste documento (Opção 1 ou 2). |
+| **Quadro 4** | Sem alteração. As métricas M3.1 a M3.6 continuam ligadas ao objetivo (c). |
+| **4.2 e Quadro 5 (RF-07, RF-08, RF-10)** | Hoje constam como "Planejado" e "Parcial", e o parágrafo diz que "não estão implementados". O "Preciso de ajuda" (commits de 14 a 17/11/2026) implementa a correção de origem, o bloqueio de via ou trecho e o recálculo. **[CONFIRMAR]** cada critério de aceite contra o comportamento real antes de mudar o status. RF-09 (trocar o destino) e RF-11 (sensores) **[CONFIRMAR]**. |
+| **Apêndice A (Quadro 17)** | Atualizar RF-07 a RF-11 conforme o item anterior. |
+| **7.1, último parágrafo** | A frase "a correção manual de origem, planejada" deve acompanhar o novo status. |
+| **8.4, item (iv)** | Remover "correção manual da origem" e "bloqueio local de trechos" dos trabalhos futuros, se confirmados como implementados. Os sensores como sinal auxiliar continuam. |
+| **6.1, Quadro 10** | Remover a linha "Base espacial do corredor da UNIP". Na linha "Teste de usabilidade", registrar: 4 participantes, datas reais das sessões, duração média e "bancada, modo avião". |
+| **6.3, primeiro parágrafo** | Trocar "no corredor da UNIP descrito na seção 3.2" por "em bancada, descrita na seção 3.2", e "N" por 4. Descrever o perfil dos participantes (experiência em eventos). |
+| **Quadro 13, primeira linha** | "Navegação por checkpoints e operação offline em Android físico — Realizada no teste de usabilidade" passa a "Operação offline e interpretação das instruções verificadas em bancada; deslocamento físico pendente". |
+| **7.2 (limitações)** | Acrescentar as ameaças da seção 6 abaixo. |
+| **Resumo e Abstract** | Trocar "ambiente controlado" por "em bancada", com 4 participantes. Só preencher os números depois da coleta. |
+| **Quadro 16, objetivo (c)** | "Validação com usuários em ambiente controlado" deve dizer "em bancada, com amostra exploratória". |
+| **8.4, item (i)** | Substituir pelo texto da seção 8 deste documento. |
+| **Apêndice B** | Trocar "no corredor da UNIP" por "em bancada" e substituir as tarefas pelas da seção 3. Acrescentar o cartão de cenário. |
+| **Apêndice E** | Trocar "tarefas de navegação em um corredor da universidade" por "tarefas de navegação em um aparelho celular, sobre a planta de uma feira". |
+| **Quadro 8 e 5.1 (M1: corredor de teste)** | **Não alterar.** Refere-se a um protótipo inicial, sem relação com a avaliação. |
+
+---
+
+## 6. Texto para a seção 7.2 (ameaças à validade do teste com usuários)
+
+**Acrescentar ao parágrafo das ameaças:**
+
+> No teste de usabilidade, a amostra é de quatro participantes, de conveniência, pertencentes ao ambiente profissional de um dos autores, o que pode induzir respostas favoráveis. Os participantes tiveram contato informal prévio com versões anteriores do aplicativo, o que pode facilitar a execução das tarefas e reduzir a ocorrência de problemas de aprendizagem. A avaliação ocorreu em bancada, sem deslocamento físico; por isso, o reconhecimento dos pontos de referência no espaço físico, o efeito do deslocamento sobre a leitura das instruções e a influência do público não foram avaliados. A presença do avaliador pode influenciar o desempenho, e o tempo de referência provém de um único usuário experiente. Os participantes frequentam feiras e eventos, o que os aproxima do perfil de comprador, mas não são compradores profissionais da ABCasa Fair.
+
+---
+
+## 7. Histórico de ajustes de interface (proposta para a seção 5.7)
+
+**Escopo:** só entram mudanças ligadas à navegação. Funcionalidades comerciais (feed, reações, painéis, dashboards, e-mails e assistente) ficam de fora, conforme a correção de escopo da banca.
+
+**Texto sugerido para o final da seção 5.7:**
+
+> Durante o desenvolvimento, versões do protótipo foram apresentadas de modo informal a quatro profissionais de outros setores da empresa em que um dos autores atua, que frequentam eventos como feiras e bienais e que não conheciam o projeto. Os comentários não foram registrados com data nem de forma sistemática; por esse motivo, não constituem evidência de validação e não são utilizados na avaliação dos capítulos 6 e 7. Segundo a reconstituição dos autores, a maioria das sugestões partiu de dois dos quatro profissionais. As sugestões motivaram os ajustes de interface de navegação resumidos no Quadro [N], cujas datas correspondem à implementação registrada no histórico de versões, e não às conversas.
+
+**Quadro [N] – Ajustes de interface de navegação (datas de implementação, segundo o histórico de versões)**
+
+| Data | Ajuste | Registro |
+|---|---|---|
+| 14/11/2026 | Correção da localização e sinalização de corredor bloqueado durante a rota | `f6e86db` |
+| 15/11/2026 | Etapa explícita na navegação e leitura mais clara das instruções | `7d65493` |
+| 15/11/2026 | Origem e destino reunidos em um único cartão | `6e7d4d5` |
+| 15/11/2026 | Seleção de ruas e avenidas em duas etapas | `51f9d23` |
+| 15/11/2026 | Instruções de chegada a banheiros e acessos mais claras | `9deb124` |
+| 17/11/2026 | Recurso "Preciso de ajuda": "Errei o caminho" e via bloqueada | `35aea98` |
+| 17/11/2026 | "Onde você está agora?", com busca, dica e atalhos | `2169b2d` |
+| 18/11/2026 | Busca por voz associada à base e bloqueio simplificado | `41215f8` |
+| 18/11/2026 | Leitura por voz de nomes em maiúsculas como palavra | `1f8d2ce` |
+
+**[CONFIRMAR]** Duas coisas antes de usar este texto:
+- **A atribuição "a maioria das sugestões partiu de dois dos quatro".** É a reconstituição que você me passou de memória. Se não tiver segurança, remova a frase.
+- **Que "não conheciam o projeto".** Você disse que eles nunca tinham visto o projeto antes de você mostrar. Confirme que isso vale para os quatro.
+
+---
+
+## 8. Texto para a seção 8.4, item (i): projeção da validação na ABCasa Fair de 2027
+
+**Substituir o item (i) por:**
+
+> (i) realizar a validação no pavilhão durante a edição de 2027 da ABCasa Fair, com compradores presentes ao evento. Até a data desta redação, não houve contato com a organização do evento, e a realização depende de sua autorização. Propõem-se dois cenários, de acordo com a autorização obtida. No cenário completo, com autorização da organização, o teste é conduzido com no mínimo dez compradores, em duas etapas: um piloto, no período de montagem, para ajustar o protocolo e conferir os pontos de referência no pavilhão, e a coleta, durante o evento. No cenário mínimo, sem acesso especial, o aplicativo é disponibilizado, em colaboração com um expositor conhecido, a compradores que visitem o estande, e o teste limita-se a tarefas de navegação a partir desse ponto, com a limitação de que o pavilhão não é percorrido de forma sistemática. Em ambos, aplica-se o protocolo do Apêndice B, com o deslocamento físico real, a mesma lista de tarefas (T1 a T4) e as métricas M3.1 a M3.6 do Quadro 3, incluindo a métrica M3.4 em sua forma original, medida no local. Acrescentam-se o registro da operação sem rede no pavilhão e a frequência de origens informadas de forma incorreta. A participação exige consentimento (Apêndice E), e os dados são registrados por código, sem identificação nominal. Os resultados dessa etapa não são equiparados aos do teste controlado em bancada, que permanece como avaliação preliminar.
+
+**[CONFIRMAR]** O cenário mínimo reflete o que você me disse (conversar com um expositor conhecido para disponibilizar o aplicativo). Ajuste se o plano for outro. O texto não promete nada em nome da organização.
+
+---
+
+## 9. O que continua pendente e depende da equipe
+
+- Ficha catalográfica oficial e declaração de uso de IA no modelo da UNIP.
+- Número de dispositivos do teste físico do pedômetro (marco M4), que consta na seção 6.2.
+- Sessões reais com P01 a P04, com a planilha de registro.
+- Execução da medição de tempo no dispositivo físico (celular conectado ao computador).

@@ -1,0 +1,8 @@
+Pares: 100
+Conferência independente (Python x app): 500 rotas conferidas, 0 divergência(s)
+Mudanças de via, tolerância 0%: média 1.820
+Mudanças de via, tolerância 2%: média 1.690
+Wilcoxon 0% x 2%: estatística W = 0.0; p = 0.000311491; pares com diferença = 13; método = aproximação normal
+Acréscimo médio de custo a 2%: 0.138%
+M1.3 (mudanças <= Dijkstra em todos os pares e configurações): SIM
+M6.1 (reduz mudanças vs 0% com p<0,05 e acréscimo médio <= 1%): ATENDIDO

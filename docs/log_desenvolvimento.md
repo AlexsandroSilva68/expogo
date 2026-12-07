@@ -21953,3 +21953,38 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Depois da apresentação, voltar o servidor para o banco demo.
+
+## [Avaliação TCC] — Sensibilidade da tolerância, rodada de testes e preparo do teste de usabilidade — 2026-12-07
+
+### O que foi implementado
+- Benchmark de sensibilidade do roteador (`tool/benchmark_roteamento/`, `integration_test/benchmark_dispositivo_test.dart`): 100 pares, tolerâncias 0/1/2/5/10% contra Dijkstra de referência, semente 2026.
+- Conferência independente em Python (`analise_resultados.py`) e captura da saída do aparelho (`capturar_saida_dispositivo.py`).
+- Preparo do teste de usabilidade em bancada (n = 4, P01–P04): cartões de cenário (`tool/teste_usabilidade/gerar_cenarios.py`) e planilha de tabulação (`gerar_planilha.py`), em `docs/avaliacao_tcc/usabilidade/`.
+- Documento separado com os textos para atualizar o TCC (`docs/avaliacao_tcc/ATUALIZACAO_PROTOCOLO_E_SECOES_TCC.md`) e registro do ambiente (`AMBIENTE_E_RODADA.md`).
+
+### Decisões técnicas e por quê
+- Nenhum comportamento de navegação foi alterado; só medição.
+- Teste de usabilidade em bancada, por não haver como reunir cinco ou mais pessoas novas nem um local.
+- Os cartões de cenário usam pares reais do benchmark, sem dados inventados.
+
+### Como testar
+- `flutter test --no-pub tool/benchmark_roteamento/benchmark_host_test.dart`
+- `python tool/benchmark_roteamento/analise_resultados.py --pares ... --tempos ... --saida ...`
+- `python tool/teste_usabilidade/gerar_cenarios.py <resultados_pares.csv> <saida.md> 5`
+
+### Resultados dos testes
+- 500 rotas conferidas pela implementação independente, 0 divergência.
+- Mudanças de via médias: 1,820 (0%) e 1,690 (2%); Wilcoxon p = 0,000311; acréscimo médio de custo a 2%: 0,138%. M6.1 e M1.3 atendidos.
+- A tabela antiga de 150 pares (2% = 0% de acréscimo) não se reproduz e precisa ser corrigida no slide 14 e na documentação técnica.
+- Suíte completa: duas rodadas, cada uma com 1 falha em teste diferente (`visitas_swipe_test`; `edition_switch_test`), ambos passando isolados. M5.1 não atendido em rodada única.
+- Fórmulas da planilha de tabulação não foram recalculadas em motor de planilha (sem LibreOffice/Excel nesta máquina); conferir ao abrir.
+
+### Problemas encontrados e como foram resolvidos
+- Flutter 3.35.7 do PATH incompatível com o pacote; usado o 3.47.5.
+- Falha de rótulo inicial na reimplementação em Python, corrigida e conferida contra o aplicativo.
+- Testes instáveis sob carga no Windows (tempo limite de 30 s, arquivo temporário em uso): reportados, não corrigidos.
+
+### Pendências / próximos passos
+- Medição de tempo no aparelho Android (M4.1): conectar o celular com depuração USB.
+- Sessões reais com P01–P04, conduzidas pela equipe; depois, tabulação e preenchimento das tabelas do TCC.
+- Corrigir slide 14 e a documentação técnica.
