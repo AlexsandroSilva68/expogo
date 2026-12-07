@@ -154,3 +154,47 @@ O texto acima já usa a Opção 1.
 - Número de dispositivos do teste físico do pedômetro (marco M4), que consta na seção 6.2.
 - Sessões reais com P01 a P04, com a planilha de registro.
 - Execução da medição de tempo no dispositivo físico (celular conectado ao computador).
+
+## 10. Dados já coletados (medidos em 2026-12-07, commit 234338f)
+
+Fonte: `docs/avaliacao_tcc/sensibilidade/` e `docs/avaliacao_tcc/AMBIENTE_E_RODADA.md`. Todos os números vêm de medição; nada foi estimado.
+
+### 10.1 Tabela 3 — sensibilidade da tolerância (100 pares, semente 2026, base de 1.100 nós e 2.112 arestas)
+
+| Configuração | Acréscimo médio de custo | Acréscimo máximo | Mudanças de via (média) | Pares com rota distinta |
+|---|---|---|---|---|
+| Dijkstra | 0% | 0% | 2,71 | — |
+| Tolerância 0% | 0% | 0% | 1,82 | 42% |
+| Tolerância 1% | 0,029% | 0,771% | 1,76 | 47% |
+| Tolerância 2% (adotada) | 0,138% | 1,923% | 1,69 | 52% |
+| Tolerância 5% | 0,552% | 4,709% | 1,54 | 60% |
+| Tolerância 10% | 1,648% | 9,924% | 1,39 | 65% |
+
+- "Rota distinta" = custo acima do mínimo ou menos mudanças de via que o Dijkstra.
+- Wilcoxon 0% × 2%: W = 0; p = 0,000311; 13 pares com diferença (aproximação normal).
+- M6.1 atendido (reduz mudanças com p < 0,05 e acréscimo médio ≤ 1%). M1.3 atendido (nenhuma rota com mais mudanças de via que o Dijkstra, em 100% dos pares).
+- Conferência independente em Python: 500 rotas, 0 divergência.
+
+### 10.2 Tempo de cálculo no aparelho (M4.1)
+
+Xiaomi 2303ERA42L, Android 15, 7,9 GB de memória; 500 medições por configuração.
+
+| Configuração | Média (ms) | Mediana (ms) | p95 (ms) |
+|---|---|---|---|
+| Dijkstra | 0,935 | 0,896 | 2,143 |
+| Tolerância 2% | 4,494 | 4,004 | 7,904 |
+| Maior p95 entre as tolerâncias do roteador | — | — | 8,135 |
+
+Critério M4.1 (média ≤ 1 s e p95 ≤ 2 s): atendido. Limite: medição em teste de integração, não em uso real com a interface ativa.
+
+### 10.3 Suíte automatizada (flutter test, mesmo commit)
+
+Duas rodadas completas, cada uma com 1 falha em teste diferente (`visitas_swipe_test` na primeira; `edition_switch_test` na segunda, por tempo limite e arquivo temporário em uso no Windows). Ambos passam isolados. M5.1 (100% da suíte) **não foi atendido em rodada única**; o texto deve dizer isso. Cobertura e análise estática constam no registro da rodada.
+
+### 10.4 Material do teste de usabilidade (bancada, P01–P04) já pronto
+
+- Cartões de 5 cenários: `usabilidade/CARTOES_CENARIO.md`; versão para imprimir (só a parte do participante, sem o T4): `usabilidade/CARTOES_PARA_IMPRIMIR.docx`.
+- Gabarito do avaliador (instruções e checkpoints produzidos pelo app real, rota inicial e rota refeita no T4): `usabilidade/GABARITO_AVALIADOR.md`. Conferido por teste automatizado: os 5 cenários têm rota e rota refeita.
+- Planilha de tabulação: `usabilidade/TABULACAO_USABILIDADE.xlsx`. Fórmulas conferidas com dados de teste em cópia descartada (tempo médio 13,5 e desvio 1,29 sobre 12–15 s; 36/40 checkpoints = 90,0%, Agresti–Coull 76,4%–96,6%; SUS 75,0), o que bate com o cálculo manual.
+- O que a conferência por código **não** substitui: um ensaio de uma pessoa usando a interface do aplicativo.
+- Nenhum dado de participante existe ainda. As Tabelas 1 e 2 e os Quadros 12, 14 e 16 só podem ser preenchidos depois das sessões.

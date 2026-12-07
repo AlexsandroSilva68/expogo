@@ -22029,3 +22029,25 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Slide 14 da apresentação não será alterado (decisão do autor).
+
+## [Avaliação TCC] — Conferência dos cenários, gabarito e material de impressão — 2026-12-07
+
+### O que foi implementado
+- `tool/teste_usabilidade/conferir_cenarios_test.dart`: planeja, com o serviço de rota real e a base real, a rota de cada cenário e a rota refeita a partir da posição do desvio (T4); gera `GABARITO_AVALIADOR.md`.
+- `gerar_cartoes_impressao.py` e `CARTOES_PARA_IMPRIMIR.docx` (só a parte do participante).
+- Seção 10 do documento de atualização do TCC, com os dados já medidos.
+
+### Decisões técnicas e por quê
+- O gabarito vem do app, não de dedução. O T4 fica fora da folha impressa porque é lido pelo avaliador.
+
+### Como testar
+- `flutter test --no-pub tool/teste_usabilidade/conferir_cenarios_test.dart`
+
+### Resultados dos testes
+- 5 cenários com rota e rota refeita. Fórmulas da planilha conferidas em cópia descartada (SUS 75,0; Agresti–Coull de 36/40 = 76,4% a 96,6%).
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum. A conferência por código não substitui o ensaio de uma pessoa na interface.
+
+### Pendências / próximos passos
+- Ensaio na interface e sessões com P01–P04.
