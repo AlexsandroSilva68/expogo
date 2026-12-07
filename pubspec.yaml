@@ -70,6 +70,11 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 
+  # Pacote do próprio SDK, usado só pelo benchmark de desempenho no
+  # dispositivo físico (`integration_test/`). Não entra no aplicativo.
+  integration_test:
+    sdk: flutter
+
   # Permite rodar testes de persistência com `flutter test` (desktop),
   # sem exigir dispositivo/emulador Android.
   sqflite_common_ffi: ^2.3.4
