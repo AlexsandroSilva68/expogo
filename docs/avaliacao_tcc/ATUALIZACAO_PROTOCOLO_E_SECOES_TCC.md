@@ -25,7 +25,7 @@ Documento de apoio para atualizar o TCC (`TCC_ExpoGo_Completo_V2_corrigido.docx`
 
 > A verificação computacional, a análise de sensibilidade e o teste de usabilidade utilizam a base espacial completa da feira. A avaliação com usuários foi conduzida em ambiente controlado de bancada: o aplicativo, instalado em um dispositivo físico com a rede desativada, é operado sobre a planta e a base da ABCasa Fair, sem deslocamento físico dos participantes. O plano inicial previa um percurso real em um corredor da UNIP, representado por uma base espacial reduzida; a alteração decorreu da indisponibilidade de um espaço físico adequado e de participantes em número suficiente no período da avaliação. O ambiente de bancada permite verificar se o usuário seleciona origem e destino, interpreta as instruções, identifica na planta o local de cada ponto de referência, percebe um desvio e recalcula a rota. Não permite verificar o reconhecimento dos pontos de referência no espaço físico, o deslocamento, a escala, a densidade de público nem a semelhança visual dos corredores do pavilhão. A validação no ambiente-alvo, durante a edição de 2027 da feira, é estabelecida como etapa futura (seção 8.4).
 
-**[CONFIRMAR]** A frase sobre o motivo da alteração (espaço físico e participantes) reflete o que você me informou. Reescreva com as suas palavras se o motivo for outro.
+**[DECIDIDO em 2026-12-07]** O motivo da alteração (espaço físico e participantes) está confirmado pelo autor.
 
 ---
 
@@ -60,7 +60,7 @@ Estes acréscimos fixam, antes da coleta, as definições que afetam os números
 >
 > As origens e os destinos variam entre os participantes. O avaliador não presta auxílio, salvo em caso de bloqueio, situação em que a tarefa é registrada como concluída com ajuda. Para cada tarefa, registram-se a conclusão (sem ajuda, com ajuda ou não concluída), o tempo, os erros de interpretação de instruções, o número de checkpoints confirmados, o número de checkpoints cuja localização na planta foi indicada corretamente e as observações. O valor de referência de tempo corresponde ao desempenho de um membro da equipe que conhece o aplicativo, executando as mesmas tarefas no mesmo dispositivo e cenário, procedimento adotado na ausência de histórico de uso (Nielsen, 1993). Os resultados são reportados por tarefa, com média e desvio-padrão e, para as taxas de conclusão, com intervalo de confiança de 95% calculado pelo método de Wald ajustado, recomendado para amostras pequenas (Sauro; Lewis, 2016). A pontuação do SUS é calculada conforme Brooke (1996) e interpretada com base na média de referência de 68 pontos (Lewis, 2018) e na escala adjetiva de Bangor, Kortum e Miller (2009). Os problemas observados são classificados quanto à frequência e à gravidade.
 
-**[DECIDIR] Métrica M3.4.** O Quadro 3 define M3.4 como "proporção de checkpoints confirmados no local correspondente", o que exige deslocamento físico. Em bancada ela não pode ser medida como está. Há duas opções:
+**[DECIDIDO em 2026-12-07: Opção 1. O participante indica a localização na planta, impressa ou em imagem, o que permite medir a métrica em bancada.] Métrica M3.4.** O Quadro 3 define M3.4 como "proporção de checkpoints confirmados no local correspondente", o que exige deslocamento físico. Em bancada ela não pode ser medida como está. Há duas opções:
 
 - **Opção 1 (recomendada):** adaptar a métrica para "proporção de checkpoints cuja localização na planta foi indicada corretamente pelo participante antes da confirmação", mantendo o critério de ≥ 90%. A adaptação é declarada no Quadro 3 e no texto, **antes da coleta**.
 - **Opção 2:** manter a redação original e registrar M3.4 como **não avaliada nesta rodada**, com justificativa. É mais conservadora, mas deixa a eficácia do reconhecimento de checkpoints sem evidência.
@@ -85,7 +85,7 @@ O texto acima já usa a Opção 1.
 |---|---|
 | **Quadro 3 (M3.4)** | Conforme a decisão da seção 3 deste documento (Opção 1 ou 2). |
 | **Quadro 4** | Sem alteração. As métricas M3.1 a M3.6 continuam ligadas ao objetivo (c). |
-| **4.2 e Quadro 5 (RF-07, RF-08, RF-10)** | Hoje constam como "Planejado" e "Parcial", e o parágrafo diz que "não estão implementados". O "Preciso de ajuda" (commits de 14 a 17/11/2026) implementa a correção de origem, o bloqueio de via ou trecho e o recálculo. **[CONFIRMAR]** cada critério de aceite contra o comportamento real antes de mudar o status. RF-09 (trocar o destino) e RF-11 (sensores) **[CONFIRMAR]**. |
+| **4.2 e Quadro 5 (RF-07, RF-08, RF-10)** | Hoje constam como "Planejado" e "Parcial", e o parágrafo diz que "não estão implementados". O "Preciso de ajuda" (commits de 14 a 17/11/2026) implementa a correção de origem, o bloqueio de via ou trecho e o recálculo. **Conferência feita em 2026-12-07** (ver `docs/avaliacao_tcc/CONFERENCIA_RF07_RF11.md`; por leitura do código e dos testes, sem ensaio no aparelho): RF-08 e RF-10 atendem ao critério; RF-07 é parcial (escolha por busca, não pelo mapa, e sem tolerância de proximidade); RF-09 existe como "encerrar e recomeçar", não como recálculo a partir da origem confirmada; RF-11 não está no fluxo. **[DECIDIR]** o status final de cada um. |
 | **Apêndice A (Quadro 17)** | Atualizar RF-07 a RF-11 conforme o item anterior. |
 | **7.1, último parágrafo** | A frase "a correção manual de origem, planejada" deve acompanhar o novo status. |
 | **8.4, item (iv)** | Remover "correção manual da origem" e "bloqueio local de trechos" dos trabalhos futuros, se confirmados como implementados. Os sensores como sinal auxiliar continuam. |
@@ -116,7 +116,7 @@ O texto acima já usa a Opção 1.
 
 **Texto sugerido para o final da seção 5.7:**
 
-> Durante o desenvolvimento, versões do protótipo foram apresentadas de modo informal a quatro profissionais de outros setores da empresa em que um dos autores atua, que frequentam eventos como feiras e bienais e que não conheciam o projeto. Os comentários não foram registrados com data nem de forma sistemática; por esse motivo, não constituem evidência de validação e não são utilizados na avaliação dos capítulos 6 e 7. Segundo a reconstituição dos autores, a maioria das sugestões partiu de dois dos quatro profissionais. As sugestões motivaram os ajustes de interface de navegação resumidos no Quadro [N], cujas datas correspondem à implementação registrada no histórico de versões, e não às conversas.
+> Durante o desenvolvimento, versões do protótipo foram apresentadas de modo informal a quatro profissionais de outros setores da empresa em que um dos autores atua, que frequentam eventos como feiras e bienais. Os comentários não foram registrados com data nem de forma sistemática; por esse motivo, não constituem evidência de validação e não são utilizados na avaliação dos capítulos 6 e 7. As sugestões motivaram os ajustes de interface de navegação resumidos no Quadro [N], cujas datas correspondem à implementação registrada no histórico de versões, e não às conversas.
 
 **Quadro [N] – Ajustes de interface de navegação (datas de implementação, segundo o histórico de versões)**
 
@@ -132,9 +132,7 @@ O texto acima já usa a Opção 1.
 | 18/11/2026 | Busca por voz associada à base e bloqueio simplificado | `41215f8` |
 | 18/11/2026 | Leitura por voz de nomes em maiúsculas como palavra | `1f8d2ce` |
 
-**[CONFIRMAR]** Duas coisas antes de usar este texto:
-- **A atribuição "a maioria das sugestões partiu de dois dos quatro".** É a reconstituição que você me passou de memória. Se não tiver segurança, remova a frase.
-- **Que "não conheciam o projeto".** Você disse que eles nunca tinham visto o projeto antes de você mostrar. Confirme que isso vale para os quatro.
+**[DECIDIDO em 2026-12-07]** A frase sobre a atribuição das sugestões ("dois dos quatro") foi removida, por vir de memória, sem registro. A frase "não conheciam o projeto" também saiu: os quatro tiveram contato informal prévio com versões anteriores, em grau igual, e isso consta no texto do 3.6.4 e nas ameaças à validade (7.2).
 
 ---
 
@@ -142,9 +140,9 @@ O texto acima já usa a Opção 1.
 
 **Substituir o item (i) por:**
 
-> (i) realizar a validação no pavilhão durante a edição de 2027 da ABCasa Fair, com compradores presentes ao evento. Até a data desta redação, não houve contato com a organização do evento, e a realização depende de sua autorização. Propõem-se dois cenários, de acordo com a autorização obtida. No cenário completo, com autorização da organização, o teste é conduzido com no mínimo dez compradores, em duas etapas: um piloto, no período de montagem, para ajustar o protocolo e conferir os pontos de referência no pavilhão, e a coleta, durante o evento. No cenário mínimo, sem acesso especial, o aplicativo é disponibilizado, em colaboração com um expositor conhecido, a compradores que visitem o estande, e o teste limita-se a tarefas de navegação a partir desse ponto, com a limitação de que o pavilhão não é percorrido de forma sistemática. Em ambos, aplica-se o protocolo do Apêndice B, com o deslocamento físico real, a mesma lista de tarefas (T1 a T4) e as métricas M3.1 a M3.6 do Quadro 3, incluindo a métrica M3.4 em sua forma original, medida no local. Acrescentam-se o registro da operação sem rede no pavilhão e a frequência de origens informadas de forma incorreta. A participação exige consentimento (Apêndice E), e os dados são registrados por código, sem identificação nominal. Os resultados dessa etapa não são equiparados aos do teste controlado em bancada, que permanece como avaliação preliminar.
+> (i) realizar a validação no pavilhão durante a edição de 2027 da ABCasa Fair, com compradores presentes ao evento. Até a data desta redação, não houve contato com a organização do evento, e a realização depende de sua autorização. Propõem-se dois cenários, de acordo com a autorização obtida. No cenário completo, com autorização da organização, o teste é conduzido com no mínimo dez compradores, em duas etapas: um piloto, no período de montagem, para ajustar o protocolo e conferir os pontos de referência no pavilhão, e a coleta, durante o evento. No cenário mínimo, sem acesso especial, o aplicativo é disponibilizado, em colaboração com um expositor conhecido, ainda não definido, a compradores que visitem o estande, e o teste limita-se a tarefas de navegação a partir desse ponto, com a limitação de que o pavilhão não é percorrido de forma sistemática. Em ambos, aplica-se o protocolo do Apêndice B, com o deslocamento físico real, a mesma lista de tarefas (T1 a T4) e as métricas M3.1 a M3.6 do Quadro 3, incluindo a métrica M3.4 em sua forma original, medida no local. Acrescentam-se o registro da operação sem rede no pavilhão e a frequência de origens informadas de forma incorreta. A participação exige consentimento (Apêndice E), e os dados são registrados por código, sem identificação nominal. Os resultados dessa etapa não são equiparados aos do teste controlado em bancada, que permanece como avaliação preliminar.
 
-**[CONFIRMAR]** O cenário mínimo reflete o que você me disse (conversar com um expositor conhecido para disponibilizar o aplicativo). Ajuste se o plano for outro. O texto não promete nada em nome da organização.
+**[DECIDIDO em 2026-12-07]** O cenário mínimo está confirmado como plano. Até esta data não há autorização da organização nem expositor escolhido, e o texto diz isso sem prometer nada em nome de ninguém.
 
 ---
 

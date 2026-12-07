@@ -22051,3 +22051,24 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Ensaio na interface e sessões com P01–P04.
+
+## [Avaliação TCC] — Decisões do autor e conferência de RF-07 a RF-11 — 2026-12-07
+
+### O que foi implementado
+- Decisões do autor registradas no documento de atualização do TCC: M3.4 pela Opção 1 (localização indicada na planta), motivo da bancada confirmado, frase de atribuição das sugestões removida, contato prévio igual para os 4 participantes, cenário mínimo de 2027 sem autorização nem expositor definidos.
+- Novo `docs/avaliacao_tcc/CONFERENCIA_RF07_RF11.md`: critério do Quadro 5 contra o comportamento do código.
+
+### Decisões técnicas e por quê
+- Conferência por leitura do código e dos nomes dos testes, sem ensaio no aparelho; a decisão do status é do autor.
+
+### Como testar
+- Abrir `lib/features/route/navigation_help.dart`, `navigation_options.dart` e `NavigationSessionController.reroute`; rodar `flutter test test/features/route/navigation_help_test.dart test/app/buyer_app_test.dart`.
+
+### Resultados dos testes
+- RF-08 e RF-10 atendem; RF-07 parcial; RF-09 como "encerrar e recomeçar"; RF-11 fora do fluxo. Os testes não foram reexecutados nesta conferência.
+
+### Problemas encontrados e como foram resolvidos
+- O texto do 4.2 do TCC ("não estão implementados") não vale para RF-07 e RF-08; apontado para ajuste.
+
+### Pendências / próximos passos
+- Autor decide o status final; sessões de usabilidade; preenchimento de [DATA].
