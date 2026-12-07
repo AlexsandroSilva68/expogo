@@ -22009,3 +22009,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Sessões de usabilidade com P01–P04.
+
+## [Documentação] — Correção da origem dos 2% na documentação técnica — 2026-12-07
+
+### O que foi implementado
+- A tabela "Origem dos 2%" de `docs/ExpoGo_Documentacao_Tecnica.md` foi substituída pelos valores medidos no benchmark de sensibilidade (100 pares, semente 2026).
+
+### Decisões técnicas e por quê
+- A tabela anterior (150 pares; 2% = 0% de excesso) e a linha "penalidade fixa por curva" não puderam ser reproduzidas, então foram retiradas em vez de mantidas sem evidência.
+
+### Como testar
+- Conferir contra `docs/avaliacao_tcc/sensibilidade/computador_tabela3.csv`.
+
+### Resultados dos testes
+- Tolerância de 2%: 1,69 mudanças de via (0%: 1,82; Dijkstra: 2,71); acréscimo médio 0,138%, máximo 1,923%.
+
+### Problemas encontrados e como foram resolvidos
+- A afirmação anterior de "0% de excesso" não se confirmou; o texto agora diz que o acréscimo existe.
+
+### Pendências / próximos passos
+- Slide 14 da apresentação não será alterado (decisão do autor).

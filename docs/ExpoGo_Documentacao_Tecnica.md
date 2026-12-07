@@ -214,15 +214,18 @@ O cálculo é feito **inteiramente no celular** (`lib/domain/routing/`). O servi
 - **Multigrafo:** a busca percorre arestas individuais, então duas arestas paralelas entre os mesmos nós são alternativas independentes.
 - **Sem rota:** devolve um resultado explícito de "sem rota", nunca uma exceção.
 
-**Origem dos 2%.** Em 150 pares aleatórios da base real, três critérios foram comparados:
+**Origem dos 2%.** Em 100 pares sorteados da base real (semente 2026), o roteador foi medido com tolerâncias de 0, 1, 2, 5 e 10% e comparado com o Dijkstra puro (`docs/avaliacao_tcc/sensibilidade/`):
 
-| Critério | Trechos por rota | Excesso médio | Pior caso |
+| Tolerância | Mudanças de via (média) | Acréscimo médio de custo | Acréscimo máximo |
 |---|---|---|---|
-| Só a distância | 4,01 | 0% | 0% |
-| Penalidade fixa por curva | 2,85 | 1,68% | 14,7% |
-| Tolerância de 2% | **2,74** | **0%** | **0%** |
+| Dijkstra puro | 2,71 | 0% | 0% |
+| 0% | 1,82 | 0% | 0% |
+| 1% | 1,76 | 0,029% | 0,771% |
+| **2%** | **1,69** | **0,138%** | **1,923%** |
+| 5% | 1,54 | 0,552% | 4,709% |
+| 10% | 1,39 | 1,648% | 9,924% |
 
-A tolerância de 2% dá **menos curvas sem caminho perceptivelmente maior**.
+Em 13 dos 100 pares, a tolerância de 2% reduziu as mudanças de via em relação a 0% (Wilcoxon, p = 0,0003). A tolerância de 2% dá **menos mudanças de via com acréscimo médio de custo de 0,138%**; o acréscimo não é zero, e o pior par chega a 1,923%. O valor de 2% é a configuração adotada pelo aplicativo; tolerâncias maiores reduzem mais as mudanças, ao custo de rotas mais longas.
 
 **Bloqueio informado pelo visitante.** Na ajuda da navegação, o visitante pode bloquear:
 - uma via inteira;
