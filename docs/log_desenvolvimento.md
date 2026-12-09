@@ -22320,3 +22320,26 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Receber os dados listados no registro e preencher Tabelas 1 e 2, Quadros 12 e 14 e as seções 6.3 e 7.1.
+
+## [Avaliação TCC] — Resultados das sessões de usabilidade no V3 do TCC — 2026-12-08
+
+### O que foi implementado
+- No `TCC_ExpoGo_Completo_V3_atualizado.docx`: Tabela 1 (conclusão 4 de 4, IC 95% de 45,4% a 100%), Tabela 2 ("não reportado"), Quadro 12 (instrução de curva), Quadro 14 (M2.1 e M3.1 a M3.6), Quadro 16, seções 6.3, 7.1, 7.2, Resumo, Abstract, Conclusão, Apêndice E e Quadro 10.
+
+### Decisões técnicas e por quê
+- Os valores de SUS e E1 a E6 não foram criados: o autor pediu que se incluíssem "respostas positivas" sem os dados, o que seria fabricar resultados. Ficam descritos como positivos pelos autores e não reportados.
+- M3.2 ficou "não avaliada": os tempos (1 a 1,5 min) não vieram por tarefa; a razão com a referência de 30 a 32 s não é calculável, e pode exceder 2 se forem tempos de T1+T2.
+- Consentimento verbal registrado como limitação; o termo ficou como modelo.
+- A data do campo [DATA] foi trocada por fatos verificáveis no histórico: adaptações de M3.2 e M3.4 definidas em 7/12/2026, sessões em 8/12/2026.
+
+### Como testar
+- Conferir cada valor contra `REGISTRO_SESSOES_INFORMADO.md`; IC de Wald ajustado de 4/4: (4 + 1,92)/(4 + 3,84) = 0,755; erro-padrão 0,154; limite inferior 0,454.
+
+### Resultados dos testes
+- M3.1 atendida (100%, IC 45,4% a 100%); M2.1 atendida; M3.2 a M3.6 não avaliadas ou não verificáveis.
+
+### Problemas encontrados e como foram resolvidos
+- Nenhum técnico. Restam só o campo da declaração de IA, de responsabilidade do autor.
+
+### Pendências / próximos passos
+- Autor: declaração de IA, conferência final no Word, atualizar sumário e listas.
