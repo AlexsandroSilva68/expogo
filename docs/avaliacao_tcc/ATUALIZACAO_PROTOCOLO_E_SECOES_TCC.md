@@ -321,3 +321,64 @@ Ponto de atenção: o item 7 da banca aceita declarar a limitação, "indicando 
 ### 12.3 Recomendação
 
 Cada sessão leva cerca de 5 minutos por cenário. Com 4 participantes, o conjunto cabe em uma ou duas horas, então vale tentar realizá-las antes de recorrer a este plano. O plano B existe para não deixar o TCC com campos vazios caso isso não seja possível.
+
+---
+
+## 13. Resultados das sessões de 8/12/2026 e revisão de consistência (aplicados no V3)
+
+Esta seção reúne, para quem for mesclar este documento ao TCC principal, os textos finais que já estão no `TCC_ExpoGo_Completo_V3_atualizado.docx`. As fontes são o relato do autor (`usabilidade/REGISTRO_SESSOES_INFORMADO.md`) e os dados de `AMBIENTE_E_RODADA.md`. **Não há valores de SUS, de E1 a E6 nem tempos por tarefa**: não foram disponibilizados e não foram criados.
+
+### 13.1 Seção 6.3 (resultados com usuários)
+
+> O teste foi realizado em 8/12/2026, em bancada, conforme a seção 3.2, com 4 participantes (três do sexo masculino e uma do sexo feminino, com idades entre 25 e 40 anos, todos com certa familiaridade com o aplicativo, por contato informal anterior), segundo o protocolo da seção 3.6.4. O consentimento foi verbal, sem termo assinado (seção 7.2). A Tabela 1 apresenta os resultados de eficácia e de eficiência por tarefa.
+
+> A taxa de conclusão sem ajuda foi de 100% nas quatro tarefas (T1 a T4): os quatro participantes concluíram todas sem auxílio. Com n = 4, o intervalo de confiança de 95% pelo método de Wald ajustado é de 45,4% a 100% (Tabela 1), e o critério de aceite da métrica M3.1 (≥ 90%) foi atendido nas quatro tarefas, com a ressalva do tamanho da amostra. Segundo os autores, as sessões levaram entre 1 minuto e 1 minuto e 30 segundos, mas os tempos não foram disponibilizados por tarefa nem por participante; por isso, a razão em relação ao tempo de referência (M3.2) não foi calculada e a métrica não pôde ser avaliada. Os quatro participantes tiveram a mesma confusão nas instruções de curva: a instrução é apresentada ao chegar ao checkpoint, momento em que a direção do deslocamento já mudou. A confusão foi breve e resolvida por eles, sem auxílio, ao observar a planta e a instrução. Como não houve contagem de erros por percurso, as métricas M3.3 e M3.4 não foram quantificadas. Todos os percursos foram executados com o dispositivo em modo avião, sem falha atribuída à ausência de rede (M2.1).
+
+> O SUS e o questionário específico foram aplicados aos quatro participantes, e os autores descrevem as respostas como positivas. Os valores individuais não foram disponibilizados para o registro neste trabalho; por isso, a pontuação média do SUS (M3.5), a classificação na escala de Bangor, Kortum e Miller (2009) e a média do questionário específico (M3.6) não são reportadas, e esses critérios não puderam ser verificados. O Quadro 12 sintetiza o problema de usabilidade observado.
+
+### 13.2 Tabela 1
+
+| Tarefa | Concluída sem ajuda – n (%) | IC 95% (Wald ajustado) | Com ajuda | Tempo médio ± DP (s) | Referência (s) | Razão |
+|---|---|---|---|---|---|---|
+| T1 – Iniciar rota | 4 (100%) | 45,4% – 100% | 0 | Não disponibilizado por tarefa | 30 a 32 (T1 e T2 somados) | Não calculada |
+| T2 – Seguir até o primeiro checkpoint | 4 (100%) | 45,4% – 100% | 0 | Não disponibilizado por tarefa | ver T1 | Não calculada |
+| T3 – Confirmar checkpoints até o destino | 4 (100%) | 45,4% – 100% | 0 | Não disponibilizado por tarefa | – | – |
+| T4 – Recalcular após desvio | 4 (100%) | 45,4% – 100% | 0 | Não disponibilizado por tarefa | – | – |
+
+Tabela 2: SUS e E1 a E6 com média, desvio-padrão e mínimo–máximo como "Não reportado".
+
+### 13.3 Quadro 12 (problema observado)
+
+| Problema | Tarefa | Frequência | Gravidade | Encaminhamento |
+|---|---|---|---|---|
+| Instrução de curva (por exemplo, "vire à esquerda") apresentada ao chegar ao checkpoint, o que deixa a direção da curva ambígua por um instante | Etapas com curva (T2 e T3) | 4 de 4 | Baixa (recuperação espontânea, sem auxílio) | Antecipar o aviso da curva na instrução da etapa anterior e verificar em teste futuro |
+
+### 13.4 Quadro 14 (linhas de usabilidade e M2.1)
+
+| Métrica | Resultado | Critério atendido |
+|---|---|---|
+| M2.1 | Todas as sessões em modo avião, em dispositivo físico, sem falha atribuída à ausência de rede (seção 6.3) | Sim |
+| M3.1 | Taxa de conclusão sem ajuda de 100% nas quatro tarefas (4 de 4; IC 95%: 45,4% a 100%) | Sim, com amostra pequena |
+| M3.2 | Não calculada: tempos de 1 min a 1 min 30 s, sem registro por tarefa | Não avaliada |
+| M3.3 | Confusão recorrente nas instruções de curva em 4 de 4 participantes, sem contagem por percurso | Não verificável |
+| M3.4 | Sem contagem; todas as etapas concluídas sem ajuda | Não avaliada |
+| M3.5 | SUS aplicado; pontuação não reportada (respostas descritas como positivas) | Não avaliada |
+| M3.6 | Questionário aplicado; média não reportada (respostas descritas como positivas) | Não avaliada |
+
+### 13.5 Consentimento verbal
+
+Não houve termo assinado. No V3: 3.6.4 (obtenção do consentimento, verbal), 6.3, 7.2 e Apêndice E ("modelo não aplicado nas sessões"):
+
+> Este modelo não foi aplicado nas sessões de 8/12/2026, nas quais o consentimento foi verbal; permanece como modelo para as próximas etapas.
+
+### 13.6 Seção 7.1 e Conclusão
+
+> A contrapartida dessa substituição é a intervenção do usuário durante o percurso, cuja aceitabilidade foi examinada no teste de usabilidade: os quatro participantes concluíram sem ajuda as quatro tarefas (M3.1 atendida, com intervalo de confiança amplo por n = 4), e as métricas M3.4 e M3.5 não foram quantificadas. Como a pontuação do SUS não foi reportada, não é possível compará-la com a média de referência de 68 pontos (Lewis, 2018); a descrição das respostas como positivas pelos autores não substitui a medida. Considerando a observação de Harrison, Flood e Duce (2013) sobre a carga cognitiva de interações móveis realizadas durante o deslocamento, o problema observado (Quadro 12) está ligado a esse ponto: a instrução de curva dada ao chegar ao checkpoint exigiu que os participantes recorressem à planta para ajustar a direção, o que ilustra o custo de decisões tomadas no momento da confirmação; ele foi breve e resolvido sem auxílio, em bancada e sem deslocamento, de modo que o efeito em movimento não foi avaliado.
+
+### 13.7 Ajustes de consistência feitos no V3
+
+- UNIP como local do teste trocada por "bancada" em 6.3 e nas limitações (3.2 mantém a menção só para explicar a mudança de plano).
+- Mitigação descrita como "planejada" onde já está implementada: 4.7, Quadro 7, 5.6, 7.1 (sensores e alteração do destino com recálculo continuam planejados).
+- Números de testes: 1.350 (1º/11/2026) mantido com a rodada de 7/12/2026 (1.946 aprovados e 1 falha instável por rodada) no Resumo, Abstract, 6.2 e Conclusão.
+- Campo `[DATA]` da 3.6.5 trocado por: adaptações de M3.2 e M3.4 definidas em 7/12/2026, antes das sessões de 8/12/2026.
+- Sumário e lista de quadros: o documento atualiza os campos ao abrir no Word.

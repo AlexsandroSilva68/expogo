@@ -22365,3 +22365,23 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Autor: declaração de IA, ficha catalográfica oficial, conferência visual no Word.
+
+## Sincronização do documento separado com o V3 do TCC — 2026-12-08
+
+### O que foi implementado
+Acrescentada a seção 13 em `docs/avaliacao_tcc/ATUALIZACAO_PROTOCOLO_E_SECOES_TCC.md` (resultados das sessões de 8/12/2026, Tabela 1, Quadros 12 e 14, consentimento verbal, texto da 7.1/Conclusão e ajustes de consistência), com os textos extraídos do `TCC_ExpoGo_Completo_V3_atualizado.docx`. O `.docx` correspondente foi regenerado fora do repositório, com sufixo `_atualizado`.
+
+### Decisões técnicas e por quê
+O texto foi copiado do V3, e não reescrito, para os dois documentos não divergirem. SUS, E1 a E6 e tempos por tarefa continuam "não reportados": não foram fornecidos e não foram criados.
+
+### Como testar
+Comparar a seção 13 do md com os parágrafos e quadros correspondentes do V3.
+
+### Resultados dos testes
+Sem testes automatizados (somente documentação). Geração do docx concluída sem erro.
+
+### Problemas encontrados e como foram resolvidos
+O `.docx` original estava aberto no Word; o arquivo foi salvo com outro nome.
+
+### Pendências / próximos passos
+Itens do autor: declaração de IA no modelo da UNIP, ficha catalográfica, atualizar campos no Word e leitura final.
