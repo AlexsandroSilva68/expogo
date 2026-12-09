@@ -22299,3 +22299,24 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Sessões com os participantes e preenchimento dos campos restantes.
+
+## [Avaliação TCC] — Registro informado das sessões de usabilidade — 2026-12-08
+
+### O que foi implementado
+- `docs/avaliacao_tcc/usabilidade/REGISTRO_SESSOES_INFORMADO.md`: o que o autor informou sobre as sessões de 8/12/2026 e o que ainda falta.
+- No V3 do TCC: data (8/12/2026) e número de participantes (4) preenchidos; número de dispositivos do teste do pedômetro (3).
+
+### Decisões técnicas e por quê
+- Foram registrados só os fatos informados (4 participantes, conclusão de 100%, um problema de instrução de curva). Tempos, SUS, E1–E6 e demais métricas não foram criados nem estimados, por falta de dados.
+
+### Como testar
+- Comparar o registro com a planilha de tabulação preenchida pela equipe.
+
+### Resultados dos testes
+- Conclusão sem ajuda informada: 100%. Demais métricas pendentes de dados.
+
+### Problemas encontrados e como foram resolvidos
+- Problema de usabilidade informado: instrução de curva falada só ao chegar ao checkpoint. Entra no Quadro 12 quando frequência e gravidade forem informadas.
+
+### Pendências / próximos passos
+- Receber os dados listados no registro e preencher Tabelas 1 e 2, Quadros 12 e 14 e as seções 6.3 e 7.1.
