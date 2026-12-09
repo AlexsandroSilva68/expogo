@@ -22343,3 +22343,25 @@ referência visual. O relatório completo está em
 
 ### Pendências / próximos passos
 - Autor: declaração de IA, conferência final no Word, atualizar sumário e listas.
+
+## [Avaliação TCC] — Revisão de consistência do V3 do TCC — 2026-12-08
+
+### O que foi implementado
+- Revisão do `TCC_ExpoGo_Completo_V3_atualizado.docx` contra o roteiro de campos pendentes e o checklist das instruções, e correção das contradições encontradas: referências à UNIP como local do teste (3.2 mantida só como explicação da mudança; 6.3 e seção de limitações trocadas por "bancada"); mitigação descrita como "não implementada" onde já está implementada (4.7, Quadro 7, 5.6, 7.1); numeração do Quadro 5; números de testes de 1º/11 com a rodada de 7/12 ao lado, no Resumo, no Abstract, em 6.2 e na Conclusão.
+- O documento foi marcado para atualizar os campos (sumário) ao ser aberto no Word.
+
+### Decisões técnicas e por quê
+- Textos de implementação seguem a conferência de RF-07 a RF-11 (`CONFERENCIA_RF07_RF11.md`). O que não foi implementado (sensores, alteração do destino com recálculo) continua descrito como planejado.
+
+### Como testar
+- Busca no texto do V3 por: "corredor da UNIP", "assinaram", "cinco a dez", "PREENCHER", "[ ]": nenhuma ocorrência fora do trecho da seção 3.2 que explica a mudança.
+
+### Resultados dos testes
+- 0 marcadores de preenchimento restantes, exceto a declaração de IA (`[CONFIRMAR]` do modelo da UNIP), de responsabilidade do autor.
+
+### Problemas encontrados e como foram resolvidos
+- Substituições automáticas anteriores deixaram trechos duplicados ou errados (frase inicial do 4.2, "resumidos no a lista"); corrigidos.
+- A lista de quadros e o sumário têm números de página estáticos e não foram recalculados aqui; o Word os atualiza ao abrir.
+
+### Pendências / próximos passos
+- Autor: declaração de IA, ficha catalográfica oficial, conferência visual no Word.
