@@ -42,8 +42,8 @@ flowchart LR
     D --> E{{NavigationSessionController<br/>estado único}}
     E --> F[Modo Mapa]
     E --> G[Modo Câmera / HUD]
-    F -. confirma "Cheguei aqui" .-> D
-    G -. confirma "Cheguei aqui" .-> D
+    F -.->|Cheguei aqui| D
+    G -.->|Cheguei aqui| D
 ```
 
 Trocar de modo **não recalcula a rota** nem perde checkpoints já confirmados.
@@ -65,7 +65,7 @@ flowchart TB
         API --- PG
         PAINEL --- PG
     end
-    App -- "pacote de dados da edição<br/>(sob demanda)" --> API
+    App -->|"pacote de dados da edição (sob demanda)"| API
 ```
 
 O servidor publica e sincroniza os dados da edição. **Ele não participa do cálculo de rota nem
