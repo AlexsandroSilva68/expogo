@@ -22385,3 +22385,23 @@ O `.docx` original estava aberto no Word; o arquivo foi salvo com outro nome.
 
 ### Pendências / próximos passos
 Itens do autor: declaração de IA no modelo da UNIP, ficha catalográfica, atualizar campos no Word e leitura final.
+
+## Limpeza do repositório antes da publicação — 2026-12-11
+
+### O que foi implementado
+`docs/prompts/` (7 prompts de fases) deixou de ser versionado (`git rm --cached`) e, junto com `AGENTS.md` e `.claude/`, entrou no `.gitignore`. Os arquivos continuam na máquina local.
+
+### Decisões técnicas e por quê
+Optou-se por apenas deixar de versionar, sem reescrever o histórico: é seguro e reversível. Os arquivos permanecem nos commits antigos. O `CLAUDE.md` foi mantido porque dezenas de comentários do código citam suas seções (por exemplo, §7.1) como contrato do projeto.
+
+### Como testar
+`git ls-files docs/prompts` não deve listar nada; `git status` não deve mostrar `AGENTS.md`.
+
+### Resultados dos testes
+Verificado: o histórico não contém `.env`, bancos, APKs, chaves nem a chave do Gemini.
+
+### Problemas encontrados e como foram resolvidos
+O remoto `origin` respondeu "Repository not found"; o repositório precisa ser criado ou autenticado antes do primeiro push.
+
+### Pendências / próximos passos
+Criar o repositório no GitHub (privado), convidar a banca e enviar a branch, só com autorização.

@@ -50,3 +50,8 @@ app.*.map.json
 # Planta oficial da ABCasa: asset local, sem autorização de redistribuição.
 # Ver assets/map/README.md.
 /assets/map/*.png
+
+# Prompts de trabalho e instruções de ferramentas de IA: ficam só na máquina local.
+/docs/prompts/
+/AGENTS.md
+/.claude/
