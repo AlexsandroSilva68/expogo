@@ -22405,3 +22405,23 @@ O remoto `origin` respondeu "Repository not found"; o repositório precisa ser c
 
 ### Pendências / próximos passos
 Criar o repositório no GitHub (privado), convidar a banca e enviar a branch, só com autorização.
+
+## Telas do aplicativo no README — 2026-12-11
+
+### O que foi implementado
+Três capturas de tela reais do app (busca de destino, Minha feira, chegada) em `docs/imagens/`, exibidas em uma seção "Telas do aplicativo" do `README.md`. Foram reduzidas a 540 px de largura e tiveram a faixa vermelha de depuração do canto superior retirada.
+
+### Decisões técnicas e por quê
+Foram descartadas as telas com a planta oficial da ABCasa (sem autorização de redistribuição), as que listam expositores em segundo plano e as de gastos. Todas as capturas são de execuções reais do app, sem edição do conteúdo.
+
+### Como testar
+Abrir o README no GitHub e conferir se as três imagens aparecem.
+
+### Resultados dos testes
+Conferência visual das imagens antes da inclusão.
+
+### Problemas encontrados e como foram resolvidos
+Sem celular conectado, foram aproveitadas capturas antigas da pasta de evidências.
+
+### Pendências / próximos passos
+Capturar a tela do modo Câmera/HUD, se for desejada no README.

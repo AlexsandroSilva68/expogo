@@ -32,6 +32,20 @@ O **ExpoGo** é um aplicativo móvel que leva o visitante da origem ao destino e
 - Se algo sai do esperado, o recurso **"Preciso de ajuda"** corrige a origem, bloqueia uma via ou
   trecho e refaz a rota.
 
+## Telas do aplicativo
+
+<p align="center">
+  <img src="docs/imagens/busca.png" alt="Busca por ruas e avenidas" width="250">
+  &nbsp;
+  <img src="docs/imagens/minha_feira.png" alt="Minha feira: favoritos, visitas, gastos e relatórios" width="250">
+  &nbsp;
+  <img src="docs/imagens/chegada.png" alt="Tela de chegada ao destino" width="250">
+</p>
+
+<p align="center"><sub>Busca de destino · Minha feira · Chegada ao destino</sub></p>
+
+> As telas com a planta oficial da ABCasa não foram incluídas aqui, porque a planta não tem autorização de redistribuição.
+
 ## Como funciona
 
 ```mermaid
