@@ -22425,3 +22425,23 @@ Sem celular conectado, foram aproveitadas capturas antigas da pasta de evidênci
 
 ### Pendências / próximos passos
 Capturar a tela do modo Câmera/HUD, se for desejada no README.
+
+## Material de trabalho fora do repositório público — 2026-12-11
+
+### O que foi implementado
+Deixaram de ser versionados (`git rm --cached` + `.gitignore`), permanecendo na máquina local: o registro informado das sessões de usabilidade, a planilha de tabulação, os cartões e o roteiro em `.docx`, o rascunho de atualização das seções do TCC, `docs/ideias_futuras.md`, `docs/planejamento/` e `tool/apresentacao/`.
+
+### Decisões técnicas e por quê
+O registro das sessões traz o perfil dos participantes; os demais são material de trabalho, não produto. Foram mantidos o roteiro em `.md`, os cartões e o gabarito em `.md`, o ambiente e a rodada, a conferência RF-07/RF-11 e os dados do benchmark, que sustentam a reprodutibilidade. Os dados reais da ABCasa (`assets/base_espacial/`) não foram escondidos: são embutidos no APK e o pacote certificado depende deles.
+
+### Como testar
+`git ls-files docs/planejamento tool/apresentacao` não deve listar nada.
+
+### Resultados dos testes
+Nenhum teste, código ou link depende dos arquivos retirados.
+
+### Problemas encontrados e como foram resolvidos
+Os arquivos permanecem no histórico antigo; a remoção definitiva exige reescrever o histórico, o que alteraria os hashes citados no TCC e foi adiada para depois da defesa.
+
+### Pendências / próximos passos
+Obter a autorização da ABCasa para a base de dados antes de tornar o repositório público.

@@ -55,3 +55,13 @@ app.*.map.json
 /docs/prompts/
 /AGENTS.md
 /.claude/
+
+# Material de trabalho e dados de participantes: ficam só na máquina local.
+/docs/avaliacao_tcc/usabilidade/REGISTRO_SESSOES_INFORMADO.md
+/docs/avaliacao_tcc/usabilidade/TABULACAO_USABILIDADE.xlsx
+/docs/avaliacao_tcc/usabilidade/CARTOES_PARA_IMPRIMIR.docx
+/docs/avaliacao_tcc/usabilidade/ROTEIRO_ENSAIO_MODO_AVIAO_E_REFERENCIA.docx
+/docs/avaliacao_tcc/ATUALIZACAO_PROTOCOLO_E_SECOES_TCC.md
+/docs/ideias_futuras.md
+/docs/planejamento/
+/tool/apresentacao/
